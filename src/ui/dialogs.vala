@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Slides {
@@ -303,7 +303,7 @@ namespace Singularity.Apps.Slides {
         public delegate void Apply ();
 
         public static AppDialog make (SlidesWindow win, string title, int width, int height) {
-            var dlg = new AppDialog ((Gtk.Application) win.application, true);
+            var dlg = new AppDialog ((Sit.Application) win.application, true);
             dlg.set_title (title);
             dlg.transient_for = win;
             dlg.set_default_size (width, height);
@@ -344,7 +344,7 @@ namespace Singularity.Apps.Slides {
             return ok;
         }
 
-        public static Gtk.Widget template_card (Template t, int width, owned Apply activate) {
+        public static Sit.Widget template_card (Template t, int width, owned Apply activate) {
             var b = new Button ();
             b.add_css_class ("flat");
             b.add_css_class ("slides-template-card");

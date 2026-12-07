@@ -11,7 +11,7 @@ void churn () {
     junk = {};
 }
 
-Singularity.Widgets.SelectionRow? find_row (Gtk.Widget root, string title) {
+Singularity.Widgets.SelectionRow? find_row (Sit.Widget root, string title) {
     var row = root as Singularity.Widgets.SelectionRow;
     if (row != null && row.title == title && row.get_mapped ()) return row;
     for (var c = root.get_first_child (); c != null; c = c.get_next_sibling ()) {
@@ -103,7 +103,7 @@ int main (string[] args) {
     Environment.set_variable ("DISPLAY", display, true);
     Environment.unset_variable ("WAYLAND_DISPLAY");
     Environment.set_variable ("GDK_BACKEND", "x11", true);
-    if (!Gtk.init_check ()) {
+    if (!Sit.init_check ()) {
         print ("ui test skipped: no display\n");
         return 77;
     }

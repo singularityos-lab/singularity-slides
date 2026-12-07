@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Slides {
@@ -1248,12 +1248,12 @@ namespace Singularity.Apps.Slides {
         }
     }
 
-    public class ShowWindow : Gtk.Window {
+    public class ShowWindow : Sit.Window {
         public SlideShow slideshow;
         public ShowStage stage;
         private uint hide_cursor_id = 0;
 
-        public ShowWindow (Gtk.Application app, SlideShow slideshow) {
+        public ShowWindow (Sit.Application app, SlideShow slideshow) {
             Object (application: app);
             this.slideshow = slideshow;
             title = _("Slideshow");
@@ -1302,7 +1302,7 @@ namespace Singularity.Apps.Slides {
         private Stack main_stack;
         private FlowBox grid;
 
-        public PresenterWindow (Gtk.Application app, SlideShow slideshow) {
+        public PresenterWindow (Sit.Application app, SlideShow slideshow) {
             base (app);
             this.slideshow = slideshow;
             set_title (slideshow.rehearse ? _("Rehearse Timings") : _("Presenter View"));

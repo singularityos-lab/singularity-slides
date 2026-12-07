@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Slides {
@@ -960,7 +960,7 @@ namespace Singularity.Apps.Slides {
                 int n = ex.export_images (folder.get_path (), base_name (doc, _("Slide")), ext, width);
                 add_toast (new Toast (ngettext ("Exported %d image", "Exported %d images", n).printf (n)));
             } catch (Error e) {
-                if (!(e is Gtk.DialogError.DISMISSED)) show_error (_("Could Not Export"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Export"), e.message);
             }
         }
 
@@ -1000,7 +1000,7 @@ namespace Singularity.Apps.Slides {
             var bar = new ProgressBar ();
             bar.show_text = true;
             bar.valign = Align.CENTER;
-            var dlg = new AppDialog ((Gtk.Application) application, true, false);
+            var dlg = new AppDialog ((Sit.Application) application, true, false);
             dlg.set_title (_("Exporting Video"));
             dlg.transient_for = this;
             dlg.set_default_size (420, 200);
@@ -1130,7 +1130,7 @@ namespace Singularity.Apps.Slides {
 
         private bool focus_in_text () {
             var f = get_focus ();
-            return f != null && (f is Gtk.Text || f is Gtk.TextView) && f != canvas;
+            return f != null && (f is Sit.Text || f is Sit.TextView) && f != canvas;
         }
 
         private bool focus_in_slides_list () {
@@ -1895,7 +1895,7 @@ namespace Singularity.Apps.Slides {
                 mime = ImageElement.mime_for (file.get_basename ());
                 return new Bytes (data);
             } catch (Error e) {
-                if (!(e is Gtk.DialogError.DISMISSED)) show_error (_("Could Not Open Image"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Open Image"), e.message);
                 return null;
             }
         }
@@ -2052,7 +2052,7 @@ namespace Singularity.Apps.Slides {
                 FileUtils.get_data (file.get_path (), out data);
                 insert_media_bytes (new Bytes (data), file.get_basename (), video);
             } catch (Error e) {
-                if (!(e is Gtk.DialogError.DISMISSED)) show_error (_("Could Not Insert"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Insert"), e.message);
             }
         }
 
@@ -2159,7 +2159,7 @@ namespace Singularity.Apps.Slides {
                 m.set_geometry ((p.width - side) / 2, (p.height - side) / 2, side, side);
                 add_element (m, _("Insert 3D Model"));
             } catch (Error e) {
-                if (!(e is Gtk.DialogError.DISMISSED)) show_error (_("Could Not Insert"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Insert"), e.message);
             }
         }
 
@@ -2868,11 +2868,11 @@ namespace Singularity.Apps.Slides {
                 string target = uri;
                 if (!target.contains ("://") && doc.path != null && !Path.is_absolute (target)) target = Path.build_filename (Path.get_dirname (doc.path), target);
                 if (!target.contains ("://")) target = File.new_for_path (target).get_uri ();
-                var launcher = new Gtk.UriLauncher (target);
+                var launcher = new Sit.UriLauncher (target);
                 launcher.launch.begin (show_window, null);
             });
             slideshow.run_program.connect ((path) => {
-                var launcher = new Gtk.FileLauncher (File.new_for_path (path));
+                var launcher = new Sit.FileLauncher (File.new_for_path (path));
                 launcher.launch.begin (show_window, null);
             });
             var display = get_display ();
@@ -3677,7 +3677,7 @@ namespace Singularity.Apps.Slides {
                 canvas.queue_draw ();
                 inspector.rebuild ();
             } catch (Error e) {
-                if (!(e is Gtk.DialogError.DISMISSED)) show_error (_("Could Not Use Theme"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Use Theme"), e.message);
             }
         }
 

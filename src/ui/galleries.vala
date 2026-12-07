@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Slides {
@@ -196,7 +196,7 @@ namespace Singularity.Apps.Slides {
         public static void icons (SlidesWindow win, owned IconChosen chosen) {
             var dlg = Dialogs.make (win, _("Insert Icons"), 640, 720);
             var box = Dialogs.body (dlg);
-            var search = new Gtk.SearchEntry ();
+            var search = new Sit.SearchEntry ();
             search.placeholder_text = _("Search icons");
             search.margin_top = 6;
             box.append (search);
@@ -294,7 +294,7 @@ namespace Singularity.Apps.Slides {
         public static void stock (SlidesWindow win, owned ImageChosen chosen) {
             var dlg = Dialogs.make (win, _("Stock Images"), 700, 720);
             var box = Dialogs.body (dlg);
-            var search = new Gtk.SearchEntry ();
+            var search = new Sit.SearchEntry ();
             search.placeholder_text = _("Search images");
             search.margin_top = 6;
             box.append (search);

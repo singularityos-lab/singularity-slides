@@ -217,13 +217,13 @@ namespace Singularity.Apps.Slides {
                     if (raw == null) continue;
                     var key = pbkdf2_sha1 (start.has_suffix ("sha256") ? sha256 : sha1, Base64.decode (salt64), iter, key_size);
                     var dec = new Aes (key).cbc_decrypt (Base64.decode (iv64), raw);
-                    if (dec.length == 0) throw new CryptoError.WRONG_PASSWORD (_("The password is not correct."));
+                    if (dec.length == 0) throw new CryptoError.WRONG_PASSWORD (_("Wrong password."));
                     int pad = dec[dec.length - 1];
-                    if (pad < 1 || pad > 16) throw new CryptoError.WRONG_PASSWORD (_("The password is not correct."));
+                    if (pad < 1 || pad > 16) throw new CryptoError.WRONG_PASSWORD (_("Wrong password."));
                     var packed = dec[0:dec.length - pad];
                     if (!checked && ck_type.has_suffix ("sha256-1k")) {
                         var ck = digest (ChecksumType.SHA256, packed[0:int.min (1024, packed.length)]);
-                        if (Base64.encode (ck) != ck64) throw new CryptoError.WRONG_PASSWORD (_("The password is not correct."));
+                        if (Base64.encode (ck) != ck64) throw new CryptoError.WRONG_PASSWORD (_("Wrong password."));
                         checked = true;
                     }
                     plain[path] = new Bytes (inflate (packed));

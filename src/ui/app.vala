@@ -452,10 +452,10 @@ namespace Singularity.Apps.Slides {
                 if (Singularity.Runtime.file_history_enabled ()) RecentManager.get_default ().add_item (file.get_uri ());
             } catch (Error e) {
                 if (e is CryptoError.WRONG_PASSWORD || e is CryptoError.PASSWORD_REQUIRED) {
-                    DeckDialogs.ask_password (win, file.get_basename (), _("The password is not correct."), (pw) => open_with_password (win, file, pw, null));
+                    DeckDialogs.ask_password (win, file.get_basename (), _("Wrong password."), (pw) => open_with_password (win, file, pw, null));
                     return;
                 }
-                win.show_error (_("Could Not Open"), _("\"%s\" could not be opened: %s").printf (file.get_basename (), e.message));
+                win.show_error (_("Can't Open"), _("Can't open \"%s\": %s").printf (file.get_basename (), e.message));
             }
         }
 

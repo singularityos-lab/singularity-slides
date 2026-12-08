@@ -49,7 +49,7 @@ namespace Singularity.Apps.Slides {
             var sink = pipeline.get_by_name ("sink");
             sink.set ("location", path);
             if (pipeline.set_state (Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE) {
-                error_message = _("The microphone could not be opened");
+                error_message = _("Couldn't open the microphone");
                 pipeline.set_state (Gst.State.NULL);
                 pipeline = null;
                 return false;

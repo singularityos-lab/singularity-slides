@@ -56,7 +56,7 @@ namespace Singularity.Apps.Slides {
                 try {
                     FileUtils.set_data (f.get_path (), Document.serialize (doc.pres, FileKind.from_path (f.get_path ())));
                 } catch (Error e) {
-                    window.show_error (_("Could Not Save"), e.message);
+                    window.show_error (_("Can't Save"), e.message);
                 }
             }, (f) => {
                 doc.path = f.get_path ();

@@ -441,7 +441,7 @@ namespace Singularity.Apps.Slides {
                             win.load_or_open_new (d);
                             dlg.close ();
                         } catch (Error e) {
-                            win.show_error (_("Could Not Open"), e.message);
+                            win.show_error (_("Can't Open"), e.message);
                         }
                     });
                     pflow.append (b);
@@ -872,7 +872,7 @@ namespace Singularity.Apps.Slides {
         public static void keep_ink (SlidesWindow win, SlideShow show) {
             if (!show.has_ink ()) return;
             var dlg = new ConfirmDialog (win.app, _("Keep Your Ink Annotations?"), "x-office-presentation",
-                _("The pen and highlighter drawings can be added to the slides as ink you can move, recolour or delete."),
+                _("Adds pen and highlighter drawings to the slides as editable ink."),
                 _("Keep"), ConfirmDialog.ActionStyle.SUGGESTED);
             dlg.transient_for = win;
             dlg.response.connect ((r) => {

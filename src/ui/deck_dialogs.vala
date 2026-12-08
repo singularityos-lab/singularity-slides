@@ -552,7 +552,7 @@ namespace Singularity.Apps.Slides {
 
         public static void record_audio (SlidesWindow win) {
             if (!AudioRecorder.available ()) {
-                win.show_error (_("Could Not Record"), _("Recording needs the GStreamer audio source and Opus or WAV encoder plugins."));
+                win.show_error (_("Can't Record"), _("Recording needs the GStreamer audio source and Opus or WAV encoder plugins."));
                 return;
             }
             var rec = new AudioRecorder ();
@@ -576,7 +576,7 @@ namespace Singularity.Apps.Slides {
                 if (!rec.recording) {
                     clip = null;
                     if (!rec.start ()) {
-                        status.title = _("Could Not Record");
+                        status.title = _("Can't Record");
                         status.subtitle = rec.error_message;
                         return;
                     }
@@ -635,7 +635,7 @@ namespace Singularity.Apps.Slides {
         public static void protect (SlidesWindow win) {
             var dlg = Dialogs.make (win, _("Encrypt with Password"), 440, 420);
             var box = Dialogs.body (dlg);
-            var g = new PreferencesGroup (_("Password"), win.doc.password != "" ? _("The presentation is encrypted. Leave both fields empty to remove the password.") : _("Anyone who opens the presentation will need this password. It cannot be recovered if you forget it."));
+            var g = new PreferencesGroup (_("Password"), win.doc.password != "" ? _("The presentation is encrypted. Leave both fields empty to remove the password.") : _("Required to open the presentation. It cannot be recovered."));
             var pw = new PasswordRow (_("Password"));
             var again = new PasswordRow (_("Confirm Password"));
             g.add_row (pw);
@@ -655,7 +655,7 @@ namespace Singularity.Apps.Slides {
                 win.doc.password = pw.text;
                 win.doc.modified = true;
                 win.content_edited ();
-                win.add_toast (new Toast (pw.text != "" ? _("The presentation will be encrypted when saved") : _("The password will be removed when saved")));
+                win.add_toast (new Toast (pw.text != "" ? _("Encrypted on save") : _("Password removed on save")));
                 dlg.close ();
             });
             dlg.open_dialog ();
@@ -711,7 +711,7 @@ namespace Singularity.Apps.Slides {
                         nw.load_document (d);
                         dlg.close ();
                     } catch (Error e) {
-                        win.show_error (_("Could Not Open"), e.message);
+                        win.show_error (_("Can't Open"), e.message);
                     }
                 });
                 var restore = new Button.with_label (_("Restore"));
@@ -726,7 +726,7 @@ namespace Singularity.Apps.Slides {
                         win.add_toast (new Toast (_("Version restored")));
                         dlg.close ();
                     } catch (Error e) {
-                        win.show_error (_("Could Not Restore"), e.message);
+                        win.show_error (_("Can't Restore"), e.message);
                     }
                 });
                 row.add_suffix (open);
@@ -841,7 +841,7 @@ namespace Singularity.Apps.Slides {
                     rec.start.begin ((o, r) => {
                         btn.sensitive = true;
                         if (!rec.start.end (r)) {
-                            status.title = _("Could Not Record");
+                            status.title = _("Can't Record");
                             status.subtitle = rec.error_message;
                             return;
                         }

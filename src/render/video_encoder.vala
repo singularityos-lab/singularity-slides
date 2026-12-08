@@ -66,10 +66,10 @@ namespace Singularity.Apps.Slides {
             if (c == Container.MP4 && has ("h264parse")) {
                 var parse = make ("h264parse");
                 pipeline.add (parse);
-                if (!encoder.link (parse)) throw new IOError.FAILED (_("Could not set up the video encoder."));
+                if (!encoder.link (parse)) throw new IOError.FAILED (_("Can't set up the video encoder."));
                 last = parse;
             }
-            if (!video_src.link_many (convert, filter, queue, encoder) || !last.link (muxer) || !muxer.link (sink)) throw new IOError.FAILED (_("Could not set up the video encoder."));
+            if (!video_src.link_many (convert, filter, queue, encoder) || !last.link (muxer) || !muxer.link (sink)) throw new IOError.FAILED (_("Can't set up the video encoder."));
         }
 
         ~VideoEncoder () {
@@ -138,7 +138,7 @@ namespace Singularity.Apps.Slides {
                 Error err;
                 string debug;
                 msg.parse_error (out err, out debug);
-                throw new IOError.FAILED (_("Could not write the video: %s").printf (err.message));
+                throw new IOError.FAILED (_("Can't write the video: %s").printf (err.message));
             }
         }
 
@@ -146,7 +146,7 @@ namespace Singularity.Apps.Slides {
             if (audio_paths.length > 0) setup_audio ();
             if (pipeline.set_state (Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE) {
                 check_bus ();
-                throw new IOError.FAILED (_("Could not start the video encoder."));
+                throw new IOError.FAILED (_("Can't start the video encoder."));
             }
             started = true;
         }
@@ -272,7 +272,7 @@ namespace Singularity.Apps.Slides {
             var sink = (Gst.App.Sink) make ("appsink");
             sink.sync = false;
             p.add_many (dec, convert, resample, filter, sink);
-            if (!convert.link_many (resample, filter, sink)) throw new IOError.FAILED (_("Could not set up the audio decoder."));
+            if (!convert.link_many (resample, filter, sink)) throw new IOError.FAILED (_("Can't set up the audio decoder."));
             bool linked = false, no_more = false;
             dec.pad_added.connect ((pad) => {
                 var caps = pad.get_current_caps () ?? pad.query_caps (null);
@@ -295,7 +295,7 @@ namespace Singularity.Apps.Slides {
             var bus = p.get_bus ();
             if (p.set_state (Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE) {
                 p.set_state (Gst.State.NULL);
-                throw new IOError.FAILED (_("The file could not be opened."));
+                throw new IOError.FAILED (_("Couldn't open the file."));
             }
             var idle = new Timer ();
             while (true) {
@@ -345,7 +345,7 @@ namespace Singularity.Apps.Slides {
             Error err;
             string debug;
             msg.parse_error (out err, out debug);
-            throw new IOError.FAILED (_("Could not write the video: %s").printf (err.message));
+            throw new IOError.FAILED (_("Can't write the video: %s").printf (err.message));
         }
 
         private void configure_video_encoder (Gst.Element enc) {

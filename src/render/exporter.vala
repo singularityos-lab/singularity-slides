@@ -66,7 +66,7 @@ namespace Singularity.Apps.Slides {
         }
 
         private void check (Cairo.Surface surf) throws Error {
-            if (surf.status () != Cairo.Status.SUCCESS) throw new FileError.FAILED (_("Could not write the PDF file."));
+            if (surf.status () != Cairo.Status.SUCCESS) throw new FileError.FAILED (_("Can't write the PDF file."));
         }
 
         private void set_metadata (Cairo.PdfSurface surf) {

@@ -639,7 +639,7 @@ namespace Singularity.Apps.Slides {
             try {
                 moved = Document.from_state (state);
             } catch (Error e) {
-                show_error (_("Could Not Open"), e.message);
+                show_error (_("Can't Open"), e.message);
                 return;
             }
             int slide = moved.current_slide;
@@ -825,7 +825,7 @@ namespace Singularity.Apps.Slides {
                 return;
             }
             var dlg = new ConfirmDialog (app, _("Save Changes?"), "dialog-warning",
-                _("Your changes will be lost if you do not save them."),
+                _("Unsaved changes will be lost."),
                 _("Discard"), ConfirmDialog.ActionStyle.DESTRUCTIVE);
             dlg.set_secondary (_("Save"), ConfirmDialog.ActionStyle.SUGGESTED);
             dlg.transient_for = this;
@@ -906,7 +906,7 @@ namespace Singularity.Apps.Slides {
                 CloudActions.sync_back (this, File.new_for_path (target));
                 return true;
             } catch (Error e) {
-                show_error (_("Could Not Save"), e.message);
+                show_error (_("Can't Save"), e.message);
                 return false;
             }
         }
@@ -943,7 +943,7 @@ namespace Singularity.Apps.Slides {
                 ex.export_layout (file.get_path (), what, comments);
                 add_toast (new Toast (_("Exported \"%s\"").printf (file.get_basename ())));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -960,7 +960,7 @@ namespace Singularity.Apps.Slides {
                 int n = ex.export_images (folder.get_path (), base_name (doc, _("Slide")), ext, width);
                 add_toast (new Toast (ngettext ("Exported %d image", "Exported %d images", n).printf (n)));
             } catch (Error e) {
-                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Export"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -976,7 +976,7 @@ namespace Singularity.Apps.Slides {
                 else ex.export_image (doc.slide, file.get_path (), app.get_int ("export-width", 1920));
                 add_toast (new Toast (_("Exported \"%s\"").printf (file.get_basename ())));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -1035,7 +1035,7 @@ namespace Singularity.Apps.Slides {
                 add_toast (new Toast (msg));
             } catch (Error e) {
                 FileUtils.remove (file.get_path ());
-                if (!(e is IOError.CANCELLED)) show_error (_("Could Not Export"), e.message);
+                if (!(e is IOError.CANCELLED)) show_error (_("Can't Export"), e.message);
             }
             video_cancel = null;
             dlg.close ();
@@ -1058,7 +1058,7 @@ namespace Singularity.Apps.Slides {
                 else FileUtils.set_data (file.get_path (), Document.serialize_as (doc.pres, ext));
                 add_toast (new Toast (_("Exported \"%s\"").printf (file.get_basename ())));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -1072,7 +1072,7 @@ namespace Singularity.Apps.Slides {
                 FileUtils.set_data (file.get_path (), Document.serialize (doc.pres, kind));
                 add_toast (new Toast (_("Exported \"%s\"").printf (file.get_basename ())));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -1895,7 +1895,7 @@ namespace Singularity.Apps.Slides {
                 mime = ImageElement.mime_for (file.get_basename ());
                 return new Bytes (data);
             } catch (Error e) {
-                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Open Image"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Can't Open Image"), e.message);
                 return null;
             }
         }
@@ -1906,14 +1906,14 @@ namespace Singularity.Apps.Slides {
                 FileUtils.get_data (file.get_path (), out data);
                 insert_image (new Bytes (data), ImageElement.mime_for (file.get_basename ()), file.get_basename ());
             } catch (Error e) {
-                show_error (_("Could Not Open Image"), e.message);
+                show_error (_("Can't Open Image"), e.message);
             }
         }
 
         public void insert_image (Bytes data, string mime, string name) {
             int pw, ph;
             if (!ImageCache.size_of (data, out pw, out ph) || pw <= 0) {
-                show_error (_("Could Not Open Image"), _("The file is not a supported image."));
+                show_error (_("Can't Open Image"), _("The file is not a supported image."));
                 return;
             }
             var p = doc.pres;
@@ -2052,7 +2052,7 @@ namespace Singularity.Apps.Slides {
                 FileUtils.get_data (file.get_path (), out data);
                 insert_media_bytes (new Bytes (data), file.get_basename (), video);
             } catch (Error e) {
-                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Insert"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Can't Insert"), e.message);
             }
         }
 
@@ -2148,7 +2148,7 @@ namespace Singularity.Apps.Slides {
                 m.data = new Bytes (data);
                 m.format = MeshLoader.format_of (m.data, file.get_basename ());
                 if (MeshLoader.load (m.data, m.format) == null) {
-                    show_error (_("Could Not Insert"), _("The 3D model could not be read. Binary glTF (.glb) and OBJ files are supported."));
+                    show_error (_("Can't Insert"), _("The 3D model could not be read. Binary glTF (.glb) and OBJ files are supported."));
                     return;
                 }
                 m.name = file.get_basename ();
@@ -2159,7 +2159,7 @@ namespace Singularity.Apps.Slides {
                 m.set_geometry ((p.width - side) / 2, (p.height - side) / 2, side, side);
                 add_element (m, _("Insert 3D Model"));
             } catch (Error e) {
-                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Insert"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Can't Insert"), e.message);
             }
         }
 
@@ -2628,7 +2628,7 @@ namespace Singularity.Apps.Slides {
                 try {
                     var reply = yield Capabilities.call (Contracts.SPREADSHEET, "ChartXml", new Variant ("(sss)", parts[0], parts[1], parts[2]), new VariantType ("(s)"));
                     var spec = Singularity.Charts.DrawingML.read_chart (reply.get_child_value (0).get_string ());
-                    if (spec == null) throw new IOError.INVALID_DATA (_("The chart could not be read"));
+                    if (spec == null) throw new IOError.INVALID_DATA (_("Couldn't read the chart"));
                     targets.add (ch);
                     specs.add (spec);
                 } catch (Error e) {
@@ -2664,7 +2664,7 @@ namespace Singularity.Apps.Slides {
             int updated = targets.size;
             if (updated + failed == 0) add_toast (new Toast (_("This presentation has no linked charts")));
             else if (failed == 0) add_toast (new Toast (ngettext ("%d linked chart updated", "%d linked charts updated", updated).printf (updated)));
-            else add_toast (new Toast (_("%d updated, %d could not be updated: %s").printf (updated, failed, last_error)));
+            else add_toast (new Toast (_("%d updated, %d failed: %s").printf (updated, failed, last_error)));
         }
 
         private async void paste (bool match_style) {
@@ -2763,7 +2763,7 @@ namespace Singularity.Apps.Slides {
                     if (tex != null) insert_image (tex.save_to_png_bytes (), "image/png", _("Pasted Image"));
                 }
             } catch (Error e) {
-                show_error (_("Could Not Paste"), e.message);
+                show_error (_("Can't Paste"), e.message);
             }
         }
 
@@ -3057,7 +3057,7 @@ namespace Singularity.Apps.Slides {
                         PersonalTemplates.save (doc.pres, name);
                         add_toast (new Toast (_("Saved to your templates")));
                     } catch (Error e) {
-                        show_error (_("Could Not Save Template"), e.message);
+                        show_error (_("Can't Save Template"), e.message);
                     }
                 });
             });
@@ -3666,7 +3666,7 @@ namespace Singularity.Apps.Slides {
                     theme = new PptxReader (zip).read_theme_part ();
                 }
                 if (theme == null) {
-                    show_error (_("Could Not Use Theme"), _("The file does not contain a theme."));
+                    show_error (_("Can't Use Theme"), _("The file does not contain a theme."));
                     return;
                 }
                 var t = theme;
@@ -3677,7 +3677,7 @@ namespace Singularity.Apps.Slides {
                 canvas.queue_draw ();
                 inspector.rebuild ();
             } catch (Error e) {
-                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Use Theme"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Can't Use Theme"), e.message);
             }
         }
 
@@ -3836,7 +3836,7 @@ namespace Singularity.Apps.Slides {
                     live_order_sig = order_sig (order);
                     if (doc.slide != null) live.presence (doc.slide.uid);
                 } catch (Error e) {
-                    show_error (_("Could Not Share"), e.message);
+                    show_error (_("Can't Share"), e.message);
                     stop_live ();
                 }
                 return;
@@ -3846,7 +3846,7 @@ namespace Singularity.Apps.Slides {
                     live.join.end (r);
                     add_toast (new Toast (_("Joined the live presentation")));
                 } catch (Error e) {
-                    show_error (_("Could Not Join"), e.message);
+                    show_error (_("Can't Join"), e.message);
                     stop_live ();
                 }
             });
@@ -3859,7 +3859,7 @@ namespace Singularity.Apps.Slides {
             try {
                 deck = new Bytes (Document.serialize_as (doc.pres, "pptx"));
             } catch (Error e) {
-                show_error (_("Could Not Share"), e.message);
+                show_error (_("Can't Share"), e.message);
                 return;
             }
             string t = title ?? "";
@@ -3883,7 +3883,7 @@ namespace Singularity.Apps.Slides {
                     if (doc.slide != null) session.presence (doc.slide.uid);
                     add_toast (new Toast (_("Invitation sent to %s").printf (person.name)));
                 } catch (Error e) {
-                    show_error (_("Could Not Share"), e.message);
+                    show_error (_("Can't Share"), e.message);
                     stop_live ();
                 }
             });

@@ -55,7 +55,7 @@ namespace Singularity.Apps.Slides {
                     var sp = new StatusPage ();
                     sp.icon_name = "dictionary-symbolic";
                     sp.title = _("No Synonyms Found");
-                    sp.description = Thesaurus.file_for (Thesaurus.current_language ()) == null ? _("No thesaurus is installed for the current language") : _("Try another form of the word");
+                    sp.description = Thesaurus.file_for (Thesaurus.current_language ()) == null ? _("No thesaurus is installed for the current language") : _("No results");
                     results.append (sp);
                     return;
                 }
@@ -196,7 +196,7 @@ namespace Singularity.Apps.Slides {
                         result.label = translated;
                     } catch (Error e) {
                         DBusError.strip_remote_error (e);
-                        result.label = _("Could not translate: %s").printf (e.message);
+                        result.label = _("Can't translate: %s").printf (e.message);
                         translated = "";
                     }
                 });

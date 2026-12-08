@@ -35,7 +35,7 @@ namespace Singularity.Apps.Slides {
             }
             pipeline.get_by_name ("sink").set ("location", path);
             if (pipeline.set_state (Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE) {
-                error_message = _("The camera could not be opened");
+                error_message = _("Couldn't open the camera");
                 pipeline.set_state (Gst.State.NULL);
                 pipeline = null;
                 return false;

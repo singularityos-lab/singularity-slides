@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 
 namespace Singularity.Apps.Slides {
 
@@ -2556,7 +2556,7 @@ namespace Singularity.Apps.Slides {
             else if (anchor == TextAnchor.BOTTOM) top = iy + ih - th;
             double wx, wy;
             to_widget (ix, top, out wx, out wy);
-            var alloc = Gtk.Allocation ();
+            var alloc = Sit.Allocation ();
             alloc.x = (int) Math.round (wx);
             alloc.y = (int) Math.round (wy);
             alloc.width = pw;

@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Slides {
@@ -139,7 +139,7 @@ namespace Singularity.Apps.Slides {
             custom.hexpand = true;
             custom.clicked.connect (() => {
                 pop.popdown ();
-                var dlg = new Gtk.ColorDialog ();
+                var dlg = new Sit.ColorDialog ();
                 dlg.with_alpha = true;
                 dlg.title = _("Custom Color");
                 var initial = Gdk.RGBA ();
@@ -148,7 +148,7 @@ namespace Singularity.Apps.Slides {
                 initial.green = (float) cur.g;
                 initial.blue = (float) cur.b;
                 initial.alpha = (float) cur.a;
-                dlg.choose_rgba.begin (get_root () as Gtk.Window, initial, null, (o, res) => {
+                dlg.choose_rgba.begin (get_root () as Sit.Window, initial, null, (o, res) => {
                     try {
                         var rgba = dlg.choose_rgba.end (res);
                         var c = Rgba (rgba.red, rgba.green, rgba.blue, rgba.alpha);
@@ -609,7 +609,7 @@ namespace Singularity.Apps.Slides {
                 var dlg = new FontDialog ();
                 dlg.title = _("Choose a Font");
                 var initial = Pango.FontDescription.from_string (rs.font);
-                dlg.choose_family.begin (get_root () as Gtk.Window, null, null, (o, res) => {
+                dlg.choose_family.begin (get_root () as Sit.Window, null, null, (o, res) => {
                     try {
                         var fam = dlg.choose_family.end (res);
                         if (fam == null) return;

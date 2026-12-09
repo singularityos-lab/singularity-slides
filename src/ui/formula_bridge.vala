@@ -26,7 +26,7 @@ namespace Singularity.Apps.Slides {
             return eq;
         }
 
-        public static async FormulaResult? edit (Gtk.Window parent, EquationElement? q) {
+        public static async FormulaResult? edit (Sit.Window parent, EquationElement? q) {
             var eq = object_for (q);
             bool changed = yield eq.edit (parent);
             if (!changed) return null;

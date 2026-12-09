@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Slides {
@@ -68,14 +68,14 @@ namespace Singularity.Apps.Slides {
         }
 
         private static string? accel (string action) {
-            var app = GLib.Application.get_default () as Gtk.Application;
+            var app = GLib.Application.get_default () as Sit.Application;
             if (app == null) return null;
             string[] accels = app.get_accels_for_action (action);
             if (accels.length == 0) return null;
             uint key;
             Gdk.ModifierType mods;
-            if (!Gtk.accelerator_parse (accels[0], out key, out mods)) return null;
-            return Gtk.accelerator_get_label (key, mods);
+            if (!Sit.accelerator_parse (accels[0], out key, out mods)) return null;
+            return Sit.accelerator_get_label (key, mods);
         }
 
         private void build_home (RibbonContext c) {

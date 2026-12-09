@@ -56,7 +56,7 @@ namespace Singularity.Apps.Slides {
             var source = SettingsSchemaSource.get_default ();
             if (source != null && source.lookup ("dev.sinty.slides", true) != null) settings = new GLib.Settings ("dev.sinty.slides");
             about_description = _("Create and present slideshows");
-            IconTheme.get_for_display (Gdk.Display.get_default ()).add_resource_path ("/dev/sinty/slides/icons");
+            IconTheme.get_for_display (Sit.Display.get_default ()).add_resource_path ("/dev/sinty/slides/icons");
             add_app_css (CSS);
             SlidesIntents.install (this);
             Singularity.Text.SpellIntegration.install (this);

@@ -142,7 +142,7 @@ namespace Singularity.Apps.Slides {
                 var dlg = new Sit.ColorDialog ();
                 dlg.with_alpha = true;
                 dlg.title = _("Custom Color");
-                var initial = Gdk.RGBA ();
+                var initial = Sit.RGBA ();
                 var cur = theme.resolve (spec == "" ? "#3584e4" : spec);
                 initial.red = (float) cur.r;
                 initial.green = (float) cur.g;
@@ -462,7 +462,7 @@ namespace Singularity.Apps.Slides {
             hf.add_row (ftr);
         }
 
-        public Gdk.Texture theme_preview (ThemePreset preset) {
+        public Sit.Texture theme_preview (ThemePreset preset) {
             var p = Factory.new_presentation (preset, 960, 540);
             var s = p.slides[0];
             ((ShapeElement) s.elements[0]).text.set_plain (preset.name);

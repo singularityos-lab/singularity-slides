@@ -173,8 +173,8 @@ namespace Singularity.Apps.Slides {
             return ps.bullet_char;
         }
 
-        private static Gdk.RGBA rgba (Rgba c) {
-            var g = Gdk.RGBA ();
+        private static Sit.RGBA rgba (Rgba c) {
+            var g = Sit.RGBA ();
             g.red = (float) c.r;
             g.green = (float) c.g;
             g.blue = (float) c.b;

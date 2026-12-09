@@ -4,21 +4,21 @@ using Singularity.Widgets;
 namespace Singularity.Apps.Slides {
 
     public class ThumbCache {
-        private Gee.HashMap<string, Gdk.Texture> cache = new Gee.HashMap<string, Gdk.Texture> ();
+        private Gee.HashMap<string, Sit.Texture> cache = new Gee.HashMap<string, Sit.Texture> ();
         private Renderer renderer = new Renderer ();
 
         private static string key (void* obj, int width) {
             return "%p:%d".printf (obj, width);
         }
 
-        public static Gdk.Texture texture_of (Cairo.ImageSurface surf) {
+        public static Sit.Texture texture_of (Cairo.ImageSurface surf) {
             int w = surf.get_width (), h = surf.get_height ();
             surf.flush ();
             var bytes = new Bytes (surf.get_data ()[0 : surf.get_stride () * h]);
-            return new Gdk.MemoryTexture (w, h, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, bytes, surf.get_stride ());
+            return new Sit.MemoryTexture (w, h, Sit.MemoryFormat.B8G8R8A8_PREMULTIPLIED, bytes, surf.get_stride ());
         }
 
-        public Gdk.Texture slide (Presentation p, Slide s, int width) {
+        public Sit.Texture slide (Presentation p, Slide s, int width) {
             string k = key (s, width);
             var t = cache[k];
             if (t != null) return t;
@@ -27,7 +27,7 @@ namespace Singularity.Apps.Slides {
             return t;
         }
 
-        public Gdk.Texture layout (Presentation p, Master m, Layout? l, int width) {
+        public Sit.Texture layout (Presentation p, Master m, Layout? l, int width) {
             string k = key (l != null ? (void*) l : (void*) m, width);
             var t = cache[k];
             if (t != null) return t;
@@ -158,11 +158,11 @@ namespace Singularity.Apps.Slides {
             var keys = new EventControllerKey ();
             keys.key_pressed.connect ((keyval, code, state) => {
                 if (master_mode) return false;
-                if (keyval == Gdk.Key.Delete || keyval == Gdk.Key.BackSpace) {
+                if (keyval == Sit.Key.Delete || keyval == Sit.Key.BackSpace) {
                     activate_action ("win.delete-slide", null);
                     return true;
                 }
-                if (keyval == Gdk.Key.Return || keyval == Gdk.Key.KP_Enter) {
+                if (keyval == Sit.Key.Return || keyval == Sit.Key.KP_Enter) {
                     new_slide_requested ();
                     return true;
                 }
@@ -230,7 +230,7 @@ namespace Singularity.Apps.Slides {
                 }
                 attach_dnd (row);
                 var click = new GestureClick ();
-                click.button = Gdk.BUTTON_SECONDARY;
+                click.button = Sit.BUTTON_SECONDARY;
                 int idx = i;
                 click.pressed.connect ((n, x, y) => {
                     if (!row.is_selected ()) {
@@ -340,7 +340,7 @@ namespace Singularity.Apps.Slides {
 
         private void attach_dnd (SlideRow row) {
             var src = new DragSource ();
-            src.actions = Gdk.DragAction.MOVE;
+            src.actions = Sit.DragAction.MOVE;
             src.prepare.connect ((x, y) => {
                 if (!row.is_selected ()) {
                     list.unselect_all ();
@@ -352,14 +352,14 @@ namespace Singularity.Apps.Slides {
                     if (sb.len > 0) sb.append (",");
                     sb.append (i.to_string ());
                 }
-                return new Gdk.ContentProvider.for_value (sb.str);
+                return new Sit.ContentProvider.for_value (sb.str);
             });
             src.drag_begin.connect ((drag) => {
                 var paint = new WidgetPaintable (row.picture);
                 src.set_icon (paint, 20, 20);
             });
             row.add_controller (src);
-            var drop = new DropTarget (typeof (string), Gdk.DragAction.MOVE);
+            var drop = new DropTarget (typeof (string), Sit.DragAction.MOVE);
             drop.drop.connect ((value, x, y) => {
                 string s = (string) value;
                 int[] idx = {};
@@ -473,7 +473,7 @@ namespace Singularity.Apps.Slides {
                 cell.child = box;
                 int idx = i;
                 var click = new GestureClick ();
-                click.button = Gdk.BUTTON_SECONDARY;
+                click.button = Sit.BUTTON_SECONDARY;
                 click.pressed.connect ((n, x, y) => {
                     if (!cell.is_selected ()) {
                         flow.unselect_all ();
@@ -483,7 +483,7 @@ namespace Singularity.Apps.Slides {
                 });
                 cell.add_controller (click);
                 var src = new DragSource ();
-                src.actions = Gdk.DragAction.MOVE;
+                src.actions = Sit.DragAction.MOVE;
                 src.prepare.connect ((x, y) => {
                     if (!cell.is_selected ()) {
                         flow.unselect_all ();
@@ -494,11 +494,11 @@ namespace Singularity.Apps.Slides {
                         if (sb.len > 0) sb.append (",");
                         sb.append (k.to_string ());
                     }
-                    return new Gdk.ContentProvider.for_value (sb.str);
+                    return new Sit.ContentProvider.for_value (sb.str);
                 });
                 src.drag_begin.connect ((drag) => src.set_icon (new WidgetPaintable (pic), 20, 20));
                 cell.add_controller (src);
-                var drop = new DropTarget (typeof (string), Gdk.DragAction.MOVE);
+                var drop = new DropTarget (typeof (string), Sit.DragAction.MOVE);
                 drop.drop.connect ((value, x, y) => {
                     int[] list = {};
                     foreach (string part in ((string) value).split (",")) if (part != "") list += int.parse (part);

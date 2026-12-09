@@ -675,11 +675,11 @@ namespace Singularity.Apps.Slides {
                 dlg.open_dialog ();
                 return;
             }
-            var g = new PreferencesGroup (Path.get_basename (path), _("Open a version to look at it, or restore it"));
+            var g = new PreferencesGroup (GLib.Path.get_basename (path), _("Open a version to look at it, or restore it"));
             foreach (string item in items) {
                 var t = VersionStore.time_of (item);
                 string file = item;
-                string label = t != null ? t.format ("%x %X") : Path.get_basename (item);
+                string label = t != null ? t.format ("%x %X") : GLib.Path.get_basename (item);
                 string sub = "";
                 Presentation? pres = null;
                 try {

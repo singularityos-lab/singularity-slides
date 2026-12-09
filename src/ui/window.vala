@@ -74,9 +74,9 @@ namespace Singularity.Apps.Slides {
                 if (autosave_id != 0) Source.remove (autosave_id);
                 autosave_id = 0;
             });
-            var drop = new DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY);
+            var drop = new DropTarget (typeof (Sit.FileList), Sit.DragAction.COPY);
             drop.drop.connect ((value, x, y) => {
-                var list = (Gdk.FileList) value.get_boxed ();
+                var list = (Sit.FileList) value.get_boxed ();
                 foreach (var file in list.get_files ()) {
                     string n = file.get_basename ().down ();
                     if (doc != null && (n.has_suffix (".png") || n.has_suffix (".jpg") || n.has_suffix (".jpeg") || n.has_suffix (".gif") || n.has_suffix (".svg") || n.has_suffix (".webp") || n.has_suffix (".bmp"))) {
@@ -346,7 +346,7 @@ namespace Singularity.Apps.Slides {
             if (pop.get_parent () == null) pop.set_parent (content_area);
             Graphene.Rect bounds;
             if (bubble.compute_bounds (content_area, out bounds)) {
-                var rect = Gdk.Rectangle ();
+                var rect = Sit.Rectangle ();
                 rect.x = (int) bounds.origin.x;
                 rect.y = (int) bounds.origin.y;
                 rect.width = (int) bounds.size.width;
@@ -468,10 +468,10 @@ namespace Singularity.Apps.Slides {
                 int pw, ph;
                 if (!ImageCache.size_of (bytes, out pw, out ph) || pw <= 0 || ph <= 0) continue;
                 var s = Factory.add_slide (p, blank, p.slides.size);
-                var img = new ImageElement (bytes, ImageElement.mime_for (Path.get_basename (path)));
+                var img = new ImageElement (bytes, ImageElement.mime_for (GLib.Path.get_basename (path)));
                 img.pixel_width = pw;
                 img.pixel_height = ph;
-                img.name = Path.get_basename (path);
+                img.name = GLib.Path.get_basename (path);
                 double sc = double.min (w / pw, h / ph);
                 img.set_geometry ((w - pw * sc) / 2, (h - ph * sc) / 2, pw * sc, ph * sc);
                 p.assign_ids (img);
@@ -708,7 +708,7 @@ namespace Singularity.Apps.Slides {
         private void update_title () {
             if (doc == null) return;
             string name;
-            if (doc.path != null) name = Path.get_basename (doc.path);
+            if (doc.path != null) name = GLib.Path.get_basename (doc.path);
             else if (doc.pres.properties.title != "") name = doc.pres.properties.title;
             else name = _("Untitled Presentation");
             set_title ((doc.modified ? "* " : "") + name);
@@ -861,7 +861,7 @@ namespace Singularity.Apps.Slides {
 
         private static string base_name (Document d, string fallback) {
             string n;
-            if (d.path != null) n = Path.get_basename (d.path);
+            if (d.path != null) n = GLib.Path.get_basename (d.path);
             else if (d.pres.properties.title != "") n = d.pres.properties.title;
             else n = fallback;
             int dot = n.last_index_of (".");
@@ -900,7 +900,7 @@ namespace Singularity.Apps.Slides {
                 doc.save_to (target);
                 if (Singularity.Runtime.file_history_enabled ()) RecentManager.get_default ().add_item (File.new_for_path (target).get_uri ());
                 update_title ();
-                var toast = new Toast (_("Saved \"%s\"").printf (Path.get_basename (target)));
+                var toast = new Toast (_("Saved \"%s\"").printf (GLib.Path.get_basename (target)));
                 toast.timeout = 2;
                 add_toast (toast);
                 CloudActions.sync_back (this, File.new_for_path (target));
@@ -912,7 +912,7 @@ namespace Singularity.Apps.Slides {
         }
 
         private File default_folder () {
-            if (doc != null && doc.path != null) return File.new_for_path (Path.get_dirname (doc.path));
+            if (doc != null && doc.path != null) return File.new_for_path (GLib.Path.get_dirname (doc.path));
             string? docs = Environment.get_user_special_dir (UserDirectory.DOCUMENTS);
             return File.new_for_path (docs != null && FileUtils.test (docs, FileTest.IS_DIR) ? docs : Environment.get_home_dir ());
         }
@@ -1722,8 +1722,8 @@ namespace Singularity.Apps.Slides {
             popup_menu (menu);
         }
 
-        private Gdk.Rectangle point_rect (double x, double y) {
-            var rect = Gdk.Rectangle ();
+        private Sit.Rectangle point_rect (double x, double y) {
+            var rect = Sit.Rectangle ();
             rect.x = (int) x;
             rect.y = (int) y;
             rect.width = 1;
@@ -2441,7 +2441,7 @@ namespace Singularity.Apps.Slides {
             if (target == "") {
                 string dir = Environment.get_user_special_dir (UserDirectory.DOCUMENTS) ?? Environment.get_home_dir ();
                 string name = doc.pres.properties.title != "" ? doc.pres.properties.title : _("Untitled Presentation");
-                target = Path.build_filename (dir, name.replace ("/", "-") + ".pptx");
+                target = GLib.Path.build_filename (dir, name.replace ("/", "-") + ".pptx");
             }
             string low = target.down ();
             if (!low.has_suffix (".pptx") && !low.has_suffix (".odp")) target += ".pptx";
@@ -2528,10 +2528,10 @@ namespace Singularity.Apps.Slides {
             var list = new Gee.ArrayList<Slide> ();
             list.add (s);
             var deck = clip_deck (list);
-            var providers = new Gee.ArrayList<Gdk.ContentProvider> ();
+            var providers = new Gee.ArrayList<Sit.ContentProvider> ();
             try {
                 var bytes = new Bytes (Document.serialize (deck, FileKind.PPTX));
-                providers.add (new Gdk.ContentProvider.for_bytes (CLIP_MIME, bytes));
+                providers.add (new Sit.ContentProvider.for_bytes (CLIP_MIME, bytes));
             } catch (Error e) {
                 warning ("copy: %s", e.message);
             }
@@ -2543,10 +2543,10 @@ namespace Singularity.Apps.Slides {
                     text.append (b.plain_text ().replace ("\v", "\n"));
                 }
             }
-            if (text.len > 0) providers.add (new Gdk.ContentProvider.for_value (text.str));
+            if (text.len > 0) providers.add (new Sit.ContentProvider.for_value (text.str));
             var png = render_selection_png ();
-            if (png != null) providers.add (new Gdk.ContentProvider.for_bytes ("image/png", png));
-            get_clipboard ().set_content (new Gdk.ContentProvider.union (providers.to_array ()));
+            if (png != null) providers.add (new Sit.ContentProvider.for_bytes ("image/png", png));
+            get_clipboard ().set_content (new Sit.ContentProvider.union (providers.to_array ()));
         }
 
         private Bytes? render_selection_png () {
@@ -2717,9 +2717,9 @@ namespace Singularity.Apps.Slides {
                         return;
                     }
                 }
-                if (formats.contain_gtype (typeof (Gdk.FileList))) {
-                    var val = yield cb.read_value_async (typeof (Gdk.FileList), Priority.DEFAULT, null);
-                    var files = (Gdk.FileList) val.get_boxed ();
+                if (formats.contain_gtype (typeof (Sit.FileList))) {
+                    var val = yield cb.read_value_async (typeof (Sit.FileList), Priority.DEFAULT, null);
+                    var files = (Sit.FileList) val.get_boxed ();
                     bool any = false;
                     foreach (var f in files.get_files ()) {
                         string n = f.get_basename ().down ();
@@ -2742,7 +2742,7 @@ namespace Singularity.Apps.Slides {
                         return;
                     }
                 }
-                if (formats.contain_gtype (typeof (Gdk.Texture)) && !formats.contain_mime_type ("text/plain")) {
+                if (formats.contain_gtype (typeof (Sit.Texture)) && !formats.contain_mime_type ("text/plain")) {
                     var tex = yield cb.read_texture_async (null);
                     if (tex != null) {
                         insert_image (tex.save_to_png_bytes (), "image/png", _("Pasted Image"));
@@ -2758,7 +2758,7 @@ namespace Singularity.Apps.Slides {
                     canvas.fit_text_box (tb);
                     return;
                 }
-                if (formats.contain_gtype (typeof (Gdk.Texture))) {
+                if (formats.contain_gtype (typeof (Sit.Texture))) {
                     var tex = yield cb.read_texture_async (null);
                     if (tex != null) insert_image (tex.save_to_png_bytes (), "image/png", _("Pasted Image"));
                 }
@@ -2773,8 +2773,8 @@ namespace Singularity.Apps.Slides {
             foreach (int i in idx) slide_clip.add (doc.pres.slides[i].clone ());
             try {
                 var bytes = new Bytes (Document.serialize (clip_deck (slide_clip), FileKind.PPTX));
-                var providers = new Gdk.ContentProvider[] { new Gdk.ContentProvider.for_bytes (CLIP_MIME + "-deck", bytes) };
-                get_clipboard ().set_content (new Gdk.ContentProvider.union (providers));
+                var providers = new Sit.ContentProvider[] { new Sit.ContentProvider.for_bytes (CLIP_MIME + "-deck", bytes) };
+                get_clipboard ().set_content (new Sit.ContentProvider.union (providers));
             } catch (Error e) {
                 warning ("copy slides: %s", e.message);
             }
@@ -2866,7 +2866,7 @@ namespace Singularity.Apps.Slides {
             }));
             slideshow.open_link.connect ((uri) => {
                 string target = uri;
-                if (!target.contains ("://") && doc.path != null && !Path.is_absolute (target)) target = Path.build_filename (Path.get_dirname (doc.path), target);
+                if (!target.contains ("://") && doc.path != null && !GLib.Path.is_absolute (target)) target = GLib.Path.build_filename (GLib.Path.get_dirname (doc.path), target);
                 if (!target.contains ("://")) target = File.new_for_path (target).get_uri ();
                 var launcher = new Sit.UriLauncher (target);
                 launcher.launch.begin (show_window, null);
@@ -2878,12 +2878,12 @@ namespace Singularity.Apps.Slides {
             var display = get_display ();
             var monitors = display.get_monitors ();
             uint n = monitors.get_n_items ();
-            Gdk.Monitor? here = null;
+            Sit.Monitor? here = null;
             var surface = get_surface ();
             if (surface != null) here = display.get_monitor_at_surface (surface);
-            Gdk.Monitor? other = null;
+            Sit.Monitor? other = null;
             for (uint i = 0; i < n; i++) {
-                var m = (Gdk.Monitor) monitors.get_item (i);
+                var m = (Sit.Monitor) monitors.get_item (i);
                 if (m != here) {
                     other = m;
                     break;

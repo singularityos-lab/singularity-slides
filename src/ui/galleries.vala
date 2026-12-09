@@ -47,7 +47,7 @@ namespace Singularity.Apps.Slides {
             }
         }
 
-        public static void draw_icon (Cairo.Context cr, string preset, double w, double h, Gdk.RGBA fg) {
+        public static void draw_icon (Cairo.Context cr, string preset, double w, double h, Sit.RGBA fg) {
             double pad = 3;
             double bw = w - pad * 2, bh = h - pad * 2;
             if (preset.has_prefix ("line") || preset.contains ("Connector")) bh = bw * 0.6;
@@ -270,7 +270,7 @@ namespace Singularity.Apps.Slides {
                 var d = Dir.open (dir);
                 string? n;
                 while ((n = d.read_name ()) != null) {
-                    string p = Path.build_filename (dir, n);
+                    string p = GLib.Path.build_filename (dir, n);
                     if (FileUtils.test (p, FileTest.IS_DIR)) {
                         scan_images (p, depth - 1, into);
                         continue;
@@ -285,8 +285,8 @@ namespace Singularity.Apps.Slides {
         public static Gee.ArrayList<string> stock_images () {
             var list = new Gee.ArrayList<string> ();
             var dirs = new Gee.ArrayList<string> ();
-            dirs.add (Path.build_filename (Environment.get_user_data_dir (), "backgrounds"));
-            foreach (string d in Environment.get_system_data_dirs ()) dirs.add (Path.build_filename (d, "backgrounds"));
+            dirs.add (GLib.Path.build_filename (Environment.get_user_data_dir (), "backgrounds"));
+            foreach (string d in Environment.get_system_data_dirs ()) dirs.add (GLib.Path.build_filename (d, "backgrounds"));
             foreach (string d in dirs) scan_images (d, 2, list);
             return list;
         }
@@ -324,7 +324,7 @@ namespace Singularity.Apps.Slides {
                 string q = search.text.down ().strip ();
                 int shown = 0;
                 foreach (string f in files) {
-                    string name = Path.get_basename (f);
+                    string name = GLib.Path.get_basename (f);
                     if (q != "" && !f.down ().contains (q)) continue;
                     if (shown++ >= 120) break;
                     var b = new Button ();
@@ -335,7 +335,7 @@ namespace Singularity.Apps.Slides {
                     pic.set_size_request (150, 90);
                     try {
                         var pb = new Gdk.Pixbuf.from_file_at_scale (f, 300, 180, true);
-                        pic.paintable = Gdk.Texture.for_pixbuf (pb);
+                        pic.paintable = Singularity.Imaging.texture_from_pixbuf (pb);
                     } catch (Error e) {
                         continue;
                     }

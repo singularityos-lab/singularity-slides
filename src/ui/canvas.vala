@@ -502,7 +502,7 @@ namespace Singularity.Apps.Slides {
             queue_draw ();
         }
 
-        private void draw_points (Cairo.Context cr, Gdk.RGBA acc) {
+        private void draw_points (Cairo.Context cr, Sit.RGBA acc) {
             if (!points_mode || selection.size != 1) return;
             var s = selection[0] as ShapeElement;
             if (s == null || s.shape != ShapeKind.CUSTOM) return;
@@ -766,7 +766,7 @@ namespace Singularity.Apps.Slides {
             edited ();
         }
 
-        private void draw_tool_overlay (Cairo.Context cr, Gdk.RGBA acc) {
+        private void draw_tool_overlay (Cairo.Context cr, Sit.RGBA acc) {
             cr.save ();
             cr.translate (ox, oy);
             cr.scale (scale, scale);
@@ -868,7 +868,7 @@ namespace Singularity.Apps.Slides {
             }
         }
 
-        private void draw_rulers (Cairo.Context cr, Gdk.RGBA acc) {
+        private void draw_rulers (Cairo.Context cr, Sit.RGBA acc) {
             double cm = 72.0 / 2.54;
             cr.save ();
             var fg = get_color ();
@@ -976,7 +976,7 @@ namespace Singularity.Apps.Slides {
             click.pressed.connect (on_pressed);
             add_controller (click);
             drag_gesture = new GestureDrag ();
-            drag_gesture.button = Gdk.BUTTON_PRIMARY;
+            drag_gesture.button = Sit.BUTTON_PRIMARY;
             drag_gesture.drag_begin.connect (on_drag_begin);
             drag_gesture.drag_update.connect (on_drag_update);
             drag_gesture.drag_end.connect (on_drag_end);
@@ -990,7 +990,7 @@ namespace Singularity.Apps.Slides {
             var scroll = new EventControllerScroll (EventControllerScrollFlags.VERTICAL);
             scroll.scroll.connect ((dx, dy) => {
                 var state = scroll.get_current_event_state ();
-                if ((state & Gdk.ModifierType.CONTROL_MASK) == 0) return false;
+                if ((state & Sit.ModifierType.CONTROL_MASK) == 0) return false;
                 zoom_to (scale * (dy < 0 ? 1.1 : 1 / 1.1));
                 return true;
             });
@@ -1139,8 +1139,8 @@ namespace Singularity.Apps.Slides {
             wy = oy + sy * scale;
         }
 
-        private static Gdk.RGBA accent () {
-            var c = Gdk.RGBA ();
+        private static Sit.RGBA accent () {
+            var c = Sit.RGBA ();
             c.parse (Singularity.Style.StyleManager.get_default ().accent_hex);
             return c;
         }
@@ -1236,7 +1236,7 @@ namespace Singularity.Apps.Slides {
             return s != null && s.shape == ShapeKind.LINE;
         }
 
-        private void draw_handle (Cairo.Context cr, double sx, double sy, Gdk.RGBA acc, bool round = false) {
+        private void draw_handle (Cairo.Context cr, double sx, double sy, Sit.RGBA acc, bool round = false) {
             double wx, wy;
             to_widget (sx, sy, out wx, out wy);
             cr.new_path ();
@@ -1379,7 +1379,7 @@ namespace Singularity.Apps.Slides {
             }
         }
 
-        private void draw_badges (Cairo.Context cr, Gdk.RGBA acc) {
+        private void draw_badges (Cairo.Context cr, Sit.RGBA acc) {
             int n = 0;
             var seen = new Gee.HashMap<int, string> ();
             for (int i = 0; i < slide.animations.size; i++) {
@@ -1416,7 +1416,7 @@ namespace Singularity.Apps.Slides {
             fy = img.y - img.crop_top * fh;
         }
 
-        private void draw_crop (Cairo.Context cr, ImageElement img, Gdk.RGBA acc) {
+        private void draw_crop (Cairo.Context cr, ImageElement img, Sit.RGBA acc) {
             double fx, fy, fw, fh;
             crop_full_rect (img, out fx, out fy, out fw, out fh);
             var surf = ImageCache.filtered (img);
@@ -1653,48 +1653,48 @@ namespace Singularity.Apps.Slides {
             to_slide (x, y, out sx, out sy);
             uint button = g.get_current_button ();
             var state = g.get_current_event_state ();
-            bool shift = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
-            bool ctrl = (state & Gdk.ModifierType.CONTROL_MASK) != 0;
+            bool shift = (state & Sit.ModifierType.SHIFT_MASK) != 0;
+            bool ctrl = (state & Sit.ModifierType.CONTROL_MASK) != 0;
             if (editor != null) commit_edit ();
-            if (tool == CanvasTool.FREEFORM && button == Gdk.BUTTON_PRIMARY) {
+            if (tool == CanvasTool.FREEFORM && button == Sit.BUTTON_PRIMARY) {
                 if (n == 2) {
                     bool closed = free_pts.size >= 6 && Math.hypot (free_pts[0] - sx, free_pts[1] - sy) * scale < 12;
                     finish_freeform (closed);
                 }
                 return;
             }
-            if (tool == CanvasTool.PAINTER && button == Gdk.BUTTON_PRIMARY) {
+            if (tool == CanvasTool.PAINTER && button == Sit.BUTTON_PRIMARY) {
                 var pe = hit (sx, sy);
                 if (pe != null) apply_painter (pe);
                 return;
             }
             if (tool != CanvasTool.SELECT) return;
             var cm = hit_comment (x, y);
-            if (cm != null && button == Gdk.BUTTON_PRIMARY) {
+            if (cm != null && button == Sit.BUTTON_PRIMARY) {
                 active_comment = cm;
                 comment_clicked (cm);
                 queue_draw ();
                 return;
             }
-            if (points_mode && button == Gdk.BUTTON_SECONDARY) {
+            if (points_mode && button == Sit.BUTTON_SECONDARY) {
                 int pi = hit_point (x, y);
                 if (pi >= 0) {
                     delete_point (pi);
                     return;
                 }
             }
-            if (points_mode && n == 2 && button == Gdk.BUTTON_PRIMARY && selection.size == 1) {
+            if (points_mode && n == 2 && button == Sit.BUTTON_PRIMARY && selection.size == 1) {
                 add_point_near (sx, sy);
                 return;
             }
-            if (button == Gdk.BUTTON_SECONDARY) {
+            if (button == Sit.BUTTON_SECONDARY) {
                 var e = hit (sx, sy);
                 if (e != null && !selection.contains (e)) select (e);
                 if (e == null && selection.size > 0) clear_selection ();
                 context_requested (x, y);
                 return;
             }
-            if (button != Gdk.BUTTON_PRIMARY) return;
+            if (button != Sit.BUTTON_PRIMARY) return;
             if (crop_mode) {
                 if (selection.size == 1 && hit_crop_handle (x, y) < 0) {
                     var img = (ImageElement) selection[0];
@@ -1808,7 +1808,7 @@ namespace Singularity.Apps.Slides {
             last_x = sx;
             last_y = sy;
             drag_started = false;
-            drag_copy = (drag_gesture.get_current_event_state () & Gdk.ModifierType.ALT_MASK) != 0;
+            drag_copy = (drag_gesture.get_current_event_state () & Sit.ModifierType.ALT_MASK) != 0;
             vguides.clear ();
             hguides.clear ();
             spacing_marks.clear ();
@@ -1867,7 +1867,7 @@ namespace Singularity.Apps.Slides {
             }
             var e = hit (sx, sy);
             if (e != null) {
-                bool adding = (drag_gesture.get_current_event_state () & (Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK)) != 0;
+                bool adding = (drag_gesture.get_current_event_state () & (Sit.ModifierType.SHIFT_MASK | Sit.ModifierType.CONTROL_MASK)) != 0;
                 if (!selection.contains (e)) {
                     if (adding) {
                         mode = DragMode.NONE;
@@ -1940,8 +1940,8 @@ namespace Singularity.Apps.Slides {
             if (!drag_started && Math.fabs (dx) < 3 && Math.fabs (dy) < 3) return;
             start_change ();
             var state = drag_gesture.get_current_event_state ();
-            bool shift = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
-            bool nosnap = (state & Gdk.ModifierType.CONTROL_MASK) != 0 || !snap;
+            bool shift = (state & Sit.ModifierType.SHIFT_MASK) != 0;
+            bool nosnap = (state & Sit.ModifierType.CONTROL_MASK) != 0 || !snap;
             vguides.clear ();
             hguides.clear ();
             spacing_marks.clear ();
@@ -2013,7 +2013,7 @@ namespace Singularity.Apps.Slides {
                 double x1 = double.min (press_x, rubber_x2), x2 = double.max (press_x, rubber_x2);
                 double y1 = double.min (press_y, rubber_y2), y2 = double.max (press_y, rubber_y2);
                 var state = drag_gesture.get_current_event_state ();
-                if ((state & (Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK)) == 0) selection.clear ();
+                if ((state & (Sit.ModifierType.SHIFT_MASK | Sit.ModifierType.CONTROL_MASK)) == 0) selection.clear ();
                 foreach (var e in elements ()) {
                     double bx, by, bw, bh;
                     e.bounds (out bx, out by, out bw, out bh);
@@ -2383,52 +2383,52 @@ namespace Singularity.Apps.Slides {
             edited ();
         }
 
-        private bool on_key (uint keyval, uint keycode, Gdk.ModifierType state) {
+        private bool on_key (uint keyval, uint keycode, Sit.ModifierType state) {
             if (pres == null || editor != null) return false;
-            bool shift = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
-            bool ctrl = (state & Gdk.ModifierType.CONTROL_MASK) != 0;
+            bool shift = (state & Sit.ModifierType.SHIFT_MASK) != 0;
+            bool ctrl = (state & Sit.ModifierType.CONTROL_MASK) != 0;
             double step = shift ? 10 : 1;
             switch (keyval) {
-                case Gdk.Key.Left:
+                case Sit.Key.Left:
                     if (selection.size == 0) {
                         page_requested (-1);
                         return true;
                     }
                     nudge (-step, 0);
                     return true;
-                case Gdk.Key.Right:
+                case Sit.Key.Right:
                     if (selection.size == 0) {
                         page_requested (1);
                         return true;
                     }
                     nudge (step, 0);
                     return true;
-                case Gdk.Key.Up:
+                case Sit.Key.Up:
                     if (selection.size == 0) {
                         page_requested (-1);
                         return true;
                     }
                     nudge (0, -step);
                     return true;
-                case Gdk.Key.Down:
+                case Sit.Key.Down:
                     if (selection.size == 0) {
                         page_requested (1);
                         return true;
                     }
                     nudge (0, step);
                     return true;
-                case Gdk.Key.Page_Up:
+                case Sit.Key.Page_Up:
                     page_requested (-1);
                     return true;
-                case Gdk.Key.Page_Down:
+                case Sit.Key.Page_Down:
                     page_requested (1);
                     return true;
-                case Gdk.Key.Delete:
-                case Gdk.Key.BackSpace:
+                case Sit.Key.Delete:
+                case Sit.Key.BackSpace:
                     if (selection.size == 0) return false;
                     activate_action ("win.delete", null);
                     return true;
-                case Gdk.Key.Escape:
+                case Sit.Key.Escape:
                     if (tool == CanvasTool.FREEFORM && free_pts.size >= 6) {
                         finish_freeform (false);
                         return true;
@@ -2452,17 +2452,17 @@ namespace Singularity.Apps.Slides {
                         return true;
                     }
                     return false;
-                case Gdk.Key.Tab:
-                case Gdk.Key.ISO_Left_Tab:
+                case Sit.Key.Tab:
+                case Sit.Key.ISO_Left_Tab:
                     var list = elements ();
                     if (list.size == 0) return true;
                     int idx = selection.size > 0 ? list.index_of (selection[0]) : -1;
-                    idx = shift || keyval == Gdk.Key.ISO_Left_Tab ? (idx <= 0 ? list.size - 1 : idx - 1) : (idx + 1) % list.size;
+                    idx = shift || keyval == Sit.Key.ISO_Left_Tab ? (idx <= 0 ? list.size - 1 : idx - 1) : (idx + 1) % list.size;
                     select (list[idx]);
                     return true;
-                case Gdk.Key.Return:
-                case Gdk.Key.KP_Enter:
-                case Gdk.Key.F2:
+                case Sit.Key.Return:
+                case Sit.Key.KP_Enter:
+                case Sit.Key.F2:
                     if (tool == CanvasTool.FREEFORM) {
                         finish_freeform (true);
                         return true;
@@ -2491,8 +2491,8 @@ namespace Singularity.Apps.Slides {
                 default:
                     break;
             }
-            if (ctrl || (state & Gdk.ModifierType.ALT_MASK) != 0) return false;
-            unichar ch = Gdk.keyval_to_unicode (keyval);
+            if (ctrl || (state & Sit.ModifierType.ALT_MASK) != 0) return false;
+            unichar ch = Sit.keyval_to_unicode (keyval);
             if (ch >= 32 && selection.size == 1 && selection[0] is ShapeElement && !is_line (selection[0])) {
                 edit_select_all = false;
                 begin_edit (selection[0], -1, -1, -1, -1);
@@ -2678,21 +2678,21 @@ namespace Singularity.Apps.Slides {
             edited ();
         }
 
-        private bool on_editor_key (uint keyval, uint keycode, Gdk.ModifierType state) {
+        private bool on_editor_key (uint keyval, uint keycode, Sit.ModifierType state) {
             if (editor == null) return false;
-            bool shift = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
-            if (keyval == Gdk.Key.Escape) {
+            bool shift = (state & Sit.ModifierType.SHIFT_MASK) != 0;
+            if (keyval == Sit.Key.Escape) {
                 var e = editor.element;
                 commit_edit ();
                 select (e);
                 grab_focus ();
                 return true;
             }
-            if (keyval == Gdk.Key.Tab || keyval == Gdk.Key.ISO_Left_Tab) {
+            if (keyval == Sit.Key.Tab || keyval == Sit.Key.ISO_Left_Tab) {
                 var t = editor.element as TableElement;
                 if (t != null) {
                     int r = editor.cell_row, c = editor.cell_col;
-                    bool back = shift || keyval == Gdk.Key.ISO_Left_Tab;
+                    bool back = shift || keyval == Sit.Key.ISO_Left_Tab;
                     commit_edit ();
                     do {
                         if (back) {
@@ -2719,7 +2719,7 @@ namespace Singularity.Apps.Slides {
                     begin_edit (t, r, c, -1, -1);
                     return true;
                 }
-                editor.apply_paragraph ((p) => p.level = (p.level + (shift || keyval == Gdk.Key.ISO_Left_Tab ? -1 : 1)).clamp (0, 8));
+                editor.apply_paragraph ((p) => p.level = (p.level + (shift || keyval == Sit.Key.ISO_Left_Tab ? -1 : 1)).clamp (0, 8));
                 return true;
             }
             return false;

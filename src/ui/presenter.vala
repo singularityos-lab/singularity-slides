@@ -30,14 +30,14 @@ namespace Singularity.Apps.Slides {
         public signal void changed ();
 
         public MediaHost () {
-            dir = Path.build_filename (Environment.get_user_cache_dir (), "singularity-slides", "media");
+            dir = GLib.Path.build_filename (Environment.get_user_cache_dir (), "singularity-slides", "media");
             DirUtils.create_with_parents (dir, 0700);
         }
 
         private string file_for (MediaElement m) {
             if (m.data == null) return m.link;
             string name = "%s.%s".printf (Checksum.compute_for_bytes (ChecksumType.SHA1, m.data), m.extension ());
-            string path = Path.build_filename (dir, name);
+            string path = GLib.Path.build_filename (dir, name);
             if (!FileUtils.test (path, FileTest.EXISTS)) {
                 try {
                     FileUtils.set_data (path, m.data.get_data ());
@@ -122,7 +122,7 @@ namespace Singularity.Apps.Slides {
             var sp = new MediaPlayback ();
             if (!sp.available) return;
             string ext = MediaElement.sniff_extension (data);
-            string path = Path.build_filename (dir, "%s.%s".printf (Checksum.compute_for_bytes (ChecksumType.SHA1, data), ext));
+            string path = GLib.Path.build_filename (dir, "%s.%s".printf (Checksum.compute_for_bytes (ChecksumType.SHA1, data), ext));
             if (!FileUtils.test (path, FileTest.EXISTS)) {
                 try {
                     FileUtils.set_data (path, data.get_data ());
@@ -154,7 +154,7 @@ namespace Singularity.Apps.Slides {
             return entries.has_key (id) && entries[id].started;
         }
 
-        public Gdk.Paintable? frame (int id) {
+        public Sit.Paintable? frame (int id) {
             if (!entries.has_key (id)) return null;
             var en = entries[id];
             if (!en.started || !en.player.video.has_frame) return null;
@@ -814,32 +814,32 @@ namespace Singularity.Apps.Slides {
             }
         }
 
-        public bool handle_key (uint keyval, Gdk.ModifierType state) {
-            bool ctrl = (state & Gdk.ModifierType.CONTROL_MASK) != 0;
+        public bool handle_key (uint keyval, Sit.ModifierType state) {
+            bool ctrl = (state & Sit.ModifierType.CONTROL_MASK) != 0;
             if (ctrl) {
                 switch (keyval) {
-                    case Gdk.Key.l: set_tool (PointerTool.LASER); return true;
-                    case Gdk.Key.p: set_tool (PointerTool.PEN); return true;
-                    case Gdk.Key.i: set_tool (PointerTool.HIGHLIGHTER); return true;
-                    case Gdk.Key.e: set_tool (PointerTool.ERASER); return true;
-                    case Gdk.Key.a: tool = PointerTool.ARROW; changed (); return true;
+                    case Sit.Key.l: set_tool (PointerTool.LASER); return true;
+                    case Sit.Key.p: set_tool (PointerTool.PEN); return true;
+                    case Sit.Key.i: set_tool (PointerTool.HIGHLIGHTER); return true;
+                    case Sit.Key.e: set_tool (PointerTool.ERASER); return true;
+                    case Sit.Key.a: tool = PointerTool.ARROW; changed (); return true;
                     default: return false;
                 }
             }
-            if (keyval >= Gdk.Key.@0 && keyval <= Gdk.Key.@9) {
-                jump += ((char) ('0' + (keyval - Gdk.Key.@0))).to_string ();
+            if (keyval >= Sit.Key.@0 && keyval <= Sit.Key.@9) {
+                jump += ((char) ('0' + (keyval - Sit.Key.@0))).to_string ();
                 return true;
             }
             switch (keyval) {
-                case Gdk.Key.Right:
-                case Gdk.Key.Down:
-                case Gdk.Key.space:
-                case Gdk.Key.Page_Down:
-                case Gdk.Key.n:
+                case Sit.Key.Right:
+                case Sit.Key.Down:
+                case Sit.Key.space:
+                case Sit.Key.Page_Down:
+                case Sit.Key.n:
                     next ();
                     return true;
-                case Gdk.Key.Return:
-                case Gdk.Key.KP_Enter:
+                case Sit.Key.Return:
+                case Sit.Key.KP_Enter:
                     if (jump != "") {
                         int n = int.parse (jump);
                         jump = "";
@@ -848,20 +848,20 @@ namespace Singularity.Apps.Slides {
                     }
                     next ();
                     return true;
-                case Gdk.Key.Left:
-                case Gdk.Key.Up:
-                case Gdk.Key.Page_Up:
-                case Gdk.Key.BackSpace:
-                case Gdk.Key.p:
+                case Sit.Key.Left:
+                case Sit.Key.Up:
+                case Sit.Key.Page_Up:
+                case Sit.Key.BackSpace:
+                case Sit.Key.p:
                     previous ();
                     return true;
-                case Gdk.Key.Home:
+                case Sit.Key.Home:
                     go_to (0);
                     return true;
-                case Gdk.Key.End:
+                case Sit.Key.End:
                     go_to (order.size - 1);
                     return true;
-                case Gdk.Key.h:
+                case Sit.Key.h:
                     for (int i = slide_index + 1; i < pres.slides.size; i++) {
                         if (pres.slides[i].hidden) {
                             go_to_slide_index (i);
@@ -870,21 +870,21 @@ namespace Singularity.Apps.Slides {
                     }
                     next ();
                     return true;
-                case Gdk.Key.b:
-                case Gdk.Key.period:
+                case Sit.Key.b:
+                case Sit.Key.period:
                     toggle_blank (BlankMode.BLACK);
                     return true;
-                case Gdk.Key.w:
-                case Gdk.Key.comma:
+                case Sit.Key.w:
+                case Sit.Key.comma:
                     toggle_blank (BlankMode.WHITE);
                     return true;
-                case Gdk.Key.e:
+                case Sit.Key.e:
                     erase ();
                     return true;
-                case Gdk.Key.j:
+                case Sit.Key.j:
                     toggle_captions ();
                     return true;
-                case Gdk.Key.Escape:
+                case Sit.Key.Escape:
                     if (tool != PointerTool.ARROW) {
                         tool = PointerTool.ARROW;
                         changed ();
@@ -928,7 +928,7 @@ namespace Singularity.Apps.Slides {
             click.released.connect ((n, x, y) => {
                 if (!interactive) return;
                 if (slideshow.tool == PointerTool.PEN || slideshow.tool == PointerTool.HIGHLIGHTER || slideshow.tool == PointerTool.ERASER) return;
-                if (click.get_current_button () == Gdk.BUTTON_SECONDARY) {
+                if (click.get_current_button () == Sit.BUTTON_SECONDARY) {
                     slideshow.previous ();
                     return;
                 }
@@ -1435,7 +1435,7 @@ namespace Singularity.Apps.Slides {
 
             var keys = new EventControllerKey ();
             keys.key_pressed.connect ((keyval, code, state) => {
-                if (keyval == Gdk.Key.g && (state & Gdk.ModifierType.CONTROL_MASK) == 0) {
+                if (keyval == Sit.Key.g && (state & Sit.ModifierType.CONTROL_MASK) == 0) {
                     toggle_grid ();
                     return true;
                 }

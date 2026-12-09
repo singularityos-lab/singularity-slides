@@ -429,7 +429,7 @@ namespace Singularity.Apps.Slides {
                     pic.add_css_class ("slides-template-thumb");
                     pic.paintable = ThumbCache.texture_of (new Renderer ().thumbnail (pres, pres.slides[0], 400));
                     v.append (pic);
-                    string nm = Path.get_basename (path);
+                    string nm = GLib.Path.get_basename (path);
                     int dot = nm.last_index_of (".");
                     v.append (new Label (dot > 0 ? nm.substring (0, dot) : nm));
                     b.child = v;

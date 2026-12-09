@@ -943,7 +943,7 @@ namespace Singularity.Apps.Slides {
                 total += double.max (player.step_length (i), 0.2) + 0.3;
             }
             if (total <= 0) return;
-            var acc = Gdk.RGBA ();
+            var acc = Sit.RGBA ();
             acc.parse (Singularity.Style.StyleManager.get_default ().accent_hex);
             var fg = get_color ();
             double lw = w - 4;

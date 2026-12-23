@@ -166,27 +166,17 @@ struct ColorButton implements cells.Handle<ColorButton> {
             const dlg = sit.NewColorDialog()
             dlg.SetWithAlpha(true)
             dlg.SetTitle(i18n.TrIn("singularity-slides", "Custom Color"))
-            const initial = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
             const cur = owner3.Theme().Resolve("#3584e4" if owner3.Spec() == "" else owner3.Spec())
-            initial.Red = values.Single(cur.R)
-            initial.Green = values.Single(cur.G)
-            initial.Blue = values.Single(cur.B)
-            initial.Alpha = values.Single(cur.A)
+            const initial = sit.Rgba { Red = values.Single(cur.R) Green = values.Single(cur.G) Blue = values.Single(cur.B) Alpha = values.Single(cur.A) }
             const owner2 = owner3.Clone()
-            fibers.Start(fn() void capture(dlg, $owner2, initial) {
-                const outcome = dlg.ChooseRgba(values.Must(owner2.base().GetRoot()).AsWindow(), .Some(initial), .None)
-                var failure Option<values.Fault> = .None
-                while true {
-                    const rgba Option<sit.Rgba> = .Some(outcome)
-                    const c = engine.NewRgba(values.Must(rgba).Red, values.Must(rgba).Green, values.Must(rgba).Blue, values.Must(rgba).Alpha)
-                    var s = c.ToHex()
-                    if values.Must(rgba).Alpha < 0.999 {
-                        s = engine.ColorSpecWithAlpha(s, numeric.Round(values.Must(rgba).Alpha * 100.0) / 100.0)
-                    }
-                    owner2.ApplySpec(s)
-                    owner2.EmitChosen(s)
-                    break
+            dlg.ChooseRgbaAsync(values.Must(owner2.base().GetRoot()).AsWindow(), .Some(initial), fn($answer Result<sit.Rgba, sit.DialogError>) void capture($owner2) {
+                const rgba = answer else { return }
+                var s = engine.NewRgba(rgba.Red, rgba.Green, rgba.Blue, rgba.Alpha).ToHex()
+                if rgba.Alpha < 0.999 {
+                    s = engine.ColorSpecWithAlpha(s, numeric.Round(rgba.Alpha * 100.0) / 100.0)
                 }
+                owner2.ApplySpec(s)
+                owner2.EmitChosen(s)
             })
         })
         actions.Append(custom)
@@ -1032,8 +1022,13 @@ struct Inspector implements cells.Handle<Inspector> {
             dlg.SetTitle(i18n.TrIn("singularity-slides", "Choose a Font"))
             const owner = owner2.Clone()
             dlg.Choose(.Some(owner.Win().base().Window), .Family, .None, fn(chosen Result<sit.FontDescription, sit.DialogError>) void capture(fontBtn, $owner) {
-                const family = chosen else { return }
-                const name = family.GetFamily()
+                const name = match chosen {
+                    Ok(family): family.GetFamily()
+                    Err(problem): {
+                        discard problem
+                        return
+                    }
+                }
                 fontBtn.SetLabel(name)
                 owner.Win().FormatRuns(i18n.TrIn("singularity-slides", "Font"), engine.NewRunEdit(fn(r engine.TextRun) void capture($name) { r.SetFont(strings.Copy(name)) }), "")
             })
@@ -2261,16 +2256,15 @@ struct Inspector implements cells.Handle<Inspector> {
                 const owner2 = owner3.Clone()
                 const m16 = m17.Clone()
                 fibers.Start(fn() void capture($owner2, $m16) {
-                    const outcome = owner2.Win().ChooseImage()
-                    const mime Option<String> = .None
-                    const data = outcome.Clone()
+                    var mime = ""
+                    const data = owner2.Win().ChooseImage(&mime)
                     if data.IsNull() return
                     const m15 = m16.Clone()
                     const data2 = data.Clone()
-                    const mime2 = cells.CopyOption(mime)
+                    const mime2 = strings.Copy(mime)
                     owner2.Edit(i18n.TrIn("singularity-slides", "Poster Frame"), engine.NewEditFunc(fn() void capture($m15, $data2, $mime2) {
                         m15.SetPoster(data2.Clone())
-                        m15.SetPosterMime(cells.OrEmpty(mime2))
+                        m15.SetPosterMime(mime2)
                     }), "")
                 })
             }))
@@ -2446,16 +2440,15 @@ struct Inspector implements cells.Handle<Inspector> {
             const owner = owner2.Clone()
             const z7 = z8.Clone()
             fibers.Start(fn() void capture($owner, $z7) {
-                const outcome = owner.Win().ChooseImage()
-                const mime Option<String> = .None
-                const data = outcome.Clone()
+                var mime = ""
+                const data = owner.Win().ChooseImage(&mime)
                 if data.IsNull() return
                 const z6 = z7.Clone()
                 const data2 = data.Clone()
-                const mime2 = cells.CopyOption(mime)
+                const mime2 = strings.Copy(mime)
                 owner.Edit(i18n.TrIn("singularity-slides", "Zoom Image"), engine.NewEditFunc(fn() void capture($z6, $data2, $mime2) {
                     z6.SetImage(data2.Clone())
-                    z6.SetImageMime(cells.OrEmpty(mime2))
+                    z6.SetImageMime(mime2)
                 }), "")
             })
         }))
@@ -2737,11 +2730,10 @@ struct FillEditor implements cells.Handle<FillEditor> {
     fn ChoosePicture(self) void {
         const owner = self.Clone()
         fibers.Start(fn() void capture($owner) {
-            const outcome = owner.Win().ChooseImage()
-            const mime Option<String> = .None
-            const data = outcome.Clone()
+            var mime = ""
+            const data = owner.Win().ChooseImage(&mime)
             if data.IsNull() return
-            owner.SetF(engine.NewFillPicture(data, cells.OrEmpty(mime)))
+            owner.SetF(engine.NewFillPicture(data, mime))
             owner.Type().SetCurrentValue(owner.Labels().At(3))
             owner.UpdateVisibility(3)
             owner.Changed("")

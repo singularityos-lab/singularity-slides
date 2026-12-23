@@ -388,8 +388,10 @@ struct SlidesApp implements cells.Handle<SlidesApp> {
 
     fn PrepareMove(self) Result<void, sinty.MigrationError> {
         for window in slidesWindows().Copy().Items() {
-            const done = window.PrepareMove() else problem { return .Err(problem) }
-            discard done
+            match window.PrepareMove() {
+                Ok: {}
+                Err(problem): { return .Err(sinty.MigrationError { Failure = problem.Failure Message = strings.Copy(problem.Message) }) }
+            }
         }
         .Ok
     }

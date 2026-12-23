@@ -307,7 +307,7 @@ struct MediaHost implements cells.Handle<MediaHost> {
             if !ended.IsNull() { discard list.Remove(ended) }
         })
         sp.Open(platform.FileForPath(path).GetUri(), true)
-        self.Sounds().Add(sp)
+        self.Sounds().Add(sp.Clone())
     }
 
     fn StopSounds(self) void {
@@ -725,10 +725,10 @@ struct SlideShow implements cells.Handle<SlideShow> {
             const argv = cells.Texts()
             match gio.ShellParseArgv(self.CaptionCommand()) {
                 Ok(words): {
-                    for index in range(0, words.Len()) {
-                        const word = words.At(index, fn(value String) String { strings.Copy(value) }) else { break }
-                        argv.Add(word)
-                    }
+                    words.Each(fn(at i32, word String) void capture(argv) {
+                        discard at
+                        argv.Add(strings.Copy(word))
+                    })
                 }
                 Err(problem): { failure = .Some(values.NewFault("GLib.ShellError.FAILED", problem.Message)) }
             }
@@ -2333,7 +2333,7 @@ struct PresenterWindow implements cells.Handle<PresenterWindow> {
         var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
         a = sit.TextBufferIterAtOffset(self.Notes().GetBuffer(), 0)
         b = sit.TextBufferIterAtOffset(self.Notes().GetBuffer(), -1)
-        sit.TextBufferApplyTag(self.Notes().GetBuffer(), tag, a, b)
+        sit.TextBufferApplyTag(self.Notes().GetBuffer(), values.Must(tag), a, b)
     }
 
     fn UpdateTools(self) void {
@@ -2411,7 +2411,7 @@ fn presenterWindowFields() presenterWindowData {
 }
 
 fn NewPresenterWindow(app SlidesApp, slideshow SlideShow) PresenterWindow {
-    const base = sinty.NewHostWindow(app.base().Native, "", 1280, 760)
+    const base = sinty.NewHostWindow(app.base(), "", 1280, 760)
     const made = PresenterWindow { native = .Some(base) cell = cells.NewCell(presenterWindowFields()) }
     made.SetSlideshow(slideshow.Clone())
     made.base().SetTitle(i18n.TrIn("singularity-slides", "Rehearse Timings") if slideshow.Rehearse() else i18n.TrIn("singularity-slides", "Presenter View"))

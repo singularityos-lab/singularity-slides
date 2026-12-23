@@ -77,7 +77,7 @@ fn CloudActionsMimeTypes() cells.List<String> {
 fn CloudActionsOpen(window sit.Window, openFile CloudFileFunc) void {
     const file = fibers.Await<Option<services.CloudFile>>(fn(answer fibers.Answer<Option<services.CloudFile>>) void capture(window) {
         const reply = answer.Clone()
-        services.OpenCloudFile(window, values.PlainTexts(CloudActionsMimeTypes()), fn(chosen Option<services.CloudFile>) void capture($reply) { reply.Give(chosen) })
+        services.OpenCloudFile(window, values.PlainTexts(CloudActionsMimeTypes()), fn(chosen Option<services.CloudFile>) void capture($reply) { reply.Give(copyCloudFile(chosen)) })
     }) else { return }
     openFile.Call(platform.FileForPath(file.Local))
 }
@@ -106,7 +106,7 @@ fn CloudActionsSave(window sinty.AppWindow, name String, write CloudFileFunc, ad
     if source.QueryExists() {
         cloud = fibers.Await<Option<services.CloudFile>>(fn(answer fibers.Answer<Option<services.CloudFile>>) void capture(window, source, name) {
             const reply = answer.Clone()
-            services.SaveCloudFile(window.Window, cells.OrEmpty(source.GetPath()), name, fn(saved Option<services.CloudFile>) void capture($reply) { reply.Give(saved) })
+            services.SaveCloudFile(window.Window, cells.OrEmpty(source.GetPath()), name, fn(saved Option<services.CloudFile>) void capture($reply) { reply.Give(copyCloudFile(saved)) })
         })
     }
     discard values.RemoveFile(cells.OrEmpty(source.GetPath()))
@@ -186,5 +186,13 @@ fn CloudActionsSyncBack(window sinty.AppWindow, file platform.File) void {
 fn CloudActionsAccountName(file platform.File) String {
     const cloud = services.CloudFileFor(cells.OrEmpty(file.GetPath())) else { return i18n.TrIn("singularity-slides", "Online Account") }
     const account = sinty.AccountsManagerDefault().GetAccount(cloud.AccountId)
-    return values.Must(account).DisplayName() if !account.IsNone() else i18n.TrIn("singularity-slides", "Online Account")
+    const known = account else { return i18n.TrIn("singularity-slides", "Online Account") }
+    known.DisplayName()
+}
+
+fn copyCloudFile(file Option<services.CloudFile>) Option<services.CloudFile> {
+    match file {
+        Some(found): .Some(found.Clone())
+        None: .None
+    }
 }

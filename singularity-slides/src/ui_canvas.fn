@@ -2638,7 +2638,7 @@ struct SlideCanvas implements cells.Handle<SlideCanvas> {
     }
 
     fn ActivateElement(self, e engine.Element, sx f64, sy f64, wx f64, wy f64) void {
-        const win0 = SlidesWindowOf(self.Base.GetRoot())
+        const win0 = SlidesWindowOf(values.Must(self.Base.GetRoot()).AsWindow())
         if e.IsEquationElement() {
             self.Select(e, false)
             if !win0.IsNull() {
@@ -2665,7 +2665,7 @@ struct SlideCanvas implements cells.Handle<SlideCanvas> {
         }
         if e.IsChartElement() {
             self.Select(e, false)
-            const win = SlidesWindowOf(self.Base.GetRoot())
+            const win = SlidesWindowOf(values.Must(self.Base.GetRoot()).AsWindow())
             if !win.IsNull() {
                 win.EditChartData(e.AsChartElement())
             }
@@ -3537,7 +3537,7 @@ struct SlideCanvas implements cells.Handle<SlideCanvas> {
                         self.BeginEdit(e, numeric.MaxInt(self.CellR1(), 0), numeric.MaxInt(self.CellC1(), 0), -1, -1)
                     } else {
                         if e.IsChartElement() {
-                            const win = SlidesWindowOf(self.Base.GetRoot())
+                            const win = SlidesWindowOf(values.Must(self.Base.GetRoot()).AsWindow())
                             if !win.IsNull() {
                                 win.EditChartData(e.AsChartElement())
                             }
@@ -4028,14 +4028,8 @@ fn SlideCanvasMargin() f64 { 36.0 }
 fn SlideCanvasHandle() f64 { 8.0 }
 
 fn SlideCanvasAccent() sit.Rgba {
-    const c = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
-    const parsed = sit.ParseRgba(sinty.CurrentAccentHex())
-    match parsed {
-        Some(color): { c = color }
-        None: {}
-    }
-    discard parsed.IsSome()
-    return c
+    const parsed = sit.ParseRgba(sinty.CurrentAccentHex()) else { return sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 } }
+    parsed
 }
 
 fn SlideCanvasHandleDirs(i i32) cells.List<i32> {

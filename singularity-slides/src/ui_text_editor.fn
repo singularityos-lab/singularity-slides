@@ -202,21 +202,21 @@ struct TextEditor implements cells.Handle<TextEditor> {
         values.Must(tag).SetFamily(rs.Font())
         values.Must(tag).SetNumberProperty("size-points", rs.Size() * self.Scale() * self.FontScale() * TextEditorDpi())
         values.Must(tag).SetWeight(700 if rs.Bold() else 400)
-        values.Must(tag).SetNumberProperty("style", sit.FontStyle.Italic if rs.Italic() else sit.FontStyle.Normal)
-        values.Must(tag).SetNumberProperty("foreground-rgba", TextEditorRgba(rs.Color()))
+        values.Must(tag).SetStringProperty("style", "italic" if rs.Italic() else "normal")
+        values.Must(tag).SetRgbaProperty("foreground-rgba", TextEditorRgba(rs.Color()))
         const subject = ps.Align()
         match subject {
             Center: {
-                values.Must(tag).SetNumberProperty("justification", sit.Justification.Center)
+                values.Must(tag).SetStringProperty("justification", "center")
             }
             Right: {
-                values.Must(tag).SetNumberProperty("justification", sit.Justification.Right)
+                values.Must(tag).SetStringProperty("justification", "right")
             }
             Justify: {
-                values.Must(tag).SetNumberProperty("justification", sit.Justification.Fill)
+                values.Must(tag).SetStringProperty("justification", "fill")
             }
             _: {
-                values.Must(tag).SetNumberProperty("justification", sit.Justification.Left)
+                values.Must(tag).SetStringProperty("justification", "left")
             }
         }
         const margin = ps.Margin()
@@ -260,10 +260,10 @@ struct TextEditor implements cells.Handle<TextEditor> {
             values.Must(tag).SetWeight(700 if val == "1" else 400)
         }
         if kind == "i" {
-            values.Must(tag).SetNumberProperty("style", sit.FontStyle.Italic if val == "1" else sit.FontStyle.Normal)
+            values.Must(tag).SetStringProperty("style", "italic" if val == "1" else "normal")
         }
         if kind == "u" {
-            values.Must(tag).SetNumberProperty("underline", "single" if val == "1" else "none")
+            values.Must(tag).SetStringProperty("underline", "single" if val == "1" else "none")
         }
         if kind == "s" {
             values.Must(tag).SetBoolProperty("strikethrough", val == "1")
@@ -275,10 +275,10 @@ struct TextEditor implements cells.Handle<TextEditor> {
             values.Must(tag).SetFamily(self.Ctx().Theme().ResolveFont(val))
         }
         if kind == "color" {
-            values.Must(tag).SetNumberProperty("foreground-rgba", TextEditorRgba(self.Ctx().Theme().Resolve(val)))
+            values.Must(tag).SetRgbaProperty("foreground-rgba", TextEditorRgba(self.Ctx().Theme().Resolve(val)))
         }
         if kind == "hl" {
-            values.Must(tag).SetNumberProperty("background-rgba", TextEditorRgba(self.Ctx().Theme().Resolve(val)))
+            values.Must(tag).SetRgbaProperty("background-rgba", TextEditorRgba(self.Ctx().Theme().Resolve(val)))
         }
         if kind == "base" {
             const b = numeric.ParseInt(val)
@@ -286,11 +286,11 @@ struct TextEditor implements cells.Handle<TextEditor> {
             values.Must(tag).SetScale(0.66)
         }
         if kind == "link" {
-            values.Must(tag).SetNumberProperty("underline", "single")
-            values.Must(tag).SetNumberProperty("foreground-rgba", TextEditorRgba(self.Ctx().Theme().Resolve("hlink")))
+            values.Must(tag).SetStringProperty("underline", "single")
+            values.Must(tag).SetRgbaProperty("foreground-rgba", TextEditorRgba(self.Ctx().Theme().Resolve("hlink")))
         }
         if kind == "field" {
-            values.Must(tag).SetNumberProperty("background-rgba", TextEditorRgba(engine.NewRgba(0.5, 0.5, 0.5, 0.18)))
+            values.Must(tag).SetRgbaProperty("background-rgba", TextEditorRgba(engine.NewRgba(0.5, 0.5, 0.5, 0.18)))
         }
         if kind != "b" && kind != "i" && kind != "u" && kind != "s" && kind != "size" && kind != "font" && kind != "color" && kind != "hl" && kind != "base" && kind != "link" && kind != "field" {
             return .None
@@ -299,21 +299,21 @@ struct TextEditor implements cells.Handle<TextEditor> {
         return tag
     }
 
-    fn InsertRun(self, &it sit.TextIter, text String, r engine.TextRun, ptag sit.TextTag) void {
-        const startOff = sit.TextIterOffset(it)
-        const offset = sit.TextIterOffset(it)
-        const inserted = text
-        sit.TextBufferInsertAt(self.base().GetBuffer(), it, inserted)
-        it = sit.TextBufferIterAtOffset(self.base().GetBuffer(), offset + cells.CharCount(inserted))
-        var s = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
-        s = sit.TextBufferIterAtOffset(self.base().GetBuffer(), startOff)
-        sit.TextBufferApplyTag(self.base().GetBuffer(), ptag, s, it)
+    /// Inserts the text of a run and returns the position after it.
+    fn InsertRun(self, place sit.TextIter, text String, r engine.TextRun, ptag sit.TextTag) sit.TextIter {
+        const buffer = self.base().GetBuffer()
+        const start = sit.TextIterOffset(place)
+        sit.TextBufferInsertAt(buffer, place, text)
+        const from = sit.TextBufferIterAtOffset(buffer, start)
+        const end = sit.TextBufferIterAtOffset(buffer, start + cells.CharCount(text))
+        sit.TextBufferApplyTag(buffer, ptag, from, end)
         for k in TextEditorRunKeys(r).Items() {
             const t = self.RunTag(k)
             if !t.IsNone() {
-                sit.TextBufferApplyTag(self.base().GetBuffer(), t, s, it)
+                sit.TextBufferApplyTag(buffer, values.Must(t), from, end)
             }
         }
+        end
     }
 
     fn Load(self, body engine.TextBody) void {
@@ -328,10 +328,10 @@ struct TextEditor implements cells.Handle<TextEditor> {
             for r in p.Runs().Items() {
                 const text = engine.NewRenderer().FieldText(self.Ctx(), r) if r.Field() != "" else values.Replaced(values.Replaced(r.Text(), cells.CharText(11), " "), "\n", " ")
                 if text == "" continue
-                self.InsertRun(&it, text, r, ptag)
+                it = self.InsertRun(it, text, r, ptag)
             }
             if i < body.Paragraphs().Size() - 1 {
-                self.InsertRun(&it, "\n", p.EndFormat(), ptag)
+                it = self.InsertRun(it, "\n", p.EndFormat(), ptag)
             } else {
                 self.SetLastFormat(p.Duplicate())
                 self.LastFormat().Runs().Clear()
@@ -348,12 +348,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
     }
 
     fn ParaAt(self, lineStart sit.TextIter) engine.Paragraph {
-        const found = sit.TextIterTags(lineStart)
-        const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-        for at in range(0, found.Len()) {
-            const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
-            each.Add(taken)
-        }
+        const each = values.Shared<sit.TextTag>(sit.TextIterTags(lineStart), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
         for t in each.Items() {
             if !false && strings.StartsWith(t.GetName(), "para|") return TextEditorParsePara(t.GetName())
         }
@@ -362,12 +357,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
         const step = sit.TextIterBackwardChar(prev)
         prev = step.At
         if step.Done {
-            const found2 = sit.TextIterTags(prev)
-            const each2 = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-            for at2 in range(0, found2.Len()) {
-                const taken = found2.At(at2, fn(value sit.TextTag) sit.TextTag { value }) else { break }
-                each2.Add(taken)
-            }
+            const each2 = values.Shared<sit.TextTag>(sit.TextIterTags(prev), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
             for t2 in each2.Items() {
                 if !false && strings.StartsWith(t2.GetName(), "para|") return TextEditorParsePara(t2.GetName())
             }
@@ -398,12 +388,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
                     next = end
                 }
                 const r = engine.NewTextRun("")
-                const found = sit.TextIterTags(seg)
-                const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-                for at in range(0, found.Len()) {
-                    const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
-                    each.Add(taken)
-                }
+                const each = values.Shared<sit.TextTag>(sit.TextIterTags(seg), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
                 for t in each.Items() {
                     if TextEditorIsRunTag(.Some(t.GetName())) {
                         TextEditorApplyKey(r, t.GetName())
@@ -419,12 +404,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
             const endfmt = engine.NewTextRun("")
             const probe = end
             if !sit.TextIterIsEnd(probe) {
-                const found = sit.TextIterTags(probe)
-                const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-                for at in range(0, found.Len()) {
-                    const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
-                    each.Add(taken)
-                }
+                const each = values.Shared<sit.TextTag>(sit.TextIterTags(probe), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
                 for t in each.Items() {
                     if TextEditorIsRunTag(.Some(t.GetName())) {
                         TextEditorApplyKey(endfmt, t.GetName())
@@ -450,7 +430,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
         return body
     }
 
-    fn BeforeInsert(self, &pos sit.TextIter, text String, len i32) void {
+    fn BeforeInsert(self, pos sit.TextIter, text String, len i32) void {
         self.Pending().Clear()
         if self.Loading() return
         if !self.Typing().IsNull() {
@@ -476,12 +456,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
         if !usePrev {
             probe = pos
         }
-        const found = sit.TextIterTags(probe)
-        const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-        for at in range(0, found.Len()) {
-            const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
-            each.Add(taken)
-        }
+        const each = values.Shared<sit.TextTag>(sit.TextIterTags(probe), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
         for t in each.Items() {
             if false continue
             if strings.StartsWith(t.GetName(), "para|") || TextEditorIsRunTag(.Some(t.GetName())) && !strings.StartsWith(t.GetName(), "field:") && !strings.StartsWith(t.GetName(), "link:") {
@@ -501,7 +476,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
         }
     }
 
-    fn AfterInsert(self, &pos sit.TextIter, text String, len i32) void {
+    fn AfterInsert(self, pos sit.TextIter, text String, len i32) void {
         if !self.Loading() && strings.Contains(text, "\n") && sit.TextIterIsEnd(pos) {
             var prev = pos
             const step = sit.TextIterBackwardChar(prev)
@@ -514,12 +489,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
         var start = pos
         const step = sinty.TextIterMoved(start, -cells.CharCount(text))
         start = step.At
-        const found = sit.TextIterTags(start)
-        const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-        for at in range(0, found.Len()) {
-            const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
-            each.Add(taken)
-        }
+        const each = values.Shared<sit.TextTag>(sit.TextIterTags(start), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
         for t in each.Items() {
             if !false && (TextEditorIsRunTag(.Some(t.GetName())) || strings.StartsWith(t.GetName(), "para|")) {
                 sit.TextBufferRemoveTag(self.base().GetBuffer(), t, start, pos)
@@ -560,12 +530,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
                 it = step.At
             }
         }
-        const found = sit.TextIterTags(it)
-        const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-        for at in range(0, found.Len()) {
-            const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
-            each.Add(taken)
-        }
+        const each = values.Shared<sit.TextTag>(sit.TextIterTags(it), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
         for t in each.Items() {
             if TextEditorIsRunTag(.Some(t.GetName())) {
                 TextEditorApplyKey(r, t.GetName())
@@ -612,12 +577,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
                 next = sit.TextBufferIterAtOffset(self.base().GetBuffer(), eo)
             }
             const r = engine.NewTextRun("")
-            const found = sit.TextIterTags(seg)
-            const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-            for at in range(0, found.Len()) {
-                const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
-                each.Add(taken)
-            }
+            const each = values.Shared<sit.TextTag>(sit.TextIterTags(seg), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
             for t in each.Items() {
                 if TextEditorIsRunTag(.Some(t.GetName())) {
                     TextEditorApplyKey(r, t.GetName())
@@ -638,12 +598,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
             const remove = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
             var probe = s
             while sit.TextIterCompare(probe, e) < 0 {
-                const found = sit.TextIterTags(probe)
-                const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-                for at in range(0, found.Len()) {
-                    const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
-                    each.Add(taken)
-                }
+                const each = values.Shared<sit.TextTag>(sit.TextIterTags(probe), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
                 for t in each.Items() {
                     if TextEditorIsRunTag(.Some(t.GetName())) && !remove.Contains(t) {
                         remove.Add(t)
@@ -658,7 +613,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
             for k in TextEditorRunKeys(runs.At(i)).Items() {
                 const t2 = self.RunTag(k)
                 if !t2.IsNone() {
-                    sit.TextBufferApplyTag(self.base().GetBuffer(), t2, s, e)
+                    sit.TextBufferApplyTag(self.base().GetBuffer(), values.Must(t2), s, e)
                 }
             }
         }
@@ -701,12 +656,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
             const remove = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
             var probe = s
             while sit.TextIterCompare(probe, e) < 0 {
-                const found = sit.TextIterTags(probe)
-                const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-                for at in range(0, found.Len()) {
-                    const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
-                    each.Add(taken)
-                }
+                const each = values.Shared<sit.TextTag>(sit.TextIterTags(probe), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
                 for t in each.Items() {
                     if !false && strings.StartsWith(t.GetName(), "para|") && !remove.Contains(t) {
                         remove.Add(t)
@@ -744,7 +694,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
         const probe = engine.NewTextRun("")
         probe.SetField(strings.Copy(field))
         const text = format.I32(self.Ctx().Number()) if field == "slidenum" else engine.NewRenderer().FieldText(self.Ctx(), probe)
-        self.InsertRun(&it, text, r, ptag)
+        it = self.InsertRun(it, text, r, ptag)
         self.SetLoading(false)
         sit.TextBufferPlaceCursor(self.base().GetBuffer(), it)
         self.EmitContentChanged()
@@ -810,12 +760,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
             prevLevel = p.Level()
             if bullet == "" continue
             const r = engine.NewTextRun("")
-            const found = sit.TextIterTags(it)
-            const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-            for at in range(0, found.Len()) {
-                const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
-                each.Add(taken)
-            }
+            const each = values.Shared<sit.TextTag>(sit.TextIterTags(it), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
             for t in each.Items() {
                 if TextEditorIsRunTag(.Some(t.GetName())) {
                     TextEditorApplyKey(r, t.GetName())
@@ -880,13 +825,11 @@ fn NewTextEditor() TextEditor {
     made.base().SetInputHints(sit.InputHintsSpellcheck())
     const before = made.Clone()
     discard sit.TextBufferConnectInsertText(made.base().GetBuffer(), fn(at sit.TextIter, value String) void capture($before) {
-        var place = at
-        before.BeforeInsert(&place, value, -1)
+        before.BeforeInsert(at, value, -1)
     })
     const after = made.Clone()
     discard sit.TextBufferConnectInsertTextAfter(made.base().GetBuffer(), fn(at sit.TextIter, value String) void capture($after) {
-        var place = at
-        after.AfterInsert(&place, value, -1)
+        after.AfterInsert(at, value, -1)
     })
     const owner = made.Clone()
     discard made.base().GetBuffer().OnChanged(fn() void capture($owner) {
@@ -934,12 +877,7 @@ fn TextEditorBulletText(ps engine.ParaStyle, p engine.Paragraph, n i32) String {
 }
 
 fn TextEditorRgba(c engine.Rgba) sit.Rgba {
-    const g = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
-    g.Red = values.Single(c.R)
-    g.Green = values.Single(c.G)
-    g.Blue = values.Single(c.B)
-    g.Alpha = values.Single(c.A)
-    return g
+    sit.Rgba { Red = values.Single(c.R) Green = values.Single(c.G) Blue = values.Single(c.B) Alpha = values.Single(c.A) }
 }
 
 fn TextEditorRunKeys(r engine.TextRun) cells.List<String> {

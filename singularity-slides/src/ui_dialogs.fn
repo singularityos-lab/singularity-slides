@@ -599,7 +599,7 @@ fn NewDialogs() Dialogs {
 fn DialogsMake(win SlidesWindow, title String, width i32, height i32) sinty.AppDialog {
     const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
     dlg.Window.SetTitle(title)
-    dlg.Window.SetTransientFor(win.Clone())
+    dlg.Window.SetTransientFor(win.base().Window)
     dlg.Window.SetDefaultSize(width, height)
     return dlg
 }
@@ -1175,7 +1175,7 @@ fn DialogsSpelling(win SlidesWindow) void {
     const ignored3 = ignored.Clone()
     const skip3 = skip.Clone()
     const currentWord3 = currentWord.Clone()
-    advance.Set(NewApply(fn() void capture($current3, $win2, $ignored3, checker, $skip3, $currentWord3, context, list, word, changeTo) {
+    advance.Set(NewApply(fn() void capture($current3, $win2, $ignored3, $skip3, $currentWord3, context, list, word, changeTo) {
         current3.Set(engine.NoTextSpot())
         const seen = values.NewIntVar(0)
         const current2 = current3.Clone()
@@ -1183,7 +1183,8 @@ fn DialogsSpelling(win SlidesWindow) void {
         const seen2 = seen.Clone()
         const skip2 = skip3.Clone()
         const currentWord2 = currentWord3.Clone()
-        engine.TextWalkerWalk(win2.Doc().Pres(), engine.NewVisit(fn(spot engine.TextSpot, text String) void capture($current2, $ignored2, checker, $seen2, $skip2, $currentWord2, context) {
+        const speller = sinty.DefaultSpellChecker()
+        engine.TextWalkerWalk(win2.Doc().Pres(), engine.NewVisit(fn(spot engine.TextSpot, text String) void capture($current2, $ignored2, $speller, $seen2, $skip2, $currentWord2, context) {
             if !current2.Get().IsNull() return
             var i = 0
             var c u32 = 0
@@ -1203,7 +1204,7 @@ fn DialogsSpelling(win SlidesWindow) void {
                     while strings.EndsWith(w, "'") {
                         w = cells.Substring(w, 0, cells.Length(w) - 1)
                     }
-                    if cells.CharCount(w) > 1 && !ignored2.Has(w) && !checker.Check(w) {
+                    if cells.CharCount(w) > 1 && !ignored2.Has(w) && !speller.Check(w) {
                         const before = seen2.Get()
                         seen2.Set(seen2.Get() + 1)
                         if before >= skip2.Get() {
@@ -1238,7 +1239,7 @@ fn DialogsSpelling(win SlidesWindow) void {
             return
         }
         word.SetLabel(currentWord3.Get())
-        const sugg = checker.Suggest(currentWord3.Get(), 6)
+        const sugg = values.PlainList(sinty.DefaultSpellChecker().Suggest(currentWord3.Get(), 6))
         changeTo.Entry.SetText(sugg.At(0) if sugg.Size() > 0 else currentWord3.Get())
         for s in sugg.Items() {
             const l = sit.NewLabel(s)
@@ -1253,10 +1254,10 @@ fn DialogsSpelling(win SlidesWindow) void {
     discard list.OnRowActivated(fn(row sit.ListBoxRow) void capture(changeTo) {
         changeTo.Entry.SetText(values.Must(values.Must(row.GetChild()).AsLabel()).GetLabel())
     })
-    discard list.OnRowSelected(fn(row sit.ListBoxRow) void capture(changeTo) {
-        if !row.IsNull() {
-            changeTo.Entry.SetText(values.Must(values.Must(row.GetChild()).AsLabel()).GetLabel())
-        }
+    discard list.OnRowSelected(fn(row sit.ListBoxRow) void capture(list, changeTo) {
+        discard row
+        const chosen = list.GetSelectedRow() else { return }
+        changeTo.Entry.SetText(values.Must(values.Must(chosen.GetChild()).AsLabel()).GetLabel())
     })
     const bar = sit.NewBox(sit.Orientation.Horizontal, 6)
     bar.SetMarginEnd(18)
@@ -1281,9 +1282,9 @@ fn DialogsSpelling(win SlidesWindow) void {
     add.SetTooltipText(i18n.TrIn("singularity-slides", "Add to Dictionary"))
     const currentWord5 = currentWord.Clone()
     const advance4 = advance.Clone()
-    discard add.OnClicked(fn() void capture($currentWord5, checker, $advance4) {
+    discard add.OnClicked(fn() void capture($currentWord5, $advance4) {
         if currentWord5.Get() != "" {
-            checker.AddToDictionary(currentWord5.Get())
+            sinty.DefaultSpellChecker().AddToDictionary(currentWord5.Get())
         }
         advance4.Get().Call()
     })
@@ -1321,12 +1322,12 @@ fn DialogsSpelling(win SlidesWindow) void {
 
 fn DialogsKeepInk(win SlidesWindow, show SlideShow) void {
     if !show.HasInk() return
-    const dlg = sinty.NewConfirmDialog(win.App(), i18n.TrIn("singularity-slides", "Keep Your Ink Annotations?"), "x-office-presentation", i18n.TrIn("singularity-slides", "Adds pen and highlighter drawings to the slides as editable ink."), i18n.TrIn("singularity-slides", "Keep"), sinty.ConfirmActionStyle.Suggested)
-    dlg.Dialog.Window.SetTransientFor(win.Clone())
+    const dlg = sinty.NewApplicationConfirmDialog(win.App().Host().Application.Native, i18n.TrIn("singularity-slides", "Keep Your Ink Annotations?"), "x-office-presentation", i18n.TrIn("singularity-slides", "Adds pen and highlighter drawings to the slides as editable ink."), i18n.TrIn("singularity-slides", "Keep"), sinty.ConfirmActionStyle.Suggested)
+    dlg.Dialog.Window.SetTransientFor(win.base().Window)
     const win2 = win.Clone()
     const show2 = show.Clone()
     discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($win2, $show2) {
-        if !r.Same(sinty.ConfirmResponse.Primary) return
+        if r != sinty.ConfirmResponse.Primary return
         win2.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Keep Ink Annotations"), "")
         const table = show2.Ink()
         for key in table.Keys().Items() {
@@ -1354,12 +1355,12 @@ fn DialogsKeepTimings(win SlidesWindow, show SlideShow) void {
         total += v
     }
     const t = values.IntOfF64(total)
-    const dlg = sinty.NewConfirmDialog(win.App(), i18n.TrIn("singularity-slides", "Keep the New Slide Timings?"), "x-office-presentation", i18n.Fill2(i18n.TrIn("singularity-slides", "The slideshow took %d:%02d. Use these timings to advance the slides automatically?"), format.I32(t / 60), values.PadZero(format.I32(t % 60), 2)), i18n.TrIn("singularity-slides", "Keep Timings"), sinty.ConfirmActionStyle.Suggested)
-    dlg.Dialog.Window.SetTransientFor(win.Clone())
+    const dlg = sinty.NewApplicationConfirmDialog(win.App().Host().Application.Native, i18n.TrIn("singularity-slides", "Keep the New Slide Timings?"), "x-office-presentation", i18n.Fill2(i18n.TrIn("singularity-slides", "The slideshow took %d:%02d. Use these timings to advance the slides automatically?"), format.I32(t / 60), values.PadZero(format.I32(t % 60), 2)), i18n.TrIn("singularity-slides", "Keep Timings"), sinty.ConfirmActionStyle.Suggested)
+    dlg.Dialog.Window.SetTransientFor(win.base().Window)
     const win2 = win.Clone()
     const show2 = show.Clone()
     discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($win2, $show2) {
-        if !r.Same(sinty.ConfirmResponse.Primary) return
+        if r != sinty.ConfirmResponse.Primary return
         win2.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Rehearse Timings"), "")
         const table = show2.Rehearsed()
         for key in table.Keys().Items() {

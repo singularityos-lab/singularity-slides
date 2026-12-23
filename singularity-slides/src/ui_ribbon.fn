@@ -890,8 +890,9 @@ struct SlidesRibbon implements cells.Handle<SlidesRibbon> {
     }
 
     fn ActionOn(self, name String) bool {
-        const a = values.Must(self.Win().base().Window.AsApplicationWindow()).LookupAction(name)
-        return !a.IsNone() && !appcore.VariantFrom(a.GetState()).IsNull() && appcore.VariantFrom(a.GetState()).GetBoolean()
+        const found = values.Must(self.Win().base().Window.AsApplicationWindow()).LookupAction(name) else { return false }
+        const state = appcore.VariantFrom(found.GetState())
+        return !state.IsNull() && state.GetBoolean()
     }
 
     fn FillFonts(self, heading Option<String>, body Option<String>) void {
@@ -928,8 +929,13 @@ struct SlidesRibbon implements cells.Handle<SlidesRibbon> {
         dlg.SetTitle(i18n.TrIn("singularity-slides", "Choose a Font"))
         const owner = self.Clone()
         dlg.Choose(.Some(self.Win().base().Window), .Family, .None, fn(chosen Result<sit.FontDescription, sit.DialogError>) void capture($owner) {
-            const family = chosen else { return }
-            const name = family.GetFamily()
+            const name = match chosen {
+                Ok(family): family.GetFamily()
+                Err(problem): {
+                    discard problem
+                    return
+                }
+            }
             owner.Win().FormatRuns(i18n.TrIn("singularity-slides", "Font"), engine.NewRunEdit(fn(r engine.TextRun) void capture($name) { r.SetFont(strings.Copy(name)) }), "")
             owner.SyncText()
         })
@@ -973,12 +979,12 @@ struct SlidesRibbon implements cells.Handle<SlidesRibbon> {
         self.Strike().SetActive(!rs.IsNull() && rs.Strike())
         const has = !rs.IsNull()
         const items = cells.NewList<sinty.RibbonItem>(fn(value sinty.RibbonItem) sinty.RibbonItem { value }, fn(left sinty.RibbonItem, right sinty.RibbonItem) bool { false })
-        items.Add(self.Bold())
-        items.Add(self.Italic())
-        items.Add(self.Underline())
-        items.Add(self.Strike())
-        items.Add(self.FontSelector())
-        items.Add(self.SizeSelector())
+        items.Add(self.Bold().Item)
+        items.Add(self.Italic().Item)
+        items.Add(self.Underline().Item)
+        items.Add(self.Strike().Item)
+        items.Add(self.FontSelector().Item)
+        items.Add(self.SizeSelector().Item)
         for t in items.Items() {
             t.Widget.SetSensitive(has)
         }
@@ -1131,7 +1137,7 @@ fn SetSlidesRibbonZooms(fresh cells.List<i32>) void {
 
 fn SlidesRibbonAccel(actionValue String) Option<String> {
     const app = sinty.DefaultApplication() else { return .None }
-    const accels = app.GetAccelsForAction(actionValue)
+    var accels = app.GetAccelsForAction(actionValue)
     const first = accels.At(0, fn(value String) String { strings.Copy(value) }) else { return .None }
     const place = sit.AcceleratorParse(first) else { return .None }
     .Some(sit.AcceleratorGetLabel(place.AcceleratorKey, place.AcceleratorMods))

@@ -402,12 +402,7 @@ struct SlidesSidebar implements cells.Handle<SlidesSidebar> {
 
     fn SelectedIndices(self) cells.List<i32> {
         var out = cells.Ints()
-        const found = self.List().GetSelectedRows()
-        const each = cells.NewList<sit.ListBoxRow>(fn(value sit.ListBoxRow) sit.ListBoxRow { value })
-        for at in range(0, found.Len()) {
-            const taken = found.At(at, fn(value sit.ListBoxRow) sit.ListBoxRow { value }) else { break }
-            each.Add(taken)
-        }
+        const each = values.Shared<sit.ListBoxRow>(self.List().GetSelectedRows(), fn(value sit.ListBoxRow) sit.ListBoxRow { value }, fn(left sit.ListBoxRow, right sit.ListBoxRow) bool { sameWidgetId(left.Id(), right.Id()) })
         for r in each.Items() {
             out.Add(self.RowOf(r).Index())
         }
@@ -630,7 +625,7 @@ struct SlidesSidebar implements cells.Handle<SlidesSidebar> {
         const row3 = row.Clone()
         discard src.OnDragBegin(fn(drag sit.Drag) void capture($row3, src) {
             const paint = sit.NewWidgetPaintable(row3.Picture())
-            src.SetIcon(.Some(paint), 20, 20)
+            src.SetIcon(.Some(paint.AsPaintable()), 20, 20)
         })
         row.base().AddController(src)
         const drop = sit.NewDropTarget(sit.ContentTypeString(), sit.DragActionMove())
@@ -688,13 +683,15 @@ fn NewSlidesSidebar() SlidesSidebar {
     made.List().AddCssClass("navigation-sidebar")
     const owner = made.Clone()
     discard made.List().OnRowSelected(fn(row sit.ListBoxRow) void capture($owner) {
-        if owner.Syncing() || row.IsNull() return
-        owner.OnRowChosen(owner.RowOf(row))
+        discard row
+        if owner.Syncing() return
+        const chosen = owner.List().GetSelectedRow() else { return }
+        owner.OnRowChosen(owner.RowOf(chosen))
     })
     const owner2 = made.Clone()
     discard made.List().OnSelectedRowsChanged(fn() void capture($owner2) {
         if owner2.Syncing() return
-        const rows = owner2.List().GetSelectedRows()
+        var rows = owner2.List().GetSelectedRows()
         if rows.Len() == 1 {
             const only = rows.At(0, fn(value sit.ListBoxRow) sit.ListBoxRow { value }) else { return }
             owner2.OnRowChosen(owner2.RowOf(only))
@@ -805,12 +802,7 @@ struct SorterView implements cells.Handle<SorterView> {
 
     fn SelectedIndices(self) cells.List<i32> {
         var out = cells.Ints()
-        const found = self.Flow().GetSelectedChildren()
-        const each = cells.NewList<sit.FlowBoxChild>(fn(value sit.FlowBoxChild) sit.FlowBoxChild { value })
-        for at in range(0, found.Len()) {
-            const taken = found.At(at, fn(value sit.FlowBoxChild) sit.FlowBoxChild { value }) else { break }
-            each.Add(taken)
-        }
+        const each = values.Shared<sit.FlowBoxChild>(self.Flow().GetSelectedChildren(), fn(value sit.FlowBoxChild) sit.FlowBoxChild { value }, fn(left sit.FlowBoxChild, right sit.FlowBoxChild) bool { sameWidgetId(left.Id(), right.Id()) })
         for c in each.Items() {
             out.Add(c.GetIndex())
         }
@@ -907,7 +899,7 @@ struct SorterView implements cells.Handle<SorterView> {
                 return .Some(sit.NewContentProviderForValue(sit.ContentValueOfString(sb.Text())))
             })
             discard src.OnDragBegin(fn(drag sit.Drag) void capture(src, pic) {
-                src.SetIcon(.Some(sit.NewWidgetPaintable(pic)), 20, 20)
+                src.SetIcon(.Some(sit.NewWidgetPaintable(pic).AsPaintable()), 20, 20)
             })
             cell.AddController(src)
             const drop = sit.NewDropTarget(sit.ContentTypeString(), sit.DragActionMove())
@@ -975,7 +967,7 @@ fn NewSorterView(thumbs ThumbCache) SorterView {
     })
     const owner2 = made.Clone()
     discard made.Flow().OnSelectedChildrenChanged(fn() void capture($owner2) {
-        const sel = owner2.Flow().GetSelectedChildren()
+        var sel = owner2.Flow().GetSelectedChildren()
         if sel.Len() == 1 {
             const only = sel.At(0, fn(value sit.FlowBoxChild) sit.FlowBoxChild { value }) else { return }
             owner2.EmitSelectionMoved(only.GetIndex())

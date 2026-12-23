@@ -360,6 +360,13 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
 
     fn SetSlideshow(self, value SlideShow) void { self.cell.Edit(fn(&data slidesWindowData) void capture(value) { data.slideshow = value.Clone() }) }
 
+    /// The window of the running show, when there is one.
+    fn showParent(self) Option<sit.Window> {
+        const shown = self.ShowWindow()
+        if shown.IsNull() return .None
+        .Some(shown.base())
+    }
+
     fn ShowWindow(self) ShowWindow { cells.Read(self.cell, fn(data slidesWindowData) ShowWindow { data.showWindow.Clone() }) }
 
     fn SetShowWindow(self, value ShowWindow) void { self.cell.Edit(fn(&data slidesWindowData) void capture(value) { data.showWindow = value.Clone() }) }
@@ -458,7 +465,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
 
     fn BuildWelcome(self) sit.WidgetRef {
         const wp = sinty.NewWelcomePage("", "", "")
-        wp.SetAppIconName("dev.sinty.slides")
+        wp.SetIconName("dev.sinty.slides")
         wp.SetTitle(i18n.TrIn("singularity-slides", "Slides"))
         wp.SetSubtitle(i18n.TrIn("singularity-slides", "Create and present slideshows"))
         const owner = self.Clone()
@@ -508,7 +515,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
         self.RecentWrap().Append(self.RecentList())
         extra.Append(self.RecentWrap())
         wp.SetExtraWidget(extra)
-        return wp.AsWidget()
+        return wp.Root.AsWidget()
     }
 
     fn FillRecent(self) void {
@@ -518,19 +525,14 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             if !(!child.IsNone()) break
             self.RecentList().Remove(values.Must(child))
         }
-        const items = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { false })
+        const items = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value.Copy() }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { left.Uri == right.Uri })
         if sinty.FileHistoryEnabled() {
-            const found = values.Must(sit.RecentManagerGetDefault()).GetItems()
-            const each = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value })
-            for at in range(0, found.Len()) {
-                const taken = found.At(at, fn(value sit.RecentInfo) sit.RecentInfo { value }) else { break }
-                each.Add(taken)
-            }
-            for info in each.Items() {
+            values.Must(sit.RecentManagerGetDefault()).GetItems().Each(fn(at i32, info sit.RecentInfo) void capture(items) {
+                discard at
                 if SlidesWindowIsDeck(info.GetUri()) && info.Exists() {
-                    items.Add(info)
+                    items.Add(info.Copy())
                 }
-            }
+            })
         }
         items.Sort(fn(a sit.RecentInfo, b sit.RecentInfo) i32 {
             platform.DateTimeFromUnixLocal(b.Modified).Compare(platform.DateTimeFromUnixLocal(a.Modified))
@@ -781,11 +783,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             None: {}
         }
         if !found.IsNone() {
-            const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
-            rect.X = values.IntOfF64(bounds.X)
-            rect.Y = values.IntOfF64(bounds.Y)
-            rect.Width = values.IntOfF64(bounds.Width)
-            rect.Height = values.IntOfF64(bounds.Height)
+            const rect = sit.Rectangle { X = values.IntOfF64(bounds.X) Y = values.IntOfF64(bounds.Y) Width = values.IntOfF64(bounds.Width) Height = values.IntOfF64(bounds.Height) }
             pop.SetPointingTo(.Some(rect))
         }
         pop.SetPosition(sit.PositionType.Bottom)
@@ -812,8 +810,8 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             owner2.Run("sidebar")
         })
         discard self.Track(side.AsWidget())
-        self.Ribbon().base().Attach(self.Clone())
-        discard self.Track(self.Ribbon().base().Tabs())
+        self.Ribbon().base().Attach(self.base())
+        discard self.Track(self.Ribbon().base().Tabs().Root)
         const owner3 = self.Clone()
         self.SetFindBubble(self.base().AddBubbleIcon("edit-find-symbolic", i18n.TrIn("singularity-slides", "Find and Replace (Ctrl+F)"), fn() void capture($owner3) {
             owner3.OpenFind(false)
@@ -1370,14 +1368,14 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             then.Call()
             return
         }
-        const dlg = sinty.NewConfirmDialog(self.App(), i18n.TrIn("singularity-slides", "Save Changes?"), "dialog-warning", i18n.TrIn("singularity-slides", "Unsaved changes will be lost."), i18n.TrIn("singularity-slides", "Discard"), sinty.ConfirmActionStyle.Destructive)
+        const dlg = sinty.NewApplicationConfirmDialog(self.App().Host().Application.Native, i18n.TrIn("singularity-slides", "Save Changes?"), "dialog-warning", i18n.TrIn("singularity-slides", "Unsaved changes will be lost."), i18n.TrIn("singularity-slides", "Discard"), sinty.ConfirmActionStyle.Destructive)
         dlg.SetSecondary(i18n.TrIn("singularity-slides", "Save"), sinty.ConfirmActionStyle.Suggested)
-        dlg.Dialog.Window.SetTransientFor(self.Clone())
+        dlg.Dialog.Window.SetTransientFor(self.base().Window)
         const then3 = then.Clone()
         const owner2 = self.Clone()
         discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($then3, $owner2) {
-            if r.Same(sinty.ConfirmResponse.Cancel) return
-            if r.Same(sinty.ConfirmResponse.Secondary) {
+            if r == sinty.ConfirmResponse.Cancel return
+            if r == sinty.ConfirmResponse.Secondary {
                 const owner = owner2.Clone()
                 const then2 = then3.Clone()
                 fibers.Start(fn() void capture($owner, $then2) {
@@ -1418,7 +1416,8 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
     fn Save(self, saveAs bool) bool {
         if self.Doc().IsNull() return false
         self.Canvas().CommitEdit()
-        var target = .None if saveAs else self.Doc().Path()
+        var target Option<String> = .None
+        if !saveAs { target = self.Doc().Path() }
         if !target.IsNone() {
             const low = values.Down(cells.OrEmpty(target))
             if !strings.EndsWith(low, ".pptx") && !strings.EndsWith(low, ".odp") {
@@ -1429,7 +1428,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             const dialog = sit.NewFileDialog()
             dialog.SetTitle(i18n.TrIn("singularity-slides", "Save Presentation"))
             dialog.SetInitialName(SlidesWindowBaseName(self.Doc(), i18n.TrIn("singularity-slides", "Presentation")) + ".pptx")
-            dialog.SetInitialFolder(self.DefaultFolder())
+            dialog.SetInitialFolder(self.DefaultFolder().GetUri())
             const filters = sinty.NewFileFilters()
             filters.Add(self.Filter(i18n.TrIn("singularity-slides", "PowerPoint Presentation (.pptx)"), cells.TextsOf(["pptx"])))
             filters.Add(self.Filter(i18n.TrIn("singularity-slides", "OpenDocument Presentation (.odp)"), cells.TextsOf(["odp"])))
@@ -1490,15 +1489,14 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
 
     fn AskSave(self, title String, name String, suffixes cells.List<String>, filterName String) platform.File {
         const dialog = sit.NewFileDialog()
-        dialog.SetInitialFolder(self.DefaultFolder())
+        dialog.SetInitialFolder(self.DefaultFolder().GetUri())
         dialog.SetTitle(title)
         dialog.SetInitialName(name)
         const filters = sinty.NewFileFilters()
         filters.Add(self.Filter(filterName, suffixes))
         filters.Apply(dialog)
-        appcore.ChooseSave(.Some(self.base().Window), dialog) else {
-            platform.NoFile()
-        }
+        const file = appcore.ChooseSave(.Some(self.base().Window), dialog) else { return platform.NoFile() }
+        file
     }
 
     fn ExportPdf(self, what engine.PrintWhat, hidden bool, comments bool) void {
@@ -1611,7 +1609,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
         bar.SetValign(sit.Align.Center)
         const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
         dlg.Window.SetTitle(i18n.TrIn("singularity-slides", "Exporting Video"))
-        dlg.Window.SetTransientFor(self.Clone())
+        dlg.Window.SetTransientFor(self.base().Window)
         dlg.Window.SetDefaultSize(420, 200)
         const box = sit.NewBox(sit.Orientation.Vertical, 12)
         box.SetMarginStart(24)
@@ -1769,8 +1767,8 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
     }
 
     fn ShowError(self, title String, message String) void {
-        const dlg = sinty.NewConfirmDialog(self.App(), title, "dialog-error", message, i18n.TrIn("singularity-slides", "OK"), sinty.ConfirmActionStyle.Suggested)
-        dlg.Dialog.Window.SetTransientFor(self.Clone())
+        const dlg = sinty.NewApplicationConfirmDialog(self.App().Host().Application.Native, title, "dialog-error", message, i18n.TrIn("singularity-slides", "OK"), sinty.ConfirmActionStyle.Suggested)
+        dlg.Dialog.Window.SetTransientFor(self.base().Window)
         dlg.Present()
     }
 
@@ -1790,9 +1788,8 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
         if !a.IsNone() {
             values.Must(a).SetEnabled(can)
         }
-        if !self.ShareBubble().IsNull() {
-            self.ShareBubble().SetSensitive(can)
-        }
+        const bubble = cells.Read(self.cell, fn(data slidesWindowData) Option<sit.Button> { data.shareBubble }) else { return }
+        bubble.SetSensitive(can)
     }
 
     fn Run(self, name String) void {
@@ -1801,7 +1798,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
 
     fn FocusInText(self) bool {
         const f = self.base().Window.GetFocus()
-        return !f.IsNone() && (!values.Must(f).AsText().IsNone() || !values.Must(f).AsTextView().IsNone()) && !f.Same(self.Canvas())
+        return !f.IsNone() && (!values.Must(f).AsText().IsNone() || !values.Must(f).AsTextView().IsNone()) && !sameWidgetId(values.Must(f).Id(), self.Canvas().Base.Id())
     }
 
     fn FocusInSlidesList(self) bool {
@@ -1826,7 +1823,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             if needsDoc && owner.Doc().IsNull() return
             handler2.Call()
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
     }
 
@@ -1841,7 +1838,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             a.SetState(appcore.VariantBoolean(v).Value())
             handler2.Call(v)
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
     }
 
@@ -2132,7 +2129,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             if shared.Doc().IsNull() return .None
             const path = shared.Doc().Path() else { return .None }
             var files = texts.NewList()
-            files.Append(path)
+            files.Append($path)
             .Some(services.ShareContentForFiles(files))
         })
         const owner26 = self.Clone()
@@ -2391,7 +2388,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
                 owner70.InsertShape(engine.ShapeKindFromOoxml(v.GetString()))
             }
         }
-        discard shape.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        discard shape.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(shape)
         self.DocActions().Add("insert-shape")
         const chart = sit.NewSimpleAction("insert-chart", .Some("i"))
@@ -2401,18 +2398,17 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
                 owner71.InsertChart(engine.ChartKindOf(v.GetInt32()))
             }
         }
-        discard chart.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantFrom(value)) })
+        discard chart.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(chart)
         self.DocActions().Add("insert-chart")
         const owner73 = self.Clone()
         self.Act("insert-image", NewSlidesWindowAct(fn() void capture($owner73) {
             const owner72 = owner73.Clone()
             fibers.Start(fn() void capture($owner72) {
-                const outcome = owner72.ChooseImage()
-                const mime Option<String> = .None
-                const data = outcome.Clone()
+                var mime = ""
+                const data = owner72.ChooseImage(&mime)
                 if !data.IsNull() {
-                    owner72.InsertImage(data, cells.OrEmpty(mime), i18n.TrIn("singularity-slides", "Picture"))
+                    owner72.InsertImage(data, mime, i18n.TrIn("singularity-slides", "Picture"))
                 }
             })
         }), true)
@@ -2557,7 +2553,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
                 owner99.ApplyTheme(preset)
             }
         }
-        discard theme.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen3) { chosen3(appcore.VariantFrom(value)) })
+        discard theme.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen3) { chosen3(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(theme)
         self.DocActions().Add("theme")
         const size = sit.NewSimpleAction("slide-size", .Some("s"))
@@ -2581,7 +2577,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             }), "")
             owner101.OnDocReplaced(owner101.Doc().CurrentSlide())
         }
-        discard size.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen4) { chosen4(appcore.VariantFrom(value)) })
+        discard size.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen4) { chosen4(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(size)
         self.DocActions().Add("slide-size")
         const owner102 = self.Clone()
@@ -3019,12 +3015,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
     }
 
     fn PointRect(self, x f64, y f64) sit.Rectangle {
-        const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
-        rect.X = values.IntOfF64(x)
-        rect.Y = values.IntOfF64(y)
-        rect.Width = 1
-        rect.Height = 1
-        return rect
+        sit.Rectangle { X = values.IntOfF64(x) Y = values.IntOfF64(y) Width = 1 Height = 1 }
     }
 
     fn ShowCanvasMenu(self, x f64, y f64) void {
@@ -3688,16 +3679,15 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
         const owner = self.Clone()
         const img3 = img.Clone()
         fibers.Start(fn() void capture($owner, $img3) {
-            const outcome = owner.ChooseImage()
-            const mime Option<String> = .None
-            const data = outcome.Clone()
+            var mime = ""
+            const data = owner.ChooseImage(&mime)
             if data.IsNull() return
             const img2 = img3.Clone()
             const data2 = data.Clone()
-            const mime2 = cells.CopyOption(mime)
+            const mime2 = strings.Copy(mime)
             owner.Edit(i18n.TrIn("singularity-slides", "Replace Picture"), engine.NewEditFunc(fn() void capture($img2, $data2, $mime2) {
                 img2.SetData(data2.Clone())
-                img2.SetMime(cells.OrEmpty(mime2))
+                img2.SetMime(mime2)
                 var pw = 0
                 var ph = 0
                 if engine.ImageCacheSizeOf(data2, &pw, &ph) {
@@ -4130,7 +4120,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             a = sit.TextBufferIterAtOffset(self.NotesView().GetBuffer(), spot.Start())
             b = sit.TextBufferIterAtOffset(self.NotesView().GetBuffer(), spot.Start() + spot.Length())
             sit.TextBufferSelectRange(self.NotesView().GetBuffer(), a, b)
-            discard self.NotesView().ScrollToIter(a, 0.1, false, 0.0, 0.0)
+            discard sit.TextViewScrollToIter(self.NotesView(), a, 0.1, false, 0.0, 0.0)
             return
         }
         const e = self.Doc().Slide().Find(spot.Element())
@@ -4170,7 +4160,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
                 a = sit.TextBufferIterAtOffset(self.Canvas().Editor().base().GetBuffer(), offset)
                 b = sit.TextBufferIterAtOffset(self.Canvas().Editor().base().GetBuffer(), offset)
                 const offset2 = sit.TextIterOffset(a)
-                const inserted = replacement
+                const inserted = strings.Copy(replacement)
                 sit.TextBufferInsertAt(self.Canvas().Editor().base().GetBuffer(), a, inserted)
                 a = sit.TextBufferIterAtOffset(self.Canvas().Editor().base().GetBuffer(), offset2 + cells.CharCount(inserted))
                 return true
@@ -4225,7 +4215,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
                 break
             }
             const bytes = got.Copy()
-            providers.Add(sit.NewContentProviderForBytes(SlidesWindowClipMime(), bytes.Clone()))
+            providers.Add(sit.NewContentProviderForBytes(SlidesWindowClipMime(), bytes.ToBytes()))
             break
         }
         match failure {
@@ -4245,13 +4235,13 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             }
         }
         if text.Len() > 0 {
-            providers.Add(sit.NewContentProviderForValue(text.Text()))
+            providers.Add(sit.NewContentProviderForValue(sit.ContentValueOfString(text.Text())))
         }
         const png = self.RenderSelectionPng()
         if !png.IsNull() {
-            providers.Add(sit.NewContentProviderForBytes("image/png", values.Must(png.Clone())))
+            providers.Add(sit.NewContentProviderForBytes("image/png", png.ToBytes()))
         }
-        discard self.base().Window.GetClipboard().SetContent(sit.NewContentProviderUnion(providers.Copy()))
+        discard self.base().Window.GetClipboard().SetContent(appcore.ContentUnion(providers))
     }
 
     fn RenderSelectionPng(self) values.Octets {
@@ -4361,7 +4351,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             if parts.Size() < 3 continue
             var failure Option<values.Fault> = .None
             while true {
-                const asked = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+                const asked = appcore.NewVariants()
                 asked.Add(appcore.VariantString(parts.At(0)))
                 asked.Add(appcore.VariantString(parts.At(1)))
                 asked.Add(appcore.VariantString(parts.At(2)))
@@ -4555,9 +4545,9 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             }
             const bytes = got.Copy()
             const items = cells.NewList<sit.ContentProvider>(fn(value sit.ContentProvider) sit.ContentProvider { value }, fn(left sit.ContentProvider, right sit.ContentProvider) bool { false })
-            items.Add(sit.NewContentProviderForBytes(SlidesWindowClipMime() + "-deck", bytes.Clone()))
+            items.Add(sit.NewContentProviderForBytes(SlidesWindowClipMime() + "-deck", bytes.ToBytes()))
             const providers = items.Clone()
-            discard self.base().Window.GetClipboard().SetContent(sit.NewContentProviderUnion(providers.Copy()))
+            discard self.base().Window.GetClipboard().SetContent(appcore.ContentUnion(providers))
             break
         }
         match failure {
@@ -4690,29 +4680,32 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             }
             const launcher = sit.NewUriLauncher(target)
             const owner3 = owner4.Clone()
-            fibers.Start(fn() void capture(launcher, $owner3) {
-                discard launcher.Launch(owner3.ShowWindow(), .None)
-            })
+            launcher.LaunchAsync(owner3.showParent(), .None, fn(asked sit.UriLauncher, $result sit.UriLaunchResult) void { discard asked.LaunchFinish($result) })
         })
         const owner6 = self.Clone()
         discard self.Slideshow().OnRunProgram(fn(path String) void capture($owner6) {
-            const launcher = sit.NewFileLauncher(.Some(platform.FileForPath(path)))
+            const launcher = sit.NewFileLauncherFor(path)
             const owner5 = owner6.Clone()
-            fibers.Start(fn() void capture(launcher, $owner5) {
-                discard launcher.Launch(owner5.ShowWindow(), .None)
-            })
+            launcher.LaunchAsync(owner5.showParent(), .None, fn(outcome Result<bool, sit.LaunchError>) void { discard outcome })
         })
         const display = self.base().Window.GetDisplay()
         var here Option<sit.Monitor> = .None
-        match self.base().Window.GetSurface() {
-            Some(surface): { here = display.GetMonitorAtSurface(surface) }
+        match self.base().Window.GetNative() {
+            Some(native): {
+                match native.GetSurface() {
+                    Some(surface): { here = display.GetMonitorAtSurface(surface) }
+                    None: {}
+                }
+            }
             None: {}
         }
         var other Option<sit.Monitor> = .None
-        for index in range(u32.From(0), display.GetMonitorCount()) {
-            const found = display.GetMonitor(index) else { break }
+        var position u32 = 0
+        while position < display.GetMonitorCount() {
+            const found = display.GetMonitor(position) else { break }
+            position += 1
             const same = match here {
-                Some(current): found.Same(current)
+                Some(current): found.Id() == current.Id()
                 None: false
             }
             if same continue
@@ -4800,7 +4793,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
                 owner3.InsertPreset(v.GetString())
             }
         }
-        discard preset.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        discard preset.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(preset)
         self.DocActions().Add("insert-preset")
         const owner5 = self.Clone()
@@ -5128,7 +5121,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
                 owner77.InsertPlaceholder(v.GetString())
             }
         }
-        discard ph.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantFrom(value)) })
+        discard ph.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(ph)
         self.DocActions().Add("insert-placeholder")
         const owner78 = self.Clone()
@@ -6033,7 +6026,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
                 break
             }
             const bytes = got.Copy()
-            self.Live().Publish(bytes, dirty, order, design)
+            self.Live().Publish(bytes, dirty.Keys(), order, design)
             self.LiveSnapshot()
             self.SetLiveOrderSig(SlidesWindowOrderSig(order))
             break
@@ -6443,8 +6436,7 @@ fn NewSlidesWindow(app SlidesApp) SlidesWindow {
     const owner3 = made.Clone()
     const app2 = app.Clone()
     discard drop.OnDrop(fn(valueValue sit.ContentValue, x f64, y f64) bool capture($owner3, $app2) {
-        const list = valueValue
-        for file in appcore.FilesOf(list).Items() {
+        for file in appcore.FilesOf(valueValue).Items() {
             const n = values.Down(cells.OrEmpty(file.GetBasename()))
             if !owner3.Doc().IsNull() && (strings.EndsWith(n, ".png") || strings.EndsWith(n, ".jpg") || strings.EndsWith(n, ".jpeg") || strings.EndsWith(n, ".gif") || strings.EndsWith(n, ".svg") || strings.EndsWith(n, ".webp") || strings.EndsWith(n, ".bmp")) {
                 owner3.InsertImageFile(file)
@@ -6589,12 +6581,7 @@ fn SlidesWindowOf(window Option<sit.Window>) SlidesWindow {
 }
 
 fn windowsIn($found own collections.List<sit.Window>) cells.List<sit.Window> {
-    const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { sameWidgetId(left.Id(), right.Id()) })
-    for index in range(0, found.Len()) {
-        const taken = found.At(index, fn(value sit.Window) sit.Window { value }) else { break }
-        each.Add(taken)
-    }
-    each
+    values.Shared<sit.Window>($found, fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { sameWidgetId(left.Id(), right.Id()) })
 }
 
 fn sameWidgetId(left sit.WidgetId, right sit.WidgetId) bool { left.Slot == right.Slot && left.Generation == right.Generation }

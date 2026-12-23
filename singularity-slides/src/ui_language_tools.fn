@@ -56,18 +56,15 @@ fn LanguageToolsWordBounds(ed TextEditor, &a sit.TextIter, &b sit.TextIter) bool
     a = selection.Start
     b = selection.End
     if selection.Any return true
-    a = sit.TextBufferIterAtMark(buf, buf.GetInsert())
-    b = a
-    if !sit.TextIterStartsWord(a) && !sit.TextIterInsideWord(a) && !sit.TextIterEndsWord(a) return false
-    if !sit.TextIterStartsWord(a) {
-        const step = sit.TextIterBackwardWordStart(a)
-        a = step.At
-    }
-    if !sit.TextIterEndsWord(b) {
-        const step = sit.TextIterForwardWordEnd(b)
-        b = step.At
-    }
-    return !sit.TextIterEqual(a, b)
+    const here = sit.TextBufferIterAtMark(buf, buf.GetInsert())
+    a = here
+    b = here
+    if !sit.TextIterStartsWord(here) && !sit.TextIterInsideWord(here) && !sit.TextIterEndsWord(here) return false
+    const start = here if sit.TextIterStartsWord(here) else sit.TextIterBackwardWordStart(here).At
+    const end = here if sit.TextIterEndsWord(here) else sit.TextIterForwardWordEnd(here).At
+    a = start
+    b = end
+    return !sit.TextIterEqual(start, end)
 }
 
 fn LanguageToolsReplaceInEditor(ed TextEditor, text String) void {
@@ -81,7 +78,7 @@ fn LanguageToolsReplaceInEditor(ed TextEditor, text String) void {
     a = sit.TextBufferIterAtOffset(buf, offset)
     b = sit.TextBufferIterAtOffset(buf, offset)
     const offset2 = sit.TextIterOffset(a)
-    const inserted = text
+    const inserted = strings.Copy(text)
     sit.TextBufferInsertAt(buf, a, inserted)
     a = sit.TextBufferIterAtOffset(buf, offset2 + cells.CharCount(inserted))
     buf.EndUserAction()
@@ -169,7 +166,7 @@ fn LanguageToolsThesaurus(win SlidesWindow) void {
 
 fn LanguageToolsTranslateText(text String, target String) Result<String, values.Fault> {
     const bus = appcore.SessionLink() else fault { return .Err(fault) }
-    const words = appcore.VariantTuple([appcore.VariantString(text), appcore.VariantString("auto"), appcore.VariantString(target)])
+    const words = appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(text), appcore.VariantString("auto"), appcore.VariantString(target)]))
     const reply = bus.Call(translateBus(), translatePath(), translateBus(), "Translate", words, "(sss)", 30000) else fault { return .Err(fault) }
     .Ok(reply.GetChildValue(0).GetString())
 }

@@ -102,17 +102,18 @@ fn ShapeCatalogDrawIcon(cr sit.Canvas, preset String, w f64, h f64, fg sit.Rgba)
     cr.SetLineWidth(1.2)
     cr.SetLineJoin(sit.LineJoin.Round)
     const sink = engine.NewCairoSink(cr)
-    engine.PresetGeometryBuildEach(preset, x, y, bw, bh, cells.NullMap<String, f64>(), sink.Base, engine.NewPathCallback(fn(info engine.PresetPath) void capture(cr, fg) {
+    const page = cr.Share()
+    engine.PresetGeometryBuildEach(preset, x, y, bw, bh, cells.NullMap<String, f64>(), sink.Base, engine.NewPathCallback(fn(info engine.PresetPath) void capture($page, fg) {
         if info.Fill() && info.FillMode() != "none" {
-            cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.45 if strings.StartsWith(info.FillMode(), "darken") else (0.12 if strings.StartsWith(info.FillMode(), "lighten") else 0.22))
-            cr.SetFillRule(sit.FillRule.EvenOdd)
-            cr.FillPreserve()
+            page.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.45 if strings.StartsWith(info.FillMode(), "darken") else (0.12 if strings.StartsWith(info.FillMode(), "lighten") else 0.22))
+            page.SetFillRule(sit.FillRule.EvenOdd)
+            page.FillPreserve()
         }
         if info.Stroke() {
-            cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.9)
-            cr.StrokePreserve()
+            page.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.9)
+            page.StrokePreserve()
         }
-        cr.NewPath()
+        page.NewPath()
     }))
 }
 
@@ -227,7 +228,7 @@ struct ImageChosen implements cells.Handle<ImageChosen> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, data values.Octets, mime String, name String) void { self.cell.With(fn(data imageChosenData) void capture(data, mime, name) { runImageChosen(data.run, data, mime, name) }) }
+    fn Call(self, data values.Octets, mime String, name String) void { self.cell.With(fn(held imageChosenData) void capture(data, mime, name) { runImageChosen(held.run, data, mime, name) }) }
 }
 
 fn NoImageChosen() ImageChosen { ImageChosen { cell = cells.NullCell<imageChosenData>() } }
@@ -431,12 +432,7 @@ fn GalleriesIcons(win SlidesWindow, chosen IconChosen) void {
     box.Append(g.AsWidget())
     const theme = sit.IconThemeGetForDisplay(win.base().Window.GetDisplay())
     const names = cells.Texts()
-    const found = theme.GetIconNames()
-    const each = cells.NewList<String>(fn(value String) String { value })
-    for at in range(0, found.Len()) {
-        const taken = found.At(at, fn(value String) String { value }) else { break }
-        each.Add(taken)
-    }
+    const each = values.Shared<String>(theme.GetIconNames(), fn(value String) String { strings.Copy(value) }, fn(left String, right String) bool { left == right })
     for n in each.Items() {
         if strings.EndsWith(n, "-symbolic") {
             names.Add(strings.Copy(n))
@@ -470,12 +466,11 @@ fn GalleriesIcons(win SlidesWindow, chosen IconChosen) void {
             const chosen2 = chosen3.Clone()
             discard b.OnClicked(fn() void capture(theme, $nn2, dlg, $chosen2) {
                 const paintable = theme.LookupIcon(nn2, [], 256, 1, sit.TextDirection.None, 0)
-                const f = paintable.GetFile()
-                if f.IsNull() || f.GetPath().IsNone() return
+                const f = paintable.GetFile() else { return }
                 var failure Option<values.Fault> = .None
                 while true {
                     var data = values.NoOctets()
-                    const got = values.ReadFile(cells.OrEmpty(f.GetPath())) else fault {
+                    const got = values.ReadFile(f) else fault {
                         failure = .Some(fault)
                         break
                     }

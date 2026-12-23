@@ -73,6 +73,14 @@ fn freshSlidesPrintSource() SlidesPrintSource {
 
 fn NewSlidesPrintSource(pres engine.Presentation, title String, current i32) SlidesPrintSource {
     const made = freshSlidesPrintSource()
+    const paging = made.cell.Clone()
+    made.Base.RoutePaginate(fn(node printing.PageSource, formatValue printing.PageFormat) Result<i32, values.Fault> capture($paging) {
+        SlidesPrintSource { Base = node.Clone() cell = paging.Clone() }.Paginate(formatValue)
+    })
+    const drawing = made.cell.Clone()
+    made.Base.RouteRenderPage(fn(node printing.PageSource, cr sit.Canvas, index i32) void capture($drawing) {
+        SlidesPrintSource { Base = node.Clone() cell = drawing.Clone() }.RenderPage(cr, index)
+    })
     printing.BuildPageSource(made.Base)
     made.SetLayout(engine.NewPrintLayout(pres))
     made.Base.SetTitle(strings.Copy(title))

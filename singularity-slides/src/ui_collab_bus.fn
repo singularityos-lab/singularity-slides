@@ -86,10 +86,9 @@ fn CloseSlidesCollab() void { slidesCollabServed.Edit(fn(&kept Option<own sinty.
 
 fn AnswerSlidesCollab(app SlidesApp, $call sinty.Call) void {
     const bus = NewSlidesCollabBus(app)
-    const parts = call.Parameters
     const done = if call.Invocation.Method == "Join" {
-        bus.Join(parts.At(0).Text(), parts.At(1).Text(), parts.At(2).Text(), parts.At(3).Text(), parts.At(4).Text())
-    } else { bus.Receive(parts.At(0).Text(), parts.At(1).Text(), parts.At(2).Text()) }
+        bus.Join(call.Parameters.At(0).Text(), call.Parameters.At(1).Text(), call.Parameters.At(2).Text(), call.Parameters.At(3).Text(), call.Parameters.At(4).Text())
+    } else { bus.Receive(call.Parameters.At(0).Text(), call.Parameters.At(1).Text(), call.Parameters.At(2).Text()) }
     match done {
         Ok(joined): {
             discard joined

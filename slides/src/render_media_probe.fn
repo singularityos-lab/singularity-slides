@@ -48,7 +48,7 @@ fn MediaProbeEnsureGst() void {
 
 fn MediaProbeTempFile(m MediaElement) Result<String, values.Fault> {
     const dir = values.JoinPath([values.UserCacheDirectory(), "singularity-slides", "media"])
-    discard values.MakeDirectories(dir)
+    discard values.MakePrivateDirectories(dir)
     const path = values.JoinPath([strings.Copy(dir), platform.ComputeForOctets(platform.ChecksumType.Sha1, m.Data()) + "." + m.Extension()])
     if !values.FileExists(path) {
         const done = values.WriteFile(path, m.Data()) else fault { return .Err(fault) }

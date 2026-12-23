@@ -869,6 +869,20 @@ fn fidelityTestThesaurus() void {
     fidelityCheck(ThesaurusLookupIn(values.JoinPath(["..", "tests", "fixtures", "thes", "th_en_US_v2.dat"]), "absent").Size() == 0, "thesaurus miss")
 }
 
+fn fidelityTestLatinThesaurus() void {
+    const path = values.JoinPath([values.TemporaryDirectory(), "slides-thes-" + values.NewUuid() + ".dat"])
+    const bytes = values.OctetsOfText("ISO8859-1\ncafE|1\n(noun)|barE|snack\n")
+    bytes.Set(13, 0xe9)
+    bytes.Set(27, 0xe9)
+    match values.WriteFile(path, bytes) {
+        Ok(_): {}
+        Err(failure): fidelityCheck(false, failure.Message)
+    }
+    const m = ThesaurusLookupIn(path, "café")
+    fidelityCheck(m.Size() == 1 && m.At(0).Words().Contains("baré") && m.At(0).Words().Contains("snack"), "thesaurus in latin letters")
+    discard values.RemoveFile(path)
+}
+
 fn fidelityTestCoach() void {
     const p = FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0)
     const t = p.Slides().At(0).Placeholder(PlaceholderKind.Title)
@@ -1180,6 +1194,7 @@ test "fidelity protection" {
 
 test "fidelity thesaurus" {
     fidelityTestThesaurus()
+    fidelityTestLatinThesaurus()
 }
 
 test "fidelity coach" {

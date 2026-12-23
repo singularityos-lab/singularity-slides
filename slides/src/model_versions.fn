@@ -62,7 +62,7 @@ fn VersionStoreFolderFor(path String) String {
 fn VersionStoreKeepPrevious(path String) void {
     if !values.IsRegularFile(path) return
     const dir = VersionStoreFolderFor(path)
-    discard values.MakeDirectories(dir)
+    discard values.MakePrivateDirectories(dir)
     const dot = values.LastIndexOf(path, ".", 0)
     const ext = cells.Substring(path, dot, -1) if dot > values.LastIndexOf(path, "/", 0) else ""
     const now = platform.DateTimeNowLocal()

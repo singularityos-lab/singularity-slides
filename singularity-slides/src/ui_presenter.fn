@@ -400,7 +400,7 @@ fn freshMediaHost() MediaHost {
 fn NewMediaHost() MediaHost {
     const made = freshMediaHost()
     made.SetDir(values.JoinPath([values.UserCacheDirectory(), "singularity-slides", "media"]))
-    discard values.MakeDirectories(made.Dir())
+    discard values.MakePrivateDirectories(made.Dir())
     made
 }
 

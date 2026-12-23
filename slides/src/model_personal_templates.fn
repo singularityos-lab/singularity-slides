@@ -101,7 +101,7 @@ fn PersonalTemplatesList() cells.List<String> {
 
 fn PersonalTemplatesSave(p Presentation, name String) Result<String, values.Fault> {
     const dir = PersonalTemplatesFolder()
-    discard values.MakeDirectories(dir)
+    discard values.MakePrivateDirectories(dir)
     var safe = values.Replaced(cells.Strip(name), "/", "-")
     if safe == "" {
         safe = i18n.TrIn("singularity-slides", "Template")

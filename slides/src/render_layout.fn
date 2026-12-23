@@ -1,0 +1,10 @@
+package slides
+
+import sinty.typeset
+
+/// A text whose paragraphs take the direction of their own first letter.
+fn newLayout() typeset.Paragraph {
+    const made = typeset.NewParagraph(false)
+    made.FollowText()
+    made
+}

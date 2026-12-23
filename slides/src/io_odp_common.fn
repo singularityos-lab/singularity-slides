@@ -602,7 +602,7 @@ fn OdfFxCode(f ShapeEffects) String {
     items.Add(.Some("1") if f.TextReflection() else .Some("0"))
     items.Add(.Some(OdfEnc(f.TextWarp())))
     items.Add(.Some(OdfEnc(f.TextFill())))
-    return cells.Join("|", items)
+    return cells.JoinOptions("|", items)
 }
 
 fn OdfApplyFxCode(f ShapeEffects, code String) void {

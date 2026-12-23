@@ -1,0 +1,233 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+enum PdfLayout {
+    Slides
+    Notes
+    Handout2
+    Handout3
+    Handout6
+}
+
+methods PdfLayout {
+    fn Value(self) i32 {
+        match self {
+            Slides: 0
+            Notes: 1
+            Handout2: 2
+            Handout3: 3
+            Handout6: 4
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn PdfLayoutOf(value i32) PdfLayout {
+    if value == 1 return PdfLayout.Notes
+    if value == 2 return PdfLayout.Handout2
+    if value == 3 return PdfLayout.Handout3
+    if value == 4 return PdfLayout.Handout6
+    PdfLayout.Slides
+}
+
+struct exporterData {
+    pres Presentation
+    includeHidden bool
+    finalState bool
+}
+
+struct Exporter implements cells.Handle<Exporter> {
+    cell cells.Cell<exporterData>
+
+    fn Clone(self) Exporter { Exporter { cell = self.cell.Clone() } }
+
+    fn Same(self, other Exporter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pres(self) Presentation { cells.Read(self.cell, fn(data exporterData) Presentation { data.pres.Clone() }) }
+
+    fn SetPres(self, value Presentation) void { self.cell.Edit(fn(&data exporterData) void capture(value) { data.pres = value.Clone() }) }
+
+    fn IncludeHidden(self) bool { cells.Read(self.cell, fn(data exporterData) bool { data.includeHidden }) }
+
+    fn SetIncludeHidden(self, value bool) void { self.cell.Edit(fn(&data exporterData) void capture(value) { data.includeHidden = value }) }
+
+    fn FinalState(self) bool { cells.Read(self.cell, fn(data exporterData) bool { data.finalState }) }
+
+    fn SetFinalState(self, value bool) void { self.cell.Edit(fn(&data exporterData) void capture(value) { data.finalState = value }) }
+
+    fn VisibleSlides(self) cells.List<Slide> {
+        const list = cells.Handles<Slide>()
+        for s in self.Pres().Slides().Items() {
+            if self.IncludeHidden() || !s.Hidden() {
+                list.Add(s.Clone())
+            }
+        }
+        return list
+    }
+
+    fn Renderer(self) Renderer {
+        return NewRenderer()
+    }
+
+    fn DrawSlide(self, cr sit.Canvas, s Slide) void {
+        const r = self.Renderer()
+        r.DrawSlide(cr, self.Pres(), s)
+    }
+
+    fn ExportPdf(self, path String, layout PdfLayout) Result<bool, values.Fault> {
+        var what = PrintWhat.Slides
+        match layout {
+            Notes: {
+                what = PrintWhat.Notes
+            }
+            Handout2: {
+                what = PrintWhat.Handout2
+            }
+            Handout3: {
+                what = PrintWhat.Handout3
+            }
+            Handout6: {
+                what = PrintWhat.Handout6
+            }
+            _: {
+                what = PrintWhat.Slides
+            }
+        }
+        const done = self.ExportLayout(path, what, false) else fault { return .Err(fault) }
+        discard done
+        .Ok(true)
+    }
+
+    fn ExportLayout(self, path String, what PrintWhat, comments bool) Result<bool, values.Fault> {
+        const pl = NewPrintLayout(self.Pres())
+        pl.SetWhat(what)
+        pl.SetIncludeHidden(self.IncludeHidden())
+        pl.SetIncludeComments(comments)
+        const full = what == PrintWhat.Slides
+        const pw = self.Pres().Width() if full else 595.28
+        const ph = self.Pres().Height() if full else 841.89
+        const margin = 0.0 if full else 48.0
+        const n = pl.Pages(pw - margin * 2.0, ph - margin * 2.0)
+        if n == 0 {
+            return .Err(values.NewFault("GLib.FileError.INVAL", i18n.TrIn("singularity-slides", "There are no slides to export.")))
+        }
+        const surf = drawing.NewPdfPicture(path, pw, ph)
+        self.SetMetadata(surf)
+        const cr = surf.Canvas()
+        for i in range(0, n, 1) {
+            pl.DrawPage(cr, i, margin, margin, pw - margin * 2.0, ph - margin * 2.0)
+            cr.ShowPage()
+        }
+        surf.Surface().Finish()
+        const done = self.Check(surf) else fault { return .Err(fault) }
+        discard done
+        .Ok(true)
+    }
+
+    fn Check(self, surf drawing.Picture) Result<bool, values.Fault> {
+        if surf.Surface().Status() != 0 {
+            return .Err(values.NewFault("GLib.FileError.FAILED", i18n.TrIn("singularity-slides", "Can't write the PDF file.")))
+        }
+        .Ok(true)
+    }
+
+    fn SetMetadata(self, surf drawing.Picture) void {
+        if self.Pres().Properties().Title() != "" {
+            surf.Surface().SetMetadata(sit.PdfMetadata.Title, self.Pres().Properties().Title())
+        }
+        if self.Pres().Properties().Author() != "" {
+            surf.Surface().SetMetadata(sit.PdfMetadata.Author, self.Pres().Properties().Author())
+        }
+        surf.Surface().SetMetadata(sit.PdfMetadata.Creator, "Singularity Slides")
+    }
+
+    fn Render(self, s Slide, width i32) drawing.Picture {
+        const height = values.IntOfF64(numeric.Round(f64.From(width) * self.Pres().Height() / self.Pres().Width()))
+        const surf = drawing.NewPicture(width, height)
+        const cr = surf.Canvas()
+        cr.Scale(f64.From(width) / self.Pres().Width(), f64.From(height) / self.Pres().Height())
+        self.DrawSlide(cr, s)
+        return surf
+    }
+
+    fn ExportImage(self, s Slide, path String, width i32) Result<bool, values.Fault> {
+        const picture = self.Render(s, width)
+        const low = values.Down(path)
+        if strings.EndsWith(low, ".jpg") || strings.EndsWith(low, ".jpeg") {
+            const written = values.WriteFile(path, picture.Jpeg(92)) else fault { return .Err(fault) }
+            discard written
+            return .Ok(true)
+        }
+        if !picture.WritePng(path) return .Err(values.NewFault("GLib.FileError.FAILED", i18n.Fill1(i18n.TrIn("singularity-slides", "Could not write \"%s\"."), path)))
+        .Ok(true)
+    }
+
+    fn ExportImages(self, folder String, baseName String, ext String, width i32) Result<i32, values.Fault> {
+        const slides = self.VisibleSlides()
+        const digits = 3 if slides.Size() >= 100 else 2
+        for index in range(0, slides.Size(), 1) {
+            const name = baseName + " " + values.PadZero(format.I32(index + 1), digits) + "." + ext
+            const written = self.ExportImage(slides.At(index), values.JoinPath([strings.Copy(folder), name]), width) else fault { return .Err(fault) }
+            discard written
+        }
+        .Ok(slides.Size())
+    }
+
+    fn ExportSvg(self, s Slide, path String) Result<bool, values.Fault> {
+        const surf = drawing.PictureOf(sit.NewSvgSurface(path, self.Pres().Width(), self.Pres().Height()))
+        const cr = surf.Canvas()
+        self.DrawSlide(cr, s)
+        surf.Surface().Finish()
+        const done = self.Check(surf) else fault { return .Err(fault) }
+        discard done
+        .Ok(true)
+    }
+}
+
+fn NoExporter() Exporter { Exporter { cell = cells.NullCell<exporterData>() } }
+
+fn exporterFields() exporterData {
+
+    exporterData {
+        pres = NoPresentation()
+        includeHidden = false
+        finalState = true
+    }
+}
+
+fn freshExporter() Exporter {
+
+    Exporter { cell = cells.NewCell(exporterFields()) }
+}
+
+fn NewExporter(pres Presentation) Exporter {
+    const made = freshExporter()
+    made.SetPres(pres.Clone())
+    made
+}
+
+fn ExporterToPixbuf(surf drawing.Picture) drawing.Picture {
+    const rows = surf.Rows()
+    for index in range(0, rows.Size() / 4, 1) {
+        const at = index * 4
+        const missing = 255 - i32.From(rows.At(at + 3))
+        if missing == 0 continue
+        for channel in range(0, 3, 1) { rows.Set(at + channel, values.ByteOfI32(numeric.MinInt(255, i32.From(rows.At(at + channel)) + missing))) }
+        rows.Set(at + 3, 255)
+    }
+    const flat = drawing.NewPicture(surf.Width(), surf.Height())
+    flat.PutRows(rows)
+    flat
+}

@@ -1,0 +1,39 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sit
+
+fn sameRow(left cells.List<u32>, right cells.List<u32>, start i32, width i32) bool {
+    for index in range(start, start + width, 1) {
+        if left.At(index) != right.At(index) return false
+    }
+    true
+}
+
+/// Decodes an image upright: at most 4096 pixels a side, and small drawings of lines at 1600.
+fn decodeImage(data values.Octets) drawing.Picture {
+    if looksLikeSvg(data) {
+        const natural = sit.NewTextureFromBytes(data.ToBytes()) else { return drawing.NoPicture() }
+        const width = natural.GetWidth()
+        const height = natural.GetHeight()
+        const longest = numeric.MaxInt(width, height)
+        if longest >= 1024 && longest <= 4096 return drawing.PictureOfTexture(natural)
+        const factor = (4096.0 if longest > 4096 else 1600.0) / f64.From(numeric.MaxInt(longest, 1))
+        const sized = sit.NewTextureFromBytesAt(data.ToBytes(), values.IntOfF64(f64.From(width) * factor), values.IntOfF64(f64.From(height) * factor), false) else { return drawing.NoPicture() }
+        return drawing.PictureOfTexture(sized)
+    }
+    const picture = drawing.DecodeUpright(data)
+    if picture.IsNull() return picture
+    const longest = numeric.MaxInt(picture.Width(), picture.Height())
+    if longest <= 4096 return picture
+    const factor = 4096.0 / f64.From(longest)
+    picture.Scaled(values.IntOfF64(f64.From(picture.Width()) * factor), values.IntOfF64(f64.From(picture.Height()) * factor))
+}
+
+fn looksLikeSvg(data values.Octets) bool {
+    const head = values.RawText(data, 0, numeric.MinInt(data.Size(), 1024))
+    cells.IndexOf(head, "<svg", 0) >= 0 || cells.IndexOf(head, "<!DOCTYPE svg", 0) >= 0
+}

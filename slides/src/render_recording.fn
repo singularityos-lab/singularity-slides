@@ -1,0 +1,150 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.media
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.concurrent
+import std.text as strings
+
+/// What a media file holds: its length in seconds and one picture of it.
+@concurrent.Transferable()
+struct probedMedia {
+    Duration f64
+    Frame Option<media.Sample>
+}
+
+/// The words the dictation service heard, or why it failed.
+struct spokenAnswer {
+    Words String
+    Problem String
+}
+
+/// The time of a frame in nanoseconds.
+fn mediaTime(index u64, rate i32) u64 { index * 1000000000 / values.UlongOfI32(rate) }
+
+/// An empty list of decoded sounds.
+fn soundTracks() cells.List<values.Octets> {
+    cells.NewList<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() }, fn(left values.Octets, right values.Octets) bool { left.Same(right) })
+}
+
+fn trackStarts() cells.List<i64> { cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right }) }
+
+/// Waits for the end of a stream or for an error, at most so many seconds.
+fn pipelineEnd(flow media.Element, seconds i64) Option<media.Message> {
+    const bus = flow.Bus() else { return .None }
+    bus.PopEnd(seconds * media.MediaSecond())
+}
+
+/// Ends a recording and returns the problem it met, or an empty text.
+fn recordingEnd(flow media.Element, seconds i64) String {
+    discard flow.SendEnd()
+    var problem = ""
+    match pipelineEnd(flow, seconds) {
+        Some(message): { if message.Name() == "error" { problem = problemText(message) } }
+        None: {}
+    }
+    discard flow.SetState(.Null)
+    problem
+}
+
+/// Reads the length of a media file and the picture near a second, or nothing when it does not open.
+fn probeMedia(path String, at f64) Option<probedMedia> {
+    const player = media.NewElement("playbin") else { return .None }
+    var sink Option<media.Element> = .None
+    match media.ParseBin("videoconvert ! videoscale ! appsink name=sink sync=false max-buffers=1 drop=true caps=video/x-raw,format=BGRA,pixel-aspect-ratio=1/1") {
+        Ok(branch): {
+            sink = branch.Find("sink")
+            discard player.SetElement("video-sink", branch)
+        }
+        Err(_): {}
+    }
+    match media.NewElement("fakesink") {
+        Some(silent): { discard player.SetElement("audio-sink", silent) }
+        None: {}
+    }
+    discard player.SetText("uri", platform.FileForPath(path).GetUri())
+    discard player.SetState(.Paused)
+    if !player.WaitState(5 * media.MediaSecond()) {
+        discard player.SetState(.Null)
+        return .None
+    }
+    var duration = 0.0
+    match player.Duration() {
+        Some(length): { if length > 0 { duration = values.RealOfI64(length) / 1000000000.0 } }
+        None: {}
+    }
+    var frame Option<media.Sample> = .None
+    match sink {
+        Some(output): {
+            const place = numeric.Min(at, duration / 3.0) if duration > 0.0 else 0.0
+            if place > 0.0 {
+                discard player.Seek(1.0, media.SeekFlush() | media.SeekKeyUnit(), values.LongOfF64(place * 1000000000.0), -1)
+                discard player.WaitState(5 * media.MediaSecond())
+            }
+            frame = output.PullPreroll(2 * media.MediaSecond())
+        }
+        None: {}
+    }
+    discard player.SetState(.Null)
+    .Some(probedMedia { Duration = duration Frame = $frame })
+}
+
+/// Encodes a decoded picture as PNG, at most so wide.
+fn framePng(sample media.Sample, maxWidth i32) values.Octets {
+    const size = sample.Picture() else { return values.NoOctets() }
+    if size.Width <= 0 || size.Height <= 0 return values.NoOctets()
+    const data = values.OctetsOfBytes(sample.Data())
+    const stride = data.Size() / size.Height
+    const row = size.Width * 4
+    const rows = values.NewOctets(row * size.Height)
+    for y in range(0, size.Height, 1) { rows.Write(y * row, data, y * stride, numeric.MinInt(stride, row)) }
+    var at = 3
+    while at < rows.Size() {
+        rows.Set(at, 255)
+        at += 4
+    }
+    const surface = drawing.NewPicture(size.Width, size.Height)
+    surface.PutRows(rows)
+    if size.Width <= maxWidth return surface.Png()
+    const height = values.IntOfF64(numeric.Round(f64.From(size.Height) * f64.From(maxWidth) / f64.From(size.Width)))
+    const small = drawing.NewPicture(maxWidth, numeric.MaxInt(height, 1))
+    const canvas = small.Canvas()
+    const scale = f64.From(maxWidth) / f64.From(size.Width)
+    canvas.Scale(scale, scale)
+    canvas.SetSourceSurface(surface.Surface(), 0.0, 0.0)
+    canvas.Paint()
+    small.Png()
+}
+
+fn sampleAt(data values.Octets, index i32) i32 {
+    const low = i32.From(data.At(index * 2))
+    const high = i32.From(data.At(index * 2 + 1))
+    const whole = high * 256 + low
+    whole - 65536 if whole >= 32768 else whole
+}
+
+/// Adds stereo tracks of 16 bits up, each from its own frame on, and keeps the sum inside the range.
+fn mixTracks(tracks cells.List<values.Octets>, starts cells.List<i64>, frames i32) values.Octets {
+    const sum = values.IntsFilled(frames * 2, 0)
+    for index in range(0, tracks.Size(), 1) {
+        const track = tracks.At(index)
+        const first = values.IntOfI64(starts.At(index)) * 2
+        for step in range(0, track.Size() / 4 * 2, 1) { sum.Set(first + step, sum.At(first + step) + sampleAt(track, step)) }
+    }
+    const mixed = values.NewOctets(frames * 4)
+    for index in range(0, frames * 2, 1) {
+        const level = numeric.ClampInt(sum.At(index), -32768, 32767)
+        const whole = level + 65536 if level < 0 else level
+        mixed.Set(index * 2, values.ByteOfI32(whole % 256))
+        mixed.Set(index * 2 + 1, values.ByteOfI32(whole / 256))
+    }
+    mixed
+}
+
+fn problemText(message media.Message) String {
+    const problem = message.Problem()
+    strings.Copy(problem.Text)
+}

@@ -4021,9 +4021,7 @@ fn PptxWriterFilterFor(a Animation) String {
     if subject == AnimEffect.Wheel return "wheel(" + format.I32(numeric.MaxInt(s, 1)) + ")"
     if subject == AnimEffect.Dissolve return "dissolve"
     if subject == AnimEffect.Swish return "slide(fromLeft)"
-    if subject != AnimEffect.Wipe && subject != AnimEffect.Peek && subject != AnimEffect.Split && subject != AnimEffect.Blinds && subject != AnimEffect.Checkerboard && subject != AnimEffect.RandomBars && subject != AnimEffect.Strips && subject != AnimEffect.Box && subject != AnimEffect.Circle && subject != AnimEffect.Diamond && subject != AnimEffect.Plus && subject != AnimEffect.Wedge && subject != AnimEffect.Wheel && subject != AnimEffect.Dissolve && subject != AnimEffect.Swish {
-        return "fade"
-    }
+    "fade"
 }
 
 fn PptxWriterMotionPath(path cells.List<PathCommand>) String {

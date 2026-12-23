@@ -60,7 +60,7 @@ fn LiveMergeApply(local Presentation, remote Presentation, dirty cells.List<i32>
             }
             continue
         }
-        const copy = rs.Duplicate()
+        const copy = rs.DuplicateExact()
         copy.SetUid(uid)
         SlideReserveUid(uid)
         if li >= 0 {

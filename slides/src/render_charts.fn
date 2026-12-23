@@ -1,0 +1,1114 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.typeset
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct toPxData {
+    run fn(f64) f64
+}
+
+struct ToPx implements cells.Handle<ToPx> {
+    cell cells.Cell<toPxData>
+
+    fn Clone(self) ToPx { ToPx { cell = self.cell.Clone() } }
+
+    fn Same(self, other ToPx) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, v f64) f64 { cells.Read(self.cell, fn(data toPxData) f64 capture(v) { runToPx(data.run, v) }) }
+}
+
+fn NoToPx() ToPx { ToPx { cell = cells.NullCell<toPxData>() } }
+
+fn NewToPx($run fn(f64) f64) ToPx { ToPx { cell = cells.NewCell<toPxData>(toPxData { run = run }) } }
+
+fn runToPx(call fn(f64) f64, v f64) f64 { call(v) }
+
+struct scaleData {
+    lo f64
+    hi f64
+    step f64
+    log bool
+    logBase f64
+    reverse bool
+    axis ChartAxis
+    percent bool
+}
+
+struct Scale implements cells.Handle<Scale> {
+    cell cells.Cell<scaleData>
+
+    fn Clone(self) Scale { Scale { cell = self.cell.Clone() } }
+
+    fn Same(self, other Scale) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Lo(self) f64 { cells.Read(self.cell, fn(data scaleData) f64 { data.lo }) }
+
+    fn SetLo(self, value f64) void { self.cell.Edit(fn(&data scaleData) void capture(value) { data.lo = value }) }
+
+    fn Hi(self) f64 { cells.Read(self.cell, fn(data scaleData) f64 { data.hi }) }
+
+    fn SetHi(self, value f64) void { self.cell.Edit(fn(&data scaleData) void capture(value) { data.hi = value }) }
+
+    fn Step(self) f64 { cells.Read(self.cell, fn(data scaleData) f64 { data.step }) }
+
+    fn SetStep(self, value f64) void { self.cell.Edit(fn(&data scaleData) void capture(value) { data.step = value }) }
+
+    fn Log(self) bool { cells.Read(self.cell, fn(data scaleData) bool { data.log }) }
+
+    fn SetLog(self, value bool) void { self.cell.Edit(fn(&data scaleData) void capture(value) { data.log = value }) }
+
+    fn LogBase(self) f64 { cells.Read(self.cell, fn(data scaleData) f64 { data.logBase }) }
+
+    fn SetLogBase(self, value f64) void { self.cell.Edit(fn(&data scaleData) void capture(value) { data.logBase = value }) }
+
+    fn Reverse(self) bool { cells.Read(self.cell, fn(data scaleData) bool { data.reverse }) }
+
+    fn SetReverse(self, value bool) void { self.cell.Edit(fn(&data scaleData) void capture(value) { data.reverse = value }) }
+
+    fn Axis(self) ChartAxis { cells.Read(self.cell, fn(data scaleData) ChartAxis { data.axis.Clone() }) }
+
+    fn SetAxis(self, value ChartAxis) void { self.cell.Edit(fn(&data scaleData) void capture(value) { data.axis = value.Clone() }) }
+
+    fn Percent(self) bool { cells.Read(self.cell, fn(data scaleData) bool { data.percent }) }
+
+    fn SetPercent(self, value bool) void { self.cell.Edit(fn(&data scaleData) void capture(value) { data.percent = value }) }
+
+    fn T(self, v f64) f64 {
+        var r = 0.0
+        if self.Log() {
+            const a = numeric.Log(numeric.Max(self.Lo(), 1e-12))
+            const b = numeric.Log(numeric.Max(self.Hi(), 1e-12))
+            r = (numeric.Log(numeric.Max(v, 1e-12)) - a) / (b - a) if b > a else 0.0
+        } else {
+            r = (v - self.Lo()) / (self.Hi() - self.Lo()) if self.Hi() > self.Lo() else 0.0
+        }
+        return 1.0 - r if self.Reverse() else r
+    }
+
+    fn Ticks(self) cells.List<f64> {
+        const list = cells.Reals()
+        if self.Log() {
+            var v = self.Lo()
+            while v <= self.Hi() * 1.0001 {
+                list.Add(v)
+                v *= self.LogBase()
+            }
+            return list
+        }
+        var n = 0
+        var v = self.Lo()
+        while v <= self.Hi() + self.Step() / 2.0 && n < 200 {
+            list.Add(0.0 if numeric.Abs(v) < self.Step() * 1e-9 else v)
+            v += self.Step()
+            n += 1
+        }
+        return list
+    }
+
+    fn Label(self, v f64) String {
+        const f = self.Axis().FormatValue(v)
+        if f != "" return f
+        return ChartPainterFormatValue(v) + ("%" if self.Percent() else "")
+    }
+}
+
+fn NoScale() Scale { Scale { cell = cells.NullCell<scaleData>() } }
+
+fn scaleFields() scaleData {
+
+    scaleData {
+        lo = 0.0
+        hi = 0.0
+        step = 0.0
+        log = false
+        logBase = 0.0
+        reverse = false
+        axis = NoChartAxis()
+        percent = false
+    }
+}
+
+fn freshScale() Scale {
+
+    Scale { cell = cells.NewCell(scaleFields()) }
+}
+
+fn NewScale() Scale {
+    const made = freshScale()
+    made
+}
+
+struct chartPainterData {
+    made bool
+}
+
+struct ChartPainter implements cells.Handle<ChartPainter> {
+    cell cells.Cell<chartPainterData>
+
+    fn Clone(self) ChartPainter { ChartPainter { cell = self.cell.Clone() } }
+
+    fn Same(self, other ChartPainter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoChartPainter() ChartPainter { ChartPainter { cell = cells.NullCell<chartPainterData>() } }
+
+fn chartPainterFields() chartPainterData {
+
+    chartPainterData {
+        made = true
+    }
+}
+
+fn freshChartPainter() ChartPainter {
+
+    ChartPainter { cell = cells.NewCell(chartPainterFields()) }
+}
+
+fn NewChartPainter() ChartPainter {
+    const made = freshChartPainter()
+    made
+}
+
+fn ChartPainterSeriesColor(ch ChartElement, i i32) String {
+    if i < ch.Series().Size() && ch.Series().At(i).Color() != "" return ch.Series().At(i).Color()
+    return ChartPainterPalette(i)
+}
+
+fn ChartPainterPalette(i i32) String {
+    const baseline = "accent" + format.I32(i % 6 + 1)
+    const round = i / 6
+    if round == 0 return baseline
+    return ColorSpecTint(baseline, 0.6 if round % 2 == 1 else 0.8, 0.0 if round % 2 == 1 else 0.2)
+}
+
+fn ChartPainterLabel(text String, size f64, bold bool) typeset.Paragraph {
+    const l = newLayout()
+    const fd = drawing.NewFontSpec()
+    fd.SetFamily("Inter")
+    fd.SetSize(values.IntOfF64(size * f64.From(1024)))
+    if bold {
+        fd.SetWeight(sit.FontWeight.Bold)
+    }
+    l.SetFont(fd)
+    l.SetText(text)
+    return l
+}
+
+fn ChartPainterTextSize(l typeset.Paragraph, &w f64, &h f64) void {
+    var iw = 0
+    var ih = 0
+    const extents = l.Extents()
+    iw = extents.Logical.Width
+    ih = extents.Logical.Height
+    w = f64.From(iw) / f64.From(1024)
+    h = f64.From(ih) / f64.From(1024)
+}
+
+fn ChartPainterShow(cr sit.Canvas, l typeset.Paragraph, x f64, y f64) void {
+    cr.MoveTo(x, y)
+    l.Show(cr)
+}
+
+fn ChartPainterNiceScale(min f64, max f64, &lo f64, &hi f64, &step f64) void {
+    var min2 = min
+    var max2 = max
+    if min2 == max2 {
+        max2 = min2 + 1.0
+        if min2 > 0.0 {
+            min2 = 0.0
+        }
+    }
+    const rangeValue = max2 - min2
+    const rough = rangeValue / 5.0
+    const mag = numeric.Pow(10.0, numeric.Floor(numeric.Log10(rough)))
+    const norm = rough / mag
+    var s = 0.0
+    if norm < 1.5 {
+        s = 1.0
+    } else {
+        if norm < 3.0 {
+            s = 2.0
+        } else {
+            if norm < 7.0 {
+                s = 5.0
+            } else {
+                s = 10.0
+            }
+        }
+    }
+    step = s * mag
+    lo = numeric.Floor(min2 / step) * step
+    hi = numeric.Ceil(max2 / step) * step
+    if hi == lo {
+        hi = lo + step
+    }
+}
+
+fn ChartPainterFormatValue(v f64) String {
+    if numeric.Abs(v) >= 1000000.0 return values.General(numeric.Round(v / 100000.0) / 10.0, 6) + "M"
+    if numeric.Abs(v) >= 10000.0 return values.General(numeric.Round(v / 100.0) / 10.0, 6) + "K"
+    if v == numeric.Floor(v) return values.Fixed(v, 0)
+    return values.General(numeric.Round(v * 100.0) / 100.0, 6)
+}
+
+fn ChartPainterDraw(cr sit.Canvas, ctx RenderContext, ch ChartElement, x f64, y f64, w f64, h f64) void {
+    if ch.Chart().UsesEngine() {
+        ChartBridgeDraw(cr, ctx, ch, x, y, w, h)
+        return
+    }
+    const fg = ctx.Theme().Resolve(ch.TextColor()) if ch.TextColor() != "" else (ctx.Theme().Resolve("lt1") if ctx.Dark() else ctx.Theme().Resolve("dk1"))
+    const baseSize = numeric.Clamp(h * 0.05, 8.0, 24.0)
+    const pad = baseSize * 0.6
+    cr.Save()
+    var top = y + pad
+    var bottom = y + h - pad
+    var left = x + pad
+    var right = x + w - pad
+    if ch.Title() != "" {
+        const tl = ChartPainterLabel(ch.Title(), baseSize * 1.35, true)
+        tl.SetWidth(values.IntOfF64((w - 2.0 * pad) * f64.From(1024)))
+        tl.SetAlignment(sit.LayoutAlignment.Center)
+        var tw = 0.0
+        var th = 0.0
+        ChartPainterTextSize(tl, &tw, &th)
+        RendererSetSource(cr, fg, 1.0)
+        ChartPainterShow(cr, tl, x + pad, top)
+        top += th + pad
+    }
+    const radial = ch.Chart().IsRadial()
+    const entries = ch.Categories().Size() if radial else ch.Series().Size()
+    if ch.Legend() != LegendPosition.None && entries > 0 {
+        const sw = baseSize * 0.8
+        const names = cells.Texts()
+        for i in range(0, entries, 1) {
+            names.Add(ch.Categories().At(i) if radial else ch.Series().At(i).Name())
+        }
+        if ch.Legend() == LegendPosition.Bottom || ch.Legend() == LegendPosition.Top {
+            var total = 0.0
+            const widths = values.RealsFilled(entries, 0.0)
+            var lh = 0.0
+            for i in range(0, entries, 1) {
+                const l = ChartPainterLabel(names.At(i), baseSize, false)
+                var tw = 0.0
+                var th = 0.0
+                ChartPainterTextSize(l, &tw, &th)
+                widths.Set(i, sw + baseSize * 0.4 + tw + baseSize * 1.2)
+                total += widths.At(i)
+                lh = numeric.Max(lh, th)
+            }
+            var lx = x + (w - total) / 2.0
+            const ly = bottom - lh if ch.Legend() == LegendPosition.Bottom else top
+            for i in range(0, entries, 1) {
+                RendererSetSource(cr, ctx.Theme().Resolve(ChartPainterPalette(i) if radial else ChartPainterSeriesColor(ch, i)), 1.0)
+                GeometryRoundRect(cr, lx, ly + (lh - sw) / 2.0, sw, sw, sw * 0.2)
+                cr.Fill()
+                RendererSetSource(cr, fg, 0.85)
+                ChartPainterShow(cr, ChartPainterLabel(names.At(i), baseSize, false), lx + sw + baseSize * 0.4, ly)
+                lx += widths.At(i)
+            }
+            if ch.Legend() == LegendPosition.Bottom {
+                bottom -= lh + pad
+            } else {
+                top += lh + pad
+            }
+        } else {
+            var maxw = 0.0
+            var lh = 0.0
+            for i in range(0, entries, 1) {
+                var tw = 0.0
+                var th = 0.0
+                ChartPainterTextSize(ChartPainterLabel(names.At(i), baseSize, false), &tw, &th)
+                maxw = numeric.Max(maxw, tw)
+                lh = numeric.Max(lh, th)
+            }
+            const colw = sw + baseSize * 0.4 + maxw
+            const lx = right - colw if ch.Legend() == LegendPosition.Right else left
+            var ly = top + (bottom - top - f64.From(entries) * lh * 1.3) / 2.0
+            for i in range(0, entries, 1) {
+                RendererSetSource(cr, ctx.Theme().Resolve(ChartPainterPalette(i) if radial else ChartPainterSeriesColor(ch, i)), 1.0)
+                GeometryRoundRect(cr, lx, ly + (lh - sw) / 2.0, sw, sw, sw * 0.2)
+                cr.Fill()
+                RendererSetSource(cr, fg, 0.85)
+                ChartPainterShow(cr, ChartPainterLabel(names.At(i), baseSize, false), lx + sw + baseSize * 0.4, ly)
+                ly += lh * 1.3
+            }
+            if ch.Legend() == LegendPosition.Right {
+                right -= colw + pad * 2.0
+            } else {
+                left += colw + pad * 2.0
+            }
+        }
+    }
+    if right - left < 10.0 || bottom - top < 10.0 {
+        cr.Restore()
+        return
+    }
+    if radial {
+        ChartPainterDrawPie(cr, ctx, ch, left, top, right - left, bottom - top, fg, baseSize)
+    } else {
+        ChartPainterDrawAxes(cr, ctx, ch, left, top, right - left, bottom - top, fg, baseSize)
+    }
+    cr.Restore()
+}
+
+fn ChartPainterDrawPie(cr sit.Canvas, ctx RenderContext, ch ChartElement, x f64, y f64, w f64, h f64, fg Rgba, fs f64) void {
+    if ch.Series().Size() == 0 return
+    const s = ch.Series().At(0)
+    var total = 0.0
+    const n = numeric.MaxInt(ch.Categories().Size(), s.Values().Size())
+    for i in range(0, n, 1) {
+        total += numeric.Abs(s.ValueAt(i))
+    }
+    if total <= 0.0 return
+    const r = numeric.Min(w, h) / 2.0
+    const cx = x + w / 2.0
+    const cy = y + h / 2.0
+    const inner = r * 0.55 if ch.Chart() == ChartKind.Doughnut else 0.0
+    var a = -numeric.Pi() / 2.0
+    const bg = ctx.Theme().Resolve("dk1") if ctx.Dark() else ctx.Theme().Resolve("lt1")
+    for i in range(0, n, 1) {
+        const v = numeric.Abs(s.ValueAt(i))
+        const sweep = v / total * 2.0 * numeric.Pi()
+        cr.NewPath()
+        if inner > 0.0 {
+            cr.Arc(cx, cy, r, a, a + sweep)
+            cr.ArcNegative(cx, cy, inner, a + sweep, a)
+        } else {
+            cr.MoveTo(cx, cy)
+            cr.Arc(cx, cy, r, a, a + sweep)
+        }
+        cr.ClosePath()
+        RendererSetSource(cr, ctx.Theme().Resolve(ChartPainterPalette(i)), 1.0)
+        cr.FillPreserve()
+        RendererSetSource(cr, bg, 1.0)
+        cr.SetLineWidth(numeric.Max(r * 0.012, 0.5))
+        cr.Stroke()
+        if ch.DataLabels() && v > 0.0 {
+            const mid = a + sweep / 2.0
+            const lr = (r + inner) / 2.0 if inner > 0.0 else r * 0.65
+            const l = ChartPainterLabel(values.Fixed(v / total * 100.0, 0) + "%", fs, true)
+            var tw = 0.0
+            var th = 0.0
+            ChartPainterTextSize(l, &tw, &th)
+            const sc = ctx.Theme().Resolve(ChartPainterPalette(i))
+            RendererSetSource(cr, ctx.Theme().Resolve("lt1" if sc.Luminance() < 0.55 else "dk1"), 1.0)
+            ChartPainterShow(cr, l, cx + numeric.Cos(mid) * lr - tw / 2.0, cy + numeric.Sin(mid) * lr - th / 2.0)
+        }
+        a += sweep
+    }
+}
+
+fn ChartPainterMakeScale(axis ChartAxis, vmin f64, vmax f64, percent bool) Scale {
+    const sc = NewScale()
+    sc.SetAxis(axis.Clone())
+    sc.SetPercent(percent)
+    sc.SetReverse(axis.Reverse())
+    if axis.LogBase() > 1.0 {
+        sc.SetLog(true)
+        sc.SetLogBase(axis.LogBase())
+        const lo = numeric.Pow(axis.LogBase(), numeric.Floor(numeric.Log(numeric.Max(vmin if vmin > 0.0 else 1.0, 1e-12)) / numeric.Log(axis.LogBase())))
+        const hi = numeric.Pow(axis.LogBase(), numeric.Ceil(numeric.Log(numeric.Max(vmax, lo * axis.LogBase())) / numeric.Log(axis.LogBase())))
+        sc.SetLo(axis.Min() if !numeric.IsNaN(axis.Min()) && axis.Min() > 0.0 else lo)
+        sc.SetHi(axis.Max() if !numeric.IsNaN(axis.Max()) && axis.Max() > sc.Lo() else numeric.Max(hi, sc.Lo() * axis.LogBase()))
+        sc.SetStep(0.0)
+        return sc
+    }
+    var lo = 0.0
+    var hi = 0.0
+    var step = 0.0
+    ChartPainterNiceScale(axis.Min() if !numeric.IsNaN(axis.Min()) else vmin, axis.Max() if !numeric.IsNaN(axis.Max()) else vmax, &lo, &hi, &step)
+    if percent {
+        lo = numeric.Min(lo, 0.0)
+        hi = numeric.Min(hi, 100.0)
+        step = 20.0
+    }
+    if !numeric.IsNaN(axis.Min()) {
+        lo = axis.Min()
+    }
+    if !numeric.IsNaN(axis.Max()) {
+        hi = axis.Max()
+    }
+    if axis.Major() > 0.0 {
+        step = axis.Major()
+    }
+    if hi <= lo {
+        hi = lo + (step if step > 0.0 else 1.0)
+    }
+    if step <= 0.0 || (hi - lo) / step > 100.0 {
+        step = (hi - lo) / 5.0
+    }
+    sc.SetLo(lo)
+    sc.SetHi(hi)
+    sc.SetStep(step)
+    return sc
+}
+
+fn ChartPainterRangeOf(ch ChartElement, list cells.List<ChartSeries>, ncat i32, stacked bool, percent bool, &vmin f64, &vmax f64) void {
+    vmin = 0.0
+    vmax = 0.0
+    var any = false
+    for c in range(0, ncat, 1) {
+        const pos = values.RealsFilled(4, 0.0)
+        const neg = values.RealsFilled(4, 0.0)
+        var tot = 0.0
+        for s in list.Items() {
+            tot += numeric.Abs(s.ValueAt(c))
+        }
+        for s2 in list.Items() {
+            if c >= s2.Values().Size() || values.IsGap(s2.Values().At(c)) continue
+            var v = s2.ValueAt(c)
+            if percent {
+                v = v / tot * 100.0 if tot > 0.0 else 0.0
+            }
+            const k = ch.SeriesKind(s2).Value()
+            if stacked {
+                if v >= 0.0 {
+                    pos.Set(k, pos.At(k) + v)
+                } else {
+                    neg.Set(k, neg.At(k) + v)
+                }
+                vmax = numeric.Max(vmax, pos.At(k))
+                vmin = numeric.Min(vmin, neg.At(k))
+            } else {
+                if !any {
+                    vmin = numeric.Min(0.0, v)
+                    vmax = numeric.Max(0.0, v)
+                    any = true
+                }
+                vmin = numeric.Min(vmin, v)
+                vmax = numeric.Max(vmax, v)
+            }
+        }
+    }
+}
+
+fn ChartPainterAxisTitle(cr sit.Canvas, text String, x f64, y f64, fs f64, fg Rgba, angle f64) void {
+    const l = ChartPainterLabel(text, fs, true)
+    var tw = 0.0
+    var th = 0.0
+    ChartPainterTextSize(l, &tw, &th)
+    cr.Save()
+    cr.Translate(x, y)
+    cr.Rotate(angle)
+    RendererSetSource(cr, fg, 0.8)
+    ChartPainterShow(cr, l, -tw / 2.0, -th / 2.0)
+    cr.Restore()
+}
+
+fn ChartPainterDrawAxes(cr sit.Canvas, ctx RenderContext, ch ChartElement, x f64, y f64, w f64, h f64, fg Rgba, fs f64) void {
+    const ncat = values.NewIntVar(ch.Categories().Size())
+    for s in ch.Series().Items() {
+        ncat.Set(numeric.MaxInt(ncat.Get(), s.Values().Size()))
+    }
+    if ncat.Get() == 0 || ch.Series().Size() == 0 return
+    if ch.Chart() == ChartKind.Radar {
+        ChartPainterDrawRadar(cr, ctx, ch, x, y, w, h, fg, fs, ncat.Get())
+        return
+    }
+    const xy = ch.Chart() == ChartKind.Scatter || ch.Chart() == ChartKind.Bubble
+    const stacked = ch.Grouping() != ChartGrouping.Clustered && !xy
+    const percent = ch.Grouping() == ChartGrouping.Percent && !xy
+    const secondary = ch.HasSecondary()
+    const prim = cells.Handles<ChartSeries>()
+    const sec = cells.Handles<ChartSeries>()
+    for s2 in ch.Series().Items() {
+        if secondary && s2.Secondary() {
+            sec.Add(s2.Clone())
+        } else {
+            prim.Add(s2.Clone())
+        }
+    }
+    var vmin = 0.0
+    var vmax = 0.0
+    ChartPainterRangeOf(ch, prim, ncat.Get(), stacked, percent, &vmin, &vmax)
+    const ps = ChartPainterMakeScale(ch.ValAxis(), vmin, vmax, percent)
+    var ss = NoScale()
+    if sec.Size() > 0 {
+        ChartPainterRangeOf(ch, sec, ncat.Get(), stacked, percent, &vmin, &vmax)
+        ss = ChartPainterMakeScale(ch.SecAxis(), vmin, vmax, percent)
+    }
+    const horizontal = ch.Chart() == ChartKind.Bar
+    var labelW = 0.0
+    for v in ps.Ticks().Items() {
+        var tw = 0.0
+        var th = 0.0
+        ChartPainterTextSize(ChartPainterLabel(ps.Label(v), fs * 0.9, false), &tw, &th)
+        labelW = numeric.Max(labelW, tw)
+    }
+    var secW = 0.0
+    if !ss.IsNull() {
+        for v2 in ss.Ticks().Items() {
+            var tw = 0.0
+            var th = 0.0
+            ChartPainterTextSize(ChartPainterLabel(ss.Label(v2), fs * 0.9, false), &tw, &th)
+            secW = numeric.Max(secW, tw)
+        }
+    }
+    const catH = fs * 1.6
+    var catW = 0.0
+    if horizontal {
+        for c in ch.Categories().Items() {
+            var tw = 0.0
+            var th = 0.0
+            ChartPainterTextSize(ChartPainterLabel(c, fs * 0.9, false), &tw, &th)
+            catW = numeric.Max(catW, tw)
+        }
+    }
+    const titleBand = fs * 1.6
+    var leftPad = (catW if horizontal else labelW) + fs * 0.6
+    var bottomPad = catH
+    if ch.CatAxis().Title() != "" if horizontal else ch.ValAxis().Title() != "" {
+        leftPad += titleBand
+    }
+    if ch.ValAxis().Title() != "" if horizontal else ch.CatAxis().Title() != "" {
+        bottomPad += titleBand
+    }
+    const rightPad = secW + fs * 0.8 + (titleBand if ch.SecAxis().Title() != "" else 0.0) if !ss.IsNull() else fs * 0.4
+    const px = x + leftPad
+    const py = y + fs * 0.4
+    const pw = x + w - px - rightPad
+    const ph = y + h - py - bottomPad
+    if pw < 10.0 || ph < 10.0 return
+    const lt = ch.CatAxis().Title() if horizontal else ch.ValAxis().Title()
+    const bt = ch.ValAxis().Title() if horizontal else ch.CatAxis().Title()
+    if lt != "" {
+        ChartPainterAxisTitle(cr, lt, x + fs * 0.7, py + ph / 2.0, fs, fg, -numeric.Pi() / 2.0)
+    }
+    if bt != "" {
+        ChartPainterAxisTitle(cr, bt, px + pw / 2.0, y + h - fs * 0.7, fs, fg, 0.0)
+    }
+    if !ss.IsNull() && ch.SecAxis().Title() != "" {
+        ChartPainterAxisTitle(cr, ch.SecAxis().Title(), x + w - fs * 0.7, py + ph / 2.0, fs, fg, numeric.Pi() / 2.0)
+    }
+    cr.SetLineWidth(numeric.Max(fs * 0.05, 0.5))
+    if ch.ValAxis().Visible() {
+        for v2 in ps.Ticks().Items() {
+            const t = ps.T(v2)
+            const l = ChartPainterLabel(ps.Label(v2), fs * 0.9, false)
+            var tw = 0.0
+            var th = 0.0
+            ChartPainterTextSize(l, &tw, &th)
+            if horizontal {
+                const gx = px + t * pw
+                if ch.Gridlines() {
+                    RendererSetSource(cr, fg, 0.14)
+                    cr.MoveTo(gx, py)
+                    cr.LineTo(gx, py + ph)
+                    cr.Stroke()
+                }
+                RendererSetSource(cr, fg, 0.7)
+                ChartPainterShow(cr, l, gx - tw / 2.0, py + ph + fs * 0.3)
+            } else {
+                const gy = py + ph - t * ph
+                if ch.Gridlines() {
+                    RendererSetSource(cr, fg, 0.14)
+                    cr.MoveTo(px, gy)
+                    cr.LineTo(px + pw, gy)
+                    cr.Stroke()
+                }
+                RendererSetSource(cr, fg, 0.7)
+                ChartPainterShow(cr, l, px - tw - fs * 0.4, gy - th / 2.0)
+            }
+        }
+    }
+    if !ss.IsNull() && ch.SecAxis().Visible() {
+        for v2 in ss.Ticks().Items() {
+            const gy = py + ph - ss.T(v2) * ph
+            const l = ChartPainterLabel(ss.Label(v2), fs * 0.9, false)
+            var tw = 0.0
+            var th = 0.0
+            ChartPainterTextSize(l, &tw, &th)
+            RendererSetSource(cr, fg, 0.7)
+            ChartPainterShow(cr, l, px + pw + fs * 0.4, gy - th / 2.0)
+        }
+    }
+    const zeroT = 0.0 if ps.Log() else ps.T(numeric.Max(ps.Lo(), numeric.Min(0.0, ps.Hi())))
+    RendererSetSource(cr, fg, 0.45)
+    if horizontal {
+        cr.MoveTo(px + zeroT * pw, py)
+        cr.LineTo(px + zeroT * pw, py + ph)
+    } else {
+        cr.MoveTo(px, py + ph - zeroT * ph)
+        cr.LineTo(px + pw, py + ph - zeroT * ph)
+    }
+    cr.Stroke()
+    var anyBars = false
+    if !xy {
+        for s3 in ch.Series().Items() {
+            if ch.SeriesKind(s3) == SeriesKind.Column {
+                anyBars = true
+            }
+        }
+    }
+    const centered = anyBars
+    const band = (ph if horizontal else pw) / f64.From(ncat.Get())
+    const xnum = values.RealsFilled(ncat.Get(), 0.0)
+    const xmin = values.NewRealVar(0.0)
+    const xmax = values.NewRealVar(0.0)
+    var holds = xy
+    if holds {
+        var result f64 = 0.0
+        var result2 f64 = 0.0
+        const outcome = ChartPainterNumericX(ch, ncat.Get(), xnum, &result, &result2)
+        xmin.Set(result)
+        xmax.Set(result2)
+        holds = outcome
+    }
+    const xnumeric = holds
+    if xy && xnumeric {
+        var lo2 = 0.0
+        var hi2 = 0.0
+        var st2 = 0.0
+        ChartPainterNiceScale(ch.CatAxis().Min() if !numeric.IsNaN(ch.CatAxis().Min()) else xmin.Get(), ch.CatAxis().Max() if !numeric.IsNaN(ch.CatAxis().Max()) else xmax.Get(), &lo2, &hi2, &st2)
+        if !numeric.IsNaN(ch.CatAxis().Min()) {
+            lo2 = ch.CatAxis().Min()
+        }
+        if !numeric.IsNaN(ch.CatAxis().Max()) {
+            hi2 = ch.CatAxis().Max()
+        }
+        if ch.CatAxis().Major() > 0.0 {
+            st2 = ch.CatAxis().Major()
+        }
+        if hi2 <= lo2 {
+            hi2 = lo2 + 1.0
+        }
+        xmin.Set(lo2)
+        xmax.Set(hi2)
+        var v2 = lo2
+        while v2 <= hi2 + st2 / 2.0 && st2 > 0.0 {
+            const txt = ch.CatAxis().FormatValue(v2)
+            const l = ChartPainterLabel(strings.Copy(txt) if txt != "" else ChartPainterFormatValue(v2), fs * 0.9, false)
+            var tw = 0.0
+            var th = 0.0
+            ChartPainterTextSize(l, &tw, &th)
+            const gx = px + (v2 - xmin.Get()) / (xmax.Get() - xmin.Get()) * pw
+            RendererSetSource(cr, fg, 0.75)
+            ChartPainterShow(cr, l, gx - tw / 2.0, py + ph + fs * 0.3)
+            v2 += st2
+        }
+    } else {
+        if ch.CatAxis().Visible() {
+            var c = 0
+            while c < ncat.Get() && c < ch.Categories().Size() {
+                const l = ChartPainterLabel(ch.Categories().At(c), fs * 0.9, false)
+                var tw = 0.0
+                var th = 0.0
+                ChartPainterTextSize(l, &tw, &th)
+                RendererSetSource(cr, fg, 0.75)
+                const cc = ncat.Get() - 1 - c if ch.CatAxis().Reverse() else c
+                if horizontal {
+                    ChartPainterShow(cr, l, px - tw - fs * 0.4, py + band * f64.From(cc) + band / 2.0 - th / 2.0)
+                } else {
+                    if !centered {
+                        const cxp = px + pw * f64.From(cc) / f64.From(ncat.Get() - 1) if ncat.Get() > 1 else px + pw / 2.0
+                        ChartPainterShow(cr, l, cxp - tw / 2.0, py + ph + fs * 0.3)
+                    } else {
+                        ChartPainterShow(cr, l, px + band * f64.From(cc) + band / 2.0 - tw / 2.0, py + ph + fs * 0.3)
+                    }
+                }
+                c += 1
+            }
+        }
+    }
+    const barSeries = cells.Ints()
+    var i = 0
+    while i < ch.Series().Size() {
+        if !xy && (horizontal || ch.SeriesKind(ch.Series().At(i)) == SeriesKind.Column) {
+            barSeries.Add(i)
+        }
+        i += 1
+    }
+    if barSeries.Size() > 0 {
+        const nb = barSeries.Size()
+        const gap = band * 0.25
+        const group = band - gap
+        const bw = group if stacked else group / f64.From(nb)
+        for c in range(0, ncat.Get(), 1) {
+            var pos = 0.0
+            var neg = 0.0
+            var tot = 0.0
+            var spos = 0.0
+            var sneg = 0.0
+            for i2 in barSeries.Items() {
+                tot += numeric.Abs(ch.Series().At(i2).ValueAt(c))
+            }
+            const cc = ncat.Get() - 1 - c if ch.CatAxis().Reverse() else c
+            for k in range(0, nb, 1) {
+                const i3 = barSeries.At(k)
+                const se = ch.Series().At(i3)
+                const sc = ss.Clone() if secondary && se.Secondary() && !ss.IsNull() else ps.Clone()
+                var v2 = se.ValueAt(c)
+                if percent {
+                    v2 = v2 / tot * 100.0 if tot > 0.0 else 0.0
+                }
+                var v0 = 0.0
+                var v1 = v2
+                if stacked {
+                    const onSec = sc.Same(ss)
+                    const pb = spos if onSec else pos
+                    const nbv = sneg if onSec else neg
+                    if v2 >= 0.0 {
+                        v0 = pb
+                        v1 = pb + v2
+                        if onSec {
+                            spos = v1
+                        } else {
+                            pos = v1
+                        }
+                    } else {
+                        v0 = nbv
+                        v1 = nbv + v2
+                        if onSec {
+                            sneg = v1
+                        } else {
+                            neg = v1
+                        }
+                    }
+                }
+                if sc.Log() {
+                    v0 = sc.Lo()
+                }
+                const t0 = numeric.Clamp(sc.T(v0), 0.0, 1.0)
+                const t1 = numeric.Clamp(sc.T(v1), 0.0, 1.0)
+                const off = band * f64.From(cc) + gap / 2.0 + (0.0 if stacked else bw * f64.From(k))
+                RendererSetSource(cr, ctx.Theme().Resolve(ChartPainterSeriesColor(ch, i3)), 1.0)
+                var rx = 0.0
+                var ry = 0.0
+                var rw = 0.0
+                var rh = 0.0
+                if horizontal {
+                    rx = px + numeric.Min(t0, t1) * pw
+                    rw = numeric.Abs(t1 - t0) * pw
+                    ry = py + off
+                    rh = bw * 0.92
+                } else {
+                    rx = px + off
+                    rw = bw * 0.92
+                    ry = py + ph - numeric.Max(t0, t1) * ph
+                    rh = numeric.Abs(t1 - t0) * ph
+                }
+                cr.Rectangle(rx, ry, rw, rh)
+                cr.Fill()
+                if ch.DataLabels() && v2 != 0.0 {
+                    const l = ChartPainterLabel(sc.Axis().FormatValue(v2) if sc.Axis().FormatValue(v2) != "" else ChartPainterFormatValue(v2), fs * 0.8, false)
+                    var tw = 0.0
+                    var th = 0.0
+                    ChartPainterTextSize(l, &tw, &th)
+                    RendererSetSource(cr, fg, 0.9)
+                    if horizontal {
+                        ChartPainterShow(cr, l, rx + rw + fs * 0.2, ry + rh / 2.0 - th / 2.0)
+                    } else {
+                        ChartPainterShow(cr, l, rx + rw / 2.0 - tw / 2.0, ry - th)
+                    }
+                }
+            }
+        }
+    }
+    const basePrim = values.RealsFilled(ncat.Get(), 0.0)
+    const baseSec = values.RealsFilled(ncat.Get(), 0.0)
+    var i2 = 0
+    while i2 < ch.Series().Size() {
+        if barSeries.Contains(i2) {
+            i2 += 1
+            continue
+        }
+        const s3 = ch.Series().At(i2)
+        const kind = SeriesKind.Line if xy else ch.SeriesKind(s3)
+        const sc = ss.Clone() if secondary && s3.Secondary() && !ss.IsNull() else ps.Clone()
+        const basev = baseSec.Clone() if sc.Same(ss) else basePrim.Clone()
+        const colValue = ctx.Theme().Resolve(ChartPainterSeriesColor(ch, i2))
+        const xs = values.RealsFilled(ncat.Get(), 0.0)
+        const ys = values.RealsFilled(ncat.Get(), 0.0)
+        const bs = values.RealsFilled(ncat.Get(), 0.0)
+        for c in range(0, ncat.Get(), 1) {
+            var v2 = s3.ValueAt(c)
+            if percent {
+                var tot = 0.0
+                for o in ch.Series().Items() {
+                    if !barSeries.Contains(ch.Series().IndexOf(o)) {
+                        tot += numeric.Abs(o.ValueAt(c))
+                    }
+                }
+                v2 = v2 / tot * 100.0 if tot > 0.0 else 0.0
+            }
+            bs.Set(c, basev.At(c))
+            if stacked {
+                v2 += basev.At(c)
+                basev.Set(c, v2)
+            }
+            const cc = ncat.Get() - 1 - c if ch.CatAxis().Reverse() else c
+            if xy && xnumeric {
+                xs.Set(c, px + (xnum.At(c) - xmin.Get()) / (xmax.Get() - xmin.Get()) * pw)
+            } else {
+                if centered {
+                    xs.Set(c, px + band * f64.From(cc) + band / 2.0)
+                } else {
+                    xs.Set(c, px + pw * f64.From(cc) / f64.From(ncat.Get() - 1) if ncat.Get() > 1 else px + pw / 2.0)
+                }
+            }
+            ys.Set(c, py + ph - sc.T(v2) * ph)
+        }
+        if kind == SeriesKind.Area {
+            cr.NewPath()
+            cr.MoveTo(xs.At(0), ys.At(0))
+            for c in range(1, ncat.Get(), 1) {
+                cr.LineTo(xs.At(c), ys.At(c))
+            }
+            for c in range(ncat.Get() - 1, 0 - 1, -1) {
+                cr.LineTo(xs.At(c), py + ph - sc.T(bs.At(c) if stacked else numeric.Max(sc.Lo(), 0.0)) * ph)
+            }
+            cr.ClosePath()
+            RendererSetSource(cr, colValue, 0.75)
+            cr.Fill()
+        } else {
+            if ch.Chart() != ChartKind.Bubble {
+                cr.NewPath()
+                cr.MoveTo(xs.At(0), ys.At(0))
+                for c in range(1, ncat.Get(), 1) {
+                    if ch.Smooth() {
+                        const mx = (xs.At(c - 1) + xs.At(c)) / 2.0
+                        cr.CurveTo(mx, ys.At(c - 1), mx, ys.At(c), xs.At(c), ys.At(c))
+                    } else {
+                        cr.LineTo(xs.At(c), ys.At(c))
+                    }
+                }
+                RendererSetSource(cr, colValue, 1.0)
+                cr.SetLineWidth(numeric.Max(fs * 0.18, 1.0))
+                cr.SetLineJoin(sit.LineJoin.Round)
+                cr.Stroke()
+            }
+            var smax = 0.0
+            if ch.Chart() == ChartKind.Bubble {
+                for o in ch.Series().Items() {
+                    for z in o.Sizes().Items() {
+                        if !values.IsGap(z) {
+                            smax = numeric.Max(smax, numeric.Abs(z))
+                        }
+                    }
+                }
+            }
+            for c in range(0, ncat.Get(), 1) {
+                cr.NewPath()
+                var rad = numeric.Max(fs * 0.28, 1.5)
+                if ch.Chart() == ChartKind.Bubble {
+                    const z = numeric.Abs(s3.Sizes().At(c)) if c < s3.Sizes().Size() && !values.IsGap(s3.Sizes().At(c)) else 1.0
+                    rad = numeric.Sqrt(z / smax) * numeric.Min(pw, ph) * 0.12 if smax > 0.0 else rad
+                }
+                cr.Arc(xs.At(c), ys.At(c), rad, 0.0, 2.0 * numeric.Pi())
+                RendererSetSource(cr, colValue, 0.7 if ch.Chart() == ChartKind.Bubble else 1.0)
+                cr.Fill()
+                if ch.DataLabels() {
+                    const l = ChartPainterLabel(ChartPainterFormatValue(s3.ValueAt(c)), fs * 0.8, false)
+                    var tw = 0.0
+                    var th = 0.0
+                    ChartPainterTextSize(l, &tw, &th)
+                    RendererSetSource(cr, fg, 0.9)
+                    ChartPainterShow(cr, l, xs.At(c) - tw / 2.0, ys.At(c) - th - fs * 0.3)
+                }
+            }
+        }
+        i2 += 1
+    }
+    var i3 = 0
+    while i3 < ch.Series().Size() {
+        const s3 = ch.Series().At(i3)
+        if s3.Trend() == TrendKind.None || horizontal {
+            i3 += 1
+            continue
+        }
+        const sc = ss.Clone() if secondary && s3.Secondary() && !ss.IsNull() else ps.Clone()
+        const tx = values.RealsFilled(ncat.Get(), 0.0)
+        const ty = values.RealsFilled(ncat.Get(), 0.0)
+        for c in range(0, ncat.Get(), 1) {
+            tx.Set(c, xnum.At(c) if xy && xnumeric else f64.From(c + 1))
+            ty.Set(c, s3.Values().At(c) if c < s3.Values().Size() && !values.IsGap(s3.Values().At(c)) else values.Gap())
+        }
+        const loX = xmin.Get() if xy && xnumeric else 1.0
+        const hiX = xmax.Get() if xy && xnumeric else f64.From(ncat.Get())
+        const xmin2 = xmin.Clone()
+        const xmax2 = xmax.Clone()
+        const ch2 = ch.Clone()
+        const ncat2 = ncat.Clone()
+        const toPx = NewToPx(fn(vx f64) f64 capture(xy, xnumeric, px, $xmin2, $xmax2, pw, $ch2, $ncat2, centered, band) {
+            if xy && xnumeric return px + (vx - xmin2.Get()) / (xmax2.Get() - xmin2.Get()) * pw
+            var cc = vx - 1.0
+            if ch2.CatAxis().Reverse() {
+                cc = f64.From(ncat2.Get() - 1) - cc
+            }
+            if centered return px + band * cc + band / 2.0
+            return px + pw * cc / f64.From(ncat2.Get() - 1) if ncat2.Get() > 1 else px + pw / 2.0
+        })
+        const colValue = ctx.Theme().Resolve(ChartPainterSeriesColor(ch, i3))
+        cr.Save()
+        cr.Rectangle(px, py, pw, ph)
+        cr.Clip()
+        cr.NewPath()
+        RendererSetSource(cr, colValue, 1.0)
+        cr.SetLineWidth(numeric.Max(fs * 0.12, 1.0))
+        const dash = cells.RealsOf([fs * 0.5, fs * 0.3])
+        drawing.SetDash(cr, dash, 0.0)
+        const fit = TrendFitFit(tx, ty, s3.Trend(), s3.TrendOrder(), s3.TrendPeriod())
+        if s3.Trend() == TrendKind.MovingAverage {
+            const ma = TrendFitMovingAverage(ty, numeric.MaxInt(s3.TrendPeriod(), 2))
+            var started = false
+            for c in range(0, ncat.Get(), 1) {
+                if numeric.IsNaN(ma.At(c)) continue
+                const sx = toPx.Call(tx.At(c))
+                const sy = py + ph - sc.T(ma.At(c)) * ph
+                if !started {
+                    cr.MoveTo(sx, sy)
+                } else {
+                    cr.LineTo(sx, sy)
+                }
+                started = true
+            }
+        } else {
+            if fit.Ok() {
+                var started = false
+                for k in range(0, 80 + 1, 1) {
+                    const vx = loX + (hiX - loX) * f64.From(k) / 80.0
+                    const vy = fit.Eval(vx)
+                    if numeric.IsNaN(vy) || values.InfinitySign(vy) != 0 continue
+                    const sx = toPx.Call(vx)
+                    const sy = py + ph - sc.T(vy) * ph
+                    if !started {
+                        cr.MoveTo(sx, sy)
+                    } else {
+                        cr.LineTo(sx, sy)
+                    }
+                    started = true
+                }
+            }
+        }
+        cr.Stroke()
+        cr.Restore()
+        if fit.Ok() && (s3.TrendEquation() || s3.TrendR2()) && s3.Trend() != TrendKind.MovingAverage {
+            const sb = cells.NewWriter()
+            if s3.TrendEquation() {
+                sb.Append(fit.Equation())
+            }
+            if s3.TrendR2() {
+                if sb.Len() > 0 {
+                    sb.Append("\n")
+                }
+                sb.Append("R² = " + values.Fixed(fit.R2(), 4))
+            }
+            const l = ChartPainterLabel(sb.Text(), fs * 0.8, false)
+            var tw = 0.0
+            var th = 0.0
+            ChartPainterTextSize(l, &tw, &th)
+            const lx = px + pw - tw - fs * 0.3
+            const ly = py + fs * 0.3 + f64.From(i3) * th * 1.1
+            RendererSetSource(cr, ctx.Theme().Resolve("dk1") if ctx.Dark() else ctx.Theme().Resolve("lt1"), 0.85)
+            GeometryRoundRect(cr, lx - fs * 0.2, ly - fs * 0.1, tw + fs * 0.4, th + fs * 0.2, fs * 0.2)
+            cr.Fill()
+            RendererSetSource(cr, colValue, 1.0)
+            ChartPainterShow(cr, l, lx, ly)
+        }
+        i3 += 1
+    }
+}
+
+fn ChartPainterNumericX(ch ChartElement, ncat i32, vals cells.List<f64>, &mn f64, &mx f64) bool {
+    mn = numeric.MaxReal()
+    mx = -numeric.MaxReal()
+    for c in range(0, ncat, 1) {
+        var v = 0.0
+        if c >= ch.Categories().Size() || !values.TryReal(ch.Categories().At(c), &v) return false
+        vals.Set(c, v)
+        mn = numeric.Min(mn, v)
+        mx = numeric.Max(mx, v)
+    }
+    return mx > mn
+}
+
+fn ChartPainterDrawRadar(cr sit.Canvas, ctx RenderContext, ch ChartElement, x f64, y f64, w f64, h f64, fg Rgba, fs f64, ncat i32) void {
+    var vmin = 0.0
+    var vmax = 0.0
+    ChartPainterRangeOf(ch, ch.Series(), ncat, false, false, &vmin, &vmax)
+    const sc = ChartPainterMakeScale(ch.ValAxis(), numeric.Min(vmin, 0.0), vmax, false)
+    const labH = fs * 1.4
+    const r = numeric.Min(w, h) / 2.0 - labH
+    if r < 5.0 return
+    const cx = x + w / 2.0
+    const cy = y + h / 2.0
+    cr.SetLineWidth(numeric.Max(fs * 0.05, 0.5))
+    for v in sc.Ticks().Items() {
+        const rr = sc.T(v) * r
+        cr.NewPath()
+        for c in range(0, ncat + 1, 1) {
+            const a = -numeric.Pi() / 2.0 + 2.0 * numeric.Pi() * f64.From(c % ncat) / f64.From(ncat)
+            if c == 0 {
+                cr.MoveTo(cx + numeric.Cos(a) * rr, cy + numeric.Sin(a) * rr)
+            } else {
+                cr.LineTo(cx + numeric.Cos(a) * rr, cy + numeric.Sin(a) * rr)
+            }
+        }
+        RendererSetSource(cr, fg, 0.14)
+        cr.Stroke()
+        const l = ChartPainterLabel(sc.Label(v), fs * 0.8, false)
+        var tw = 0.0
+        var th = 0.0
+        ChartPainterTextSize(l, &tw, &th)
+        RendererSetSource(cr, fg, 0.6)
+        ChartPainterShow(cr, l, cx + fs * 0.2, cy - rr - th / 2.0)
+    }
+    for c in range(0, ncat, 1) {
+        const a = -numeric.Pi() / 2.0 + 2.0 * numeric.Pi() * f64.From(c) / f64.From(ncat)
+        RendererSetSource(cr, fg, 0.2)
+        cr.MoveTo(cx, cy)
+        cr.LineTo(cx + numeric.Cos(a) * r, cy + numeric.Sin(a) * r)
+        cr.Stroke()
+        if c < ch.Categories().Size() {
+            const l = ChartPainterLabel(ch.Categories().At(c), fs * 0.9, false)
+            var tw = 0.0
+            var th = 0.0
+            ChartPainterTextSize(l, &tw, &th)
+            RendererSetSource(cr, fg, 0.75)
+            ChartPainterShow(cr, l, cx + numeric.Cos(a) * (r + labH * 0.6) - tw / 2.0, cy + numeric.Sin(a) * (r + labH * 0.6) - th / 2.0)
+        }
+    }
+    var i = 0
+    while i < ch.Series().Size() {
+        const s = ch.Series().At(i)
+        const colValue = ctx.Theme().Resolve(ChartPainterSeriesColor(ch, i))
+        cr.NewPath()
+        for c in range(0, ncat + 1, 1) {
+            const k = c % ncat
+            const a = -numeric.Pi() / 2.0 + 2.0 * numeric.Pi() * f64.From(k) / f64.From(ncat)
+            const rr = numeric.Clamp(sc.T(s.ValueAt(k)), 0.0, 1.0) * r
+            if c == 0 {
+                cr.MoveTo(cx + numeric.Cos(a) * rr, cy + numeric.Sin(a) * rr)
+            } else {
+                cr.LineTo(cx + numeric.Cos(a) * rr, cy + numeric.Sin(a) * rr)
+            }
+        }
+        cr.ClosePath()
+        if ch.Grouping() == ChartGrouping.Stacked {
+            RendererSetSource(cr, colValue, 0.35)
+            cr.FillPreserve()
+        }
+        RendererSetSource(cr, colValue, 1.0)
+        cr.SetLineWidth(numeric.Max(fs * 0.16, 1.0))
+        cr.Stroke()
+        i += 1
+    }
+}

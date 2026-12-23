@@ -1,0 +1,148 @@
+package slides
+
+import sinty
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.media
+import sinty.values
+import std.format
+import std.text as strings
+
+struct screenRecorderData {
+    session String
+    flow media.Node
+    file String
+    started i64
+    errorMessage String
+    withAudio bool
+}
+
+struct sharedScreen {
+    Share sinty.ScreenShare
+    Problem String
+}
+
+/// Records a screen the user chooses in the desktop portal.
+struct ScreenRecorder implements cells.Handle<ScreenRecorder> {
+    cell cells.Cell<screenRecorderData>
+
+    fn Clone(self) ScreenRecorder { ScreenRecorder { cell = self.cell.Clone() } }
+
+    fn Same(self, other ScreenRecorder) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn session(self) String { cells.Read(self.cell, fn(data screenRecorderData) String { strings.Copy(data.session) }) }
+
+    fn setSession(self, value String) void { self.cell.Edit(fn(&data screenRecorderData) void capture(value) { data.session = strings.Copy(value) }) }
+
+    fn flow(self) media.Node { cells.Read(self.cell, fn(data screenRecorderData) media.Node { data.flow.Clone() }) }
+
+    fn setFlow(self, value media.Node) void { self.cell.Edit(fn(&data screenRecorderData) void capture(value) { data.flow = value.Clone() }) }
+
+    fn file(self) String { cells.Read(self.cell, fn(data screenRecorderData) String { strings.Copy(data.file) }) }
+
+    fn setFile(self, value String) void { self.cell.Edit(fn(&data screenRecorderData) void capture(value) { data.file = strings.Copy(value) }) }
+
+    fn started(self) i64 { cells.Read(self.cell, fn(data screenRecorderData) i64 { data.started }) }
+
+    fn setStarted(self, value i64) void { self.cell.Edit(fn(&data screenRecorderData) void capture(value) { data.started = value }) }
+
+    fn ErrorMessage(self) String { cells.Read(self.cell, fn(data screenRecorderData) String { strings.Copy(data.errorMessage) }) }
+
+    fn SetErrorMessage(self, value String) void { self.cell.Edit(fn(&data screenRecorderData) void capture(value) { data.errorMessage = strings.Copy(value) }) }
+
+    fn WithAudio(self) bool { cells.Read(self.cell, fn(data screenRecorderData) bool { data.withAudio }) }
+
+    fn SetWithAudio(self, value bool) void { self.cell.Edit(fn(&data screenRecorderData) void capture(value) { data.withAudio = value }) }
+
+    fn Recording(self) bool { !self.flow().IsNull() }
+
+    fn Elapsed(self) f64 { values.RealOfI64(values.MonotonicMicros() - self.started()) / 1000000.0 if self.started() > 0 else 0.0 }
+
+    /// Asks for a screen and records it; pauses the fiber until the user has chosen.
+    fn Start(self) bool {
+        const answer = fibers.Await<sharedScreen>(fn(result fibers.Answer<sharedScreen>) void {
+            const kept = result.Clone()
+            const options = sinty.ScreenShareOptions { Kinds = sinty.PortalScreens() | sinty.PortalWindows() Several = false Cursor = sinty.PortalCursorDrawn() }
+            sinty.NewPortalRequest().OpenScreen(options, fn($outcome Result<sinty.ScreenShare, sinty.PortalProblem>) void capture($kept) {
+                match outcome {
+                    Ok(share): kept.Give(sharedScreen { Share = $share Problem = "" })
+                    Err(problem): kept.Give(sharedScreen { Share = sinty.ScreenShare { Session = "" Descriptor = -1 Node = 0 } Problem = screenProblem(problem) })
+                }
+            })
+        })
+        if answer.Problem != "" {
+            self.SetErrorMessage(answer.Problem)
+            return false
+        }
+        self.setSession(answer.Share.Session)
+        const problem = self.record(answer.Share.Descriptor, answer.Share.Node)
+        if problem == "" return true
+        self.SetErrorMessage(problem)
+        self.closeSession()
+        self.setFlow(media.NoNode())
+        false
+    }
+
+    fn record(self, descriptor i32, node u32) String {
+        const mp4 = media.HasElement("x264enc") && media.HasElement("mp4mux") && (!self.WithAudio() || media.HasElement("avenc_aac"))
+        self.setFile(values.JoinPath([values.TemporaryDirectory(), "slides-screen-" + values.NewUuid() + (".mp4" if mp4 else ".webm")]))
+        const picture = "x264enc tune=zerolatency speed-preset=veryfast ! h264parse" if mp4 else "vp8enc deadline=1 cpu-used=8"
+        const muxer = "mp4mux name=mux" if mp4 else "webmmux name=mux"
+        const sound = "avenc_aac ! aacparse" if mp4 else "opusenc"
+        const audio = self.WithAudio() && media.HasElement("avenc_aac" if mp4 else "opusenc") && (CaptureSourcesGet("AUDIO").IsSome() || media.HasElement("autoaudiosrc"))
+        const screen = cells.Or(CaptureSourcesGet("SCREEN"), "pipewiresrc fd=" + format.I32(descriptor) + " path=" + format.U32(node) + " do-timestamp=true keepalive-time=1000")
+        var description = screen + " ! videoconvert ! videorate ! video/x-raw,framerate=30/1 ! queue ! " + picture + " ! queue ! " + muxer + " ! filesink location=\"" + self.file() + "\""
+        if audio { description += " " + cells.Or(CaptureSourcesGet("AUDIO"), "autoaudiosrc") + " ! queue ! audioconvert ! audioresample ! " + sound + " ! queue ! mux." }
+        const flow = media.ParsePipeline(description) else problem { return problem }
+        if !flow.SetState(.Playing) return i18n.TrIn("singularity-slides", "The recording could not start")
+        self.setFlow(media.NodeOf($flow))
+        self.setStarted(values.MonotonicMicros())
+        ""
+    }
+
+    fn closeSession(self) void {
+        sinty.CloseScreenShare(self.session())
+        self.setSession("")
+    }
+
+    /// Ends the recording and returns the video, or nothing when it failed.
+    fn Stop(self, &mime String) values.Octets {
+        mime = "video/mp4" if strings.EndsWith(self.file(), ".mp4") else "video/webm"
+        if self.flow().IsNull() return values.NoOctets()
+        const problem = recordingEnd(self.flow().Element(), 5)
+        if problem != "" { self.SetErrorMessage(problem) }
+        self.setFlow(media.NoNode())
+        self.setStarted(0)
+        self.closeSession()
+        var result = values.NoOctets()
+        match values.ReadFile(self.file()) {
+            Ok(data): { if data.Size() > 1024 { result = data.Clone() } }
+            Err(failure): self.SetErrorMessage(failure.Message)
+        }
+        discard values.RemoveFile(self.file())
+        result
+    }
+}
+
+fn screenProblem(problem sinty.PortalProblem) String {
+    match problem {
+        Cancelled: i18n.TrIn("singularity-slides", "Screen recording was cancelled")
+        Unsupported: i18n.TrIn("singularity-slides", "The screen sharing service did not start a session")
+        Missing: i18n.TrIn("singularity-slides", "No screen was chosen")
+        Failed(message): strings.Copy(message)
+        _: i18n.TrIn("singularity-slides", "Screen recording is not allowed")
+    }
+}
+
+fn NoScreenRecorder() ScreenRecorder { ScreenRecorder { cell = cells.NullCell<screenRecorderData>() } }
+
+fn NewScreenRecorder() ScreenRecorder {
+    ScreenRecorder {
+        cell = cells.NewCell(screenRecorderData { session = "" flow = media.NoNode() file = "" started = 0 errorMessage = "" withAudio = true })
+    }
+}

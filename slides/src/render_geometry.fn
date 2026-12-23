@@ -1,0 +1,426 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sit
+import std.text as strings
+
+struct geometryData {
+    made bool
+}
+
+struct Geometry implements cells.Handle<Geometry> {
+    cell cells.Cell<geometryData>
+
+    fn Clone(self) Geometry { Geometry { cell = self.cell.Clone() } }
+
+    fn Same(self, other Geometry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoGeometry() Geometry { Geometry { cell = cells.NullCell<geometryData>() } }
+
+fn geometryFields() geometryData {
+
+    geometryData {
+        made = true
+    }
+}
+
+fn freshGeometry() Geometry {
+
+    Geometry { cell = cells.NewCell(geometryFields()) }
+}
+
+fn NewGeometry() Geometry {
+    const made = freshGeometry()
+    made
+}
+
+fn GeometryPoly(cr sit.Canvas, x f64, y f64, pts cells.List<f64>) void {
+    cr.MoveTo(x + pts.At(0), y + pts.At(1))
+    var i = 2
+    while i + 1 < pts.Size() {
+        cr.LineTo(x + pts.At(i), y + pts.At(i + 1))
+        i += 2
+    }
+    cr.ClosePath()
+}
+
+fn GeometryStar(cr sit.Canvas, x f64, y f64, w f64, h f64, points i32, inner f64) void {
+    const cx = x + w / 2.0
+    const cy = y + h / 2.0
+    for i in range(0, points * 2, 1) {
+        const a = -numeric.Pi() / 2.0 + f64.From(i) * numeric.Pi() / f64.From(points)
+        const r = 1.0 if i % 2 == 0 else inner
+        const px = cx + numeric.Cos(a) * w / 2.0 * r
+        const py = cy + numeric.Sin(a) * h / 2.0 * r
+        if i == 0 {
+            cr.MoveTo(px, py)
+        } else {
+            cr.LineTo(px, py)
+        }
+    }
+    cr.ClosePath()
+}
+
+fn GeometryRegular(cr sit.Canvas, x f64, y f64, w f64, h f64, sides i32) void {
+    const cx = x + w / 2.0
+    const cy = y + h / 2.0
+    for i in range(0, sides, 1) {
+        const a = -numeric.Pi() / 2.0 + f64.From(i * 2) * numeric.Pi() / f64.From(sides)
+        const px = cx + numeric.Cos(a) * w / 2.0
+        var py = cy + numeric.Sin(a) * h / 2.0
+        if sides == 5 {
+            py = y + (numeric.Sin(a) + 1.0) / (1.0 + numeric.Sin(3.0 * numeric.Pi() / 10.0)) * h
+        }
+        if i == 0 {
+            cr.MoveTo(px, py)
+        } else {
+            cr.LineTo(px, py)
+        }
+    }
+    cr.ClosePath()
+}
+
+fn GeometryEllipse(cr sit.Canvas, x f64, y f64, w f64, h f64) void {
+    if w <= 0.0 || h <= 0.0 return
+    cr.Save()
+    cr.Translate(x + w / 2.0, y + h / 2.0)
+    cr.Scale(w / 2.0, h / 2.0)
+    cr.NewSubPath()
+    cr.Arc(0.0, 0.0, 1.0, 0.0, 2.0 * numeric.Pi())
+    cr.ClosePath()
+    cr.Restore()
+}
+
+fn GeometryRoundRect(cr sit.Canvas, x f64, y f64, w f64, h f64, r f64) void {
+    var r2 = r
+    r2 = numeric.Min(r2, numeric.Min(w, h) / 2.0)
+    if r2 <= 0.01 {
+        cr.Rectangle(x, y, w, h)
+        return
+    }
+    cr.NewSubPath()
+    cr.Arc(x + w - r2, y + r2, r2, -numeric.Pi() / 2.0, 0.0)
+    cr.Arc(x + w - r2, y + h - r2, r2, 0.0, numeric.Pi() / 2.0)
+    cr.Arc(x + r2, y + h - r2, r2, numeric.Pi() / 2.0, numeric.Pi())
+    cr.Arc(x + r2, y + r2, r2, numeric.Pi(), 3.0 * numeric.Pi() / 2.0)
+    cr.ClosePath()
+}
+
+fn GeometryUsesPreset(s ShapeElement) bool {
+    return s.Shape() != ShapeKind.Custom && s.Shape() != ShapeKind.Line && PresetGeometryHas(s.PresetName())
+}
+
+fn GeometryAdjustOf(s ShapeElement) cells.Map<String, f64> {
+    const m = cells.TextMap<f64>(fn(value f64) f64 { value })
+    const table = s.AdjustValues()
+    for key in table.Keys().Items() {
+        const entry = table.At(key)
+        m.Set(strings.Copy(key), entry)
+    }
+    if s.Shape() == ShapeKind.RoundRect && !m.Has("adj") {
+        m.Set("adj", numeric.Clamp(s.Corner(), 0.0, 0.5) * 100000.0)
+    }
+    return m
+}
+
+fn GeometryPath(cr sit.Canvas, s ShapeElement, x f64, y f64, w f64, h f64) void {
+    if GeometryUsesPreset(s) {
+        discard PresetGeometryBuild(s.PresetName(), x, y, w, h, GeometryAdjustOf(s), NewCairoSink(cr).base)
+        return
+    }
+    const ss = numeric.Min(w, h)
+    const subject = s.Shape()
+    if subject == ShapeKind.Rect {
+        cr.Rectangle(x, y, w, h)
+    }
+    if subject == ShapeKind.RoundRect {
+        GeometryRoundRect(cr, x, y, w, h, numeric.Clamp(s.Corner(), 0.0, 0.5) * ss)
+    }
+    if subject == ShapeKind.Ellipse {
+        GeometryEllipse(cr, x, y, w, h)
+    }
+    if subject == ShapeKind.Triangle {
+        GeometryPoly(cr, x, y, cells.RealsOf([w / 2.0, 0.0, w, h, 0.0, h]))
+    }
+    if subject == ShapeKind.RightTriangle {
+        GeometryPoly(cr, x, y, cells.RealsOf([0.0, 0.0, w, h, 0.0, h]))
+    }
+    if subject == ShapeKind.Diamond {
+        GeometryPoly(cr, x, y, cells.RealsOf([w / 2.0, 0.0, w, h / 2.0, w / 2.0, h, 0.0, h / 2.0]))
+    }
+    if subject == ShapeKind.Parallelogram {
+        const a = ss * 0.25
+        GeometryPoly(cr, x, y, cells.RealsOf([a, 0.0, w, 0.0, w - a, h, 0.0, h]))
+    }
+    if subject == ShapeKind.Trapezoid {
+        const t = ss * 0.25
+        GeometryPoly(cr, x, y, cells.RealsOf([t, 0.0, w - t, 0.0, w, h, 0.0, h]))
+    }
+    if subject == ShapeKind.Pentagon {
+        GeometryRegular(cr, x, y, w, h, 5)
+    }
+    if subject == ShapeKind.Hexagon {
+        const hx = ss * 0.25
+        GeometryPoly(cr, x, y, cells.RealsOf([hx, 0.0, w - hx, 0.0, w, h / 2.0, w - hx, h, hx, h, 0.0, h / 2.0]))
+    }
+    if subject == ShapeKind.Octagon {
+        const o = ss * 0.29289
+        GeometryPoly(cr, x, y, cells.RealsOf([o, 0.0, w - o, 0.0, w, o, w, h - o, w - o, h, o, h, 0.0, h - o, 0.0, o]))
+    }
+    if subject == ShapeKind.Star4 {
+        GeometryStar(cr, x, y, w, h, 4, 0.25)
+    }
+    if subject == ShapeKind.Star5 {
+        GeometryStar(cr, x, y, w, h, 5, 0.38)
+    }
+    if subject == ShapeKind.Star6 {
+        GeometryStar(cr, x, y, w, h, 6, 0.55)
+    }
+    if subject == ShapeKind.ArrowRight {
+        const hl = numeric.Min(ss * 0.5, w)
+        GeometryPoly(cr, x, y, cells.RealsOf([0.0, h * 0.25, w - hl, h * 0.25, w - hl, 0.0, w, h / 2.0, w - hl, h, w - hl, h * 0.75, 0.0, h * 0.75]))
+    }
+    if subject == ShapeKind.ArrowLeft {
+        const hl2 = numeric.Min(ss * 0.5, w)
+        GeometryPoly(cr, x, y, cells.RealsOf([w, h * 0.25, hl2, h * 0.25, hl2, 0.0, 0.0, h / 2.0, hl2, h, hl2, h * 0.75, w, h * 0.75]))
+    }
+    if subject == ShapeKind.ArrowUp {
+        const hu = numeric.Min(ss * 0.5, h)
+        GeometryPoly(cr, x, y, cells.RealsOf([w * 0.25, h, w * 0.25, hu, 0.0, hu, w / 2.0, 0.0, w, hu, w * 0.75, hu, w * 0.75, h]))
+    }
+    if subject == ShapeKind.ArrowDown {
+        const hd = numeric.Min(ss * 0.5, h)
+        GeometryPoly(cr, x, y, cells.RealsOf([w * 0.25, 0.0, w * 0.75, 0.0, w * 0.75, h - hd, w, h - hd, w / 2.0, h, 0.0, h - hd, w * 0.25, h - hd]))
+    }
+    if subject == ShapeKind.ArrowLeftRight {
+        const hb = numeric.Min(ss * 0.5, w / 2.0)
+        GeometryPoly(cr, x, y, cells.RealsOf([0.0, h / 2.0, hb, 0.0, hb, h * 0.25, w - hb, h * 0.25, w - hb, 0.0, w, h / 2.0, w - hb, h, w - hb, h * 0.75, hb, h * 0.75, hb, h]))
+    }
+    if subject == ShapeKind.Chevron {
+        const c = numeric.Min(ss * 0.5, w / 2.0)
+        GeometryPoly(cr, x, y, cells.RealsOf([0.0, 0.0, w - c, 0.0, w, h / 2.0, w - c, h, 0.0, h, c, h / 2.0]))
+    }
+    if subject == ShapeKind.HomePlate {
+        const hp = numeric.Min(ss * 0.5, w)
+        GeometryPoly(cr, x, y, cells.RealsOf([0.0, 0.0, w - hp, 0.0, w, h / 2.0, w - hp, h, 0.0, h]))
+    }
+    if subject == ShapeKind.Plus {
+        const p = ss * 0.25
+        const px1 = (w - (w - 2.0 * p)) / 2.0
+        const py1 = p
+        GeometryPoly(cr, x, y, cells.RealsOf([px1, 0.0, w - px1, 0.0, w - px1, py1, w, py1, w, h - py1, w - px1, h - py1, w - px1, h, px1, h, px1, h - py1, 0.0, h - py1, 0.0, py1, px1, py1]))
+    }
+    if subject == ShapeKind.Heart {
+        cr.MoveTo(x + w / 2.0, y + h * 0.25)
+        cr.CurveTo(x + w / 2.0, y - h * 0.05, x + w * 1.05, y - h * 0.05, x + w * 0.98, y + h * 0.32)
+        cr.CurveTo(x + w * 0.92, y + h * 0.6, x + w * 0.6, y + h * 0.78, x + w / 2.0, y + h)
+        cr.CurveTo(x + w * 0.4, y + h * 0.78, x + w * 0.08, y + h * 0.6, x + w * 0.02, y + h * 0.32)
+        cr.CurveTo(x - w * 0.05, y - h * 0.05, x + w / 2.0, y - h * 0.05, x + w / 2.0, y + h * 0.25)
+        cr.ClosePath()
+    }
+    if subject == ShapeKind.Cloud {
+        const bumps = 9
+        const cx = x + w / 2.0
+        const cy = y + h / 2.0
+        const rx = w * 0.42
+        const ry = h * 0.38
+        for i in range(0, bumps + 1, 1) {
+            const a0 = 2.0 * numeric.Pi() * f64.From(i) / f64.From(bumps)
+            const px = cx + numeric.Cos(a0) * rx
+            const py = cy + numeric.Sin(a0) * ry
+            if i == 0 {
+                cr.MoveTo(px, py)
+                continue
+            }
+            const am = 2.0 * numeric.Pi() * (f64.From(i) - 0.5) / f64.From(bumps)
+            const qx = cx + numeric.Cos(am) * rx * 1.42
+            const qy = cy + numeric.Sin(am) * ry * 1.42
+            var lx = 0.0
+            var ly = 0.0
+            const point = cr.GetCurrentPoint()
+            lx = point[0]
+            ly = point[1]
+            cr.CurveTo(lx + (qx - lx) * 0.9, ly + (qy - ly) * 0.9, px + (qx - px) * 0.9, py + (qy - py) * 0.9, px, py)
+        }
+        cr.ClosePath()
+    }
+    if subject == ShapeKind.Donut {
+        const d = ss * 0.25
+        GeometryEllipse(cr, x, y, w, h)
+        cr.Save()
+        cr.Translate(x + w / 2.0, y + h / 2.0)
+        cr.Scale(w / 2.0 - d, h / 2.0 - d)
+        cr.NewSubPath()
+        cr.ArcNegative(0.0, 0.0, 1.0, 2.0 * numeric.Pi(), 0.0)
+        cr.ClosePath()
+        cr.Restore()
+    }
+    if subject == ShapeKind.Callout {
+        const r = ss * 0.16
+        const bh = h
+        const tx1 = x + w * 0.2
+        const tx2 = x + w * 0.36
+        const tipx = x + w * 0.1
+        const tipy = y + h * 1.25
+        cr.NewSubPath()
+        cr.Arc(x + w - r, y + r, r, -numeric.Pi() / 2.0, 0.0)
+        cr.Arc(x + w - r, y + bh - r, r, 0.0, numeric.Pi() / 2.0)
+        cr.LineTo(tx2, y + bh)
+        cr.LineTo(tipx, tipy)
+        cr.LineTo(tx1, y + bh)
+        cr.Arc(x + r, y + bh - r, r, numeric.Pi() / 2.0, numeric.Pi())
+        cr.Arc(x + r, y + r, r, numeric.Pi(), 3.0 * numeric.Pi() / 2.0)
+        cr.ClosePath()
+    }
+    if subject == ShapeKind.Line {
+        const x1 = x + w if s.base.FlipH() else x
+        const y1 = y + h if s.base.FlipV() else y
+        const x2 = x if s.base.FlipH() else x + w
+        const y2 = y if s.base.FlipV() else y + h
+        cr.MoveTo(x1, y1)
+        cr.LineTo(x2, y2)
+    }
+    if subject == ShapeKind.Custom {
+        GeometryCustom(cr, s.Path(), x, y, w, h)
+    }
+    if subject == ShapeKind.Preset {
+        cr.Rectangle(x, y, w, h)
+    }
+}
+
+fn GeometryCustom(cr sit.Canvas, cmds cells.List<PathCommand>, x f64, y f64, w f64, h f64) void {
+    for c in cmds.Items() {
+        const subject = c.Op()
+        if subject == 77 {
+            cr.MoveTo(x + c.Pts().At(0) * w, y + c.Pts().At(1) * h)
+        }
+        if subject == 76 {
+            cr.LineTo(x + c.Pts().At(0) * w, y + c.Pts().At(1) * h)
+        }
+        if subject == 67 {
+            cr.CurveTo(x + c.Pts().At(0) * w, y + c.Pts().At(1) * h, x + c.Pts().At(2) * w, y + c.Pts().At(3) * h, x + c.Pts().At(4) * w, y + c.Pts().At(5) * h)
+        }
+        if subject == 81 {
+            var lx = 0.0
+            var ly = 0.0
+            if !cr.HasCurrentPoint() {
+                cr.MoveTo(x, y)
+            }
+            const point = cr.GetCurrentPoint()
+            lx = point[0]
+            ly = point[1]
+            const qx = x + c.Pts().At(0) * w
+            const qy = y + c.Pts().At(1) * h
+            const ex = x + c.Pts().At(2) * w
+            const ey = y + c.Pts().At(3) * h
+            cr.CurveTo(lx + 2.0 / 3.0 * (qx - lx), ly + 2.0 / 3.0 * (qy - ly), ex + 2.0 / 3.0 * (qx - ex), ey + 2.0 / 3.0 * (qy - ey), ex, ey)
+        }
+        if subject == 90 {
+            cr.ClosePath()
+        }
+    }
+}
+
+fn GeometryIsClosed(s ShapeElement) bool {
+    if s.Shape() == ShapeKind.Line return false
+    if s.Shape() != ShapeKind.Custom return true
+    for c in s.Path().Items() {
+        if c.Op() == 90 return true
+    }
+    return false
+}
+
+fn GeometryTextRect(s ShapeElement, x f64, y f64, w f64, h f64, &tx f64, &ty f64, &tw f64, &th f64) void {
+    tx = x
+    ty = y
+    tw = w
+    th = h
+    if s.Shape() != ShapeKind.Rect && s.Shape() != ShapeKind.RoundRect && GeometryUsesPreset(s) && !s.TextBox() {
+        var rx = 0.0
+        var ry = 0.0
+        var rw = 0.0
+        var rh = 0.0
+        if PresetGeometryTextRect(s.PresetName(), x, y, w, h, GeometryAdjustOf(s), &rx, &ry, &rw, &rh) && rw > 1.0 && rh > 1.0 {
+            tx = rx
+            ty = ry
+            tw = rw
+            th = rh
+        }
+        return
+    }
+    const subject = s.Shape()
+    if subject == ShapeKind.Ellipse || subject == ShapeKind.Cloud {
+        tx = x + w * 0.146
+        ty = y + h * 0.146
+        tw = w * 0.708
+        th = h * 0.708
+    }
+    if subject == ShapeKind.Triangle {
+        tx = x + w * 0.25
+        ty = y + h * 0.5
+        tw = w * 0.5
+        th = h * 0.5
+    }
+    if subject == ShapeKind.Diamond {
+        tx = x + w * 0.25
+        ty = y + h * 0.25
+        tw = w * 0.5
+        th = h * 0.5
+    }
+    if subject == ShapeKind.Callout {
+    }
+    if subject == ShapeKind.Star5 || subject == ShapeKind.Star6 || subject == ShapeKind.Star4 {
+        tx = x + w * 0.25
+        ty = y + h * 0.3
+        tw = w * 0.5
+        th = h * 0.45
+    }
+}
+
+fn GeometryArrowHead(cr sit.Canvas, kind ArrowKind, x f64, y f64, fromX f64, fromY f64, width f64) void {
+    if kind == ArrowKind.None return
+    const a = numeric.Atan2(y - fromY, x - fromX)
+    const len = numeric.Max(width * 3.5, 6.0)
+    const half = len * 0.5
+    cr.Save()
+    cr.Translate(x, y)
+    cr.Rotate(a)
+    cr.NewPath()
+    match kind {
+        Triangle: {
+            cr.MoveTo(0.0, 0.0)
+            cr.LineTo(-len, -half)
+            cr.LineTo(-len, half)
+            cr.ClosePath()
+            cr.Fill()
+        }
+        Arrow: {
+            cr.MoveTo(-len, -half)
+            cr.LineTo(0.0, 0.0)
+            cr.LineTo(-len, half)
+            cr.SetLineWidth(width)
+            cr.Stroke()
+        }
+        Oval: {
+            cr.Arc(-half * 0.6, 0.0, half * 0.7, 0.0, 2.0 * numeric.Pi())
+            cr.Fill()
+        }
+        Diamond: {
+            cr.MoveTo(0.0, 0.0)
+            cr.LineTo(-half, -half)
+            cr.LineTo(-len, 0.0)
+            cr.LineTo(-half, half)
+            cr.ClosePath()
+            cr.Fill()
+        }
+        _: {
+        }
+    }
+    cr.Restore()
+}

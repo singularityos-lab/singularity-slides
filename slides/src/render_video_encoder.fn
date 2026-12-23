@@ -1,0 +1,536 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.media
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+enum Container {
+    Mp4
+    Webm
+}
+
+methods Container {
+    fn Value(self) i32 {
+        match self {
+            Mp4: 0
+            Webm: 1
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ContainerOf(value i32) Container {
+    if value == 1 return Container.Webm
+    Container.Mp4
+}
+
+struct videoEncoderData {
+    audioDropped bool
+    audioDropReason Option<String>
+    container Container
+    pipelineValue media.Node
+    videoSrc media.Node
+    audioSrc media.Node
+    muxer media.Node
+    frameIndex u64
+    started bool
+    finished bool
+    audioPaths cells.List<String>
+    audioOffsets cells.List<f64>
+    audioPcm values.Octets
+    audioPos i64
+    audioFrames i64
+    audioEos bool
+    width i32
+    height i32
+    fps i32
+}
+
+struct VideoEncoder implements cells.Handle<VideoEncoder> {
+    cell cells.Cell<videoEncoderData>
+
+    fn Clone(self) VideoEncoder { VideoEncoder { cell = self.cell.Clone() } }
+
+    fn Same(self, other VideoEncoder) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn AudioDropped(self) bool { cells.Read(self.cell, fn(data videoEncoderData) bool { data.audioDropped }) }
+
+    fn SetAudioDropped(self, value bool) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.audioDropped = value }) }
+
+    fn AudioDropReason(self) Option<String> { cells.Read(self.cell, fn(data videoEncoderData) Option<String> { cells.CopyOption(data.audioDropReason) }) }
+
+    fn SetAudioDropReason(self, value Option<String>) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.audioDropReason = cells.CopyOption(value) }) }
+
+    fn Container(self) Container { cells.Read(self.cell, fn(data videoEncoderData) Container { data.container }) }
+
+    fn SetContainer(self, value Container) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.container = value }) }
+
+    fn Pipeline(self) media.Node { cells.Read(self.cell, fn(data videoEncoderData) media.Node { data.pipelineValue.Clone() }) }
+
+    fn SetPipeline(self, value media.Node) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.pipelineValue = value.Clone() }) }
+
+    fn VideoSrc(self) media.Node { cells.Read(self.cell, fn(data videoEncoderData) media.Node { data.videoSrc.Clone() }) }
+
+    fn SetVideoSrc(self, value media.Node) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.videoSrc = value.Clone() }) }
+
+    fn AudioSrc(self) media.Node { cells.Read(self.cell, fn(data videoEncoderData) media.Node { data.audioSrc.Clone() }) }
+
+    fn SetAudioSrc(self, value media.Node) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.audioSrc = value.Clone() }) }
+
+    fn Muxer(self) media.Node { cells.Read(self.cell, fn(data videoEncoderData) media.Node { data.muxer.Clone() }) }
+
+    fn SetMuxer(self, value media.Node) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.muxer = value.Clone() }) }
+
+    fn FrameIndex(self) u64 { cells.Read(self.cell, fn(data videoEncoderData) u64 { data.frameIndex }) }
+
+    fn SetFrameIndex(self, value u64) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.frameIndex = value }) }
+
+    fn Started(self) bool { cells.Read(self.cell, fn(data videoEncoderData) bool { data.started }) }
+
+    fn SetStarted(self, value bool) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.started = value }) }
+
+    fn Finished(self) bool { cells.Read(self.cell, fn(data videoEncoderData) bool { data.finished }) }
+
+    fn SetFinished(self, value bool) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.finished = value }) }
+
+    fn AudioPaths(self) cells.List<String> { cells.Read(self.cell, fn(data videoEncoderData) cells.List<String> { data.audioPaths.Clone() }) }
+
+    fn SetAudioPaths(self, value cells.List<String>) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.audioPaths = value.Clone() }) }
+
+    fn AudioOffsets(self) cells.List<f64> { cells.Read(self.cell, fn(data videoEncoderData) cells.List<f64> { data.audioOffsets.Clone() }) }
+
+    fn SetAudioOffsets(self, value cells.List<f64>) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.audioOffsets = value.Clone() }) }
+
+    fn AudioPcm(self) values.Octets { cells.Read(self.cell, fn(data videoEncoderData) values.Octets { data.audioPcm.Clone() }) }
+
+    fn SetAudioPcm(self, value values.Octets) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.audioPcm = value.Clone() }) }
+
+    fn AudioPos(self) i64 { cells.Read(self.cell, fn(data videoEncoderData) i64 { data.audioPos }) }
+
+    fn SetAudioPos(self, value i64) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.audioPos = value }) }
+
+    fn AudioFrames(self) i64 { cells.Read(self.cell, fn(data videoEncoderData) i64 { data.audioFrames }) }
+
+    fn SetAudioFrames(self, value i64) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.audioFrames = value }) }
+
+    fn AudioEos(self) bool { cells.Read(self.cell, fn(data videoEncoderData) bool { data.audioEos }) }
+
+    fn SetAudioEos(self, value bool) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.audioEos = value }) }
+
+    fn Width(self) i32 { cells.Read(self.cell, fn(data videoEncoderData) i32 { data.width }) }
+
+    fn SetWidth(self, value i32) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.width = value }) }
+
+    fn Height(self) i32 { cells.Read(self.cell, fn(data videoEncoderData) i32 { data.height }) }
+
+    fn SetHeight(self, value i32) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.height = value }) }
+
+    fn Fps(self) i32 { cells.Read(self.cell, fn(data videoEncoderData) i32 { data.fps }) }
+
+    fn SetFps(self, value i32) void { self.cell.Edit(fn(&data videoEncoderData) void capture(value) { data.fps = value }) }
+
+    fn AddAudioFile(self, path String, atSeconds f64) void {
+        if self.Started() {
+            self.NoteAudioProblem(i18n.Fill1(i18n.TrIn("singularity-slides", "\"%s\" was added after the video started and was left out."), values.BaseName(path)))
+            return
+        }
+        self.AudioPaths().Add(strings.Copy(path))
+        self.AudioOffsets().Add(numeric.Max(0.0, atSeconds))
+    }
+
+    fn PushFrame(self, frame drawing.Picture) Result<bool, values.Fault> {
+        if self.Finished() return .Err(values.NewFault("GLib.IOError.CLOSED", i18n.TrIn("singularity-slides", "The video has already been finished.")))
+        if !self.Started() {
+            const begun = self.Start() else fault { return .Err(fault) }
+            discard begun
+        }
+        const clear = self.CheckBus() else fault { return .Err(fault) }
+        discard clear
+        const surface = drawing.NewPictureOf(sit.SurfaceFormat.Rgb24, self.Width(), self.Height())
+        const canvas = surface.Canvas()
+        canvas.SetSourceRgb(1.0, 1.0, 1.0)
+        canvas.Paint()
+        if frame.Width() != self.Width() || frame.Height() != self.Height() {
+            canvas.Scale(f64.From(self.Width()) / f64.From(numeric.MaxInt(1, frame.Width())), f64.From(self.Height()) / f64.From(numeric.MaxInt(1, frame.Height())))
+            canvas.SetSourceSurface(frame.Surface(), 0.0, 0.0)
+            drawing.SourceOf(canvas).SetFilter(sit.CanvasFilter.Good)
+        } else {
+            canvas.SetSourceSurface(frame.Surface(), 0.0, 0.0)
+        }
+        canvas.Paint()
+        const start = mediaTime(self.FrameIndex(), self.Fps())
+        const next = mediaTime(self.FrameIndex() + 1, self.Fps())
+        self.SetFrameIndex(self.FrameIndex() + 1)
+        const pushed = self.VideoSrc().Element().Push(surface.Rows().ToBytes(), start, next - start)
+        self.PumpAudio(next, false)
+        if !pushed {
+            const alive = self.CheckBus() else fault { return .Err(fault) }
+            discard alive
+            return .Err(values.NewFault("GLib.IOError.FAILED", i18n.TrIn("singularity-slides", "The video encoder stopped unexpectedly.")))
+        }
+        .Ok(true)
+    }
+
+    fn Finish(self) Result<bool, values.Fault> {
+        if self.Finished() return .Ok(true)
+        self.SetFinished(true)
+        const flow = self.Pipeline().Element()
+        if self.FrameIndex() == 0 {
+            discard flow.SetState(.Null)
+            return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "There are no frames to export.")))
+        }
+        self.PumpAudio(mediaTime(self.FrameIndex(), self.Fps()), true)
+        discard self.VideoSrc().Element().PushEnd()
+        const outcome = pipelineEnd(flow, 300)
+        discard flow.SetState(.Null)
+        const message = outcome else { return .Err(values.NewFault("GLib.IOError.TIMED_OUT", i18n.TrIn("singularity-slides", "The video encoder did not finish in time."))) }
+        if message.Name() == "error" return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(i18n.TrIn("singularity-slides", "Can't write the video: %s"), message.Problem().Text)))
+        .Ok(true)
+    }
+
+    fn Start(self) Result<bool, values.Fault> {
+        if self.AudioPaths().Size() > 0 { self.SetupAudio() }
+        if !self.Pipeline().Element().SetState(.Playing) {
+            const alive = self.CheckBus() else fault { return .Err(fault) }
+            discard alive
+            return .Err(values.NewFault("GLib.IOError.FAILED", i18n.TrIn("singularity-slides", "Can't start the video encoder.")))
+        }
+        self.SetStarted(true)
+        .Ok(true)
+    }
+
+    fn SetupAudio(self) void {
+        const mp4 = self.Container() == Container.Mp4
+        const names = cells.TextsOf(["fdkaacenc", "avenc_aac", "voaacenc"]) if mp4 else cells.TextsOf(["opusenc"])
+        var encoder = ""
+        for name in names.Items() {
+            if VideoEncoderCanMake(name) {
+                encoder = strings.Copy(name)
+                break
+            }
+        }
+        if encoder == "" || !VideoEncoderHas("audioconvert") || !VideoEncoderHas("audioresample") || !VideoEncoderHas("uridecodebin") || !VideoEncoderHas("appsink") {
+            self.SetAudioDropped(true)
+            self.NoteAudioProblem(i18n.TrIn("singularity-slides", "No AAC audio encoder is installed, so the video has no sound.") if mp4 else i18n.TrIn("singularity-slides", "No Opus audio encoder is installed, so the video has no sound."))
+            return
+        }
+        const tracks = soundTracks()
+        const starts = trackStarts()
+        var total i64 = 0
+        for index in range(0, self.AudioPaths().Size(), 1) {
+            const path = self.AudioPaths().At(index)
+            var sound = values.NewOctets(0)
+            match self.DecodeFile(path) {
+                Ok(decoded): { sound = decoded.Clone() }
+                Err(failure): self.NoteAudioProblem(i18n.Fill2(i18n.TrIn("singularity-slides", "Could not read \"%s\": %s"), values.BaseName(path), failure.Message))
+            }
+            const start = values.LongOfF64(numeric.Round(self.AudioOffsets().At(index) * f64.From(VideoEncoderAudioRate())))
+            const frames = i64.From(sound.Size() / 4)
+            if frames > 0 { total = values.MaxLong(total, start + frames) }
+            starts.Add(start)
+            tracks.Add($sound)
+        }
+        if total == 0 {
+            self.SetAudioDropped(true)
+            self.NoteAudioProblem(i18n.TrIn("singularity-slides", "None of the audio files could be used, so the video has no sound."))
+            return
+        }
+        self.SetAudioPcm(mixTracks(tracks, starts, values.IntOfI64(total)))
+        self.SetAudioFrames(total)
+        match self.AttachAudio(encoder) {
+            Ok(_): {}
+            Err(_): {
+                self.SetAudioDropped(true)
+                self.NoteAudioProblem(i18n.TrIn("singularity-slides", "The audio could not be added to this video format."))
+                self.SetAudioSrc(media.NoNode())
+            }
+        }
+    }
+
+    fn AttachAudio(self, encName String) Result<bool, values.Fault> {
+        const mp4 = self.Container() == Container.Mp4
+        const names = cells.TextsOf(["appsrc", "audioconvert", "audioresample", "queue", strings.Copy(encName)])
+        if mp4 && VideoEncoderHas("aacparse") { names.Add("aacparse") }
+        const nodes = cells.Handles<media.Node>()
+        for name in names.Items() {
+            const node = VideoEncoderMake(name) else fault { return .Err(fault) }
+            nodes.Add($node)
+        }
+        const source = nodes.At(0).Element()
+        discard source.Set("caps", "audio/x-raw,format=S16LE,layout=interleaved,rate=" + format.I32(VideoEncoderAudioRate()) + ",channels=2,channel-mask=(bitmask)0x3")
+        discard source.Set("format", "time")
+        discard source.SetFlag("is-live", false)
+        discard source.SetFlag("block", false)
+        discard source.Set("stream-type", "stream")
+        discard source.SetWhole("max-bytes", i64.From(VideoEncoderAudioChunk() * 8))
+        const flow = self.Pipeline().Element()
+        for node in nodes.Items() { discard flow.Add(node.Element()) }
+        var linked = true
+        for index in range(1, nodes.Size(), 1) { linked = linked && nodes.At(index - 1).Element().Link(nodes.At(index).Element()) }
+        linked = linked && nodes.At(nodes.Size() - 1).Element().Link(self.Muxer().Element())
+        if !linked {
+            for node in nodes.Items() { discard flow.Remove(node.Element()) }
+            return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.TrIn("singularity-slides", "The audio could not be added to this video format.")))
+        }
+        self.SetAudioSrc(nodes.At(0))
+        .Ok(true)
+    }
+
+    fn PumpAudio(self, until u64, last bool) void {
+        if self.AudioSrc().IsNull() || self.AudioEos() return
+        const source = self.AudioSrc().Element()
+        const sound = self.AudioPcm()
+        const rate = VideoEncoderAudioRate()
+        const reached = values.LongOfU64(until * values.UlongOfI32(rate) / 1000000000)
+        const stop = values.MinLong(self.AudioFrames(), reached)
+        var position = self.AudioPos()
+        while position < stop {
+            const amount = values.MinLong(i64.From(VideoEncoderAudioChunk()), stop - position)
+            const start = mediaTime(values.UlongOfI64(position), rate)
+            const next = mediaTime(values.UlongOfI64(position + amount), rate)
+            const part = sound.Slice(values.IntOfI64(position * 4), values.IntOfI64((position + amount) * 4))
+            position += amount
+            self.SetAudioPos(position)
+            if !source.Push(part.ToBytes(), start, next - start) {
+                self.SetAudioEos(true)
+                return
+            }
+        }
+        if last || position >= self.AudioFrames() {
+            self.SetAudioEos(true)
+            discard source.PushEnd()
+        }
+    }
+
+    fn DecodeFile(self, path String) Result<values.Octets, values.Fault> {
+        const flow = media.NewPipeline("") else { return .Err(values.NewFault("GLib.IOError.FAILED", i18n.TrIn("singularity-slides", "Can't set up the audio decoder."))) }
+        const nodes = cells.Handles<media.Node>()
+        for name in ["uridecodebin", "audioconvert", "audioresample", "capsfilter", "appsink"] {
+            const node = VideoEncoderMake(name) else fault { return .Err(fault) }
+            nodes.Add($node)
+        }
+        const decoder = nodes.At(0).Element()
+        const convert = nodes.At(1).Element()
+        const sink = nodes.At(4).Element()
+        discard decoder.SetText("uri", platform.FileForPath(path).GetUri())
+        discard nodes.At(3).Element().Set("caps", "audio/x-raw,format=S16LE,layout=interleaved,rate=" + format.I32(VideoEncoderAudioRate()) + ",channels=2")
+        discard sink.SetFlag("sync", false)
+        for node in nodes.Items() { discard flow.Add(node.Element()) }
+        var linked = true
+        for index in range(1, 4, 1) { linked = linked && nodes.At(index).Element().Link(nodes.At(index + 1).Element()) }
+        if !linked return .Err(values.NewFault("GLib.IOError.FAILED", i18n.TrIn("singularity-slides", "Can't set up the audio decoder.")))
+        discard flow.RoutePads(decoder, .None, .Some(convert.Share()))
+        const watch = decoder.WatchPads()
+        const bus = flow.Bus() else { return .Err(values.NewFault("GLib.IOError.FAILED", i18n.TrIn("singularity-slides", "Can't set up the audio decoder."))) }
+        if !flow.SetState(.Playing) {
+            discard flow.SetState(.Null)
+            return .Err(values.NewFault("GLib.IOError.FAILED", i18n.TrIn("singularity-slides", "Couldn't open the file.")))
+        }
+        const sound = values.NewOctets(0)
+        var heard = values.MonotonicMicros()
+        while true {
+            match sink.Pull(100000000) {
+                Some(sample): {
+                    sound.AddAll(values.OctetsOfBytes(sample.Data()))
+                    heard = values.MonotonicMicros()
+                    continue
+                }
+                None: {}
+            }
+            if sink.Ended() break
+            match bus.PopEnd(0) {
+                Some(message): {
+                    if message.Name() == "eos" break
+                    const problem = problemText(message)
+                    discard flow.SetState(.Null)
+                    return .Err(values.NewFault("GLib.IOError.FAILED", problem))
+                }
+                None: {}
+            }
+            if watch.Done() && !convert.PadLinked("sink") {
+                discard flow.SetState(.Null)
+                return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "The file has no sound.")))
+            }
+            if values.MonotonicMicros() - heard > 30000000 {
+                discard flow.SetState(.Null)
+                return .Err(values.NewFault("GLib.IOError.TIMED_OUT", i18n.TrIn("singularity-slides", "Reading the file took too long.")))
+            }
+        }
+        discard flow.SetState(.Null)
+        .Ok(sound)
+    }
+
+    fn NoteAudioProblem(self, text String) void {
+        self.SetAudioDropReason(.Some(strings.Copy(text)) if self.AudioDropReason().IsNone() else .Some(cells.OrEmpty(self.AudioDropReason()) + "\n" + text))
+    }
+
+    fn CheckBus(self) Result<bool, values.Fault> {
+        const bus = self.Pipeline().Element().Bus() else { return .Ok(true) }
+        const message = bus.PopError() else { return .Ok(true) }
+        .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(i18n.TrIn("singularity-slides", "Can't write the video: %s"), message.Problem().Text)))
+    }
+
+    fn ConfigureVideoEncoder(self, enc media.Node) void {
+        const bitrate = values.UintOfI64(values.ClampI64(i64.From(self.Width()) * i64.From(self.Height()) * i64.From(self.Fps()) / 4, 500000, 50000000))
+        const name = enc.Element().FactoryName()
+        if name == "x264enc" {
+            VideoEncoderSetArg(enc, "speed-preset", "faster")
+            VideoEncoderSetArg(enc, "pass", "qual")
+            VideoEncoderSetArg(enc, "quantizer", "20")
+            VideoEncoderSetArg(enc, "key-int-max", format.I32(self.Fps() * 2))
+        } else {
+            if name == "openh264enc" {
+                VideoEncoderSetArg(enc, "bitrate", format.U32(bitrate))
+                VideoEncoderSetArg(enc, "max-bitrate", format.U32(values.MulU32(bitrate, 2)))
+                VideoEncoderSetArg(enc, "gop-size", format.I32(self.Fps() * 2))
+                VideoEncoderSetArg(enc, "complexity", "high")
+                VideoEncoderSetArg(enc, "rate-control", "bitrate")
+                VideoEncoderSetArg(enc, "qp-max", "30")
+                VideoEncoderSetArg(enc, "enable-frame-skip", "false")
+            } else {
+                if name == "vp9enc" || name == "vp8enc" {
+                    VideoEncoderSetArg(enc, "deadline", "1")
+                    VideoEncoderSetArg(enc, "cpu-used", "6" if name == "vp9enc" else "4")
+                    VideoEncoderSetArg(enc, "target-bitrate", format.U32(bitrate))
+                    VideoEncoderSetArg(enc, "threads", format.I32(numeric.MaxInt(1, numeric.ProcessorCount())))
+                    VideoEncoderSetArg(enc, "row-mt", "true")
+                    VideoEncoderSetArg(enc, "keyframe-max-dist", format.I32(self.Fps() * 2))
+                } else {
+                    VideoEncoderSetArg(enc, "bitrate", format.U32(bitrate / 1000))
+                }
+            }
+        }
+    }
+}
+
+fn NoVideoEncoder() VideoEncoder { VideoEncoder { cell = cells.NullCell<videoEncoderData>() } }
+
+fn videoEncoderFields() videoEncoderData {
+
+    videoEncoderData {
+        audioDropped = false
+        audioDropReason = .None
+        container = Container.Mp4
+        pipelineValue = media.NoNode()
+        videoSrc = media.NoNode()
+        audioSrc = media.NoNode()
+        muxer = media.NoNode()
+        frameIndex = 0
+        started = false
+        finished = false
+        audioPaths = cells.Texts()
+        audioOffsets = cells.Reals()
+        audioPcm = values.NewOctets(0)
+        audioPos = 0
+        audioFrames = 0
+        audioEos = false
+        width = 0
+        height = 0
+        fps = 0
+    }
+}
+
+fn freshVideoEncoder() VideoEncoder {
+
+    VideoEncoder { cell = cells.NewCell(videoEncoderFields()) }
+}
+
+fn NewVideoEncoder(path String, width i32, height i32, fps i32, c Container) Result<VideoEncoder, values.Fault> {
+    if !VideoEncoderAvailable(c) return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.TrIn("singularity-slides", "No suitable video encoder is installed.")))
+    const made = freshVideoEncoder()
+    made.SetWidth(numeric.MaxInt(2, width - width % 2))
+    made.SetHeight(numeric.MaxInt(2, height - height % 2))
+    made.SetFps(numeric.MaxInt(1, fps))
+    made.SetContainer(c)
+    const flow = media.NewPipeline("") else { return .Err(values.NewFault("GLib.IOError.FAILED", i18n.TrIn("singularity-slides", "Can't set up the video encoder."))) }
+    made.SetPipeline(media.NodeOf(flow.Share()))
+    const parts = cells.TextsOf(["appsrc", "videoconvert", "capsfilter", "queue", cells.OrEmpty(VideoEncoderPickVideoEncoder(c)), "mp4mux" if c == Container.Mp4 else "webmmux", "filesink"])
+    const nodes = cells.Handles<media.Node>()
+    for part in parts.Items() {
+        const node = VideoEncoderMake(part) else fault { return .Err(fault) }
+        nodes.Add($node)
+    }
+    const source = nodes.At(0).Element()
+    discard source.Set("caps", "video/x-raw,format=BGRx,width=" + format.I32(made.Width()) + ",height=" + format.I32(made.Height()) + ",framerate=" + format.I32(made.Fps()) + "/1,pixel-aspect-ratio=1/1")
+    discard source.Set("format", "time")
+    discard source.SetFlag("is-live", false)
+    discard source.SetFlag("block", true)
+    discard source.Set("stream-type", "stream")
+    discard source.SetWhole("max-bytes", i64.From(made.Width()) * i64.From(made.Height()) * 16)
+    discard nodes.At(2).Element().Set("caps", "video/x-raw,format=I420")
+    made.ConfigureVideoEncoder(nodes.At(4))
+    discard nodes.At(6).Element().SetText("location", path)
+    for node in nodes.Items() { discard flow.Add(node.Element()) }
+    var last = nodes.At(4)
+    var linked = true
+    if c == Container.Mp4 && VideoEncoderHas("h264parse") {
+        const parse = VideoEncoderMake("h264parse") else fault { return .Err(fault) }
+        discard flow.Add(parse.Element())
+        linked = last.Element().Link(parse.Element())
+        last = parse
+    }
+    for index in range(0, 4, 1) { linked = linked && nodes.At(index).Element().Link(nodes.At(index + 1).Element()) }
+    linked = linked && last.Element().Link(nodes.At(5).Element()) && nodes.At(5).Element().Link(nodes.At(6).Element())
+    if !linked return .Err(values.NewFault("GLib.IOError.FAILED", i18n.TrIn("singularity-slides", "Can't set up the video encoder.")))
+    made.SetVideoSrc(nodes.At(0))
+    made.SetMuxer(nodes.At(5))
+    .Ok(made)
+}
+
+fn VideoEncoderAudioRate() i32 { 48000 }
+
+fn VideoEncoderAudioChunk() i32 { 4800 }
+
+fn VideoEncoderAvailable(c Container) bool {
+    VideoEncoderEnsureInit()
+    if !VideoEncoderHas("appsrc") || !VideoEncoderHas("videoconvert") || !VideoEncoderHas("queue") || !VideoEncoderHas("capsfilter") || !VideoEncoderHas("filesink") return false
+    if !VideoEncoderHas("mp4mux" if c == Container.Mp4 else "webmmux") return false
+    return !VideoEncoderPickVideoEncoder(c).IsNone()
+}
+
+fn VideoEncoderSetArg(enc media.Node, prop String, valueValue String) void {
+    const element = enc.Element()
+    if element.HasProperty(prop) { discard element.Set(prop, valueValue) }
+}
+
+fn VideoEncoderEnsureInit() void {
+    discard media.GstAvailable()
+}
+
+fn VideoEncoderHas(name String) bool {
+    media.HasElement(name)
+}
+
+fn VideoEncoderCanMake(name String) bool {
+    media.NewElement(name).IsSome()
+}
+
+fn VideoEncoderPickVideoEncoder(c Container) Option<String> {
+    const names = cells.TextsOf(["x264enc", "openh264enc", "avenc_h264"]) if c == Container.Mp4 else cells.TextsOf(["vp9enc", "vp8enc"])
+    for name in names.Items() {
+        if VideoEncoderCanMake(name) return .Some(strings.Copy(name))
+    }
+    if c != Container.Mp4 return .None
+    const others = media.VideoEncodersFor("video/x-h264")
+    for index in range(0, others.Len(), 1) {
+        if others.At(index) != "" && VideoEncoderCanMake(others.At(index)) return .Some(strings.Copy(others.At(index)))
+    }
+    .None
+}
+
+fn VideoEncoderMake(name String) Result<media.Node, values.Fault> {
+    const made = media.MakeNode(name)
+    if made.IsNull() return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.Fill1(i18n.TrIn("singularity-slides", "The \"%s\" media component is missing."), name)))
+    .Ok(made)
+}

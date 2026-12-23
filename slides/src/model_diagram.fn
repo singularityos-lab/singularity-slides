@@ -272,25 +272,25 @@ methods DiagramLayout {
     }
 
     fn Category(self) DiagramCategory {
-        if self == DiagramLayout.BasicProcess || self == DiagramLayout.AccentProcess || self == DiagramLayout.ChevronProcess || self == DiagramLayout.ContinuousArrow || self == DiagramLayout.VerticalProcess || self == DiagramLayout.BendingProcess || self == DiagramLayout.StepUp || self == DiagramLayout.Timeline || self == DiagramLayout.Funnel {
+        if self.Value() == DiagramLayout.BasicProcess.Value() || self.Value() == DiagramLayout.AccentProcess.Value() || self.Value() == DiagramLayout.ChevronProcess.Value() || self.Value() == DiagramLayout.ContinuousArrow.Value() || self.Value() == DiagramLayout.VerticalProcess.Value() || self.Value() == DiagramLayout.BendingProcess.Value() || self.Value() == DiagramLayout.StepUp.Value() || self.Value() == DiagramLayout.Timeline.Value() || self.Value() == DiagramLayout.Funnel.Value() {
             return DiagramCategory.Process
         }
-        if self == DiagramLayout.BasicCycle || self == DiagramLayout.TextCycle || self == DiagramLayout.ContinuousCycle || self == DiagramLayout.SegmentedCycle || self == DiagramLayout.RadialCycle || self == DiagramLayout.Gear {
+        if self.Value() == DiagramLayout.BasicCycle.Value() || self.Value() == DiagramLayout.TextCycle.Value() || self.Value() == DiagramLayout.ContinuousCycle.Value() || self.Value() == DiagramLayout.SegmentedCycle.Value() || self.Value() == DiagramLayout.RadialCycle.Value() || self.Value() == DiagramLayout.Gear.Value() {
             return DiagramCategory.Cycle
         }
-        if self == DiagramLayout.OrgChart || self == DiagramLayout.Hierarchy || self == DiagramLayout.HorizontalHierarchy {
+        if self.Value() == DiagramLayout.OrgChart.Value() || self.Value() == DiagramLayout.Hierarchy.Value() || self.Value() == DiagramLayout.HorizontalHierarchy.Value() {
             return DiagramCategory.Hierarchy
         }
-        if self == DiagramLayout.BasicVenn || self == DiagramLayout.LinearVenn || self == DiagramLayout.StackedVenn || self == DiagramLayout.BasicRadial || self == DiagramLayout.Target {
+        if self.Value() == DiagramLayout.BasicVenn.Value() || self.Value() == DiagramLayout.LinearVenn.Value() || self.Value() == DiagramLayout.StackedVenn.Value() || self.Value() == DiagramLayout.BasicRadial.Value() || self.Value() == DiagramLayout.Target.Value() {
             return DiagramCategory.Relationship
         }
-        if self == DiagramLayout.BasicMatrix || self == DiagramLayout.TitledMatrix {
+        if self.Value() == DiagramLayout.BasicMatrix.Value() || self.Value() == DiagramLayout.TitledMatrix.Value() {
             return DiagramCategory.Matrix
         }
-        if self == DiagramLayout.BasicPyramid || self == DiagramLayout.InvertedPyramid || self == DiagramLayout.PyramidList {
+        if self.Value() == DiagramLayout.BasicPyramid.Value() || self.Value() == DiagramLayout.InvertedPyramid.Value() || self.Value() == DiagramLayout.PyramidList.Value() {
             return DiagramCategory.Pyramid
         }
-        if self == DiagramLayout.PictureCaption return DiagramCategory.Picture
+        if self.Value() == DiagramLayout.PictureCaption.Value() return DiagramCategory.Picture
         return DiagramCategory.List
     }
 

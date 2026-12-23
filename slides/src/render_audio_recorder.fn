@@ -1,0 +1,180 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.media
+import sinty.values
+import std.text as strings
+
+struct captureSourcesData {
+    made bool
+}
+
+struct CaptureSources implements cells.Handle<CaptureSources> {
+    cell cells.Cell<captureSourcesData>
+
+    fn Clone(self) CaptureSources { CaptureSources { cell = self.cell.Clone() } }
+
+    fn Same(self, other CaptureSources) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoCaptureSources() CaptureSources { CaptureSources { cell = cells.NullCell<captureSourcesData>() } }
+
+fn captureSourcesFields() captureSourcesData {
+
+    captureSourcesData {
+        made = true
+    }
+}
+
+fn freshCaptureSources() CaptureSources {
+
+    CaptureSources { cell = cells.NewCell(captureSourcesFields()) }
+}
+
+fn NewCaptureSources() CaptureSources {
+    const made = freshCaptureSources()
+    made
+}
+
+fn CaptureSourcesGet(kind String) Option<String> {
+    const v = values.EnvironmentText("SINGULARITY_SLIDES_" + kind + "_SOURCE")
+    return .Some(cells.Strip(cells.OrEmpty(v))) if !v.IsNone() && cells.Strip(cells.OrEmpty(v)) != "" else .None
+}
+
+struct audioRecorderData {
+    pipelineValue media.Node
+    path String
+    started i64
+    mime String
+    errorMessage String
+    speechWav bool
+}
+
+struct AudioRecorder implements cells.Handle<AudioRecorder> {
+    cell cells.Cell<audioRecorderData>
+
+    fn Clone(self) AudioRecorder { AudioRecorder { cell = self.cell.Clone() } }
+
+    fn Same(self, other AudioRecorder) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pipeline(self) media.Node { cells.Read(self.cell, fn(data audioRecorderData) media.Node { data.pipelineValue.Clone() }) }
+
+    fn SetPipeline(self, value media.Node) void { self.cell.Edit(fn(&data audioRecorderData) void capture(value) { data.pipelineValue = value.Clone() }) }
+
+    fn Path(self) String { cells.Read(self.cell, fn(data audioRecorderData) String { strings.Copy(data.path) }) }
+
+    fn SetPath(self, value String) void { self.cell.Edit(fn(&data audioRecorderData) void capture(value) { data.path = strings.Copy(value) }) }
+
+    fn Started(self) i64 { cells.Read(self.cell, fn(data audioRecorderData) i64 { data.started }) }
+
+    fn SetStarted(self, value i64) void { self.cell.Edit(fn(&data audioRecorderData) void capture(value) { data.started = value }) }
+
+    fn Mime(self) String { cells.Read(self.cell, fn(data audioRecorderData) String { strings.Copy(data.mime) }) }
+
+    fn SetMime(self, value String) void { self.cell.Edit(fn(&data audioRecorderData) void capture(value) { data.mime = strings.Copy(value) }) }
+
+    fn ErrorMessage(self) String { cells.Read(self.cell, fn(data audioRecorderData) String { strings.Copy(data.errorMessage) }) }
+
+    fn SetErrorMessage(self, value String) void { self.cell.Edit(fn(&data audioRecorderData) void capture(value) { data.errorMessage = strings.Copy(value) }) }
+
+    fn SpeechWav(self) bool { cells.Read(self.cell, fn(data audioRecorderData) bool { data.speechWav }) }
+
+    fn SetSpeechWav(self, value bool) void { self.cell.Edit(fn(&data audioRecorderData) void capture(value) { data.speechWav = value }) }
+
+    fn Elapsed(self) f64 {
+        return values.RealOfI64(values.MonotonicMicros() - self.Started()) / 1000000.0 if self.Started() > 0 else 0.0
+    }
+
+    fn Recording(self) bool {
+        return !self.Pipeline().IsNull()
+    }
+
+    fn Start(self) bool {
+        const found = "autoaudiosrc" if media.HasElement("autoaudiosrc") else ("pulsesrc" if media.HasElement("pulsesrc") else "pipewiresrc")
+        const source = cells.Or(CaptureSourcesGet("AUDIO"), found)
+        const opus = !self.SpeechWav() && media.HasElement("opusenc") && media.HasElement("oggmux")
+        self.SetMime("audio/ogg" if opus else "audio/wav")
+        self.SetPath(values.JoinPath([values.TemporaryDirectory(), "slides-rec-" + values.NewUuid() + "." + ("ogg" if opus else "wav")]))
+        const wav = "audio/x-raw,format=S16LE,rate=16000,channels=1 ! wavenc" if self.SpeechWav() else "audio/x-raw,rate=44100,channels=1 ! wavenc"
+        const flow = media.ParsePipeline(source + " ! queue ! audioconvert ! audioresample ! " + ("opusenc bitrate=64000 ! oggmux" if opus else wav) + " ! filesink name=sink") else problem {
+            self.SetErrorMessage(problem)
+            self.SetPipeline(media.NoNode())
+            return false
+        }
+        match flow.Find("sink") {
+            Some(sink): { discard sink.SetText("location", self.Path()) }
+            None: {}
+        }
+        if !flow.SetState(.Playing) {
+            self.SetErrorMessage(i18n.TrIn("singularity-slides", "Couldn't open the microphone"))
+            discard flow.SetState(.Null)
+            self.SetPipeline(media.NoNode())
+            return false
+        }
+        self.SetPipeline(media.NodeOf($flow))
+        self.SetStarted(values.MonotonicMicros())
+        true
+    }
+
+    fn Stop(self) values.Octets {
+        if self.Pipeline().IsNull() return values.NoOctets()
+        const problem = recordingEnd(self.Pipeline().Element(), 3)
+        if problem != "" { self.SetErrorMessage(problem) }
+        self.SetPipeline(media.NoNode())
+        self.SetStarted(0)
+        var result = values.NoOctets()
+        match values.ReadFile(self.Path()) {
+            Ok(data): { if data.Size() > 64 { result = data.Clone() } }
+            Err(failure): self.SetErrorMessage(failure.Message)
+        }
+        discard values.RemoveFile(self.Path())
+        result
+    }
+
+    fn Cancel(self) void {
+        if self.Pipeline().IsNull() return
+        discard self.Pipeline().Element().SetState(.Null)
+        self.SetPipeline(media.NoNode())
+        self.SetStarted(0)
+        discard values.RemoveFile(self.Path())
+    }
+}
+
+fn NoAudioRecorder() AudioRecorder { AudioRecorder { cell = cells.NullCell<audioRecorderData>() } }
+
+fn audioRecorderFields() audioRecorderData {
+
+    audioRecorderData {
+        pipelineValue = media.NoNode()
+        path = ""
+        started = 0
+        mime = "audio/ogg"
+        errorMessage = ""
+        speechWav = false
+    }
+}
+
+fn freshAudioRecorder() AudioRecorder {
+
+    AudioRecorder { cell = cells.NewCell(audioRecorderFields()) }
+}
+
+fn NewAudioRecorder() AudioRecorder {
+    const made = freshAudioRecorder()
+    made
+}
+
+fn AudioRecorderAvailable() bool {
+    const source = CaptureSourcesGet("AUDIO").IsSome() || media.HasElement("pulsesrc") || media.HasElement("pipewiresrc") || media.HasElement("autoaudiosrc")
+    const encoder = (media.HasElement("opusenc") && media.HasElement("oggmux")) || media.HasElement("wavenc")
+    source && encoder
+}

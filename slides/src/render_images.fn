@@ -1,0 +1,690 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct imageCacheEntryData {
+    data values.Octets
+    pixbuf drawing.Picture
+    surface drawing.Picture
+    filterKey String
+    filtered drawing.Picture
+    used i64
+}
+
+struct ImageCacheEntry implements cells.Handle<ImageCacheEntry> {
+    cell cells.Cell<imageCacheEntryData>
+
+    fn Clone(self) ImageCacheEntry { ImageCacheEntry { cell = self.cell.Clone() } }
+
+    fn Same(self, other ImageCacheEntry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Data(self) values.Octets { cells.Read(self.cell, fn(data imageCacheEntryData) values.Octets { data.data.Clone() }) }
+
+    fn SetData(self, value values.Octets) void { self.cell.Edit(fn(&data imageCacheEntryData) void capture(value) { data.data = value.Clone() }) }
+
+    fn Pixbuf(self) drawing.Picture { cells.Read(self.cell, fn(data imageCacheEntryData) drawing.Picture { data.pixbuf.Clone() }) }
+
+    fn SetPixbuf(self, value drawing.Picture) void { self.cell.Edit(fn(&data imageCacheEntryData) void capture(value) { data.pixbuf = value.Clone() }) }
+
+    fn Surface(self) drawing.Picture { cells.Read(self.cell, fn(data imageCacheEntryData) drawing.Picture { data.surface.Clone() }) }
+
+    fn SetSurface(self, value drawing.Picture) void { self.cell.Edit(fn(&data imageCacheEntryData) void capture(value) { data.surface = value.Clone() }) }
+
+    fn FilterKey(self) String { cells.Read(self.cell, fn(data imageCacheEntryData) String { strings.Copy(data.filterKey) }) }
+
+    fn SetFilterKey(self, value String) void { self.cell.Edit(fn(&data imageCacheEntryData) void capture(value) { data.filterKey = strings.Copy(value) }) }
+
+    fn Filtered(self) drawing.Picture { cells.Read(self.cell, fn(data imageCacheEntryData) drawing.Picture { data.filtered.Clone() }) }
+
+    fn SetFiltered(self, value drawing.Picture) void { self.cell.Edit(fn(&data imageCacheEntryData) void capture(value) { data.filtered = value.Clone() }) }
+
+    fn Used(self) i64 { cells.Read(self.cell, fn(data imageCacheEntryData) i64 { data.used }) }
+
+    fn SetUsed(self, value i64) void { self.cell.Edit(fn(&data imageCacheEntryData) void capture(value) { data.used = value }) }
+}
+
+fn NoImageCacheEntry() ImageCacheEntry { ImageCacheEntry { cell = cells.NullCell<imageCacheEntryData>() } }
+
+fn imageCacheEntryFields() imageCacheEntryData {
+
+    imageCacheEntryData {
+        data = values.NoOctets()
+        pixbuf = drawing.NoPicture()
+        surface = drawing.NoPicture()
+        filterKey = ""
+        filtered = drawing.NoPicture()
+        used = 0
+    }
+}
+
+fn freshImageCacheEntry() ImageCacheEntry {
+
+    ImageCacheEntry { cell = cells.NewCell(imageCacheEntryFields()) }
+}
+
+fn NewImageCacheEntry() ImageCacheEntry {
+    const made = freshImageCacheEntry()
+    made
+}
+
+struct imageCacheData {
+    made bool
+}
+
+struct ImageCache implements cells.Handle<ImageCache> {
+    cell cells.Cell<imageCacheData>
+
+    fn Clone(self) ImageCache { ImageCache { cell = self.cell.Clone() } }
+
+    fn Same(self, other ImageCache) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoImageCache() ImageCache { ImageCache { cell = cells.NullCell<imageCacheData>() } }
+
+fn imageCacheFields() imageCacheData {
+
+    imageCacheData {
+        made = true
+    }
+}
+
+fn freshImageCache() ImageCache {
+
+    ImageCache { cell = cells.NewCell(imageCacheFields()) }
+}
+
+fn NewImageCache() ImageCache {
+    const made = freshImageCache()
+    made
+}
+
+fn ImageCacheLimit() i32 { 48 }
+
+@threadlocal
+var imageCacheEntriesKept cells.Map<String, ImageCacheEntry> = cells.NullMap<String, ImageCacheEntry>()
+
+fn ImageCacheEntries() cells.Map<String, ImageCacheEntry> { imageCacheEntriesKept.With(fn(value cells.Map<String, ImageCacheEntry>) cells.Map<String, ImageCacheEntry> { value.Clone() }) }
+
+fn SetImageCacheEntries(fresh cells.Map<String, ImageCacheEntry>) void {
+    imageCacheEntriesKept.Edit(fn(&value cells.Map<String, ImageCacheEntry>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn ImageCacheKeyOf(b values.Octets) String {
+    return format.U64(b.Id()) + ":" + format.I32(b.Size())
+}
+
+fn ImageCacheEntry(data values.Octets) ImageCacheEntry {
+    if ImageCacheEntries().IsNull() {
+        SetImageCacheEntries(cells.TextMap<ImageCacheEntry>(fn(value ImageCacheEntry) ImageCacheEntry { value.Clone() }))
+    }
+    const k = ImageCacheKeyOf(data)
+    var e = values.ValueOr<ImageCacheEntry>(ImageCacheEntries().Get(k), NoImageCacheEntry())
+    if !e.IsNull() && e.Data().Same(data) {
+        e.SetUsed(values.MonotonicMicros())
+        return e
+    }
+    e = NewImageCacheEntry()
+    e.SetData(data.Clone())
+    e.SetUsed(values.MonotonicMicros())
+    e.SetPixbuf(ImageCacheDecode(data))
+    if !e.Pixbuf().IsNull() {
+        e.SetSurface(ImageCacheToSurface(e.Pixbuf()))
+    }
+    if ImageCacheEntries().Size() >= ImageCacheLimit() {
+        ImageCacheEvict()
+    }
+    ImageCacheEntries().Set(strings.Copy(k), e.Clone())
+    return e
+}
+
+fn ImageCacheEvict() void {
+    var oldest Option<String> = .None
+    var t = values.HighestLong()
+    const table = ImageCacheEntries()
+    for key in table.Keys().Items() {
+        const entry = table.At(key)
+        if entry.Used() < t {
+            t = entry.Used()
+            oldest = .Some(strings.Copy(key))
+        }
+    }
+    if !oldest.IsNone() {
+        discard ImageCacheEntries().Unset(cells.OrEmpty(oldest))
+    }
+}
+
+fn ImageCacheDecode(data values.Octets) drawing.Picture {
+    decodeImage(data)
+}
+
+fn ImageCacheToSurface(pb drawing.Picture) drawing.Picture {
+    const surf = drawing.NewPicture(pb.Width(), pb.Height())
+    const cr = surf.Canvas()
+    cr.SetSourceSurface(pb.Surface(), 0.0, 0.0)
+    cr.Paint()
+    return surf
+}
+
+fn ImageCacheSizeOf(data values.Octets, &w i32, &h i32) bool {
+    const e = ImageCacheEntry(data)
+    if e.IsNull() || e.Pixbuf().IsNull() {
+        w = 0
+        h = 0
+        return false
+    }
+    w = e.Pixbuf().Width()
+    h = e.Pixbuf().Height()
+    return true
+}
+
+fn ImageCacheSurface(data values.Octets) drawing.Picture {
+    const e = ImageCacheEntry(data)
+    return e.Surface() if !e.IsNull() else drawing.NoPicture()
+}
+
+fn ImageCacheFiltered(img ImageElement) drawing.Picture {
+    const e = ImageCacheEntry(img.Data())
+    if e.IsNull() || e.Surface().IsNull() return drawing.NoPicture()
+    if !img.HasFilters() return e.Surface()
+    const fk = values.General(img.Brightness(), 6) + "/" + values.General(img.Contrast(), 6) + "/" + values.General(img.Saturation(), 6) + "/" + format.Bool(img.Sepia()) + "/" + values.General(img.Blur(), 6)
+    if !e.Filtered().IsNull() && e.FilterKey() == fk return e.Filtered()
+    e.SetFiltered(ImageCacheApplyFilters(e.Surface(), img.Brightness(), img.Contrast(), img.Saturation(), img.Sepia(), img.Blur()))
+    e.SetFilterKey(strings.Copy(fk))
+    return e.Filtered()
+}
+
+fn ImageCacheApplyFilters(src drawing.Picture, brightness f64, contrast f64, saturation f64, sepia bool, blur f64) drawing.Picture {
+    const w = src.Width()
+    const h = src.Height()
+    const dst = drawing.NewPicture(w, h)
+    const cr = dst.Canvas()
+    cr.SetSourceSurface(src.Surface(), 0.0, 0.0)
+    cr.Paint()
+    const px = dst.Rows()
+    const stride = dst.Width() * 4
+    const cf = 1.0 + contrast * 3.0 if contrast >= 0.0 else 1.0 + contrast
+    const bo = brightness * 255.0
+    for y in range(0, h, 1) {
+        const row = y * stride
+        for x in range(0, w, 1) {
+            const i = row + x * 4
+            const a = f64.From(px.At(i + 3))
+            if a == 0.0 continue
+            var b = f64.From(px.At(i)) * 255.0 / a
+            var g = f64.From(px.At(i + 1)) * 255.0 / a
+            var r = f64.From(px.At(i + 2)) * 255.0 / a
+            if saturation != 1.0 || sepia {
+                const l = 0.299 * r + 0.587 * g + 0.114 * b
+                r = l + (r - l) * saturation
+                g = l + (g - l) * saturation
+                b = l + (b - l) * saturation
+                if sepia {
+                    const sr = r * 0.393 + g * 0.769 + b * 0.189
+                    const sg = r * 0.349 + g * 0.686 + b * 0.168
+                    const sb = r * 0.272 + g * 0.534 + b * 0.131
+                    r = sr
+                    g = sg
+                    b = sb
+                }
+            }
+            r = (r - 128.0) * cf + 128.0 + bo
+            g = (g - 128.0) * cf + 128.0 + bo
+            b = (b - 128.0) * cf + 128.0 + bo
+            px.Set(i, values.ByteOfF64(numeric.Clamp(b, 0.0, 255.0) * a / 255.0))
+            px.Set(i + 1, values.ByteOfF64(numeric.Clamp(g, 0.0, 255.0) * a / 255.0))
+            px.Set(i + 2, values.ByteOfF64(numeric.Clamp(r, 0.0, 255.0) * a / 255.0))
+        }
+    }
+    dst.PutRows(px)
+    if blur > 0.0 {
+        EffectsBlur(dst, values.IntOfF64(numeric.Round(blur * numeric.Max(f64.From(w), f64.From(h)) / 400.0)))
+    }
+    return dst
+}
+
+fn ImageCacheClear() void {
+    if !ImageCacheEntries().IsNull() {
+        ImageCacheEntries().Clear()
+    }
+}
+
+struct pathFuncData {
+    run fn(sit.Canvas) void
+}
+
+struct PathFunc implements cells.Handle<PathFunc> {
+    cell cells.Cell<pathFuncData>
+
+    fn Clone(self) PathFunc { PathFunc { cell = self.cell.Clone() } }
+
+    fn Same(self, other PathFunc) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, cr sit.Canvas) void { self.cell.With(fn(data pathFuncData) void capture(cr) { runPathFunc(data.run, cr) }) }
+}
+
+fn NoPathFunc() PathFunc { PathFunc { cell = cells.NullCell<pathFuncData>() } }
+
+fn NewPathFunc($run fn(sit.Canvas) void) PathFunc { PathFunc { cell = cells.NewCell<pathFuncData>(pathFuncData { run = run }) } }
+
+fn runPathFunc(call fn(sit.Canvas) void, cr sit.Canvas) void { call(cr) }
+
+struct shadowEntryData {
+    key String
+    surface drawing.Picture
+    ox f64
+    oy f64
+}
+
+struct ShadowEntry implements cells.Handle<ShadowEntry> {
+    cell cells.Cell<shadowEntryData>
+
+    fn Clone(self) ShadowEntry { ShadowEntry { cell = self.cell.Clone() } }
+
+    fn Same(self, other ShadowEntry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Key(self) String { cells.Read(self.cell, fn(data shadowEntryData) String { strings.Copy(data.key) }) }
+
+    fn SetKey(self, value String) void { self.cell.Edit(fn(&data shadowEntryData) void capture(value) { data.key = strings.Copy(value) }) }
+
+    fn Surface(self) drawing.Picture { cells.Read(self.cell, fn(data shadowEntryData) drawing.Picture { data.surface.Clone() }) }
+
+    fn SetSurface(self, value drawing.Picture) void { self.cell.Edit(fn(&data shadowEntryData) void capture(value) { data.surface = value.Clone() }) }
+
+    fn Ox(self) f64 { cells.Read(self.cell, fn(data shadowEntryData) f64 { data.ox }) }
+
+    fn SetOx(self, value f64) void { self.cell.Edit(fn(&data shadowEntryData) void capture(value) { data.ox = value }) }
+
+    fn Oy(self) f64 { cells.Read(self.cell, fn(data shadowEntryData) f64 { data.oy }) }
+
+    fn SetOy(self, value f64) void { self.cell.Edit(fn(&data shadowEntryData) void capture(value) { data.oy = value }) }
+}
+
+fn NoShadowEntry() ShadowEntry { ShadowEntry { cell = cells.NullCell<shadowEntryData>() } }
+
+fn shadowEntryFields() shadowEntryData {
+
+    shadowEntryData {
+        key = ""
+        surface = drawing.NoPicture()
+        ox = 0.0
+        oy = 0.0
+    }
+}
+
+fn freshShadowEntry() ShadowEntry {
+
+    ShadowEntry { cell = cells.NewCell(shadowEntryFields()) }
+}
+
+fn NewShadowEntry() ShadowEntry {
+    const made = freshShadowEntry()
+    made
+}
+
+struct effectsData {
+    made bool
+}
+
+struct Effects implements cells.Handle<Effects> {
+    cell cells.Cell<effectsData>
+
+    fn Clone(self) Effects { Effects { cell = self.cell.Clone() } }
+
+    fn Same(self, other Effects) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoEffects() Effects { Effects { cell = cells.NullCell<effectsData>() } }
+
+fn effectsFields() effectsData {
+
+    effectsData {
+        made = true
+    }
+}
+
+fn freshEffects() Effects {
+
+    Effects { cell = cells.NewCell(effectsFields()) }
+}
+
+fn NewEffects() Effects {
+    const made = freshEffects()
+    made
+}
+
+@threadlocal
+var effectsShadowsKept cells.List<ShadowEntry> = cells.NullList<ShadowEntry>()
+
+fn EffectsShadows() cells.List<ShadowEntry> { effectsShadowsKept.With(fn(value cells.List<ShadowEntry>) cells.List<ShadowEntry> { value.Clone() }) }
+
+fn SetEffectsShadows(fresh cells.List<ShadowEntry>) void {
+    effectsShadowsKept.Edit(fn(&value cells.List<ShadowEntry>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn EffectsBlur(surf drawing.Picture, radius i32) void {
+    if radius < 1 return
+    const w = surf.Width()
+    const h = surf.Height()
+    const stride = surf.Width() * 4
+    const px = surf.Rows()
+    const tmp = values.NewOctets(stride * h)
+    for pass in range(0, 3, 1) {
+        EffectsBox(px, tmp, w, h, stride, radius, true)
+        EffectsBox(tmp, px, w, h, stride, radius, false)
+    }
+    surf.PutRows(px)
+}
+
+fn EffectsBox(src values.Octets, dst values.Octets, w i32, h i32, stride i32, r i32, horizontal bool) void {
+    const outer = h if horizontal else w
+    const inner = w if horizontal else h
+    const div = f64.From(2 * r + 1)
+    for o in range(0, outer, 1) {
+        for ch in range(0, 4, 1) {
+            var sum = 0.0
+            for k in range(-r, r + 1, 1) {
+                const idx = numeric.ClampInt(k, 0, inner - 1)
+                sum = sum + f64.From(src.At(o * stride + idx * 4 + ch if horizontal else idx * stride + o * 4 + ch))
+            }
+            for i in range(0, inner, 1) {
+                const di = o * stride + i * 4 + ch if horizontal else i * stride + o * 4 + ch
+                dst.Set(di, values.ByteOfF64(numeric.Clamp(sum / div, 0.0, 255.0)))
+                const add = numeric.ClampInt(i + r + 1, 0, inner - 1)
+                const rem = numeric.ClampInt(i - r, 0, inner - 1)
+                sum = sum + f64.From(src.At(o * stride + add * 4 + ch if horizontal else add * stride + o * 4 + ch))
+                sum = sum - f64.From(src.At(o * stride + rem * 4 + ch if horizontal else rem * stride + o * 4 + ch))
+            }
+        }
+    }
+}
+
+fn EffectsShadow(cr sit.Canvas, key String, x f64, y f64, w f64, h f64, color Rgba, blur f64, dx f64, dy f64, path PathFunc, strokeOnly bool, lineWidth f64) void {
+    if EffectsShadows().IsNull() {
+        SetEffectsShadows(cells.Handles<ShadowEntry>())
+    }
+    var sx = 0.0
+    var sy = 0.0
+    EffectsDeviceScale(cr, &sx, &sy)
+    var scale = numeric.Min(numeric.Max(sx, sy), 4.0)
+    if scale <= 0.0 {
+        scale = 1.0
+    }
+    const pad = blur * 2.0 + 2.0
+    const full = key + "|" + values.General(w, 6) + "|" + values.General(h, 6) + "|" + values.General(blur, 6) + "|" + values.General(scale, 6) + "|" + values.General(color.A, 6) + "|" + color.ToHex() + "|" + values.General(lineWidth, 6)
+    var found = NoShadowEntry()
+    for e in EffectsShadows().Items() {
+        if e.Key() == full {
+            found = e.Clone()
+            break
+        }
+    }
+    if found.IsNull() {
+        const iw = values.IntOfF64(numeric.Ceil((w + pad * 2.0) * scale))
+        const ih = values.IntOfF64(numeric.Ceil((h + pad * 2.0) * scale))
+        if iw <= 0 || ih <= 0 || iw > 6000 || ih > 6000 return
+        const surf = drawing.NewPicture(iw, ih)
+        const sc = surf.Canvas()
+        sc.Scale(scale, scale)
+        sc.Translate(pad - x, pad - y)
+        path.Call(sc)
+        sc.SetSourceRgba(color.R, color.G, color.B, color.A)
+        if strokeOnly {
+            sc.SetLineWidth(lineWidth)
+            sc.Stroke()
+        } else {
+            sc.Fill()
+        }
+        EffectsBlur(surf, values.IntOfF64(numeric.Round(blur * scale / 2.0)))
+        found = NewShadowEntry()
+        found.SetKey(strings.Copy(full))
+        found.SetSurface(surf.Clone())
+        found.SetOx(x - pad)
+        found.SetOy(y - pad)
+        EffectsShadows().Insert(0, found.Clone())
+        if EffectsShadows().Size() > 64 {
+            discard EffectsShadows().RemoveAt(EffectsShadows().Size() - 1)
+        }
+    }
+    cr.Save()
+    cr.Translate(x - pad + dx, y - pad + dy)
+    cr.Scale(1.0 / scale, 1.0 / scale)
+    cr.SetSourceSurface(found.Surface().Surface(), 0.0, 0.0)
+    cr.Paint()
+    cr.Restore()
+}
+
+fn EffectsSoftMask(x f64, y f64, w f64, h f64, radius f64, scale f64, path PathFunc) drawing.Picture {
+    const pad = radius * 2.0 + 2.0
+    const iw = values.IntOfF64(numeric.Ceil((w + pad * 2.0) * scale))
+    const ih = values.IntOfF64(numeric.Ceil((h + pad * 2.0) * scale))
+    if iw <= 0 || ih <= 0 || iw > 6000 || ih > 6000 return drawing.NoPicture()
+    const surf = drawing.NewPicture(iw, ih)
+    const sc = surf.Canvas()
+    sc.Scale(scale, scale)
+    sc.Translate(pad - x, pad - y)
+    path.Call(sc)
+    sc.SetSourceRgba(1.0, 1.0, 1.0, 1.0)
+    sc.FillPreserve()
+    sc.SetOperator(sit.CanvasOperator.Clear)
+    sc.SetLineWidth(radius)
+    sc.Stroke()
+    EffectsBlur(surf, values.IntOfF64(numeric.Round(radius * scale / 2.0)))
+    return surf
+}
+
+fn EffectsDeviceScale(cr sit.Canvas, &sx f64, &sy f64) void {
+    const m = cr.GetMatrix()
+    sx = numeric.Sqrt(m.Xx * m.Xx + m.Yx * m.Yx)
+    sy = numeric.Sqrt(m.Xy * m.Xy + m.Yy * m.Yy)
+}
+
+struct backgroundRemoverData {
+    made bool
+}
+
+struct BackgroundRemover implements cells.Handle<BackgroundRemover> {
+    cell cells.Cell<backgroundRemoverData>
+
+    fn Clone(self) BackgroundRemover { BackgroundRemover { cell = self.cell.Clone() } }
+
+    fn Same(self, other BackgroundRemover) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoBackgroundRemover() BackgroundRemover { BackgroundRemover { cell = cells.NullCell<backgroundRemoverData>() } }
+
+fn backgroundRemoverFields() backgroundRemoverData {
+
+    backgroundRemoverData {
+        made = true
+    }
+}
+
+fn freshBackgroundRemover() BackgroundRemover {
+
+    BackgroundRemover { cell = cells.NewCell(backgroundRemoverFields()) }
+}
+
+fn NewBackgroundRemover() BackgroundRemover {
+    const made = freshBackgroundRemover()
+    made
+}
+
+fn BackgroundRemoverLab(r u8, g u8, b u8, &l f64, &a f64, &bb f64) void {
+    const rr = f64.From(r) / 255.0
+    const gg = f64.From(g) / 255.0
+    const b2 = f64.From(b) / 255.0
+    l = 0.299 * rr + 0.587 * gg + 0.114 * b2
+    a = rr - gg
+    bb = (rr + gg) / 2.0 - b2
+}
+
+fn BackgroundRemoverRun(src drawing.Picture, tolerance f64) drawing.Picture {
+    const w = src.Width()
+    const h = src.Height()
+    if w <= 2 || h <= 2 return drawing.NoPicture()
+    const outS = drawing.NewPicture(w, h)
+    const cr = outS.Canvas()
+    cr.SetSourceSurface(src.Surface(), 0.0, 0.0)
+    cr.Paint()
+    const d = outS.Rows()
+    const stride = outS.Width() * 4
+    const samplesValue = cells.Reals()
+    var x = 0
+    while x < w {
+        for y in cells.IntsOf([0, h - 1]).Items() {
+            const o = y * stride + x * 4
+            var l = 0.0
+            var a = 0.0
+            var b = 0.0
+            BackgroundRemoverLab(d.At(o + 2), d.At(o + 1), d.At(o), &l, &a, &b)
+            samplesValue.Add(l)
+            samplesValue.Add(a)
+            samplesValue.Add(b)
+        }
+        x += numeric.MaxInt(1, w / 64)
+    }
+    var y = 0
+    while y < h {
+        for x2 in cells.IntsOf([0, w - 1]).Items() {
+            const o = y * stride + x2 * 4
+            var l = 0.0
+            var a = 0.0
+            var b = 0.0
+            BackgroundRemoverLab(d.At(o + 2), d.At(o + 1), d.At(o), &l, &a, &b)
+            samplesValue.Add(l)
+            samplesValue.Add(a)
+            samplesValue.Add(b)
+        }
+        y += numeric.MaxInt(1, h / 64)
+    }
+    const mask = values.NewOctets(w * h)
+    const queue = cells.Ints()
+    for x2 in range(0, w, 1) {
+        queue.Add(x2)
+        queue.Add((h - 1) * w + x2)
+    }
+    for y2 in range(0, h, 1) {
+        queue.Add(y2 * w)
+        queue.Add(y2 * w + w - 1)
+    }
+    const tol = tolerance * tolerance
+    while !queue.IsEmpty() {
+        const idx = queue.RemoveAt(0)
+        if i32.From(mask.At(idx)) != 0 continue
+        const x2 = idx % w
+        const y2 = idx / w
+        const o = y2 * stride + x2 * 4
+        if i32.From(d.At(o + 3)) < 8 {
+            mask.Set(idx, 1)
+        } else {
+            var l = 0.0
+            var a = 0.0
+            var b = 0.0
+            BackgroundRemoverLab(d.At(o + 2), d.At(o + 1), d.At(o), &l, &a, &b)
+            var bg = false
+            var k = 0
+            while k + 2 < samplesValue.Size() {
+                const dl = l - samplesValue.At(k)
+                const da = a - samplesValue.At(k + 1)
+                const db = b - samplesValue.At(k + 2)
+                if dl * dl + da * da + db * db <= tol {
+                    bg = true
+                    break
+                }
+                k += 3
+            }
+            if !bg {
+                mask.Set(idx, 2)
+                continue
+            }
+            mask.Set(idx, 1)
+        }
+        if x2 > 0 && i32.From(mask.At(idx - 1)) == 0 {
+            queue.Add(idx - 1)
+        }
+        if x2 < w - 1 && i32.From(mask.At(idx + 1)) == 0 {
+            queue.Add(idx + 1)
+        }
+        if y2 > 0 && i32.From(mask.At(idx - w)) == 0 {
+            queue.Add(idx - w)
+        }
+        if y2 < h - 1 && i32.From(mask.At(idx + w)) == 0 {
+            queue.Add(idx + w)
+        }
+    }
+    for y2 in range(0, h, 1) {
+        for x2 in range(0, w, 1) {
+            const idx = y2 * w + x2
+            const o = y2 * stride + x2 * 4
+            if i32.From(mask.At(idx)) == 1 {
+                d.Set(o + 3, 0)
+                d.Set(o + 2, d.At(o + 3))
+                d.Set(o + 1, d.At(o + 2))
+                d.Set(o, d.At(o + 1))
+                continue
+            }
+            var nearBg = 0
+            if x2 > 0 && i32.From(mask.At(idx - 1)) == 1 {
+                nearBg += 1
+            }
+            if x2 < w - 1 && i32.From(mask.At(idx + 1)) == 1 {
+                nearBg += 1
+            }
+            if y2 > 0 && i32.From(mask.At(idx - w)) == 1 {
+                nearBg += 1
+            }
+            if y2 < h - 1 && i32.From(mask.At(idx + w)) == 1 {
+                nearBg += 1
+            }
+            if nearBg > 0 {
+                const f = 1.0 - f64.From(nearBg) * 0.18
+                for c in range(0, 4, 1) {
+                    d.Set(o + c, values.ByteOfF64(f64.From(d.At(o + c)) * f))
+                }
+            }
+        }
+    }
+    outS.PutRows(d)
+    return outS
+}
+
+fn BackgroundRemoverPng(s drawing.Picture) values.Octets {
+    const bytes = values.NewOctets(0)
+    const bytes2 = bytes.Clone()
+    const write = fn(data values.Octets) i32 capture($bytes2) {
+        bytes2.AddAll(data)
+        return 0
+    }
+    discard write(s.Png())
+    return bytes.Copy()
+}

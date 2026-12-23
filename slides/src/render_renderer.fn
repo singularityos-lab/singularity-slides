@@ -1,0 +1,1994 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.typeset
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct elementStateData {
+    visible bool
+    opacity f64
+    dx f64
+    dy f64
+    pathDx f64
+    pathDy f64
+    scale f64
+    sx f64
+    sy f64
+    spin f64
+    wipe f64
+    wipeDir Direction
+    clip ClipKind
+    clipSub i32
+    clipP f64
+    fillColor String
+    lineColor String
+    textColor String
+    colorMix f64
+    hueShift f64
+    lightness f64
+    desaturate f64
+    bold bool
+    underline bool
+    paras cells.Map<i32, ElementState>
+}
+
+struct ElementState implements cells.Handle<ElementState> {
+    cell cells.Cell<elementStateData>
+
+    fn Clone(self) ElementState { ElementState { cell = self.cell.Clone() } }
+
+    fn Same(self, other ElementState) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Visible(self) bool { cells.Read(self.cell, fn(data elementStateData) bool { data.visible }) }
+
+    fn SetVisible(self, value bool) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.visible = value }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.opacity = value }) }
+
+    fn Dx(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.dx }) }
+
+    fn SetDx(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.dx = value }) }
+
+    fn Dy(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.dy }) }
+
+    fn SetDy(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.dy = value }) }
+
+    fn PathDx(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.pathDx }) }
+
+    fn SetPathDx(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.pathDx = value }) }
+
+    fn PathDy(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.pathDy }) }
+
+    fn SetPathDy(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.pathDy = value }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.scale = value }) }
+
+    fn Sx(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.sx }) }
+
+    fn SetSx(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.sx = value }) }
+
+    fn Sy(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.sy }) }
+
+    fn SetSy(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.sy = value }) }
+
+    fn Spin(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.spin }) }
+
+    fn SetSpin(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.spin = value }) }
+
+    fn Wipe(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.wipe }) }
+
+    fn SetWipe(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.wipe = value }) }
+
+    fn WipeDir(self) Direction { cells.Read(self.cell, fn(data elementStateData) Direction { data.wipeDir }) }
+
+    fn SetWipeDir(self, value Direction) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.wipeDir = value }) }
+
+    fn Clip(self) ClipKind { cells.Read(self.cell, fn(data elementStateData) ClipKind { data.clip }) }
+
+    fn SetClip(self, value ClipKind) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.clip = value }) }
+
+    fn ClipSub(self) i32 { cells.Read(self.cell, fn(data elementStateData) i32 { data.clipSub }) }
+
+    fn SetClipSub(self, value i32) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.clipSub = value }) }
+
+    fn ClipP(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.clipP }) }
+
+    fn SetClipP(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.clipP = value }) }
+
+    fn FillColor(self) String { cells.Read(self.cell, fn(data elementStateData) String { strings.Copy(data.fillColor) }) }
+
+    fn SetFillColor(self, value String) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.fillColor = strings.Copy(value) }) }
+
+    fn LineColor(self) String { cells.Read(self.cell, fn(data elementStateData) String { strings.Copy(data.lineColor) }) }
+
+    fn SetLineColor(self, value String) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.lineColor = strings.Copy(value) }) }
+
+    fn TextColor(self) String { cells.Read(self.cell, fn(data elementStateData) String { strings.Copy(data.textColor) }) }
+
+    fn SetTextColor(self, value String) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.textColor = strings.Copy(value) }) }
+
+    fn ColorMix(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.colorMix }) }
+
+    fn SetColorMix(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.colorMix = value }) }
+
+    fn HueShift(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.hueShift }) }
+
+    fn SetHueShift(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.hueShift = value }) }
+
+    fn Lightness(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.lightness }) }
+
+    fn SetLightness(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.lightness = value }) }
+
+    fn Desaturate(self) f64 { cells.Read(self.cell, fn(data elementStateData) f64 { data.desaturate }) }
+
+    fn SetDesaturate(self, value f64) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.desaturate = value }) }
+
+    fn Bold(self) bool { cells.Read(self.cell, fn(data elementStateData) bool { data.bold }) }
+
+    fn SetBold(self, value bool) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.bold = value }) }
+
+    fn Underline(self) bool { cells.Read(self.cell, fn(data elementStateData) bool { data.underline }) }
+
+    fn SetUnderline(self, value bool) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.underline = value }) }
+
+    fn Paras(self) cells.Map<i32, ElementState> { cells.Read(self.cell, fn(data elementStateData) cells.Map<i32, ElementState> { data.paras.Clone() }) }
+
+    fn SetParas(self, value cells.Map<i32, ElementState>) void { self.cell.Edit(fn(&data elementStateData) void capture(value) { data.paras = value.Clone() }) }
+
+    fn IsIdentity(self) bool {
+        return self.Visible() && self.Opacity() >= 1.0 && self.Dx() == 0.0 && self.Dy() == 0.0 && self.PathDx() == 0.0 && self.PathDy() == 0.0 && self.Scale() == 1.0 && self.Sx() == 1.0 && self.Sy() == 1.0 && self.Spin() == 0.0 && self.Wipe() >= 1.0 && self.Clip() == ClipKind.None
+    }
+
+    fn Recolors(self) bool {
+        return self.FillColor() != "" || self.LineColor() != "" || self.TextColor() != "" || self.HueShift() != 0.0 || self.Lightness() != 0.0 || self.Desaturate() > 0.0 || self.Bold() || self.Underline()
+    }
+}
+
+fn NoElementState() ElementState { ElementState { cell = cells.NullCell<elementStateData>() } }
+
+fn elementStateFields() elementStateData {
+
+    elementStateData {
+        visible = true
+        opacity = 1.0
+        dx = 0.0
+        dy = 0.0
+        pathDx = 0.0
+        pathDy = 0.0
+        scale = 1.0
+        sx = 1.0
+        sy = 1.0
+        spin = 0.0
+        wipe = 1.0
+        wipeDir = Direction.FromBottom
+        clip = ClipKind.None
+        clipSub = 0
+        clipP = 1.0
+        fillColor = ""
+        lineColor = ""
+        textColor = ""
+        colorMix = 1.0
+        hueShift = 0.0
+        lightness = 0.0
+        desaturate = 0.0
+        bold = false
+        underline = false
+        paras = cells.NullMap<i32, ElementState>()
+    }
+}
+
+fn freshElementState() ElementState {
+
+    ElementState { cell = cells.NewCell(elementStateFields()) }
+}
+
+fn NewElementState() ElementState {
+    const made = freshElementState()
+    made
+}
+
+struct renderContextData {
+    pres Presentation
+    slide Slide
+    layout Layout
+    master Master
+    theme Theme
+    dark bool
+    number i32
+}
+
+struct RenderContext implements cells.Handle<RenderContext> {
+    cell cells.Cell<renderContextData>
+
+    fn Clone(self) RenderContext { RenderContext { cell = self.cell.Clone() } }
+
+    fn Same(self, other RenderContext) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pres(self) Presentation { cells.Read(self.cell, fn(data renderContextData) Presentation { data.pres.Clone() }) }
+
+    fn SetPres(self, value Presentation) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.pres = value.Clone() }) }
+
+    fn Slide(self) Slide { cells.Read(self.cell, fn(data renderContextData) Slide { data.slide.Clone() }) }
+
+    fn SetSlide(self, value Slide) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.slide = value.Clone() }) }
+
+    fn Layout(self) Layout { cells.Read(self.cell, fn(data renderContextData) Layout { data.layout.Clone() }) }
+
+    fn SetLayout(self, value Layout) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.layout = value.Clone() }) }
+
+    fn Master(self) Master { cells.Read(self.cell, fn(data renderContextData) Master { data.master.Clone() }) }
+
+    fn SetMaster(self, value Master) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.master = value.Clone() }) }
+
+    fn Theme(self) Theme { cells.Read(self.cell, fn(data renderContextData) Theme { data.theme.Clone() }) }
+
+    fn SetTheme(self, value Theme) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.theme = value.Clone() }) }
+
+    fn Dark(self) bool { cells.Read(self.cell, fn(data renderContextData) bool { data.dark }) }
+
+    fn SetDark(self, value bool) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.dark = value }) }
+
+    fn Number(self) i32 { cells.Read(self.cell, fn(data renderContextData) i32 { data.number }) }
+
+    fn SetNumber(self, value i32) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.number = value }) }
+}
+
+fn NoRenderContext() RenderContext { RenderContext { cell = cells.NullCell<renderContextData>() } }
+
+fn renderContextFields() renderContextData {
+
+    renderContextData {
+        pres = NoPresentation()
+        slide = NoSlide()
+        layout = NoLayout()
+        master = NoMaster()
+        theme = NoTheme()
+        dark = false
+        number = 0
+    }
+}
+
+fn freshRenderContext() RenderContext {
+
+    RenderContext { cell = cells.NewCell(renderContextFields()) }
+}
+
+fn NewRenderContext(pres Presentation, slide Slide, layout Layout, master Master) RenderContext {
+    const made = freshRenderContext()
+    made.SetPres(pres.Clone())
+    made.SetSlide(slide.Clone())
+    made.SetLayout(layout.Clone())
+    made.SetMaster(master.Clone())
+    made.SetTheme(master.Theme())
+    made.SetNumber(pres.Slides().IndexOf(slide) + 1 if !slide.IsNull() else 1)
+    const bg = pres.BackgroundFor(slide) if !slide.IsNull() else (layout.Background() if !layout.IsNull() && !layout.Background().IsNull() else master.Background())
+    const c = bg.FirstColor()
+    made.SetDark(c != "" && made.Theme().Resolve(c).Luminance() < 0.5)
+    if bg.Kind() == FillKind.Image {
+        made.SetDark(true)
+    }
+    made
+}
+
+struct paraLayoutData {
+    layout typeset.Paragraph
+    x f64
+    y f64
+    width f64
+    height f64
+    bullet String
+    bulletX f64
+    bulletFont drawing.FontSpec
+    bulletColor Rgba
+    index i32
+    runStarts cells.List<i32>
+    runEnds cells.List<i32>
+    runs cells.List<TextRun>
+}
+
+struct ParaLayout implements cells.Handle<ParaLayout> {
+    cell cells.Cell<paraLayoutData>
+
+    fn Clone(self) ParaLayout { ParaLayout { cell = self.cell.Clone() } }
+
+    fn Same(self, other ParaLayout) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Layout(self) typeset.Paragraph { cells.Read(self.cell, fn(data paraLayoutData) typeset.Paragraph { data.layout.Clone() }) }
+
+    fn SetLayout(self, value typeset.Paragraph) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.layout = value.Clone() }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data paraLayoutData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data paraLayoutData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.y = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data paraLayoutData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.width = value }) }
+
+    fn Height(self) f64 { cells.Read(self.cell, fn(data paraLayoutData) f64 { data.height }) }
+
+    fn SetHeight(self, value f64) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.height = value }) }
+
+    fn Bullet(self) String { cells.Read(self.cell, fn(data paraLayoutData) String { strings.Copy(data.bullet) }) }
+
+    fn SetBullet(self, value String) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.bullet = strings.Copy(value) }) }
+
+    fn BulletX(self) f64 { cells.Read(self.cell, fn(data paraLayoutData) f64 { data.bulletX }) }
+
+    fn SetBulletX(self, value f64) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.bulletX = value }) }
+
+    fn BulletFont(self) drawing.FontSpec { cells.Read(self.cell, fn(data paraLayoutData) drawing.FontSpec { data.bulletFont.Clone() }) }
+
+    fn SetBulletFont(self, value drawing.FontSpec) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.bulletFont = value.Clone() }) }
+
+    fn BulletColor(self) Rgba { cells.Read(self.cell, fn(data paraLayoutData) Rgba { data.bulletColor }) }
+
+    fn SetBulletColor(self, value Rgba) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.bulletColor = value }) }
+
+    fn Index(self) i32 { cells.Read(self.cell, fn(data paraLayoutData) i32 { data.index }) }
+
+    fn SetIndex(self, value i32) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.index = value }) }
+
+    fn RunStarts(self) cells.List<i32> { cells.Read(self.cell, fn(data paraLayoutData) cells.List<i32> { data.runStarts.Clone() }) }
+
+    fn SetRunStarts(self, value cells.List<i32>) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.runStarts = value.Clone() }) }
+
+    fn RunEnds(self) cells.List<i32> { cells.Read(self.cell, fn(data paraLayoutData) cells.List<i32> { data.runEnds.Clone() }) }
+
+    fn SetRunEnds(self, value cells.List<i32>) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.runEnds = value.Clone() }) }
+
+    fn Runs(self) cells.List<TextRun> { cells.Read(self.cell, fn(data paraLayoutData) cells.List<TextRun> { data.runs.Clone() }) }
+
+    fn SetRuns(self, value cells.List<TextRun>) void { self.cell.Edit(fn(&data paraLayoutData) void capture(value) { data.runs = value.Clone() }) }
+}
+
+fn NoParaLayout() ParaLayout { ParaLayout { cell = cells.NullCell<paraLayoutData>() } }
+
+fn paraLayoutFields() paraLayoutData {
+
+    paraLayoutData {
+        layout = typeset.NoParagraph()
+        x = 0.0
+        y = 0.0
+        width = 0.0
+        height = 0.0
+        bullet = ""
+        bulletX = 0.0
+        bulletFont = drawing.NoFontSpec()
+        bulletColor = ZeroRgba()
+        index = 0
+        runStarts = cells.Ints()
+        runEnds = cells.Ints()
+        runs = cells.Handles<TextRun>()
+    }
+}
+
+fn freshParaLayout() ParaLayout {
+
+    ParaLayout { cell = cells.NewCell(paraLayoutFields()) }
+}
+
+fn NewParaLayout() ParaLayout {
+    const made = freshParaLayout()
+    made
+}
+
+struct textLayoutData {
+    paras cells.List<ParaLayout>
+    height f64
+    scale f64
+}
+
+struct TextLayout implements cells.Handle<TextLayout> {
+    cell cells.Cell<textLayoutData>
+
+    fn Clone(self) TextLayout { TextLayout { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextLayout) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Paras(self) cells.List<ParaLayout> { cells.Read(self.cell, fn(data textLayoutData) cells.List<ParaLayout> { data.paras.Clone() }) }
+
+    fn SetParas(self, value cells.List<ParaLayout>) void { self.cell.Edit(fn(&data textLayoutData) void capture(value) { data.paras = value.Clone() }) }
+
+    fn Height(self) f64 { cells.Read(self.cell, fn(data textLayoutData) f64 { data.height }) }
+
+    fn SetHeight(self, value f64) void { self.cell.Edit(fn(&data textLayoutData) void capture(value) { data.height = value }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data textLayoutData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data textLayoutData) void capture(value) { data.scale = value }) }
+}
+
+fn NoTextLayout() TextLayout { TextLayout { cell = cells.NullCell<textLayoutData>() } }
+
+fn textLayoutFields() textLayoutData {
+
+    textLayoutData {
+        paras = cells.Handles<ParaLayout>()
+        height = 0.0
+        scale = 1.0
+    }
+}
+
+fn freshTextLayout() TextLayout {
+
+    TextLayout { cell = cells.NewCell(textLayoutFields()) }
+}
+
+fn NewTextLayout() TextLayout {
+    const made = freshTextLayout()
+    made
+}
+
+struct rendererData {
+    editMode bool
+    hiddenTextId i32
+    states cells.Map<i32, ElementState>
+    hidden cells.Set<i32>
+    dateFormat String
+    paraStates cells.Map<i32, ElementState>
+    zoomDepth i32
+    mediaFrames cells.Map<i32, drawing.Picture>
+    hiddenCellRow i32
+    hiddenCellCol i32
+}
+
+struct Renderer implements cells.Handle<Renderer> {
+    cell cells.Cell<rendererData>
+
+    fn Clone(self) Renderer { Renderer { cell = self.cell.Clone() } }
+
+    fn Same(self, other Renderer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn EditMode(self) bool { cells.Read(self.cell, fn(data rendererData) bool { data.editMode }) }
+
+    fn SetEditMode(self, value bool) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.editMode = value }) }
+
+    fn HiddenTextId(self) i32 { cells.Read(self.cell, fn(data rendererData) i32 { data.hiddenTextId }) }
+
+    fn SetHiddenTextId(self, value i32) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.hiddenTextId = value }) }
+
+    fn States(self) cells.Map<i32, ElementState> { cells.Read(self.cell, fn(data rendererData) cells.Map<i32, ElementState> { data.states.Clone() }) }
+
+    fn SetStates(self, value cells.Map<i32, ElementState>) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.states = value.Clone() }) }
+
+    fn Hidden(self) cells.Set<i32> { cells.Read(self.cell, fn(data rendererData) cells.Set<i32> { data.hidden.Clone() }) }
+
+    fn SetHidden(self, value cells.Set<i32>) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.hidden = value.Clone() }) }
+
+    fn DateFormat(self) String { cells.Read(self.cell, fn(data rendererData) String { strings.Copy(data.dateFormat) }) }
+
+    fn SetDateFormat(self, value String) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.dateFormat = strings.Copy(value) }) }
+
+    fn ParaStates(self) cells.Map<i32, ElementState> { cells.Read(self.cell, fn(data rendererData) cells.Map<i32, ElementState> { data.paraStates.Clone() }) }
+
+    fn SetParaStates(self, value cells.Map<i32, ElementState>) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.paraStates = value.Clone() }) }
+
+    fn ZoomDepth(self) i32 { cells.Read(self.cell, fn(data rendererData) i32 { data.zoomDepth }) }
+
+    fn SetZoomDepth(self, value i32) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.zoomDepth = value }) }
+
+    fn MediaFrames(self) cells.Map<i32, drawing.Picture> { cells.Read(self.cell, fn(data rendererData) cells.Map<i32, drawing.Picture> { data.mediaFrames.Clone() }) }
+
+    fn SetMediaFrames(self, value cells.Map<i32, drawing.Picture>) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.mediaFrames = value.Clone() }) }
+
+    fn HiddenCellRow(self) i32 { cells.Read(self.cell, fn(data rendererData) i32 { data.hiddenCellRow }) }
+
+    fn SetHiddenCellRow(self, value i32) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.hiddenCellRow = value }) }
+
+    fn HiddenCellCol(self) i32 { cells.Read(self.cell, fn(data rendererData) i32 { data.hiddenCellCol }) }
+
+    fn SetHiddenCellCol(self, value i32) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.hiddenCellCol = value }) }
+
+    fn DrawSlide(self, cr sit.Canvas, p Presentation, s Slide) void {
+        const ctx = NewRenderContext(p, s, p.LayoutFor(s), p.MasterFor(s))
+        cr.Save()
+        cr.Rectangle(0.0, 0.0, p.Width(), p.Height())
+        cr.Clip()
+        self.DrawFillRect(cr, ctx, p.BackgroundFor(s), 0.0, 0.0, p.Width(), p.Height())
+        const masterShapes = s.ShowMasterShapes() && (ctx.Layout().IsNull() || ctx.Layout().ShowMasterShapes())
+        if masterShapes {
+            for e in ctx.Master().Elements().Items() {
+                if e.Placeholder() == PlaceholderKind.None {
+                    self.DrawElement(cr, ctx, e, true)
+                }
+            }
+        }
+        if !ctx.Layout().IsNull() {
+            for e in ctx.Layout().Elements().Items() {
+                if e.Placeholder() == PlaceholderKind.None {
+                    self.DrawElement(cr, ctx, e, true)
+                }
+            }
+        }
+        for e in s.Elements().Items() {
+            self.DrawElement(cr, ctx, e, false)
+        }
+        cr.Restore()
+    }
+
+    fn DrawMasterView(self, cr sit.Canvas, p Presentation, m Master, l Layout) void {
+        const ctx = NewRenderContext(p, NoSlide(), l, m)
+        cr.Save()
+        cr.Rectangle(0.0, 0.0, p.Width(), p.Height())
+        cr.Clip()
+        const bg = l.Background() if !l.IsNull() && !l.Background().IsNull() else m.Background()
+        self.DrawFillRect(cr, ctx, bg, 0.0, 0.0, p.Width(), p.Height())
+        if l.IsNull() || l.ShowMasterShapes() {
+            for e in m.Elements().Items() {
+                if !l.IsNull() && e.Placeholder() != PlaceholderKind.None continue
+                self.DrawElement(cr, ctx, e, !l.IsNull())
+            }
+        }
+        if !l.IsNull() {
+            for e in l.Elements().Items() {
+                self.DrawElement(cr, ctx, e, false)
+            }
+        }
+        cr.Restore()
+    }
+
+    fn ApplyFill(self, cr sit.Canvas, ctx RenderContext, f Fill, x f64, y f64, w f64, h f64, preserve bool) void {
+        const subject = f.Kind()
+        match subject {
+            Solid: {
+                RendererSetSource(cr, ctx.Theme().Resolve(f.Color()), 1.0)
+            }
+            Gradient: {
+                var pat = drawing.NoInk()
+                if f.Radial() {
+                    const r = numeric.Sqrt(w * w + h * h) / 2.0
+                    pat = drawing.RadialInk(x + w / 2.0, y + h / 2.0, 0.0, x + w / 2.0, y + h / 2.0, numeric.Min(r, numeric.Max(w, h) / 2.0))
+                } else {
+                    const a = f.Angle() * numeric.Pi() / 180.0
+                    const cx = x + w / 2.0
+                    const cy = y + h / 2.0
+                    const len = (numeric.Abs(w * numeric.Cos(a)) + numeric.Abs(h * numeric.Sin(a))) / 2.0
+                    pat = drawing.LinearInk(cx - numeric.Cos(a) * len, cy - numeric.Sin(a) * len, cx + numeric.Cos(a) * len, cy + numeric.Sin(a) * len)
+                }
+                for st in f.Stops().Items() {
+                    const c = ctx.Theme().Resolve(st.Color())
+                    pat.AddStop(st.Pos(), c.R, c.G, c.B, c.A)
+                }
+                pat.Apply(cr)
+            }
+            Image: {
+                while true {
+                    const surf = ImageCacheSurface(f.Image()) if !f.Image().IsNull() else drawing.NoPicture()
+                    if surf.IsNull() {
+                        cr.SetSourceRgba(0.5, 0.5, 0.5, 1.0)
+                        break
+                    }
+                    const iw = surf.Width()
+                    const ih = surf.Height()
+                    const pat = drawing.PictureInk(surf)
+                    var m = sit.IdentityMatrix()
+                    if f.Tile() {
+                        pat.SetExtend(sit.CanvasExtend.Repeat)
+                        m.Translate(-x, -y)
+                    } else {
+                        const sc = numeric.Max(w / f64.From(iw), h / f64.From(ih))
+                        m = sit.NewMatrix(1.0 / sc, 0.0, 0.0, 1.0 / sc, 0.0, 0.0)
+                        m.Translate(-(x + (w - f64.From(iw) * sc) / 2.0), -(y + (h - f64.From(ih) * sc) / 2.0))
+                        pat.SetExtend(sit.CanvasExtend.Pad)
+                    }
+                    pat.SetMatrix(m)
+                    pat.SetFilter(sit.CanvasFilter.Good)
+                    pat.Apply(cr)
+                    break
+                }
+            }
+            _: {
+                return
+            }
+        }
+        if preserve {
+            cr.FillPreserve()
+        } else {
+            cr.Fill()
+        }
+    }
+
+    fn DrawFillRect(self, cr sit.Canvas, ctx RenderContext, f Fill, x f64, y f64, w f64, h f64) void {
+        if f.Kind() == FillKind.None {
+            cr.SetSourceRgb(1.0, 1.0, 1.0)
+            cr.Rectangle(x, y, w, h)
+            cr.Fill()
+            return
+        }
+        cr.Rectangle(x, y, w, h)
+        self.ApplyFill(cr, ctx, f, x, y, w, h, false)
+    }
+
+    fn StrokeLine(self, cr sit.Canvas, ctx RenderContext, l Line) void {
+        RendererSetSource(cr, ctx.Theme().Resolve(l.Color()), 1.0)
+        cr.SetLineWidth(l.Width())
+        const dashes = l.Dash().Pattern(l.Width())
+        drawing.SetDash(cr, dashes, 0.0)
+        cr.SetLineJoin(sit.LineJoin.Miter)
+        cr.SetLineCap(sit.LineCap.Round if l.Dash() == DashKind.Dot else sit.LineCap.Butt)
+        cr.StrokePreserve()
+        cr.SetSolid()
+    }
+
+    fn DrawElement(self, cr sit.Canvas, ctx RenderContext, e Element, inherited bool) void {
+        if !self.Hidden().IsNull() && self.Hidden().Has(e.IdValue()) && !inherited return
+        const st = values.ValueOr<ElementState>(self.States().Get(e.IdValue()), NoElementState()) if !self.States().IsNull() && !inherited else NoElementState()
+        if !st.IsNull() && !st.Visible() return
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        ctx.Pres().EffectiveGeometry(ctx.Slide(), ctx.Layout(), ctx.Master(), e, &x, &y, &w, &h)
+        var el = e.Clone()
+        if !st.IsNull() && st.Recolors() {
+            el = self.Recolored(ctx, e, st)
+        }
+        cr.Save()
+        var grouped = false
+        if !st.IsNull() && !st.IsIdentity() {
+            cr.Translate(st.Dx() + st.PathDx(), st.Dy() + st.PathDy())
+            if st.Scale() != 1.0 || st.Spin() != 0.0 || st.Sx() != 1.0 || st.Sy() != 1.0 {
+                cr.Translate(x + w / 2.0, y + h / 2.0)
+                if st.Spin() != 0.0 {
+                    cr.Rotate(st.Spin() * numeric.Pi() / 180.0)
+                }
+                cr.Scale(st.Scale() * st.Sx(), st.Scale() * st.Sy())
+                cr.Translate(-(x + w / 2.0), -(y + h / 2.0))
+            }
+            if st.Wipe() < 1.0 {
+                var wx = x - w
+                var wy = y - h
+                var ww = w * 3.0
+                var wh = h * 3.0
+                const f = numeric.Clamp(st.Wipe(), 0.0, 1.0)
+                const subject = st.WipeDir()
+                match subject {
+                    FromLeft: {
+                        wx = x - w
+                        ww = w + w * f
+                    }
+                    FromRight: {
+                        wx = x + w - w * f
+                        ww = w * 2.0
+                    }
+                    FromTop: {
+                        wy = y - h
+                        wh = h + h * f
+                    }
+                    _: {
+                        wy = y + h - h * f
+                        wh = h * 2.0
+                    }
+                }
+                cr.Rectangle(wx, wy, ww, wh)
+                cr.Clip()
+            }
+            if st.Clip() != ClipKind.None {
+                ClipsApply(cr, st.Clip(), st.ClipSub(), st.ClipP(), x, y, w, h)
+            }
+            if st.Opacity() < 1.0 {
+                cr.PushGroup()
+                grouped = true
+            }
+        }
+        const filtered = !st.IsNull() && (st.Desaturate() > 0.0 || st.Lightness() != 0.0)
+        if filtered {
+            cr.PushGroup()
+        }
+        if e.Rotation() != 0.0 {
+            cr.Translate(x + w / 2.0, y + h / 2.0)
+            cr.Rotate(e.Rotation() * numeric.Pi() / 180.0)
+            cr.Translate(-(x + w / 2.0), -(y + h / 2.0))
+        }
+        const savedParas = self.ParaStates()
+        self.SetParaStates(st.Paras() if !st.IsNull() else cells.NullMap<i32, ElementState>())
+        self.DrawKind(cr, ctx, el, x, y, w, h, inherited)
+        self.SetParaStates(savedParas.Clone())
+        if filtered {
+            const pat = drawing.InkOf(cr.PopGroup())
+            pat.Apply(cr)
+            cr.Paint()
+            if st.Desaturate() > 0.0 {
+                cr.SetOperator(sit.CanvasOperator.HslSaturation)
+                cr.SetSourceRgba(0.5, 0.5, 0.5, numeric.Clamp(st.Desaturate(), 0.0, 1.0))
+                pat.Mask(cr)
+            }
+            if st.Lightness() != 0.0 {
+                cr.SetOperator(sit.CanvasOperator.Atop)
+                if st.Lightness() > 0.0 {
+                    cr.SetSourceRgba(1.0, 1.0, 1.0, numeric.Clamp(st.Lightness(), 0.0, 1.0))
+                } else {
+                    cr.SetSourceRgba(0.0, 0.0, 0.0, numeric.Clamp(-st.Lightness(), 0.0, 1.0))
+                }
+                pat.Mask(cr)
+            }
+            cr.SetOperator(sit.CanvasOperator.Over)
+        }
+        if grouped {
+            cr.PopGroupToSource()
+            cr.PaintWithAlpha(numeric.Clamp(st.Opacity(), 0.0, 1.0))
+        }
+        cr.Restore()
+    }
+
+    fn Recolored(self, ctx RenderContext, src Element, st ElementState) Element {
+        const e = src.Duplicate()
+        const sh = e.AsShapeElement()
+        if !sh.IsNull() {
+            if st.FillColor() != "" {
+                sh.SetFill(NewFillSolid(RendererMixColor(ctx, sh.Fill().FirstColor(), st.FillColor(), st.ColorMix())))
+            }
+            if st.HueShift() != 0.0 && sh.Fill().FirstColor() != "" {
+                sh.SetFill(NewFillSolid(RendererShiftColor(ctx, sh.Fill().FirstColor(), st.HueShift())))
+            }
+            if st.LineColor() != "" {
+                sh.base.Line().SetColor(RendererMixColor(ctx, sh.base.Line().Color(), st.LineColor(), st.ColorMix()))
+                if sh.base.Line().Width() <= 0.0 {
+                    sh.base.Line().SetWidth(1.0)
+                }
+            }
+        }
+        const body = e.TextBody()
+        if !body.IsNull() && (st.TextColor() != "" || st.Bold() || st.Underline()) {
+            const st2 = st.Clone()
+            const ctx2 = ctx.Clone()
+            body.ApplyToRuns(NewRunEdit(fn(r TextRun) void capture($st2, $ctx2) {
+                if st2.TextColor() != "" {
+                    r.SetColor(RendererMixColor(ctx2, r.Color() if r.Color() != "" else "tx1", st2.TextColor(), st2.ColorMix()))
+                }
+                if st2.Bold() {
+                    r.SetBold(1)
+                }
+                if st2.Underline() {
+                    r.SetUnderline(1)
+                }
+            }))
+        }
+        return e
+    }
+
+    fn DrawKind(self, cr sit.Canvas, ctx RenderContext, e Element, x f64, y f64, w f64, h f64, inherited bool) void {
+        const subject = e.Kind()
+        match subject {
+            Shape: {
+                self.DrawShape(cr, ctx, e.AsShapeElement(), x, y, w, h, inherited)
+            }
+            Image: {
+                self.DrawImage(cr, ctx, e.AsImageElement(), x, y, w, h)
+            }
+            Table: {
+                self.DrawTable(cr, ctx, e.AsTableElement(), x, y)
+            }
+            Chart: {
+                ChartPainterDraw(cr, ctx, e.AsChartElement(), x, y, w, h)
+            }
+            Group: {
+                const g = e.AsGroupElement()
+                if e.Rotation() != 0.0 {
+                    cr.Translate(x + w / 2.0, y + h / 2.0)
+                    cr.Rotate(-e.Rotation() * numeric.Pi() / 180.0)
+                    cr.Translate(-(x + w / 2.0), -(y + h / 2.0))
+                }
+                for c in g.Children().Items() {
+                    self.DrawElement(cr, ctx, c, inherited)
+                }
+            }
+            Foreign: {
+                const f = e.AsForeignElement()
+                if !f.Preview().IsNull() {
+                    if f.base.Rotation() != 0.0 {
+                        cr.Translate(x + w / 2.0, y + h / 2.0)
+                        cr.Rotate(-e.Rotation() * numeric.Pi() / 180.0)
+                        cr.Translate(-(x + w / 2.0), -(y + h / 2.0))
+                    }
+                    self.DrawElement(cr, ctx, f.Preview(), true)
+                } else {
+                    self.PlaceholderBox(cr, x, y, w, h, f.DisplayName())
+                }
+            }
+            Media: {
+                self.DrawMedia(cr, ctx, e.AsMediaElement(), x, y, w, h)
+            }
+            Ink: {
+                self.DrawInk(cr, ctx, e.AsInkElement())
+            }
+            Zoom: {
+                self.DrawZoom(cr, ctx, e.AsZoomElement(), x, y, w, h)
+            }
+            Diagram: {
+                const d = e.AsDiagramElement()
+                if !d.Drawing().IsNull() && d.Pristine() {
+                    if d.base.Rotation() != 0.0 {
+                        cr.Translate(x + w / 2.0, y + h / 2.0)
+                        cr.Rotate(-e.Rotation() * numeric.Pi() / 180.0)
+                        cr.Translate(-(x + w / 2.0), -(y + h / 2.0))
+                    }
+                    self.DrawElement(cr, ctx, d.Drawing(), true)
+                } else {
+                    for c in d.Build().Items() {
+                        self.DrawElement(cr, ctx, c, true)
+                    }
+                }
+            }
+            Equation: {
+                self.DrawEquation(cr, ctx, e.AsEquationElement(), x, y, w, h)
+            }
+            Model3d: {
+                self.DrawModel(cr, e.AsModel3DElement(), x, y, w, h)
+            }
+        }
+    }
+
+    fn DrawModel(self, cr sit.Canvas, m Model3DElement, x f64, y f64, w f64, h f64) void {
+        var dw = w
+        var dh = h
+        const moved = cr.UserToDeviceDistance(dw, dh)
+        dw = moved[0]
+        dh = moved[1]
+        const pw = values.IntOfF64(numeric.Clamp(numeric.Ceil(numeric.Abs(dw)), 8.0, 2400.0))
+        const ph = values.IntOfF64(numeric.Clamp(numeric.Ceil(numeric.Abs(dh)), 8.0, 2400.0))
+        var surf = MeshPainterSurface(m, pw, ph)
+        if surf.IsNull() && !m.Preview().IsNull() {
+            surf = ImageCacheSurface(m.Preview())
+        }
+        if surf.IsNull() {
+            self.PlaceholderBox(cr, x, y, w, h, m.DisplayName())
+            return
+        }
+        cr.Save()
+        cr.Translate(x, y)
+        cr.Scale(w / f64.From(surf.Width()), h / f64.From(surf.Height()))
+        cr.SetSourceSurface(surf.Surface(), 0.0, 0.0)
+        cr.Paint()
+        cr.Restore()
+    }
+
+    fn PlaceholderBox(self, cr sit.Canvas, x f64, y f64, w f64, h f64, label String) void {
+        cr.Save()
+        cr.Rectangle(x, y, w, h)
+        cr.SetSourceRgba(0.5, 0.5, 0.5, 0.12)
+        cr.FillPreserve()
+        cr.SetSourceRgba(0.5, 0.5, 0.5, 0.6)
+        cr.SetLineWidth(1.0)
+        cr.Stroke()
+        const l = newLayout()
+        const fd = drawing.NewFontSpec()
+        fd.SetFamily("Inter")
+        fd.SetSize(values.IntOfF64(numeric.Min(14.0, h / 4.0) * f64.From(1024)))
+        l.SetFont(fd)
+        l.SetWidth(values.IntOfF64(w * f64.From(1024)))
+        l.SetAlignment(sit.LayoutAlignment.Center)
+        l.SetText(label)
+        var lw = 0
+        var lh = 0
+        const extents = l.Extents()
+        lw = extents.Logical.Width
+        lh = extents.Logical.Height
+        cr.MoveTo(x, y + (h - f64.From(lh) / f64.From(1024)) / 2.0)
+        l.Show(cr)
+        cr.Restore()
+    }
+
+    fn DrawMedia(self, cr sit.Canvas, ctx RenderContext, m MediaElement, x f64, y f64, w f64, h f64) void {
+        var surf = values.ValueOr<drawing.Picture>(self.MediaFrames().Get(m.base.IdValue()), drawing.NoPicture()) if !self.MediaFrames().IsNull() && self.MediaFrames().Has(m.base.IdValue()) else drawing.NoPicture()
+        if surf.IsNull() && !m.Poster().IsNull() {
+            surf = ImageCacheSurface(m.Poster())
+        }
+        cr.Save()
+        self.FlipTransform(cr, m.base, x, y, w, h)
+        if !surf.IsNull() {
+            cr.Rectangle(x, y, w, h)
+            cr.Clip()
+            cr.Translate(x, y)
+            cr.Scale(w / f64.From(surf.Width()), h / f64.From(surf.Height()))
+            cr.SetSourceSurface(surf.Surface(), 0.0, 0.0)
+            drawing.SourceOf(cr).SetFilter(sit.CanvasFilter.Good)
+            cr.Paint()
+        } else {
+            MediaArtDraw(cr, m, x, y, w, h)
+        }
+        cr.Restore()
+        if m.base.Line().Visible() {
+            cr.Save()
+            cr.Rectangle(x, y, w, h)
+            self.StrokeLine(cr, ctx, m.base.Line())
+            cr.NewPath()
+            cr.Restore()
+        }
+    }
+
+    fn DrawInk(self, cr sit.Canvas, ctx RenderContext, ink InkElement) void {
+        for s in ink.Strokes().Items() {
+            RendererStrokeInk(cr, ctx, s)
+        }
+    }
+
+    fn DrawZoom(self, cr sit.Canvas, ctx RenderContext, z ZoomElement, x f64, y f64, w f64, h f64) void {
+        var surf = drawing.NoPicture()
+        if !z.Image().IsNull() {
+            surf = ImageCacheSurface(z.Image())
+        }
+        const target = z.Target(ctx.Pres())
+        cr.Save()
+        cr.Rectangle(x, y, w, h)
+        cr.Clip()
+        if !surf.IsNull() {
+            cr.Translate(x, y)
+            cr.Scale(w / f64.From(surf.Width()), h / f64.From(surf.Height()))
+            cr.SetSourceSurface(surf.Surface(), 0.0, 0.0)
+            cr.Paint()
+        } else {
+            if !target.IsNull() && self.ZoomDepth() < 2 && !target.Same(ctx.Slide()) {
+                self.SetZoomDepth(self.ZoomDepth() + 1)
+                cr.Translate(x, y)
+                cr.Scale(w / ctx.Pres().Width(), h / ctx.Pres().Height())
+                const savedStates = self.States()
+                const savedHidden = self.Hidden()
+                const savedEdit = self.EditMode()
+                self.SetStates(cells.NullMap<i32, ElementState>())
+                self.SetHidden(cells.NullSet<i32>())
+                self.SetEditMode(false)
+                self.DrawSlide(cr, ctx.Pres(), target)
+                self.SetStates(savedStates.Clone())
+                self.SetHidden(savedHidden.Clone())
+                self.SetEditMode(savedEdit)
+                self.SetZoomDepth(self.ZoomDepth() - 1)
+            } else {
+                cr.Rectangle(x, y, w, h)
+                cr.SetSourceRgba(0.5, 0.5, 0.5, 0.2)
+                cr.Fill()
+            }
+        }
+        cr.Restore()
+        cr.Save()
+        cr.Rectangle(x, y, w, h)
+        cr.SetSourceRgba(0.75, 0.75, 0.75, 1.0)
+        cr.SetLineWidth(0.5)
+        cr.Stroke()
+        cr.Restore()
+    }
+
+    fn DrawEquation(self, cr sit.Canvas, ctx RenderContext, q EquationElement, x f64, y f64, w f64, h f64) void {
+        const surf = ImageCacheSurface(q.Image()) if !q.Image().IsNull() else drawing.NoPicture()
+        if surf.IsNull() {
+            self.PlaceholderBox(cr, x, y, w, h, q.Latex() if q.Latex() != "" else i18n.TrIn("singularity-slides", "Equation"))
+            return
+        }
+        cr.Save()
+        cr.Translate(x, y)
+        cr.Scale(w / f64.From(surf.Width()), h / f64.From(surf.Height()))
+        if q.Color() != "" {
+            RendererSetSource(cr, ctx.Theme().Resolve(q.Color()), 1.0)
+            cr.MaskSurface(surf.Surface(), 0.0, 0.0)
+        } else {
+            cr.SetSourceSurface(surf.Surface(), 0.0, 0.0)
+            drawing.SourceOf(cr).SetFilter(sit.CanvasFilter.Good)
+            cr.Paint()
+        }
+        cr.Restore()
+    }
+
+    fn FlipTransform(self, cr sit.Canvas, e Element, x f64, y f64, w f64, h f64) void {
+        if !e.FlipH() && !e.FlipV() return
+        cr.Translate(x + w / 2.0, y + h / 2.0)
+        cr.Scale(-1.0 if e.FlipH() else 1.0, -1.0 if e.FlipV() else 1.0)
+        cr.Translate(-(x + w / 2.0), -(y + h / 2.0))
+    }
+
+    fn DrawShape(self, cr sit.Canvas, ctx RenderContext, s ShapeElement, x f64, y f64, w f64, h f64, inherited bool) void {
+        const fx = s.Effects()
+        const threeD = fx.RotX() != 0.0 || fx.RotY() != 0.0
+        if threeD {
+            cr.Save()
+            cr.Translate(x + w / 2.0, y + h / 2.0)
+            const ky = numeric.Cos(fx.RotX() * numeric.Pi() / 180.0)
+            const kx = numeric.Cos(fx.RotY() * numeric.Pi() / 180.0)
+            cr.Transform(sit.NewMatrix(numeric.Max(numeric.Abs(kx), 0.05), numeric.Sin(fx.RotY() * numeric.Pi() / 180.0) * 0.15, numeric.Sin(fx.RotX() * numeric.Pi() / 180.0) * 0.15, numeric.Max(numeric.Abs(ky), 0.05), 0.0, 0.0))
+            cr.Translate(-(x + w / 2.0), -(y + h / 2.0))
+        }
+        if fx.Reflection() && !inherited {
+            self.DrawReflection(cr, ctx, s, x, y, w, h)
+        }
+        self.DrawShapeBody(cr, ctx, s, x, y, w, h, inherited)
+        if threeD {
+            cr.Restore()
+        }
+    }
+
+    fn DrawReflection(self, cr sit.Canvas, ctx RenderContext, s ShapeElement, x f64, y f64, w f64, h f64) void {
+        const fx = s.Effects()
+        cr.Save()
+        cr.PushGroup()
+        cr.Translate(0.0, 2.0 * (y + h) + fx.ReflectionDistance())
+        cr.Scale(1.0, -1.0)
+        self.DrawShapeBody(cr, ctx, s, x, y, w, h, false)
+        const pat = drawing.InkOf(cr.PopGroup())
+        const top = y + h + fx.ReflectionDistance()
+        const len = numeric.Max(h * fx.ReflectionSize(), 1.0)
+        const mask = drawing.LinearInk(0.0, top, 0.0, top + len)
+        mask.AddStop(0.0, 0.0, 0.0, 0.0, fx.ReflectionAlpha())
+        mask.AddStop(1.0, 0.0, 0.0, 0.0, 0.0)
+        pat.Apply(cr)
+        mask.Mask(cr)
+        cr.Restore()
+    }
+
+    fn PresetPasses(self, cr sit.Canvas, ctx RenderContext, s ShapeElement, x f64, y f64, w f64, h f64, hasFill bool, hasLine bool) void {
+        const name = s.PresetName()
+        const adj = GeometryAdjustOf(s)
+        const sink = NewCairoSink(cr)
+        if hasFill {
+            cr.NewPath()
+            const owner = self.Clone()
+            const ctx2 = ctx.Clone()
+            const s2 = s.Clone()
+            const page = cr.Share()
+            PresetGeometryBuildEach(name, x, y, w, h, adj, sink.base, NewPathCallback(fn(info PresetPath) void capture($page, $owner, $ctx2, $s2, x, y, w, h) {
+                if info.Fill() && info.FillMode() != "none" {
+                    page.SetFillRule(sit.FillRule.EvenOdd)
+                    owner.ApplyFill(page, ctx2, s2.Fill(), x, y, w, h, true)
+                    var shade = 0.0
+                    const subject = info.FillMode()
+                    if subject == "darken" {
+                        shade = -0.4
+                    }
+                    if subject == "darkenLess" {
+                        shade = -0.2
+                    }
+                    if subject == "lighten" {
+                        shade = 0.4
+                    }
+                    if subject == "lightenLess" {
+                        shade = 0.2
+                    }
+                    if shade < 0.0 {
+                        page.SetSourceRgba(0.0, 0.0, 0.0, -shade)
+                        page.FillPreserve()
+                    } else {
+                        if shade > 0.0 {
+                            page.SetSourceRgba(1.0, 1.0, 1.0, shade)
+                            page.FillPreserve()
+                        }
+                    }
+                    page.SetFillRule(sit.FillRule.Winding)
+                }
+                page.NewPath()
+            }))
+        }
+        if hasLine {
+            cr.NewPath()
+            const owner = self.Clone()
+            const ctx2 = ctx.Clone()
+            const s2 = s.Clone()
+            const page = cr.Share()
+            PresetGeometryBuildEach(name, x, y, w, h, adj, sink.base, NewPathCallback(fn(info PresetPath) void capture($owner, $page, $ctx2, $s2) {
+                if info.Stroke() {
+                    owner.StrokeLine(page, ctx2, s2.base.Line())
+                }
+                page.NewPath()
+            }))
+        }
+    }
+
+    fn DrawShapeBody(self, cr sit.Canvas, ctx RenderContext, s ShapeElement, x f64, y f64, w f64, h f64, inherited bool) void {
+        const closed = GeometryIsClosed(s)
+        const hasFill = closed && s.Fill().Kind() != FillKind.None
+        const hasLine = s.base.Line().Visible()
+        const fx = s.Effects()
+        const pkey = s.PresetName() + RendererAdjustKey(s) if s.Shape() == ShapeKind.Preset || s.AdjustValues().Size() > 0 else ""
+        if fx.GlowColor() != "" && fx.GlowRadius() > 0.0 && (hasFill || hasLine) {
+            const gc = ctx.Theme().Resolve(fx.GlowColor())
+            const key = "g" + format.I32(s.base.IdValue()) + ":" + format.I32(s.Shape().Value()) + ":" + pkey + ":" + values.General(fx.GlowRadius(), 6)
+            const owner = self.Clone()
+            const s2 = s.Clone()
+            EffectsShadow(cr, key, x, y, w, h, gc, fx.GlowRadius(), 0.0, 0.0, NewPathFunc(fn(c sit.Canvas) void capture($owner, $s2, x, y, w, h) {
+                owner.FlipShapePath(c, s2, x, y, w, h)
+            }), true, fx.GlowRadius() * 2.0)
+        }
+        if s.base.Shadow().Enabled() && (hasFill || hasLine) {
+            var sc = ctx.Theme().Resolve(s.base.Shadow().Color())
+            sc.A = sc.A * s.base.Shadow().Opacity()
+            const key = "s" + format.I32(s.base.IdValue()) + ":" + format.I32(s.Shape().Value()) + ":" + values.General(s.Corner(), 6) + ":" + format.Bool(s.base.FlipH()) + ":" + format.Bool(s.base.FlipV()) + ":" + pkey
+            const owner = self.Clone()
+            const s2 = s.Clone()
+            EffectsShadow(cr, key, x, y, w, h, sc, s.base.Shadow().Blur(), s.base.Shadow().Dx(), s.base.Shadow().Dy(), NewPathFunc(fn(c sit.Canvas) void capture($owner, $s2, x, y, w, h) {
+                owner.FlipShapePath(c, s2, x, y, w, h)
+            }), !hasFill, s.base.Line().Width())
+        }
+        if hasFill || hasLine {
+            const soft = fx.SoftEdge() > 0.0 && hasFill
+            if soft {
+                cr.PushGroup()
+            }
+            cr.Save()
+            cr.NewPath()
+            if s.Shape() != ShapeKind.Line {
+                self.FlipTransform(cr, s.base, x, y, w, h)
+            }
+            if GeometryUsesPreset(s) && PresetGeometryNames().Size() > 0 && s.Shape() != ShapeKind.Rect && s.Shape() != ShapeKind.Ellipse {
+                self.PresetPasses(cr, ctx, s, x, y, w, h, hasFill, hasLine)
+            } else {
+                GeometryPath(cr, s, x, y, w, h)
+                if s.Shape() == ShapeKind.Donut {
+                    cr.SetFillRule(sit.FillRule.EvenOdd)
+                }
+                if hasFill {
+                    self.ApplyFill(cr, ctx, s.Fill(), x, y, w, h, true)
+                }
+                if hasLine {
+                    self.StrokeLine(cr, ctx, s.base.Line())
+                }
+            }
+            cr.NewPath()
+            if fx.Bevel() != "" && hasFill {
+                cr.Save()
+                GeometryPath(cr, s, x, y, w, h)
+                cr.ClipPreserve()
+                const g = drawing.LinearInk(x, y, x + w, y + h)
+                g.AddStop(0.0, 1.0, 1.0, 1.0, 0.55)
+                g.AddStop(0.5, 1.0, 1.0, 1.0, 0.0)
+                g.AddStop(0.5, 0.0, 0.0, 0.0, 0.0)
+                g.AddStop(1.0, 0.0, 0.0, 0.0, 0.35)
+                g.Apply(cr)
+                cr.SetLineWidth(numeric.Max(fx.BevelWidth(), 1.0) * 2.0)
+                cr.Stroke()
+                cr.Restore()
+            }
+            if hasLine && (s.base.Line().Head() != ArrowKind.None || s.base.Line().Tail() != ArrowKind.None) && s.Shape() == ShapeKind.Line {
+                const x1 = x + w if s.base.FlipH() else x
+                const y1 = y + h if s.base.FlipV() else y
+                const x2 = x if s.base.FlipH() else x + w
+                const y2 = y if s.base.FlipV() else y + h
+                RendererSetSource(cr, ctx.Theme().Resolve(s.base.Line().Color()), 1.0)
+                GeometryArrowHead(cr, s.base.Line().Tail(), x2, y2, x1, y1, s.base.Line().Width())
+                GeometryArrowHead(cr, s.base.Line().Head(), x1, y1, x2, y2, s.base.Line().Width())
+            }
+            cr.Restore()
+            if soft {
+                const pat = drawing.InkOf(cr.PopGroup())
+                var sx = 0.0
+                var sy = 0.0
+                EffectsDeviceScale(cr, &sx, &sy)
+                var sc = numeric.Min(numeric.Max(sx, sy), 4.0)
+                if sc <= 0.0 {
+                    sc = 1.0
+                }
+                const pad = fx.SoftEdge() * 2.0 + 2.0
+                const owner = self.Clone()
+                const s2 = s.Clone()
+                const mask = EffectsSoftMask(x, y, w, h, fx.SoftEdge(), sc, NewPathFunc(fn(c sit.Canvas) void capture($owner, $s2, x, y, w, h) {
+                    owner.FlipShapePath(c, s2, x, y, w, h)
+                }))
+                cr.Save()
+                pat.Apply(cr)
+                if !mask.IsNull() {
+                    cr.Translate(x - pad, y - pad)
+                    cr.Scale(1.0 / sc, 1.0 / sc)
+                    cr.MaskSurface(mask.Surface(), 0.0, 0.0)
+                } else {
+                    cr.Paint()
+                }
+                cr.Restore()
+            }
+        }
+        const empty = s.Text().IsNull() || s.Text().IsEmpty()
+        if s.base.Placeholder() != PlaceholderKind.None && self.EditMode() && !inherited {
+            if empty && s.base.IdValue() != self.HiddenTextId() {
+                if s.base.Placeholder() == PlaceholderKind.Picture {
+                    self.DrawPicturePrompt(cr, ctx, x, y, w, h)
+                }
+                RendererDrawPromptFrame(cr, x, y, w, h)
+                self.DrawPrompt(cr, ctx, s, x, y, w, h)
+                return
+            }
+        }
+        if !s.Text().IsNull() && !empty && s.base.IdValue() != self.HiddenTextId() {
+            var tx = 0.0
+            var ty = 0.0
+            var tw = 0.0
+            var th = 0.0
+            GeometryTextRect(s, x, y, w, h, &tx, &ty, &tw, &th)
+            if fx.HasTextEffects() {
+                TextEffectsDraw(self, cr, ctx, s, tx, ty, tw, th, self.DefaultTextColor(ctx, s.base))
+            } else {
+                self.DrawText(cr, ctx, s.base, s.Text(), tx, ty, tw, th, self.DefaultTextColor(ctx, s.base))
+            }
+        }
+    }
+
+    fn FlipShapePath(self, c sit.Canvas, s ShapeElement, x f64, y f64, w f64, h f64) void {
+        c.Save()
+        if s.Shape() != ShapeKind.Line {
+            self.FlipTransform(c, s.base, x, y, w, h)
+        }
+        GeometryPath(c, s, x, y, w, h)
+        c.Restore()
+    }
+
+    fn DrawPicturePrompt(self, cr sit.Canvas, ctx RenderContext, x f64, y f64, w f64, h f64) void {
+        cr.Save()
+        cr.Rectangle(x, y, w, h)
+        cr.SetSourceRgba(0.5, 0.5, 0.5, 0.08)
+        cr.Fill()
+        const s = numeric.Min(w, h) * 0.18
+        const cx = x + w / 2.0
+        const cy = y + h / 2.0 - s * 0.6
+        cr.SetSourceRgba(0.5, 0.5, 0.5, 0.55)
+        cr.SetLineWidth(numeric.Max(s * 0.06, 1.0))
+        GeometryRoundRect(cr, cx - s, cy - s * 0.7, s * 2.0, s * 1.4, s * 0.15)
+        cr.Stroke()
+        cr.MoveTo(cx - s * 0.8, cy + s * 0.5)
+        cr.LineTo(cx - s * 0.25, cy - s * 0.1)
+        cr.LineTo(cx + s * 0.15, cy + s * 0.3)
+        cr.LineTo(cx + s * 0.45, cy)
+        cr.LineTo(cx + s * 0.8, cy + s * 0.5)
+        cr.Stroke()
+        cr.Arc(cx + s * 0.45, cy - s * 0.35, s * 0.14, 0.0, 2.0 * numeric.Pi())
+        cr.Fill()
+        cr.Restore()
+    }
+
+    fn DrawPrompt(self, cr sit.Canvas, ctx RenderContext, s ShapeElement, x f64, y f64, w f64, h f64) void {
+        const body = NewTextBody()
+        const found = s.Text()
+        const src = found.Clone() if !found.IsNull() else NewTextBody()
+        body.SetInsetLeft(src.InsetLeft())
+        body.SetInsetRight(src.InsetRight())
+        body.SetInsetTop(src.InsetTop())
+        body.SetInsetBottom(src.InsetBottom())
+        body.SetAnchor(src.Anchor())
+        body.SetAnchorSet(src.AnchorSet())
+        const p = NewParagraph(s.base.Placeholder().Prompt())
+        if src.Paragraphs().Size() > 0 {
+            p.CopyFormat(src.Paragraphs().At(0))
+            p.Runs().At(0).CopyFormat(src.Paragraphs().At(0).EndFormat())
+        }
+        body.Paragraphs().Add(p.Clone())
+        cr.Save()
+        cr.PushGroup()
+        var tx = 0.0
+        var ty = 0.0
+        var tw = 0.0
+        var th = 0.0
+        GeometryTextRect(s, x, y, w, h, &tx, &ty, &tw, &th)
+        self.DrawText(cr, ctx, s.base, body, tx, ty, tw, th, self.DefaultTextColor(ctx, s.base))
+        cr.PopGroupToSource()
+        cr.PaintWithAlpha(0.45)
+        cr.Restore()
+    }
+
+    fn DefaultTextColor(self, ctx RenderContext, e Element) String {
+        const s = e.AsShapeElement()
+        if s.IsNull() || s.TextBox() || s.base.Placeholder() != PlaceholderKind.None return ""
+        const fc = s.Fill().FirstColor()
+        if fc == "" || s.Fill().Kind() == FillKind.Image return ""
+        const c = ctx.Theme().Resolve(fc)
+        if c.A < 0.4 return ""
+        return RendererContrastFor(ctx, c)
+    }
+
+    fn FieldText(self, ctx RenderContext, r TextRun) String {
+        if r.Field() == "slidenum" return format.I32(ctx.Number())
+        if strings.StartsWith(r.Field(), "datetime") return platform.DateTimeNowLocal().Format(self.DateFormat())
+        return r.Text()
+    }
+
+    fn LayoutText(self, ctx RenderContext, e Element, body TextBody, width f64, defaultColor String, scale f64) TextLayout {
+        const tl = NewTextLayout()
+        tl.SetScale(scale)
+        const inner = width - body.InsetLeft() - body.InsetRight()
+        var y = 0.0
+        const counters = values.IntsFilled(9, 0)
+        var prevLevel = -1
+        var pi = 0
+        while pi < body.Paragraphs().Size() {
+            const p = body.Paragraphs().At(pi)
+            const ls = ctx.Pres().LevelStyle(ctx.Slide(), ctx.Layout(), ctx.Master(), e, p.Level())
+            if defaultColor != "" {
+                ls.SetColor(strings.Copy(defaultColor))
+            }
+            const ps = ctx.Pres().ParaStyle(ls, p, ctx.Theme())
+            const layout = newLayout()
+            const attrs = drawing.NewTextAttributes()
+            const sb = cells.NewWriter()
+            var first = NoRunStyle()
+            const starts = cells.Ints()
+            const ends = cells.Ints()
+            const refs = cells.Handles<TextRun>()
+            for r in p.Runs().Items() {
+                const text = self.FieldText(ctx, r) if r.Field() != "" else r.Text()
+                if text == "" continue
+                const rs = ctx.Pres().RunStyle(ls, r, ctx.Theme())
+                if first.IsNull() {
+                    first = rs.Clone()
+                }
+                const start = sb.Len()
+                const shown = values.Up(text) if rs.Caps() else values.Replaced(values.Replaced(text, "\t", "    "), cells.CharText(11), "\n")
+                sb.Append(shown)
+                const end = sb.Len()
+                starts.Add(start)
+                ends.Add(end)
+                refs.Add(r.Clone())
+                RendererAddAttr(attrs, drawing.FontAttribute(RendererFontFor(rs, scale)), start, end)
+                RendererAddAttr(attrs, drawing.ForegroundAttribute(u32.From(values.UshortOfF64(rs.Color().R * 65535.0)), u32.From(values.UshortOfF64(rs.Color().G * 65535.0)), u32.From(values.UshortOfF64(rs.Color().B * 65535.0))), start, end)
+                if rs.Color().A < 1.0 {
+                    RendererAddAttr(attrs, drawing.ForegroundAlphaAttribute(u32.From(values.UshortOfF64(rs.Color().A * 65535.0))), start, end)
+                }
+                if rs.Underline() {
+                    RendererAddAttr(attrs, drawing.UnderlineAttribute("single"), start, end)
+                }
+                if rs.Strike() {
+                    RendererAddAttr(attrs, drawing.StrikeAttribute(true), start, end)
+                }
+                if rs.Baseline() != 0 {
+                    RendererAddAttr(attrs, drawing.RiseAttribute(values.IntOfF64(rs.Size() * scale * (0.33 if rs.Baseline() > 0 else -0.12) * f64.From(1024))), start, end)
+                }
+                if rs.Highlight() != "" {
+                    const hc = ctx.Theme().Resolve(rs.Highlight())
+                    RendererAddAttr(attrs, drawing.BackgroundAttribute(u32.From(values.UshortOfF64(hc.R * 65535.0)), u32.From(values.UshortOfF64(hc.G * 65535.0)), u32.From(values.UshortOfF64(hc.B * 65535.0))), start, end)
+                }
+            }
+            const endRs = ctx.Pres().RunStyle(ls, p.EndFormat(), ctx.Theme())
+            if first.IsNull() {
+                first = endRs.Clone()
+            }
+            layout.SetFont(RendererFontFor(first, scale))
+            layout.SetText(sb.Text())
+            layout.SetAttributes(attrs)
+            const margin = ps.Margin()
+            const indent = ps.Indent()
+            var lx = margin
+            var bullet = ""
+            if ps.Bullet() == BulletKind.Char && sb.Len() > 0 {
+                bullet = ps.BulletChar()
+            }
+            if ps.Bullet() == BulletKind.Number && sb.Len() > 0 {
+                const lv = numeric.ClampInt(p.Level(), 0, 8)
+                if prevLevel < 0 || prevLevel < lv {
+                    counters.Set(lv, 0)
+                }
+                for k in range(lv + 1, 9, 1) {
+                    counters.Set(k, 0)
+                }
+                counters.Set(lv, counters.At(lv) + 1)
+                bullet = p.NumberStyle().Label(p.NumberStart() - 1 + counters.At(lv))
+            } else {
+                if sb.Len() > 0 {
+                    counters.Set(numeric.ClampInt(p.Level(), 0, 8), 0)
+                }
+            }
+            prevLevel = p.Level()
+            var textW = inner - margin
+            if bullet == "" {
+                if indent < 0.0 {
+                    lx = margin + indent
+                    textW = inner - lx
+                    layout.SetIndent(values.IntOfF64(indent * f64.From(1024)))
+                } else {
+                    if indent > 0.0 {
+                        layout.SetIndent(values.IntOfF64(indent * f64.From(1024)))
+                    }
+                }
+            }
+            if body.Wrap() && textW > 1.0 {
+                layout.SetWidth(values.IntOfF64(textW * f64.From(1024)))
+                layout.SetWrap(sit.WrapMode.WordChar)
+            } else {
+                layout.SetWidth(-1)
+            }
+            const subject = ps.Align()
+            match subject {
+                Center: {
+                    layout.SetAlignment(sit.LayoutAlignment.Center)
+                }
+                Right: {
+                    layout.SetAlignment(sit.LayoutAlignment.Right)
+                }
+                Justify: {
+                    layout.SetAlignment(sit.LayoutAlignment.Left)
+                    layout.SetJustify(true)
+                }
+                _: {
+                    layout.SetAlignment(sit.LayoutAlignment.Left)
+                }
+            }
+            const lsp = ps.LineSpacing() * (1.0 - body.LineReduction())
+            if lsp > 0.0 && numeric.Abs(lsp - 1.0) > 0.001 {
+                layout.SetLineSpacing(values.Single(lsp * 1.0))
+            }
+            if !body.Wrap() || textW <= 1.0 {
+                var lw = 0
+                var lh = 0
+                const extents = layout.Extents()
+                lw = extents.Logical.Width
+                lh = extents.Logical.Height
+                if ps.Align() == TextAlign.Center {
+                    lx = (inner - f64.From(lw) / f64.From(1024)) / 2.0
+                } else {
+                    if ps.Align() == TextAlign.Right {
+                        lx = inner - f64.From(lw) / f64.From(1024)
+                    }
+                }
+            }
+            var pw = 0
+            var ph = 0
+            const extents = layout.Extents()
+            pw = extents.Logical.Width
+            ph = extents.Logical.Height
+            const before = ps.SpaceBefore() * scale if pi > 0 else 0.0
+            y += before
+            const pl = NewParaLayout()
+            pl.SetLayout(layout.Clone())
+            pl.SetX(lx)
+            pl.SetY(y)
+            pl.SetWidth(textW)
+            pl.SetHeight(f64.From(ph) / f64.From(1024))
+            pl.SetIndex(pi)
+            pl.SetRunStarts(starts.Clone())
+            pl.SetRunEnds(ends.Clone())
+            pl.SetRuns(refs.Clone())
+            if bullet != "" {
+                pl.SetBullet(strings.Copy(bullet))
+                const brs = first.Clone()
+                pl.SetBulletFont(RendererFontFor(brs, scale))
+                pl.SetBulletColor(ctx.Theme().Resolve(ps.BulletColor()) if ps.BulletColor() != "" else brs.Color())
+                pl.SetBulletX(margin + indent)
+                const bl = newLayout()
+                bl.SetFont(pl.BulletFont())
+                bl.SetText(bullet + " ")
+                var bw = 0
+                var bh = 0
+                const extents2 = bl.Extents()
+                bw = extents2.Logical.Width
+                bh = extents2.Logical.Height
+                const bulletEnd = pl.BulletX() + f64.From(bw) / f64.From(1024)
+                if bulletEnd > margin {
+                    layout.SetIndent(values.IntOfF64((bulletEnd - margin) * f64.From(1024)))
+                    const extents3 = layout.Extents()
+                    pw = extents3.Logical.Width
+                    ph = extents3.Logical.Height
+                    pl.SetHeight(f64.From(ph) / f64.From(1024))
+                }
+            }
+            tl.Paras().Add(pl.Clone())
+            y += pl.Height() + ps.SpaceAfter() * scale
+            pi += 1
+        }
+        tl.SetHeight(y)
+        return tl
+    }
+
+    fn FitText(self, ctx RenderContext, e Element, body TextBody, w f64, h f64, defaultColor String) TextLayout {
+        const tl = self.LayoutText(ctx, e, body, w, defaultColor, 1.0 if body.Autofit() == AutoFit.Shrink else 1.0)
+        if body.Autofit() != AutoFit.Shrink return tl
+        const avail = h - body.InsetTop() - body.InsetBottom()
+        if tl.Height() <= avail || avail <= 0.0 {
+            body.SetFontScale(1.0)
+            body.SetLineReduction(0.0)
+            return tl
+        }
+        var lo = 0.25
+        var hi = 1.0
+        var best = self.LayoutText(ctx, e, body, w, defaultColor, lo)
+        for i in range(0, 7, 1) {
+            const mid = (lo + hi) / 2.0
+            const t = self.LayoutText(ctx, e, body, w, defaultColor, mid)
+            if t.Height() <= avail {
+                lo = mid
+                best = t.Clone()
+            } else {
+                hi = mid
+            }
+        }
+        body.SetFontScale(numeric.Floor(lo * 40.0) / 40.0)
+        return best
+    }
+
+    fn TextHeight(self, ctx RenderContext, e Element, body TextBody, w f64) f64 {
+        const tl = self.LayoutText(ctx, e, body, w, self.DefaultTextColor(ctx, e), 1.0)
+        return tl.Height() + body.InsetTop() + body.InsetBottom()
+    }
+
+    fn RunAt(self, ctx RenderContext, e Element, px f64, py f64) TextRun {
+        var px2 = px
+        var py2 = py
+        const s = e.AsShapeElement()
+        if s.IsNull() || s.Text().IsNull() || s.Text().IsEmpty() return NoTextRun()
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        ctx.Pres().EffectiveGeometry(ctx.Slide(), ctx.Layout(), ctx.Master(), e, &x, &y, &w, &h)
+        if e.Rotation() != 0.0 {
+            const a = -e.Rotation() * numeric.Pi() / 180.0
+            const cx = x + w / 2.0
+            const cy = y + h / 2.0
+            const dx = px2 - cx
+            const dy = py2 - cy
+            px2 = cx + dx * numeric.Cos(a) - dy * numeric.Sin(a)
+            py2 = cy + dx * numeric.Sin(a) + dy * numeric.Cos(a)
+        }
+        var tx = 0.0
+        var ty = 0.0
+        var tw = 0.0
+        var th = 0.0
+        GeometryTextRect(s, x, y, w, h, &tx, &ty, &tw, &th)
+        const body = s.Text()
+        const tl = self.FitText(ctx, e, body, tw, th, self.DefaultTextColor(ctx, s.base))
+        const anchor = ctx.Pres().EffectiveAnchor(ctx.Slide(), ctx.Layout(), ctx.Master(), e, body)
+        const avail = th - body.InsetTop() - body.InsetBottom()
+        var oy = ty + body.InsetTop()
+        if anchor == TextAnchor.Middle {
+            oy += (avail - tl.Height()) / 2.0
+        } else {
+            if anchor == TextAnchor.Bottom {
+                oy += avail - tl.Height()
+            }
+        }
+        const ox = tx + body.InsetLeft()
+        for pl in tl.Paras().Items() {
+            const lx = px2 - (ox + pl.X())
+            const ly = py2 - (oy + pl.Y())
+            if ly < 0.0 || ly > pl.Height() continue
+            var idx = 0
+            var trailing = 0
+            const under = pl.Layout().XyToIndex(values.IntOfF64(lx * f64.From(1024)), values.IntOfF64(ly * f64.From(1024)))
+            idx = under.Index
+            trailing = under.Trailing
+            if !under.Inside return NoTextRun()
+            for i in range(0, pl.Runs().Size(), 1) {
+                if idx >= pl.RunStarts().At(i) && idx < pl.RunEnds().At(i) return pl.Runs().At(i)
+            }
+        }
+        return NoTextRun()
+    }
+
+    fn DrawText(self, cr sit.Canvas, ctx RenderContext, e Element, body TextBody, x f64, y f64, w f64, h f64, defaultColor String) void {
+        const tl = self.FitText(ctx, e, body, w, h, defaultColor)
+        const anchor = ctx.Pres().EffectiveAnchor(ctx.Slide(), ctx.Layout(), ctx.Master(), e, body)
+        const avail = h - body.InsetTop() - body.InsetBottom()
+        var oy = y + body.InsetTop()
+        if anchor == TextAnchor.Middle {
+            oy += (avail - tl.Height()) / 2.0
+        } else {
+            if anchor == TextAnchor.Bottom {
+                oy += avail - tl.Height()
+            }
+        }
+        const ox = x + body.InsetLeft()
+        cr.Save()
+        for pl in tl.Paras().Items() {
+            const ps = values.ValueOr<ElementState>(self.ParaStates().Get(pl.Index()), NoElementState()) if !self.ParaStates().IsNull() && self.ParaStates().Has(pl.Index()) else NoElementState()
+            if !ps.IsNull() && !ps.Visible() continue
+            var pgroup = false
+            if !ps.IsNull() {
+                cr.Save()
+                cr.Translate(ps.Dx() + ps.PathDx(), ps.Dy() + ps.PathDy())
+                const pcx = ox + pl.X() + pl.Width() / 2.0
+                const pcy = oy + pl.Y() + pl.Height() / 2.0
+                if ps.Scale() != 1.0 || ps.Sx() != 1.0 || ps.Sy() != 1.0 || ps.Spin() != 0.0 {
+                    cr.Translate(pcx, pcy)
+                    cr.Rotate(ps.Spin() * numeric.Pi() / 180.0)
+                    cr.Scale(ps.Scale() * ps.Sx(), ps.Scale() * ps.Sy())
+                    cr.Translate(-pcx, -pcy)
+                }
+                if ps.Clip() != ClipKind.None {
+                    ClipsApply(cr, ps.Clip(), ps.ClipSub(), ps.ClipP(), ox + pl.X(), oy + pl.Y(), numeric.Max(pl.Width(), 1.0), numeric.Max(pl.Height(), 1.0))
+                }
+                if ps.Opacity() < 1.0 {
+                    cr.PushGroup()
+                    pgroup = true
+                }
+            }
+            cr.MoveTo(ox + pl.X(), oy + pl.Y())
+            pl.Layout().Show(cr)
+            if pl.Bullet() != "" {
+                const bl = newLayout()
+                bl.SetFont(pl.BulletFont())
+                bl.SetText(pl.Bullet())
+                const iter = pl.Layout()
+                const baseline = iter.Baseline(0)
+                RendererSetSource(cr, pl.BulletColor(), 1.0)
+                cr.MoveTo(ox + pl.BulletX(), oy + pl.Y() + f64.From(baseline) / f64.From(1024) - f64.From(bl.Baseline(0)) / f64.From(1024))
+                bl.Show(cr)
+            }
+            if !ps.IsNull() {
+                if pgroup {
+                    cr.PopGroupToSource()
+                    cr.PaintWithAlpha(numeric.Clamp(ps.Opacity(), 0.0, 1.0))
+                }
+                cr.Restore()
+            }
+        }
+        cr.Restore()
+    }
+
+    fn DrawImage(self, cr sit.Canvas, ctx RenderContext, img ImageElement, x f64, y f64, w f64, h f64) void {
+        const surf = ImageCacheFiltered(img)
+        if img.base.Shadow().Enabled() {
+            var sc = ctx.Theme().Resolve(img.base.Shadow().Color())
+            sc.A = sc.A * img.base.Shadow().Opacity()
+            const key = "i" + format.I32(img.base.IdValue()) + ":" + values.General(img.Corner(), 6)
+            const img2 = img.Clone()
+            EffectsShadow(cr, key, x, y, w, h, sc, img.base.Shadow().Blur(), img.base.Shadow().Dx(), img.base.Shadow().Dy(), NewPathFunc(fn(c sit.Canvas) void capture(x, y, w, h, $img2) {
+                GeometryRoundRect(c, x, y, w, h, img2.Corner() * numeric.Min(w, h))
+            }), false, 0.0)
+        }
+        cr.Save()
+        self.FlipTransform(cr, img.base, x, y, w, h)
+        GeometryRoundRect(cr, x, y, w, h, img.Corner() * numeric.Min(w, h))
+        if surf.IsNull() {
+            cr.SetSourceRgba(0.6, 0.6, 0.6, 0.4)
+            cr.Fill()
+            cr.Restore()
+            return
+        }
+        cr.Clip()
+        const iw = surf.Width()
+        const ih = surf.Height()
+        const sx0 = img.CropLeft() * f64.From(iw)
+        const sy0 = img.CropTop() * f64.From(ih)
+        const sw = f64.From(iw) * (1.0 - img.CropLeft() - img.CropRight())
+        const sh = f64.From(ih) * (1.0 - img.CropTop() - img.CropBottom())
+        if sw <= 0.0 || sh <= 0.0 {
+            cr.Restore()
+            return
+        }
+        cr.Translate(x, y)
+        cr.Scale(w / sw, h / sh)
+        cr.Translate(-sx0, -sy0)
+        cr.SetSourceSurface(surf.Surface(), 0.0, 0.0)
+        const pat = drawing.SourceOf(cr)
+        pat.SetFilter(sit.CanvasFilter.Good)
+        pat.SetExtend(sit.CanvasExtend.Pad)
+        if img.Opacity() < 1.0 {
+            cr.PaintWithAlpha(img.Opacity())
+        } else {
+            cr.Paint()
+        }
+        cr.Restore()
+        if img.base.Line().Visible() {
+            cr.Save()
+            GeometryRoundRect(cr, x, y, w, h, img.Corner() * numeric.Min(w, h))
+            self.StrokeLine(cr, ctx, img.base.Line())
+            cr.NewPath()
+            cr.Restore()
+        }
+    }
+
+    fn TableCellFill(self, t TableElement, r i32, c i32) String {
+        const cell = t.Cells().At(r).At(c)
+        if cell.Fill() != "" return cell.Fill()
+        const sc = t.StyleColor()
+        if t.FirstRow() && r == 0 return sc
+        if t.LastRow() && r == t.Rows() - 1 return sc
+        if t.FirstCol() && c == 0 return ColorSpecTint(sc, 0.75, 0.0)
+        if t.BandedRows() {
+            const k = r - 1 if t.FirstRow() else r
+            return ColorSpecTint(sc, 0.2, 0.8) if k % 2 == 0 else ColorSpecTint(sc, 0.4, 0.6)
+        }
+        if t.BandedCols() {
+            const k = c - 1 if t.FirstCol() else c
+            return ColorSpecTint(sc, 0.2, 0.8) if k % 2 == 0 else ColorSpecTint(sc, 0.4, 0.6)
+        }
+        return ColorSpecTint(sc, 0.2, 0.8)
+    }
+
+    fn TableCellBold(self, t TableElement, r i32, c i32) bool {
+        return t.FirstRow() && r == 0 || t.FirstCol() && c == 0 || t.LastRow() && r == t.Rows() - 1
+    }
+
+    fn DrawTable(self, cr sit.Canvas, ctx RenderContext, t TableElement, x f64, y f64) void {
+        self.FitTableRows(ctx, t)
+        const ox = t.base.X()
+        const oy = t.base.Y()
+        t.base.SetX(x)
+        t.base.SetY(y)
+        var r = 0
+        while r < t.Rows() {
+            var c = 0
+            while c < t.Cols() {
+                const cell = t.Cells().At(r).At(c)
+                if cell.Covered() {
+                    c += 1
+                    continue
+                }
+                const cx = t.ColX(c)
+                const cy = t.RowY(r)
+                var cw = 0.0
+                var ch = 0.0
+                var k = c
+                while k < c + cell.ColSpan() && k < t.Cols() {
+                    cw = cw + t.ColWidths().At(k)
+                    k += 1
+                }
+                var k2 = r
+                while k2 < r + cell.RowSpan() && k2 < t.Rows() {
+                    ch = ch + t.RowHeights().At(k2)
+                    k2 += 1
+                }
+                const fill = self.TableCellFill(t, r, c)
+                const fc = ctx.Theme().Resolve(fill)
+                cr.Rectangle(cx, cy, cw, ch)
+                RendererSetSource(cr, fc, 1.0)
+                cr.Fill()
+                if t.base.IdValue() == self.HiddenTextId() && r == self.HiddenCellRow() && c == self.HiddenCellCol() {
+                    c += 1
+                    continue
+                }
+                if !cell.Text().IsEmpty() {
+                    const colValue = RendererContrastFor(ctx, fc) if fc.A > 0.3 else ""
+                    const bold = self.TableCellBold(t, r, c)
+                    var body = cell.Text()
+                    if bold {
+                        body = cell.Text().Duplicate()
+                        body.ApplyToRuns(NewRunEdit(fn(run TextRun) void {
+                            if run.Bold() < 0 {
+                                run.SetBold(1)
+                            }
+                        }))
+                    }
+                    body.SetAnchor(cell.Anchor())
+                    body.SetAnchorSet(true)
+                    self.DrawText(cr, ctx, t.base, body, cx, cy, cw, ch, colValue)
+                }
+                c += 1
+            }
+            r += 1
+        }
+        if t.Border().Visible() {
+            RendererSetSource(cr, ctx.Theme().Resolve(t.Border().Color()), 1.0)
+            cr.SetLineWidth(t.Border().Width())
+            var r2 = 0
+            while r2 < t.Rows() {
+                var c = 0
+                while c < t.Cols() {
+                    const cell = t.Cells().At(r2).At(c)
+                    if cell.Covered() {
+                        c += 1
+                        continue
+                    }
+                    var cw = 0.0
+                    var ch = 0.0
+                    var k = c
+                    while k < c + cell.ColSpan() && k < t.Cols() {
+                        cw = cw + t.ColWidths().At(k)
+                        k += 1
+                    }
+                    var k2 = r2
+                    while k2 < r2 + cell.RowSpan() && k2 < t.Rows() {
+                        ch = ch + t.RowHeights().At(k2)
+                        k2 += 1
+                    }
+                    cr.Rectangle(t.ColX(c), t.RowY(r2), cw, ch)
+                    c += 1
+                }
+                r2 += 1
+            }
+            cr.Stroke()
+        }
+        t.base.SetX(ox)
+        t.base.SetY(oy)
+    }
+
+    fn TableRowNeeded(self, ctx RenderContext, t TableElement, r i32) f64 {
+        var need = 0.0
+        var c = 0
+        while c < t.Cols() {
+            const cell = t.Cells().At(r).At(c)
+            if cell.Covered() || cell.RowSpan() > 1 {
+                c += 1
+                continue
+            }
+            var cw = 0.0
+            var k = c
+            while k < c + cell.ColSpan() && k < t.Cols() {
+                cw = cw + t.ColWidths().At(k)
+                k += 1
+            }
+            need = numeric.Max(need, self.TextHeight(ctx, t.base, cell.Text(), cw))
+            c += 1
+        }
+        return need
+    }
+
+    fn FitTableRows(self, ctx RenderContext, t TableElement) void {
+        var r = 0
+        while r < t.Rows() {
+            const need = self.TableRowNeeded(ctx, t, r)
+            if need > t.RowHeights().At(r) {
+                t.RowHeights().Set(r, numeric.Ceil(need))
+            }
+            r += 1
+        }
+        t.SyncSize()
+    }
+
+    fn Thumbnail(self, p Presentation, s Slide, width i32) drawing.Picture {
+        const height = values.IntOfF64(numeric.Round(f64.From(width) * p.Height() / p.Width()))
+        const surf = drawing.NewPicture(numeric.MaxInt(width, 1), numeric.MaxInt(height, 1))
+        const cr = surf.Canvas()
+        const sc = f64.From(width) / p.Width()
+        cr.Scale(sc, sc)
+        self.DrawSlide(cr, p, s)
+        return surf
+    }
+}
+
+fn NoRenderer() Renderer { Renderer { cell = cells.NullCell<rendererData>() } }
+
+fn rendererFields() rendererData {
+
+    rendererData {
+        editMode = false
+        hiddenTextId = -1
+        states = cells.NullMap<i32, ElementState>()
+        hidden = cells.NullSet<i32>()
+        dateFormat = "%x"
+        paraStates = cells.NullMap<i32, ElementState>()
+        zoomDepth = 0
+        mediaFrames = cells.NullMap<i32, drawing.Picture>()
+        hiddenCellRow = -1
+        hiddenCellCol = -1
+    }
+}
+
+fn freshRenderer() Renderer {
+
+    Renderer { cell = cells.NewCell(rendererFields()) }
+}
+
+fn NewRenderer() Renderer {
+    const made = freshRenderer()
+    made
+}
+
+fn RendererSetSource(cr sit.Canvas, c Rgba, alpha f64) void {
+    cr.SetSourceRgba(c.R, c.G, c.B, c.A * alpha)
+}
+
+fn RendererMixColor(ctx RenderContext, from String, to String, t f64) String {
+    if from == "" || t >= 1.0 return strings.Copy(to)
+    const a = ctx.Theme().Resolve(from)
+    const b = ctx.Theme().Resolve(to)
+    return a.Mix(b, numeric.Clamp(t, 0.0, 1.0)).ToHex()
+}
+
+fn RendererShiftColor(ctx RenderContext, c String, hue f64) String {
+    if c == "" || hue == 0.0 return strings.Copy(c)
+    const rgb = ctx.Theme().Resolve(c)
+    var h = 0.0
+    var s = 0.0
+    var l = 0.0
+    rgb.ToHsl(&h, &s, &l)
+    h = numeric.Mod(h + hue / 360.0, 1.0)
+    if h < 0.0 {
+        h = h + 1.0
+    }
+    return RgbaFromHsl(h, s, l, rgb.A).ToHex()
+}
+
+fn RendererStrokeInk(cr sit.Canvas, ctx RenderContext, s InkStroke) void {
+    if s.Pts().Size() < 2 return
+    var c = ZeroRgba()
+    if !ctx.IsNull() {
+        c = ctx.Theme().Resolve(s.Color())
+    } else {
+        if !RgbaParseHex(s.Color(), &c) {
+            c = NewRgba(0.0, 0.0, 0.0, 1.0)
+        }
+    }
+    cr.Save()
+    cr.SetLineCap(sit.LineCap.Square if s.Highlighter() else sit.LineCap.Round)
+    cr.SetLineJoin(sit.LineJoin.Round)
+    cr.SetLineWidth(s.Width())
+    cr.MoveTo(s.Pts().At(0), s.Pts().At(1))
+    const n = s.Pts().Size() / 2
+    if n == 1 {
+        cr.LineTo(s.Pts().At(0) + 0.01, s.Pts().At(1))
+    }
+    for i in range(1, n, 1) {
+        const x1 = s.Pts().At((i - 1) * 2)
+        const y1 = s.Pts().At((i - 1) * 2 + 1)
+        const x2 = s.Pts().At(i * 2)
+        const y2 = s.Pts().At(i * 2 + 1)
+        if i < n - 1 {
+            cr.CurveTo(x1 + (x2 - x1) * 0.5, y1 + (y2 - y1) * 0.5, x2, y2, x2, y2)
+        } else {
+            cr.LineTo(x2, y2)
+        }
+    }
+    RendererSetSource(cr, c, 0.4 if s.Highlighter() else s.Opacity())
+    if s.Highlighter() {
+        cr.SetOperator(sit.CanvasOperator.Multiply)
+    }
+    cr.Stroke()
+    cr.Restore()
+}
+
+fn RendererAdjustKey(s ShapeElement) String {
+    const sb = cells.NewWriter()
+    const table = s.AdjustValues()
+    for key in table.Keys().Items() {
+        const entry = table.At(key)
+        sb.Append(key + "=" + values.General(entry, 6) + ",")
+    }
+    return sb.Text()
+}
+
+fn RendererDrawPromptFrame(cr sit.Canvas, x f64, y f64, w f64, h f64) void {
+    cr.Save()
+    cr.Rectangle(x, y, w, h)
+    cr.SetSourceRgba(0.5, 0.5, 0.5, 0.6)
+    const dash = cells.RealsOf([4.0, 3.0])
+    var sx = 0.0
+    var sy = 0.0
+    EffectsDeviceScale(cr, &sx, &sy)
+    cr.SetLineWidth(1.0 / numeric.Max(sx, 0.01))
+    for i in range(0, dash.Size(), 1) {
+        dash.Set(i, dash.At(i) / numeric.Max(sx, 0.01))
+    }
+    drawing.SetDash(cr, dash, 0.0)
+    cr.Stroke()
+    cr.Restore()
+}
+
+fn RendererContrastFor(ctx RenderContext, c Rgba) String {
+    const lt = ctx.Theme().Resolve("lt1")
+    const dk = ctx.Theme().Resolve("dk1")
+    const lc = numeric.Abs(lt.Luminance() - c.Luminance())
+    const dc = numeric.Abs(dk.Luminance() - c.Luminance())
+    return "lt1" if lc >= dc else "dk1"
+}
+
+fn RendererAddAttr(list drawing.TextAttributes, a drawing.Attribute, start i32, end i32) void {
+    var a2 = a.Clone()
+    a2.SetStart(values.UintOfI32(start))
+    a2.SetEnd(values.UintOfI32(end))
+    list.Insert(a2)
+}
+
+fn RendererFontFor(rs RunStyle, scale f64) drawing.FontSpec {
+    const fd = drawing.NewFontSpec()
+    fd.SetFamily(rs.Font())
+    fd.SetSize(values.IntOfF64(numeric.Round(rs.Size() * scale * (0.66 if rs.Baseline() != 0 else 1.0) * f64.From(1024))))
+    fd.SetWeight(sit.FontWeight.Bold if rs.Bold() else sit.FontWeight.Normal)
+    fd.SetStyle(sit.FontStyle.Italic if rs.Italic() else sit.FontStyle.Normal)
+    return fd
+}

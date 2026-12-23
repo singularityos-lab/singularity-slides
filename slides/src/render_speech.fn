@@ -1,0 +1,95 @@
+package slides
+
+import sinty
+import sinty.cells
+import sinty.fibers
+import sinty.streams
+import sinty.values
+import std.concurrent
+import std.text as strings
+
+struct speechServiceData {
+    made bool
+}
+
+struct SpeechService implements cells.Handle<SpeechService> {
+    cell cells.Cell<speechServiceData>
+
+    fn Clone(self) SpeechService { SpeechService { cell = self.cell.Clone() } }
+
+    fn Same(self, other SpeechService) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSpeechService() SpeechService { SpeechService { cell = cells.NullCell<speechServiceData>() } }
+
+fn speechServiceFields() speechServiceData {
+
+    speechServiceData {
+        made = true
+    }
+}
+
+fn freshSpeechService() SpeechService {
+
+    SpeechService { cell = cells.NewCell(speechServiceFields()) }
+}
+
+fn NewSpeechService() SpeechService {
+    const made = freshSpeechService()
+    made
+}
+
+fn SpeechServiceBusName() String { "dev.sinty.Dictation" }
+
+fn SpeechServicePresent() bool {
+    const bus = sinty.SessionBus() else { return false }
+    const reply = bus.CallSync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+    sinty.VariantTuple1(sinty.VariantText(SpeechServiceBusName())), 2000) else { return false }
+    if reply.At(0).Bool() return true
+    const names = bus.CallSync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListActivatableNames",
+    sinty.VariantTuple0(), 2000) else { return false }
+    const list = names.At(0)
+    for index in range(0, list.Len(), 1) {
+        if list.At(index).Text() == SpeechServiceBusName() return true
+    }
+    false
+}
+
+fn SpeechServiceLanguage() String {
+    const l = ThesaurusCurrentLanguage()
+    const u = cells.IndexOf(l, "_", 0)
+    return cells.Substring(l, 0, u) if u > 0 else strings.Copy(l)
+}
+
+fn SpeechServiceTranscribe(wav values.Octets, cancellable streams.Cancellable) Result<String, values.Fault> {
+    const path = values.JoinPath([values.TemporaryDirectory(), "slides-speech-" + cells.Substring(values.NewUuid(), 0, 8) + ".wav"])
+    const written = values.WriteFile(path, wav) else failure { return .Err(failure) }
+    discard written
+    const bus = sinty.SessionBus() else {
+        discard values.RemoveFile(path)
+        return .Err(values.NewFault("GLib.IOError.FAILED", "no session bus"))
+    }
+    const spoken = strings.Copy(path)
+    const source = concurrent.NewCancellationSource()
+    const token = source.Token()
+    const watch = cancellable.OnCancelled(fn() void capture($source) { source.Cancel() })
+    const answer = fibers.Await<spokenAnswer>(fn(result fibers.Answer<spokenAnswer>) void capture(bus, spoken, token) {
+        const kept = result.Clone()
+        sinty.CallCancellable(bus, SpeechServiceBusName(), "/dev/sinty/Dictation", "dev.sinty.Dictation", "TranscribeFile",
+        sinty.VariantTuple2(sinty.VariantText(spoken), sinty.VariantText(SpeechServiceLanguage())), 0, 600000, token,
+        fn(reply Option<sinty.Variant>, failure String) void capture($kept) {
+            match reply {
+                Some(found): kept.Give(spokenAnswer { Words = found.At(0).Text() Problem = "" })
+                None: kept.Give(spokenAnswer { Words = "" Problem = sinty.StripRemoteError(failure) })
+            }
+        })
+    })
+    if watch != 0 { cancellable.Disconnect(watch) }
+    discard values.RemoveFile(path)
+    if answer.Problem != "" return .Err(values.NewFault("GLib.IOError.FAILED", answer.Problem))
+    .Ok(cells.Strip(answer.Words))
+}

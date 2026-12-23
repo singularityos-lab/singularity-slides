@@ -2,6 +2,7 @@ package slides
 
 import sinty.cells
 import sinty.i18n
+import sinty.mathobjects
 import sinty.numeric
 import sinty.values
 import sinty.xmldoc

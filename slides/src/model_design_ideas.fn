@@ -147,7 +147,7 @@ fn DesignIdeasSuggest(p Presentation, src Slide) cells.List<DesignIdea> {
     const w = p.Width()
     const h = p.Height()
     const m = w * 0.05
-    const probe = src.Duplicate()
+    const probe = src.DuplicateExact()
     DesignIdeasClearBands(probe)
     const found = probe.Placeholder(PlaceholderKind.Title)
     const title = found.Clone() if !found.IsNull() else probe.Placeholder(PlaceholderKind.CenterTitle)
@@ -168,7 +168,7 @@ fn DesignIdeasSuggest(p Presentation, src Slide) cells.List<DesignIdea> {
     const visual = pics.At(0) if pics.Size() > 0 else (other.At(0) if other.Size() > 0 else NoElement())
     if !visual.IsNull() {
         for v in range(0, 2, 1) {
-            const s = src.Duplicate()
+            const s = src.DuplicateExact()
             DesignIdeasClearBands(s)
             const found2 = s.Placeholder(PlaceholderKind.Title)
             const t = found2.Clone() if !found2.IsNull() else s.Placeholder(PlaceholderKind.CenterTitle)
@@ -191,7 +191,7 @@ fn DesignIdeasSuggest(p Presentation, src Slide) cells.List<DesignIdea> {
             ideas.Add(NewDesignIdea(i18n.TrIn("singularity-slides", "Picture on the Right") if right else i18n.TrIn("singularity-slides", "Picture on the Left"), s))
         }
         if DesignIdeasVisIsImage(visual) {
-            const s = src.Duplicate()
+            const s = src.DuplicateExact()
             DesignIdeasClearBands(s)
             const vis = s.Find(visual.IdValue()).AsImageElement()
             DesignIdeasCover(vis, 0.0, 0.0, w, h)
@@ -213,7 +213,7 @@ fn DesignIdeasSuggest(p Presentation, src Slide) cells.List<DesignIdea> {
             ideas.Add(NewDesignIdea(i18n.TrIn("singularity-slides", "Full-Bleed Picture"), s))
         }
         if pics.Size() >= 2 {
-            const s = src.Duplicate()
+            const s = src.DuplicateExact()
             DesignIdeasClearBands(s)
             const found2 = s.Placeholder(PlaceholderKind.Title)
             const t = found2.Clone() if !found2.IsNull() else s.Placeholder(PlaceholderKind.CenterTitle)
@@ -238,7 +238,7 @@ fn DesignIdeasSuggest(p Presentation, src Slide) cells.List<DesignIdea> {
         }
     }
     if true {
-        const s = src.Duplicate()
+        const s = src.DuplicateExact()
         DesignIdeasClearBands(s)
         const found2 = s.Placeholder(PlaceholderKind.Title)
         const t = found2.Clone() if !found2.IsNull() else s.Placeholder(PlaceholderKind.CenterTitle)
@@ -277,7 +277,7 @@ fn DesignIdeasSuggest(p Presentation, src Slide) cells.List<DesignIdea> {
         ideas.Add(NewDesignIdea(i18n.TrIn("singularity-slides", "Accent Title Band"), s))
     }
     if true {
-        const s = src.Duplicate()
+        const s = src.DuplicateExact()
         DesignIdeasClearBands(s)
         const found2 = s.Placeholder(PlaceholderKind.Title)
         const t = found2.Clone() if !found2.IsNull() else s.Placeholder(PlaceholderKind.CenterTitle)
@@ -318,7 +318,7 @@ fn DesignIdeasSuggest(p Presentation, src Slide) cells.List<DesignIdea> {
         ideas.Add(NewDesignIdea(i18n.TrIn("singularity-slides", "Side Panel"), s))
     }
     if true {
-        const s = src.Duplicate()
+        const s = src.DuplicateExact()
         DesignIdeasClearBands(s)
         const found2 = s.Placeholder(PlaceholderKind.Title)
         const t = found2.Clone() if !found2.IsNull() else s.Placeholder(PlaceholderKind.CenterTitle)

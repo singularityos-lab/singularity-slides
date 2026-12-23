@@ -5,6 +5,7 @@ import sinty.platform
 import sinty.streams
 import sinty.values
 import std.format
+import std.text as strings
 
 struct entryData {
     method u16
@@ -100,7 +101,9 @@ struct ZipReader implements cells.Handle<ZipReader> {
     }
 
     fn Names(self) cells.Set<String> {
-        return self.Entries().Keys()
+        const names = cells.TextSet()
+        for name in self.Entries().Keys().Items() { discard names.Add(strings.Copy(name)) }
+        names
     }
 
     fn Read(self, name String) Result<values.Octets, values.Fault> {

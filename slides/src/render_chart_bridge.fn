@@ -1,0 +1,315 @@
+package slides
+
+import sinty.cells
+import sinty.chartdoc
+import sinty.charts
+import sinty.numeric
+import sinty.values
+import sit
+import std.text as strings
+
+struct chartBridgeData {
+    made bool
+}
+
+struct ChartBridge implements cells.Handle<ChartBridge> {
+    cell cells.Cell<chartBridgeData>
+
+    fn Clone(self) ChartBridge { ChartBridge { cell = self.cell.Clone() } }
+
+    fn Same(self, other ChartBridge) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoChartBridge() ChartBridge { ChartBridge { cell = cells.NullCell<chartBridgeData>() } }
+
+fn chartBridgeFields() chartBridgeData {
+
+    chartBridgeData {
+        made = true
+    }
+}
+
+fn freshChartBridge() ChartBridge {
+
+    ChartBridge { cell = cells.NewCell(chartBridgeFields()) }
+}
+
+fn NewChartBridge() ChartBridge {
+    const made = freshChartBridge()
+    made
+}
+
+fn ChartBridgeEngineType(k ChartKind) charts.ChartType {
+    match k {
+        Bar: {
+            return charts.ChartType.Bar
+        }
+        Line: {
+            return charts.ChartType.Line
+        }
+        Area: {
+            return charts.ChartType.Area
+        }
+        Pie: {
+            return charts.ChartType.Pie
+        }
+        Doughnut: {
+            return charts.ChartType.Doughnut
+        }
+        Scatter: {
+            return charts.ChartType.Scatter
+        }
+        Bubble: {
+            return charts.ChartType.Bubble
+        }
+        Radar: {
+            return charts.ChartType.Radar
+        }
+        Stock: {
+            return charts.ChartType.Stock
+        }
+        Histogram: {
+            return charts.ChartType.Histogram
+        }
+        Pareto: {
+            return charts.ChartType.Pareto
+        }
+        BoxWhisker: {
+            return charts.ChartType.BoxWhisker
+        }
+        Waterfall: {
+            return charts.ChartType.Waterfall
+        }
+        Funnel: {
+            return charts.ChartType.Funnel
+        }
+        Treemap: {
+            return charts.ChartType.Treemap
+        }
+        Sunburst: {
+            return charts.ChartType.Sunburst
+        }
+        _: {
+            return charts.ChartType.Column
+        }
+    }
+}
+
+fn ChartBridgeKindOf(t charts.ChartType) ChartKind {
+    if t == charts.ChartType.Bar return ChartKind.Bar
+    if t == charts.ChartType.Line return ChartKind.Line
+    if t == charts.ChartType.Area return ChartKind.Area
+    if t == charts.ChartType.Pie return ChartKind.Pie
+    if t == charts.ChartType.Doughnut return ChartKind.Doughnut
+    if t == charts.ChartType.Scatter return ChartKind.Scatter
+    if t == charts.ChartType.Bubble return ChartKind.Bubble
+    if t == charts.ChartType.Radar return ChartKind.Radar
+    if t == charts.ChartType.Stock return ChartKind.Stock
+    if t == charts.ChartType.Histogram return ChartKind.Histogram
+    if t == charts.ChartType.Pareto return ChartKind.Pareto
+    if t == charts.ChartType.BoxWhisker return ChartKind.BoxWhisker
+    if t == charts.ChartType.Waterfall return ChartKind.Waterfall
+    if t == charts.ChartType.Funnel return ChartKind.Funnel
+    if t == charts.ChartType.Treemap return ChartKind.Treemap
+    if t == charts.ChartType.Sunburst return ChartKind.Sunburst
+    return ChartKind.Column
+}
+
+fn ChartBridgeAxisTo(a ChartAxis, b chartdoc.Axis) void {
+    b.SetTitle(a.Title())
+    b.SetMin(a.Min())
+    b.SetMax(a.Max())
+    b.SetMajorUnit(a.Major() if a.Major() > 0.0 else values.Gap())
+    b.SetLogBase(a.LogBase())
+    b.SetNumberFormat(a.Format())
+    b.SetVisible(a.Visible())
+    b.SetReverse(a.Reverse())
+}
+
+fn ChartBridgeAxisFrom(b chartdoc.Axis, a ChartAxis) void {
+    a.SetTitle(b.Title())
+    a.SetMin(b.Min())
+    a.SetMax(b.Max())
+    a.SetMajor(0.0 if numeric.IsNaN(b.MajorUnit()) else b.MajorUnit())
+    a.SetLogBase(b.LogBase())
+    a.SetFormat(b.NumberFormat())
+    a.SetVisible(b.Visible())
+    a.SetReverse(b.Reverse())
+}
+
+fn ChartBridgeToSpec(ch ChartElement, theme Theme) chartdoc.ChartSpec {
+    const spec = chartdoc.NewChartSpec()
+    spec.SetKind(ChartBridgeEngineType(ch.Chart()))
+    spec.SetGrouping(charts.Grouping.Stacked if ch.Grouping() == ChartGrouping.Stacked else (charts.Grouping.Percent if ch.Grouping() == ChartGrouping.Percent else charts.Grouping.Clustered))
+    spec.SetTitle(ch.Title())
+    const subject = ch.Legend()
+    match subject {
+        None: {
+            spec.SetLegend(charts.LegendPosition.None)
+        }
+        Top: {
+            spec.SetLegend(charts.LegendPosition.Top)
+        }
+        Left: {
+            spec.SetLegend(charts.LegendPosition.Left)
+        }
+        Bottom: {
+            spec.SetLegend(charts.LegendPosition.Bottom)
+        }
+        _: {
+            spec.SetLegend(charts.LegendPosition.Right)
+        }
+    }
+    spec.SetDataLabels(ch.DataLabels())
+    spec.SetSmooth(ch.Smooth())
+    spec.SetFilledRadar(ch.Chart() == ChartKind.Radar && ch.Grouping() == ChartGrouping.Stacked)
+    ChartBridgeAxisTo(ch.CatAxis(), spec.XAxis())
+    ChartBridgeAxisTo(ch.ValAxis(), spec.YAxis())
+    ChartBridgeAxisTo(ch.SecAxis(), spec.Y2Axis())
+    spec.YAxis().SetGridlines(ch.Gridlines())
+    var cats = cells.Texts()
+    for c in ch.Categories().Items() {
+        cats.Add(strings.Copy(c))
+    }
+    spec.SetCategories(cats.Copy())
+    var i = 0
+    while i < ch.Series().Size() {
+        const s = ch.Series().At(i)
+        const es = chartdoc.NewSeries()
+        es.SetName(s.Name())
+        var vals = cells.Reals()
+        for v in s.Values().Items() {
+            vals.Add(v if !values.IsGap(v) else values.Gap())
+        }
+        es.SetValues(vals.Copy())
+        es.SetCategories(cats.Copy())
+        var sz = cells.Reals()
+        for v2 in s.Sizes().Items() {
+            sz.Add(v2 if !values.IsGap(v2) else values.Gap())
+        }
+        es.SetSizes(sz.Copy())
+        if ch.Chart() == ChartKind.Scatter || ch.Chart() == ChartKind.Bubble {
+            var xs = cells.Reals()
+            for c2 in cats.Items() {
+                xs.Add(values.ParseReal(c2))
+            }
+            es.SetXvalues(xs.Copy())
+        }
+        if s.Color() != "" && !theme.IsNull() {
+            es.SetColor(theme.Resolve(s.Color()).ToHex())
+        } else {
+            if !theme.IsNull() && !ch.Chart().UsesEngine() {
+                es.SetColor(theme.Resolve(ChartPainterSeriesColor(ch, i)).ToHex())
+            }
+        }
+        es.SetSecondary(s.Secondary())
+        if s.Kind() != SeriesKind.Auto {
+            es.SetHasType(true)
+            es.SetKind(charts.ChartType.Line if s.Kind() == SeriesKind.Line else (charts.ChartType.Area if s.Kind() == SeriesKind.Area else charts.ChartType.Column))
+        }
+        if s.Trend() != TrendKind.None {
+            const t = chartdoc.NewTrendline()
+            t.SetKind(charts.TrendTypeFromId(s.Trend().ToOoxml()))
+            t.SetOrder(s.TrendOrder())
+            t.SetPeriod(s.TrendPeriod())
+            t.SetShowEquation(s.TrendEquation())
+            t.SetShowR2(s.TrendR2())
+            es.SetTrendline(t.Clone())
+        }
+        spec.Series().Add(es.Clone())
+        i += 1
+    }
+    return spec
+}
+
+fn ChartBridgeFromSpec(spec chartdoc.ChartSpec) ChartElement {
+    const ch = NewChartElement(ChartBridgeKindOf(spec.Kind()))
+    ch.SetGrouping(ChartGrouping.Stacked if spec.Grouping() == charts.Grouping.Stacked else (ChartGrouping.Percent if spec.Grouping() == charts.Grouping.Percent else ChartGrouping.Clustered))
+    if spec.FilledRadar() {
+        ch.SetGrouping(ChartGrouping.Stacked)
+    }
+    ch.SetTitle(spec.Title())
+    const subject = spec.Legend()
+    if subject == charts.LegendPosition.None {
+        ch.SetLegend(LegendPosition.None)
+    }
+    if subject == charts.LegendPosition.Top {
+        ch.SetLegend(LegendPosition.Top)
+    }
+    if subject == charts.LegendPosition.Left {
+        ch.SetLegend(LegendPosition.Left)
+    }
+    if subject == charts.LegendPosition.Bottom {
+        ch.SetLegend(LegendPosition.Bottom)
+    }
+    if subject != charts.LegendPosition.None && subject != charts.LegendPosition.Top && subject != charts.LegendPosition.Left && subject != charts.LegendPosition.Bottom {
+        ch.SetLegend(LegendPosition.Right)
+    }
+    ch.SetDataLabels(spec.DataLabels())
+    ch.SetSmooth(spec.Smooth())
+    ch.SetGridlines(spec.YAxis().Gridlines())
+    ChartBridgeAxisFrom(spec.XAxis(), ch.CatAxis())
+    ChartBridgeAxisFrom(spec.YAxis(), ch.ValAxis())
+    ChartBridgeAxisFrom(spec.Y2Axis(), ch.SecAxis())
+    for c in spec.CategoryLabels().Items() {
+        ch.Categories().Add(strings.Copy(c))
+    }
+    for es in spec.Series().Items() {
+        const s = NewChartSeries(es.Name())
+        for v in es.Values().Items() {
+            s.Values().Add(0.0 if numeric.IsNaN(v) else v)
+        }
+        for v2 in es.Sizes().Items() {
+            s.Sizes().Add(0.0 if numeric.IsNaN(v2) else v2)
+        }
+        s.SetColor(es.Color())
+        s.SetSecondary(es.Secondary())
+        if es.HasType() && es.Kind() != spec.Kind() {
+            if es.Kind() == charts.ChartType.Line {
+                s.SetKind(SeriesKind.Line)
+            } else {
+                if es.Kind() == charts.ChartType.Area {
+                    s.SetKind(SeriesKind.Area)
+                } else {
+                    if es.Kind() == charts.ChartType.Column {
+                        s.SetKind(SeriesKind.Column)
+                    }
+                }
+            }
+        }
+        if !es.Trendline().IsNull() {
+            s.SetTrend(TrendKindFromOoxml(.Some(charts.TrendTypeId(es.Trendline().Kind()))))
+            s.SetTrendOrder(es.Trendline().Order())
+            s.SetTrendPeriod(es.Trendline().Period())
+            s.SetTrendEquation(es.Trendline().ShowEquation())
+            s.SetTrendR2(es.Trendline().ShowR2())
+        }
+        ch.Series().Add(s.Clone())
+    }
+    return ch
+}
+
+fn ChartBridgeDraw(cr sit.Canvas, ctx RenderContext, ch ChartElement, x f64, y f64, w f64, h f64) void {
+    const spec = ChartBridgeToSpec(ch, ctx.Theme())
+    const painter = chartdoc.NewChartPainter()
+    painter.SetDark(ctx.Dark())
+    painter.SetFrame(false)
+    painter.SetFontFamily(ctx.Theme().MinorFont())
+    painter.SetFontScale(numeric.Clamp(h * 0.05, 8.0, 24.0) / 12.0)
+    const ch2 = ch.Clone()
+    painter.SetFormatter(fn(v f64, fmt String) String capture($ch2) {
+        const f = ch2.ValAxis().Format() if ch2.ValAxis().Format() != "" else strings.Copy(fmt)
+        const a = NewChartAxis()
+        a.SetFormat(strings.Copy(f))
+        const r = a.FormatValue(v)
+        return strings.Copy(r) if r != "" else ChartPainterFormatValue(v)
+    })
+    cr.Save()
+    cr.Translate(x, y)
+    painter.Draw(cr, spec, w, h)
+    cr.Restore()
+}

@@ -445,7 +445,7 @@ struct Presentation implements cells.Handle<Presentation> {
             p.Masters().Add(m.Duplicate())
         }
         for s in self.Slides().Items() {
-            p.Slides().Add(s.Duplicate())
+            p.Slides().Add(s.DuplicateExact())
         }
         p.SetProperties(self.Properties().Duplicate())
         p.SetLoop(self.Loop())

@@ -1,0 +1,154 @@
+package slides
+
+import sinty
+import sinty.cells
+import sinty.values
+import std.text as strings
+
+struct fontEmbedData {
+    made bool
+}
+
+struct FontEmbed implements cells.Handle<FontEmbed> {
+    cell cells.Cell<fontEmbedData>
+
+    fn Clone(self) FontEmbed { FontEmbed { cell = self.cell.Clone() } }
+
+    fn Same(self, other FontEmbed) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoFontEmbed() FontEmbed { FontEmbed { cell = cells.NullCell<fontEmbedData>() } }
+
+fn fontEmbedFields() fontEmbedData {
+
+    fontEmbedData {
+        made = true
+    }
+}
+
+fn freshFontEmbed() FontEmbed {
+
+    FontEmbed { cell = cells.NewCell(fontEmbedFields()) }
+}
+
+fn NewFontEmbed() FontEmbed {
+    const made = freshFontEmbed()
+    made
+}
+
+fn FontEmbedUsedFonts(p Presentation) cells.List<String> {
+    const set = cells.TextSet().Ordered(cells.CompareTexts)
+    for m in p.Masters().Items() {
+        discard set.Add(m.Theme().MajorFont())
+        discard set.Add(m.Theme().MinorFont())
+    }
+    for s in p.Slides().Items() {
+        const theme = p.MasterFor(s).Theme()
+        for e in s.Elements().Items() {
+            FontEmbedCollectElement(e, theme, set)
+        }
+    }
+    const list = cells.Texts()
+    for f in set.Keys().Items() {
+        if cells.Strip(f) != "" && !strings.StartsWith(f, "+") {
+            list.Add(strings.Copy(f))
+        }
+    }
+    return list
+}
+
+fn FontEmbedCollectElement(e Element, theme Theme, set cells.Set<String>) void {
+    const body = e.TextBody()
+    if !body.IsNull() {
+        for para in body.Paragraphs().Items() {
+            for r in para.Runs().Items() {
+                if r.Font() != "" {
+                    discard set.Add(theme.ResolveFont(r.Font()))
+                }
+            }
+        }
+    }
+    const g = e.AsGroupElement()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            FontEmbedCollectElement(c, theme, set)
+        }
+    }
+}
+
+fn FontEmbedFind(family String, bold bool, italic bool) Option<String> {
+    const slant = "Italic" if italic else "Regular"
+    const style = "Bold Italic" if bold && italic else ("Bold" if bold else slant)
+    const words = values.PlainTexts(values.TextList(["fc-match", "-f", "%{family}\\n%{file}", family + ":style=" + style]))
+    const answer = sinty.RunCommand(words, sinty.CommandFlagsCapture()) else { return .None }
+    if !answer.Succeeded return .None
+    const parts = cells.Split(answer.Output, "\n", 0)
+    if parts.Size() < 2 return .None
+    var same = false
+    for name in cells.Split(parts.At(0), ",", 0).Items() {
+        if values.Down(cells.Strip(name)) == values.Down(family) { same = true }
+    }
+    if !same return .None
+    const path = cells.Strip(parts.At(1))
+    const low = values.Down(path)
+    if !strings.EndsWith(low, ".ttf") && !strings.EndsWith(low, ".otf") return .None
+    if !values.FileExists(path) return .None
+    .Some(path)
+}
+
+fn FontEmbedLoad(path Option<String>) values.Octets {
+    if path.IsNone() return values.NoOctets()
+    var failure Option<values.Fault> = .None
+    while true {
+        var data = values.NoOctets()
+        const got = values.ReadFile(cells.OrEmpty(path)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        data = got.Clone()
+        return data.Copy()
+    }
+    match failure {
+        Some(e): {
+            return values.NoOctets()
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn FontEmbedCollect(p Presentation, families cells.List<String>) i32 {
+    var n = 0
+    for f in families.Items() {
+        var have = false
+        for ef in p.Fonts().Items() {
+            if ef.Family() == f {
+                have = true
+            }
+        }
+        if have continue
+        const reg = FontEmbedFind(f, false, false)
+        const data = FontEmbedLoad(reg)
+        if data.IsNull() continue
+        const ef2 = NewEmbeddedFont(f, data)
+        const b = FontEmbedFind(f, true, false)
+        const it = FontEmbedFind(f, false, true)
+        const bi = FontEmbedFind(f, true, true)
+        if !cells.SameOption(b, reg) {
+            ef2.SetBold(FontEmbedLoad(b))
+        }
+        if !cells.SameOption(it, reg) {
+            ef2.SetItalic(FontEmbedLoad(it))
+        }
+        if !cells.SameOption(bi, reg) && !cells.SameOption(bi, b) && !cells.SameOption(bi, it) {
+            ef2.SetBoldItalic(FontEmbedLoad(bi))
+        }
+        p.Fonts().Add(ef2.Clone())
+        n += 1
+    }
+    return n
+}

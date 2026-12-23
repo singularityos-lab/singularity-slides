@@ -1,0 +1,101 @@
+package slides
+
+import sinty.cells
+import sinty.fibers
+import sinty.media
+import sinty.platform
+import sinty.values
+import std.text as strings
+
+struct mediaProbeData {
+    made bool
+}
+
+struct MediaProbe implements cells.Handle<MediaProbe> {
+    cell cells.Cell<mediaProbeData>
+
+    fn Clone(self) MediaProbe { MediaProbe { cell = self.cell.Clone() } }
+
+    fn Same(self, other MediaProbe) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoMediaProbe() MediaProbe { MediaProbe { cell = cells.NullCell<mediaProbeData>() } }
+
+fn mediaProbeFields() mediaProbeData {
+
+    mediaProbeData {
+        made = true
+    }
+}
+
+fn freshMediaProbe() MediaProbe {
+
+    MediaProbe { cell = cells.NewCell(mediaProbeFields()) }
+}
+
+fn NewMediaProbe() MediaProbe {
+    const made = freshMediaProbe()
+    made
+}
+
+fn MediaProbeEnsureGst() void {
+    discard media.GstAvailable()
+}
+
+fn MediaProbeTempFile(m MediaElement) Result<String, values.Fault> {
+    const dir = values.JoinPath([values.UserCacheDirectory(), "singularity-slides", "media"])
+    discard values.MakeDirectories(dir)
+    const path = values.JoinPath([strings.Copy(dir), platform.ComputeForOctets(platform.ChecksumType.Sha1, m.Data()) + "." + m.Extension()])
+    if !values.FileExists(path) {
+        const done = values.WriteFile(path, m.Data()) else fault { return .Err(fault) }
+        discard done
+    }
+    return .Ok(path)
+}
+
+fn MediaProbeProbe(path String, at f64, maxWidth i32, &duration f64, &poster values.Octets) bool {
+    duration = 0.0
+    poster = values.NoOctets()
+    const found = probeMedia(path, at) else { return false }
+    duration = found.Duration
+    var shown = found
+    const frame = replace shown.Frame with .None
+    match frame {
+        Some(sample): { poster = framePng(sample, maxWidth) }
+        None: {}
+    }
+    true
+}
+
+fn MediaProbeFill(m MediaElement) void {
+    if m.Data().IsNull() && m.Link() == "" return
+    var path = m.Link()
+    if !m.Data().IsNull() {
+        const written = MediaProbeTempFile(m) else { return }
+        path = written
+    }
+    const video = m.IsVideo()
+    const found = fibers.InWorker<Option<probedMedia>>(fn() Option<probedMedia> capture($path) { probeMedia(path, 1.0) }) else { return }
+    if found.Duration > 0.0 { m.SetLength(found.Duration) }
+    if !video || !m.Poster().IsNull() return
+    var shown = found
+    const frame = replace shown.Frame with .None
+    match frame {
+        Some(sample): {
+            const poster = framePng(sample, 1280)
+            if poster.IsNull() return
+            m.SetPoster(poster)
+            m.SetPosterMime("image/png")
+            var width = 0
+            var height = 0
+            if ImageCacheSizeOf(poster, &width, &height) && width > 0 {
+                m.base.SetH(m.base.W() * f64.From(height) / f64.From(width))
+            }
+        }
+        None: {}
+    }
+}

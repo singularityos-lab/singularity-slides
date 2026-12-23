@@ -1,0 +1,1178 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import sit
+import std.text as strings
+
+struct pathCallbackData {
+    run fn(PresetPath) void
+}
+
+struct PathCallback implements cells.Handle<PathCallback> {
+    cell cells.Cell<pathCallbackData>
+
+    fn Clone(self) PathCallback { PathCallback { cell = self.cell.Clone() } }
+
+    fn Same(self, other PathCallback) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, info PresetPath) void { self.cell.With(fn(data pathCallbackData) void capture(info) { runPathCallback(data.run, info) }) }
+}
+
+fn NoPathCallback() PathCallback { PathCallback { cell = cells.NullCell<pathCallbackData>() } }
+
+fn NewPathCallback($run fn(PresetPath) void) PathCallback { PathCallback { cell = cells.NewCell<pathCallbackData>(pathCallbackData { run = run }) } }
+
+fn runPathCallback(call fn(PresetPath) void, info PresetPath) void { call(info) }
+
+struct cairoSinkData {
+    cr Option<own sit.Canvas>
+}
+
+struct CairoSink implements cells.Handle<CairoSink> {
+    base PathSink
+    cell cells.Cell<cairoSinkData>
+
+    fn Clone(self) CairoSink { CairoSink { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other CairoSink) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Cr(self) own sit.Canvas {
+        cells.Change<cairoSinkData, own sit.Canvas>(self.cell, fn(&data cairoSinkData) own sit.Canvas {
+            const held = replace data.cr with .None
+            const canvas = held else { panic("slides: no canvas") }
+            const shared = canvas.Share()
+            data.cr = .Some($canvas)
+            shared
+        })
+    }
+
+    fn SetCr(self, value sit.Canvas) void {
+        var shared Option<own sit.Canvas> = .Some(value.Share())
+        self.cell.Edit(fn(&data cairoSinkData) void capture(&shared) { data.cr = replace shared with .None })
+    }
+
+    fn MoveTo(self, x f64, y f64) void {
+        self.Cr().MoveTo(x, y)
+    }
+
+    fn LineTo(self, x f64, y f64) void {
+        self.Cr().LineTo(x, y)
+    }
+
+    fn CurveTo(self, x1 f64, y1 f64, x2 f64, y2 f64, x3 f64, y3 f64) void {
+        self.Cr().CurveTo(x1, y1, x2, y2, x3, y3)
+    }
+
+    fn ClosePath(self) void {
+        self.Cr().ClosePath()
+    }
+}
+
+fn NoCairoSink() CairoSink { CairoSink { base = NoPathSink() cell = cells.NullCell<cairoSinkData>() } }
+
+fn cairoSinkFields() cairoSinkData {
+
+    cairoSinkData {
+        cr = .None
+    }
+}
+
+fn freshCairoSink() CairoSink {
+    const cell0 = cells.NewCell(cairoSinkFields())
+    CairoSink { base = PathSink { cell = cells.NewCell(pathSinkFields()) sort = .CairoSink(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewCairoSink(cr sit.Canvas) CairoSink {
+    const made = freshCairoSink()
+    made.SetCr(cr)
+    made
+}
+
+struct presetPathData {
+    fill bool
+    stroke bool
+    fillMode String
+    extrusionOk bool
+}
+
+struct PresetPath implements cells.Handle<PresetPath> {
+    cell cells.Cell<presetPathData>
+
+    fn Clone(self) PresetPath { PresetPath { cell = self.cell.Clone() } }
+
+    fn Same(self, other PresetPath) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Fill(self) bool { cells.Read(self.cell, fn(data presetPathData) bool { data.fill }) }
+
+    fn SetFill(self, value bool) void { self.cell.Edit(fn(&data presetPathData) void capture(value) { data.fill = value }) }
+
+    fn Stroke(self) bool { cells.Read(self.cell, fn(data presetPathData) bool { data.stroke }) }
+
+    fn SetStroke(self, value bool) void { self.cell.Edit(fn(&data presetPathData) void capture(value) { data.stroke = value }) }
+
+    fn FillMode(self) String { cells.Read(self.cell, fn(data presetPathData) String { strings.Copy(data.fillMode) }) }
+
+    fn SetFillMode(self, value String) void { self.cell.Edit(fn(&data presetPathData) void capture(value) { data.fillMode = strings.Copy(value) }) }
+
+    fn ExtrusionOk(self) bool { cells.Read(self.cell, fn(data presetPathData) bool { data.extrusionOk }) }
+
+    fn SetExtrusionOk(self, value bool) void { self.cell.Edit(fn(&data presetPathData) void capture(value) { data.extrusionOk = value }) }
+}
+
+fn NoPresetPath() PresetPath { PresetPath { cell = cells.NullCell<presetPathData>() } }
+
+fn presetPathFields() presetPathData {
+
+    presetPathData {
+        fill = false
+        stroke = false
+        fillMode = ""
+        extrusionOk = false
+    }
+}
+
+fn freshPresetPath() PresetPath {
+
+    PresetPath { cell = cells.NewCell(presetPathFields()) }
+}
+
+fn NewPresetPath() PresetPath {
+    const made = freshPresetPath()
+    made
+}
+
+struct adjustHandleData {
+    polar bool
+    gdX Option<String>
+    gdY Option<String>
+    gdR Option<String>
+    gdAng Option<String>
+    minX f64
+    maxX f64
+    minY f64
+    maxY f64
+    minR f64
+    maxR f64
+    minAng f64
+    maxAng f64
+    px f64
+    py f64
+}
+
+struct AdjustHandle implements cells.Handle<AdjustHandle> {
+    cell cells.Cell<adjustHandleData>
+
+    fn Clone(self) AdjustHandle { AdjustHandle { cell = self.cell.Clone() } }
+
+    fn Same(self, other AdjustHandle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Polar(self) bool { cells.Read(self.cell, fn(data adjustHandleData) bool { data.polar }) }
+
+    fn SetPolar(self, value bool) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.polar = value }) }
+
+    fn GdX(self) Option<String> { cells.Read(self.cell, fn(data adjustHandleData) Option<String> { cells.CopyOption(data.gdX) }) }
+
+    fn SetGdX(self, value Option<String>) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.gdX = cells.CopyOption(value) }) }
+
+    fn GdY(self) Option<String> { cells.Read(self.cell, fn(data adjustHandleData) Option<String> { cells.CopyOption(data.gdY) }) }
+
+    fn SetGdY(self, value Option<String>) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.gdY = cells.CopyOption(value) }) }
+
+    fn GdR(self) Option<String> { cells.Read(self.cell, fn(data adjustHandleData) Option<String> { cells.CopyOption(data.gdR) }) }
+
+    fn SetGdR(self, value Option<String>) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.gdR = cells.CopyOption(value) }) }
+
+    fn GdAng(self) Option<String> { cells.Read(self.cell, fn(data adjustHandleData) Option<String> { cells.CopyOption(data.gdAng) }) }
+
+    fn SetGdAng(self, value Option<String>) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.gdAng = cells.CopyOption(value) }) }
+
+    fn MinX(self) f64 { cells.Read(self.cell, fn(data adjustHandleData) f64 { data.minX }) }
+
+    fn SetMinX(self, value f64) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.minX = value }) }
+
+    fn MaxX(self) f64 { cells.Read(self.cell, fn(data adjustHandleData) f64 { data.maxX }) }
+
+    fn SetMaxX(self, value f64) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.maxX = value }) }
+
+    fn MinY(self) f64 { cells.Read(self.cell, fn(data adjustHandleData) f64 { data.minY }) }
+
+    fn SetMinY(self, value f64) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.minY = value }) }
+
+    fn MaxY(self) f64 { cells.Read(self.cell, fn(data adjustHandleData) f64 { data.maxY }) }
+
+    fn SetMaxY(self, value f64) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.maxY = value }) }
+
+    fn MinR(self) f64 { cells.Read(self.cell, fn(data adjustHandleData) f64 { data.minR }) }
+
+    fn SetMinR(self, value f64) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.minR = value }) }
+
+    fn MaxR(self) f64 { cells.Read(self.cell, fn(data adjustHandleData) f64 { data.maxR }) }
+
+    fn SetMaxR(self, value f64) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.maxR = value }) }
+
+    fn MinAng(self) f64 { cells.Read(self.cell, fn(data adjustHandleData) f64 { data.minAng }) }
+
+    fn SetMinAng(self, value f64) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.minAng = value }) }
+
+    fn MaxAng(self) f64 { cells.Read(self.cell, fn(data adjustHandleData) f64 { data.maxAng }) }
+
+    fn SetMaxAng(self, value f64) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.maxAng = value }) }
+
+    fn Px(self) f64 { cells.Read(self.cell, fn(data adjustHandleData) f64 { data.px }) }
+
+    fn SetPx(self, value f64) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.px = value }) }
+
+    fn Py(self) f64 { cells.Read(self.cell, fn(data adjustHandleData) f64 { data.py }) }
+
+    fn SetPy(self, value f64) void { self.cell.Edit(fn(&data adjustHandleData) void capture(value) { data.py = value }) }
+}
+
+fn NoAdjustHandle() AdjustHandle { AdjustHandle { cell = cells.NullCell<adjustHandleData>() } }
+
+fn adjustHandleFields() adjustHandleData {
+
+    adjustHandleData {
+        polar = false
+        gdX = .None
+        gdY = .None
+        gdR = .None
+        gdAng = .None
+        minX = 0.0
+        maxX = 0.0
+        minY = 0.0
+        maxY = 0.0
+        minR = 0.0
+        maxR = 0.0
+        minAng = 0.0
+        maxAng = 0.0
+        px = 0.0
+        py = 0.0
+    }
+}
+
+fn freshAdjustHandle() AdjustHandle {
+
+    AdjustHandle { cell = cells.NewCell(adjustHandleFields()) }
+}
+
+fn NewAdjustHandle() AdjustHandle {
+    const made = freshAdjustHandle()
+    made
+}
+
+struct presetGuideData {
+    name String
+    fmla cells.List<String>
+}
+
+struct PresetGuide implements cells.Handle<PresetGuide> {
+    cell cells.Cell<presetGuideData>
+
+    fn Clone(self) PresetGuide { PresetGuide { cell = self.cell.Clone() } }
+
+    fn Same(self, other PresetGuide) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data presetGuideData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data presetGuideData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Fmla(self) cells.List<String> { cells.Read(self.cell, fn(data presetGuideData) cells.List<String> { data.fmla.Clone() }) }
+
+    fn SetFmla(self, value cells.List<String>) void { self.cell.Edit(fn(&data presetGuideData) void capture(value) { data.fmla = value.Clone() }) }
+}
+
+fn NoPresetGuide() PresetGuide { PresetGuide { cell = cells.NullCell<presetGuideData>() } }
+
+fn presetGuideFields() presetGuideData {
+
+    presetGuideData {
+        name = ""
+        fmla = cells.NullList<String>()
+    }
+}
+
+fn freshPresetGuide() PresetGuide {
+
+    PresetGuide { cell = cells.NewCell(presetGuideFields()) }
+}
+
+fn NewPresetGuide() PresetGuide {
+    const made = freshPresetGuide()
+    made
+}
+
+struct presetRowData {
+    t cells.List<String>
+}
+
+struct PresetRow implements cells.Handle<PresetRow> {
+    cell cells.Cell<presetRowData>
+
+    fn Clone(self) PresetRow { PresetRow { cell = self.cell.Clone() } }
+
+    fn Same(self, other PresetRow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn T(self) cells.List<String> { cells.Read(self.cell, fn(data presetRowData) cells.List<String> { data.t.Clone() }) }
+
+    fn SetT(self, value cells.List<String>) void { self.cell.Edit(fn(&data presetRowData) void capture(value) { data.t = value.Clone() }) }
+}
+
+fn NoPresetRow() PresetRow { PresetRow { cell = cells.NullCell<presetRowData>() } }
+
+fn presetRowFields() presetRowData {
+
+    presetRowData {
+        t = cells.NullList<String>()
+    }
+}
+
+fn freshPresetRow() PresetRow {
+
+    PresetRow { cell = cells.NewCell(presetRowFields()) }
+}
+
+fn NewPresetRow(t cells.List<String>) PresetRow {
+    const made = freshPresetRow()
+    made.SetT(t.Copy())
+    made
+}
+
+struct presetPathDefData {
+    w f64
+    h f64
+    fillMode String
+    stroke bool
+    extrusionOk bool
+    commands cells.List<PresetRow>
+}
+
+struct PresetPathDef implements cells.Handle<PresetPathDef> {
+    cell cells.Cell<presetPathDefData>
+
+    fn Clone(self) PresetPathDef { PresetPathDef { cell = self.cell.Clone() } }
+
+    fn Same(self, other PresetPathDef) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data presetPathDefData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data presetPathDefData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data presetPathDefData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data presetPathDefData) void capture(value) { data.h = value }) }
+
+    fn FillMode(self) String { cells.Read(self.cell, fn(data presetPathDefData) String { strings.Copy(data.fillMode) }) }
+
+    fn SetFillMode(self, value String) void { self.cell.Edit(fn(&data presetPathDefData) void capture(value) { data.fillMode = strings.Copy(value) }) }
+
+    fn Stroke(self) bool { cells.Read(self.cell, fn(data presetPathDefData) bool { data.stroke }) }
+
+    fn SetStroke(self, value bool) void { self.cell.Edit(fn(&data presetPathDefData) void capture(value) { data.stroke = value }) }
+
+    fn ExtrusionOk(self) bool { cells.Read(self.cell, fn(data presetPathDefData) bool { data.extrusionOk }) }
+
+    fn SetExtrusionOk(self, value bool) void { self.cell.Edit(fn(&data presetPathDefData) void capture(value) { data.extrusionOk = value }) }
+
+    fn Commands(self) cells.List<PresetRow> { cells.Read(self.cell, fn(data presetPathDefData) cells.List<PresetRow> { data.commands.Clone() }) }
+
+    fn SetCommands(self, value cells.List<PresetRow>) void { self.cell.Edit(fn(&data presetPathDefData) void capture(value) { data.commands = value.Clone() }) }
+}
+
+fn NoPresetPathDef() PresetPathDef { PresetPathDef { cell = cells.NullCell<presetPathDefData>() } }
+
+fn presetPathDefFields() presetPathDefData {
+
+    presetPathDefData {
+        w = 0.0
+        h = 0.0
+        fillMode = ""
+        stroke = false
+        extrusionOk = false
+        commands = cells.Handles<PresetRow>()
+    }
+}
+
+fn freshPresetPathDef() PresetPathDef {
+
+    PresetPathDef { cell = cells.NewCell(presetPathDefFields()) }
+}
+
+fn NewPresetPathDef() PresetPathDef {
+    const made = freshPresetPathDef()
+    made
+}
+
+struct presetShapeData {
+    av cells.List<PresetGuide>
+    gd cells.List<PresetGuide>
+    handles cells.List<PresetRow>
+    cxn cells.List<PresetRow>
+    rect cells.List<String>
+    paths cells.List<PresetPathDef>
+}
+
+struct PresetShape implements cells.Handle<PresetShape> {
+    cell cells.Cell<presetShapeData>
+
+    fn Clone(self) PresetShape { PresetShape { cell = self.cell.Clone() } }
+
+    fn Same(self, other PresetShape) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Av(self) cells.List<PresetGuide> { cells.Read(self.cell, fn(data presetShapeData) cells.List<PresetGuide> { data.av.Clone() }) }
+
+    fn SetAv(self, value cells.List<PresetGuide>) void { self.cell.Edit(fn(&data presetShapeData) void capture(value) { data.av = value.Clone() }) }
+
+    fn Gd(self) cells.List<PresetGuide> { cells.Read(self.cell, fn(data presetShapeData) cells.List<PresetGuide> { data.gd.Clone() }) }
+
+    fn SetGd(self, value cells.List<PresetGuide>) void { self.cell.Edit(fn(&data presetShapeData) void capture(value) { data.gd = value.Clone() }) }
+
+    fn Handles(self) cells.List<PresetRow> { cells.Read(self.cell, fn(data presetShapeData) cells.List<PresetRow> { data.handles.Clone() }) }
+
+    fn SetHandles(self, value cells.List<PresetRow>) void { self.cell.Edit(fn(&data presetShapeData) void capture(value) { data.handles = value.Clone() }) }
+
+    fn Cxn(self) cells.List<PresetRow> { cells.Read(self.cell, fn(data presetShapeData) cells.List<PresetRow> { data.cxn.Clone() }) }
+
+    fn SetCxn(self, value cells.List<PresetRow>) void { self.cell.Edit(fn(&data presetShapeData) void capture(value) { data.cxn = value.Clone() }) }
+
+    fn Rect(self) cells.List<String> { cells.Read(self.cell, fn(data presetShapeData) cells.List<String> { data.rect.Clone() }) }
+
+    fn SetRect(self, value cells.List<String>) void { self.cell.Edit(fn(&data presetShapeData) void capture(value) { data.rect = value.Clone() }) }
+
+    fn Paths(self) cells.List<PresetPathDef> { cells.Read(self.cell, fn(data presetShapeData) cells.List<PresetPathDef> { data.paths.Clone() }) }
+
+    fn SetPaths(self, value cells.List<PresetPathDef>) void { self.cell.Edit(fn(&data presetShapeData) void capture(value) { data.paths = value.Clone() }) }
+}
+
+fn NoPresetShape() PresetShape { PresetShape { cell = cells.NullCell<presetShapeData>() } }
+
+fn presetShapeFields() presetShapeData {
+
+    presetShapeData {
+        av = cells.Handles<PresetGuide>()
+        gd = cells.Handles<PresetGuide>()
+        handles = cells.Handles<PresetRow>()
+        cxn = cells.Handles<PresetRow>()
+        rect = cells.NullList<String>()
+        paths = cells.Handles<PresetPathDef>()
+    }
+}
+
+fn freshPresetShape() PresetShape {
+
+    PresetShape { cell = cells.NewCell(presetShapeFields()) }
+}
+
+fn NewPresetShape() PresetShape {
+    const made = freshPresetShape()
+    made
+}
+
+struct presetEvalData {
+    vars cells.Map<String, f64>
+    w f64
+    h f64
+}
+
+struct PresetEval implements cells.Handle<PresetEval> {
+    cell cells.Cell<presetEvalData>
+
+    fn Clone(self) PresetEval { PresetEval { cell = self.cell.Clone() } }
+
+    fn Same(self, other PresetEval) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Vars(self) cells.Map<String, f64> { cells.Read(self.cell, fn(data presetEvalData) cells.Map<String, f64> { data.vars.Clone() }) }
+
+    fn SetVars(self, value cells.Map<String, f64>) void { self.cell.Edit(fn(&data presetEvalData) void capture(value) { data.vars = value.Clone() }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data presetEvalData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data presetEvalData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data presetEvalData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data presetEvalData) void capture(value) { data.h = value }) }
+
+    fn Get(self, token String) f64 {
+        const v = values.ValueOr<f64>(self.Vars().Get(token), values.Gap())
+        if !values.IsGap(v) return v
+        const ss = numeric.Min(self.W(), self.H())
+        var n = 0.0
+        if token == "w" || token == "r" return self.W()
+        if token == "h" || token == "b" return self.H()
+        if token == "l" || token == "t" return 0.0
+        if token == "hc" return self.W() / 2.0
+        if token == "vc" return self.H() / 2.0
+        if token == "ss" return ss
+        if token == "ls" return numeric.Max(self.W(), self.H())
+        if values.TryReal(token, &n) return n
+        if strings.StartsWith(token, "ssd") && values.TryReal(cells.Substring(token, 3, -1), &n) return ss / n
+        if strings.StartsWith(token, "wd") && values.TryReal(cells.Substring(token, 2, -1), &n) return self.W() / n
+        if strings.StartsWith(token, "hd") && values.TryReal(cells.Substring(token, 2, -1), &n) return self.H() / n
+        const i = cells.IndexOf(token, "cd", 0)
+        if i >= 0 && values.TryReal(cells.Substring(token, i + 2, -1), &n) {
+            const k = 1.0 if i == 0 else values.ParseReal(cells.Substring(token, 0, i))
+            return k * 21600000.0 / n
+        }
+        return 0.0
+    }
+
+    fn Formula(self, f cells.List<String>) f64 {
+        const x = self.Get(f.At(1)) if f.Size() > 1 else 0.0
+        const y = self.Get(f.At(2)) if f.Size() > 2 else 0.0
+        const z = self.Get(f.At(3)) if f.Size() > 3 else 0.0
+        const subject = f.At(0)
+        if subject == "*/" return PresetEvalDiv(x * y, z)
+        if subject == "+-" return x + y - z
+        if subject == "+/" return PresetEvalDiv(x + y, z)
+        if subject == "?:" {
+            return y if x > 0.0 else z
+        }
+        if subject == "abs" return numeric.Abs(x)
+        if subject == "at2" return numeric.Atan2(y, x) * 180.0 / numeric.Pi() * 60000.0
+        if subject == "cat2" return x * numeric.Cos(numeric.Atan2(z, y))
+        if subject == "sat2" return x * numeric.Sin(numeric.Atan2(z, y))
+        if subject == "cos" return x * numeric.Cos(PresetEvalRad(y))
+        if subject == "sin" return x * numeric.Sin(PresetEvalRad(y))
+        if subject == "tan" return x * numeric.Tan(PresetEvalRad(y))
+        if subject == "max" return numeric.Max(x, y)
+        if subject == "min" return numeric.Min(x, y)
+        if subject == "mod" return numeric.Sqrt(x * x + y * y + z * z)
+        if subject == "pin" {
+            return x if y < x else (z if y > z else y)
+        }
+        if subject == "sqrt" return numeric.Sqrt(numeric.Max(x, 0.0))
+        return x
+    }
+}
+
+fn NoPresetEval() PresetEval { PresetEval { cell = cells.NullCell<presetEvalData>() } }
+
+fn presetEvalFields() presetEvalData {
+
+    presetEvalData {
+        vars = cells.TextMap<f64>(fn(value f64) f64 { value })
+        w = 0.0
+        h = 0.0
+    }
+}
+
+fn freshPresetEval() PresetEval {
+
+    PresetEval { cell = cells.NewCell(presetEvalFields()) }
+}
+
+fn NewPresetEval(shape PresetShape, w f64, h f64, adjust cells.Map<String, f64>) PresetEval {
+    const made = freshPresetEval()
+    made.SetW(w)
+    made.SetH(h)
+    for g in shape.Av().Items() {
+        const v = values.ValueOr<f64>(adjust.Get(g.Name()), values.Gap()) if !adjust.IsNull() && adjust.Has(g.Name()) else 0.0
+        made.Vars().Set(g.Name(), v if !values.IsGap(v) else made.Formula(g.Fmla()))
+    }
+    for g2 in shape.Gd().Items() {
+        made.Vars().Set(g2.Name(), made.Formula(g2.Fmla()))
+    }
+    made
+}
+
+fn PresetEvalRad(a f64) f64 {
+    return a / 60000.0 * numeric.Pi() / 180.0
+}
+
+fn PresetEvalDiv(a f64, b f64) f64 {
+    return 0.0 if b == 0.0 else a / b
+}
+
+struct presetEmitterData {
+    sink PathSink
+    ox f64
+    oy f64
+    sx f64
+    sy f64
+    cx f64
+    cy f64
+    startX f64
+    startY f64
+    open bool
+}
+
+struct PresetEmitter implements cells.Handle<PresetEmitter> {
+    cell cells.Cell<presetEmitterData>
+
+    fn Clone(self) PresetEmitter { PresetEmitter { cell = self.cell.Clone() } }
+
+    fn Same(self, other PresetEmitter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Sink(self) PathSink { cells.Read(self.cell, fn(data presetEmitterData) PathSink { data.sink.Clone() }) }
+
+    fn SetSink(self, value PathSink) void { self.cell.Edit(fn(&data presetEmitterData) void capture(value) { data.sink = value.Clone() }) }
+
+    fn Ox(self) f64 { cells.Read(self.cell, fn(data presetEmitterData) f64 { data.ox }) }
+
+    fn SetOx(self, value f64) void { self.cell.Edit(fn(&data presetEmitterData) void capture(value) { data.ox = value }) }
+
+    fn Oy(self) f64 { cells.Read(self.cell, fn(data presetEmitterData) f64 { data.oy }) }
+
+    fn SetOy(self, value f64) void { self.cell.Edit(fn(&data presetEmitterData) void capture(value) { data.oy = value }) }
+
+    fn Sx(self) f64 { cells.Read(self.cell, fn(data presetEmitterData) f64 { data.sx }) }
+
+    fn SetSx(self, value f64) void { self.cell.Edit(fn(&data presetEmitterData) void capture(value) { data.sx = value }) }
+
+    fn Sy(self) f64 { cells.Read(self.cell, fn(data presetEmitterData) f64 { data.sy }) }
+
+    fn SetSy(self, value f64) void { self.cell.Edit(fn(&data presetEmitterData) void capture(value) { data.sy = value }) }
+
+    fn Cx(self) f64 { cells.Read(self.cell, fn(data presetEmitterData) f64 { data.cx }) }
+
+    fn SetCx(self, value f64) void { self.cell.Edit(fn(&data presetEmitterData) void capture(value) { data.cx = value }) }
+
+    fn Cy(self) f64 { cells.Read(self.cell, fn(data presetEmitterData) f64 { data.cy }) }
+
+    fn SetCy(self, value f64) void { self.cell.Edit(fn(&data presetEmitterData) void capture(value) { data.cy = value }) }
+
+    fn StartX(self) f64 { cells.Read(self.cell, fn(data presetEmitterData) f64 { data.startX }) }
+
+    fn SetStartX(self, value f64) void { self.cell.Edit(fn(&data presetEmitterData) void capture(value) { data.startX = value }) }
+
+    fn StartY(self) f64 { cells.Read(self.cell, fn(data presetEmitterData) f64 { data.startY }) }
+
+    fn SetStartY(self, value f64) void { self.cell.Edit(fn(&data presetEmitterData) void capture(value) { data.startY = value }) }
+
+    fn Open(self) bool { cells.Read(self.cell, fn(data presetEmitterData) bool { data.open }) }
+
+    fn SetOpen(self, value bool) void { self.cell.Edit(fn(&data presetEmitterData) void capture(value) { data.open = value }) }
+
+    fn Begin(self, sx f64, sy f64) void {
+        self.SetSx(sx)
+        self.SetSy(sy)
+        self.SetStartY(0.0)
+        self.SetStartX(self.StartY())
+        self.SetCy(self.StartX())
+        self.SetCx(self.Cy())
+        self.SetOpen(false)
+    }
+
+    fn Ensure(self) void {
+        if self.Open() return
+        self.Sink().MoveTo(self.Ox() + self.Cx() * self.Sx(), self.Oy() + self.Cy() * self.Sy())
+        self.SetStartX(self.Cx())
+        self.SetStartY(self.Cy())
+        self.SetOpen(true)
+    }
+
+    fn Move(self, x f64, y f64) void {
+        self.SetStartX(x)
+        self.SetCx(self.StartX())
+        self.SetStartY(y)
+        self.SetCy(self.StartY())
+        self.Sink().MoveTo(self.Ox() + x * self.Sx(), self.Oy() + y * self.Sy())
+        self.SetOpen(true)
+    }
+
+    fn Line(self, x f64, y f64) void {
+        self.Ensure()
+        self.SetCx(x)
+        self.SetCy(y)
+        self.Sink().LineTo(self.Ox() + x * self.Sx(), self.Oy() + y * self.Sy())
+    }
+
+    fn Cubic(self, x1 f64, y1 f64, x2 f64, y2 f64, x3 f64, y3 f64) void {
+        self.Ensure()
+        self.SetCx(x3)
+        self.SetCy(y3)
+        self.Sink().CurveTo(self.Ox() + x1 * self.Sx(), self.Oy() + y1 * self.Sy(), self.Ox() + x2 * self.Sx(), self.Oy() + y2 * self.Sy(), self.Ox() + x3 * self.Sx(), self.Oy() + y3 * self.Sy())
+    }
+
+    fn Quad(self, qx f64, qy f64, x f64, y f64) void {
+        const x0 = self.Cx()
+        const y0 = self.Cy()
+        self.Cubic(x0 + 2.0 / 3.0 * (qx - x0), y0 + 2.0 / 3.0 * (qy - y0), x + 2.0 / 3.0 * (qx - x), y + 2.0 / 3.0 * (qy - y), x, y)
+    }
+
+    fn Arc(self, rx f64, ry f64, st f64, sw f64) void {
+        self.Ensure()
+        const a0 = st / 60000.0 * numeric.Pi() / 180.0
+        const da = sw / 60000.0 * numeric.Pi() / 180.0
+        const t0 = PresetEmitterParam(a0, rx, ry)
+        var dt = PresetEmitterParam(a0 + da, rx, ry) - t0
+        dt = dt + 2.0 * numeric.Pi() * numeric.Round((da - dt) / (2.0 * numeric.Pi()))
+        if dt == 0.0 return
+        const ex = self.Cx() - rx * numeric.Cos(t0)
+        const ey = self.Cy() - ry * numeric.Sin(t0)
+        const n = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(numeric.Abs(dt) / (numeric.Pi() / 2.0) - 1e-9)))
+        const step = dt / f64.From(n)
+        const k = 4.0 / 3.0 * numeric.Tan(step / 4.0)
+        for i in range(0, n, 1) {
+            const u0 = t0 + step * f64.From(i)
+            const u1 = u0 + step
+            const c0 = numeric.Cos(u0)
+            const s0 = numeric.Sin(u0)
+            const c1 = numeric.Cos(u1)
+            const s1 = numeric.Sin(u1)
+            self.Cubic(ex + rx * (c0 - k * s0), ey + ry * (s0 + k * c0), ex + rx * (c1 + k * s1), ey + ry * (s1 - k * c1), ex + rx * c1, ey + ry * s1)
+        }
+    }
+
+    fn Close(self) void {
+        if !self.Open() return
+        self.Sink().ClosePath()
+        self.SetCx(self.StartX())
+        self.SetCy(self.StartY())
+        self.SetOpen(false)
+    }
+}
+
+fn NoPresetEmitter() PresetEmitter { PresetEmitter { cell = cells.NullCell<presetEmitterData>() } }
+
+fn presetEmitterFields() presetEmitterData {
+
+    presetEmitterData {
+        sink = NoPathSink()
+        ox = 0.0
+        oy = 0.0
+        sx = 1.0
+        sy = 1.0
+        cx = 0.0
+        cy = 0.0
+        startX = 0.0
+        startY = 0.0
+        open = false
+    }
+}
+
+fn freshPresetEmitter() PresetEmitter {
+
+    PresetEmitter { cell = cells.NewCell(presetEmitterFields()) }
+}
+
+fn NewPresetEmitter(sink PathSink, ox f64, oy f64) PresetEmitter {
+    const made = freshPresetEmitter()
+    made.SetSink(sink.Clone())
+    made.SetOx(ox)
+    made.SetOy(oy)
+    made
+}
+
+fn PresetEmitterParam(a f64, rx f64, ry f64) f64 {
+    return numeric.Atan2(rx * numeric.Sin(a), ry * numeric.Cos(a))
+}
+
+struct presetGeometryData {
+    made bool
+}
+
+struct PresetGeometry implements cells.Handle<PresetGeometry> {
+    cell cells.Cell<presetGeometryData>
+
+    fn Clone(self) PresetGeometry { PresetGeometry { cell = self.cell.Clone() } }
+
+    fn Same(self, other PresetGeometry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoPresetGeometry() PresetGeometry { PresetGeometry { cell = cells.NullCell<presetGeometryData>() } }
+
+fn presetGeometryFields() presetGeometryData {
+
+    presetGeometryData {
+        made = true
+    }
+}
+
+fn freshPresetGeometry() PresetGeometry {
+
+    PresetGeometry { cell = cells.NewCell(presetGeometryFields()) }
+}
+
+fn NewPresetGeometry() PresetGeometry {
+    const made = freshPresetGeometry()
+    made
+}
+
+@threadlocal
+var presetGeometryShapesKept cells.Map<String, PresetShape> = cells.NullMap<String, PresetShape>()
+
+fn PresetGeometryShapes() cells.Map<String, PresetShape> { presetGeometryShapesKept.With(fn(value cells.Map<String, PresetShape>) cells.Map<String, PresetShape> { value.Clone() }) }
+
+fn SetPresetGeometryShapes(fresh cells.Map<String, PresetShape>) void {
+    presetGeometryShapesKept.Edit(fn(&value cells.Map<String, PresetShape>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var presetGeometryOrderKept cells.List<String> = cells.NullList<String>()
+
+fn PresetGeometryOrder() cells.List<String> { presetGeometryOrderKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn SetPresetGeometryOrder(fresh cells.List<String>) void {
+    presetGeometryOrderKept.Edit(fn(&value cells.List<String>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn PresetGeometryLoad() void {
+    if !PresetGeometryShapes().IsNull() return
+    SetPresetGeometryShapes(cells.TextMap<PresetShape>(fn(value PresetShape) PresetShape { value.Clone() }))
+    SetPresetGeometryOrder(cells.Texts())
+    var shape = NoPresetShape()
+    var path = NoPresetPathDef()
+    for line in cells.Split(PresetDataData(), "\n", 0).Items() {
+        if line == "" continue
+        if cells.ByteAt(line, 0) == 35 {
+            const name = cells.Substring(line, 1, -1)
+            shape = NewPresetShape()
+            path = NoPresetPathDef()
+            PresetGeometryShapes().Set(strings.Copy(name), shape.Clone())
+            PresetGeometryOrder().Add(strings.Copy(name))
+            continue
+        }
+        const parts = cells.Split(line, " ", 0)
+        const args = parts.Slice(1, parts.Size())
+        const subject = parts.At(0)
+        if subject == "a" || subject == "g" {
+            const g = NewPresetGuide()
+            g.SetName(args.At(0))
+            g.SetFmla(args.Slice(1, args.Size()))
+            (shape.Av() if parts.At(0) == "a" else shape.Gd()).Add(g.Clone())
+        }
+        if subject == "x" || subject == "p" {
+            shape.Handles().Add(NewPresetRow(parts))
+        }
+        if subject == "c" {
+            shape.Cxn().Add(NewPresetRow(args))
+        }
+        if subject == "r" {
+            shape.SetRect(args.Copy())
+        }
+        if subject == "P" {
+            path = NewPresetPathDef()
+            path.SetW(values.ParseReal(args.At(0)))
+            path.SetH(values.ParseReal(args.At(1)))
+            path.SetFillMode(PresetGeometryFillMode(args.At(2)))
+            path.SetStroke(args.At(3) == "1")
+            path.SetExtrusionOk(args.At(4) == "1")
+            shape.Paths().Add(path.Clone())
+        }
+        if subject != "a" && subject != "g" && subject != "x" && subject != "p" && subject != "c" && subject != "r" && subject != "P" {
+            path.Commands().Add(NewPresetRow(parts))
+        }
+    }
+}
+
+fn PresetGeometryFillMode(code String) String {
+    if code == "x" return "none"
+    if code == "l" return "lighten"
+    if code == "L" return "lightenLess"
+    if code == "d" return "darken"
+    if code == "D" return "darkenLess"
+    return "norm"
+}
+
+fn PresetGeometryLookup(name String) PresetShape {
+    PresetGeometryLoad()
+    return values.ValueOr<PresetShape>(PresetGeometryShapes().Get(name), NoPresetShape())
+}
+
+fn PresetGeometryHas(name String) bool {
+    return !PresetGeometryLookup(name).IsNull()
+}
+
+fn PresetGeometryNames() cells.List<String> {
+    PresetGeometryLoad()
+    return PresetGeometryOrder().Copy()
+}
+
+fn PresetGeometryDefaults(name String) cells.Map<String, f64> {
+    const map = cells.TextMap<f64>(fn(value f64) f64 { value })
+    const shape = PresetGeometryLookup(name)
+    if shape.IsNull() return map
+    const ev = NewPresetEval(shape, 0.0, 0.0, cells.NullMap<String, f64>())
+    for g in shape.Av().Items() {
+        map.Set(g.Name(), ev.Get(g.Name()))
+    }
+    return map
+}
+
+fn PresetGeometryBuild(name String, x f64, y f64, w f64, h f64, adjust cells.Map<String, f64>, sink PathSink) cells.List<PresetPath> {
+    const list = cells.Handles<PresetPath>()
+    const list2 = list.Clone()
+    PresetGeometryBuildEach(name, x, y, w, h, adjust, sink, NewPathCallback(fn(info PresetPath) void capture($list2) {
+        list2.Add(info.Clone())
+    }))
+    return list
+}
+
+fn PresetGeometryBuildEach(name String, x f64, y f64, w f64, h f64, adjust cells.Map<String, f64>, sink PathSink, afterEach PathCallback) void {
+    const shape = PresetGeometryLookup(name)
+    if shape.IsNull() return
+    const ev = NewPresetEval(shape, w, h, adjust)
+    const em = NewPresetEmitter(sink, x, y)
+    for p in shape.Paths().Items() {
+        em.Begin(w / p.W() if p.W() > 0.0 else 1.0, h / p.H() if p.H() > 0.0 else 1.0)
+        for row in p.Commands().Items() {
+            const c = row.T()
+            const subject = c.At(0)
+            if subject == "M" {
+                em.Move(ev.Get(c.At(1)), ev.Get(c.At(2)))
+            }
+            if subject == "L" {
+                em.Line(ev.Get(c.At(1)), ev.Get(c.At(2)))
+            }
+            if subject == "A" {
+                em.Arc(ev.Get(c.At(1)), ev.Get(c.At(2)), ev.Get(c.At(3)), ev.Get(c.At(4)))
+            }
+            if subject == "Q" {
+                em.Quad(ev.Get(c.At(1)), ev.Get(c.At(2)), ev.Get(c.At(3)), ev.Get(c.At(4)))
+            }
+            if subject == "C" {
+                em.Cubic(ev.Get(c.At(1)), ev.Get(c.At(2)), ev.Get(c.At(3)), ev.Get(c.At(4)), ev.Get(c.At(5)), ev.Get(c.At(6)))
+            }
+            if subject == "Z" {
+                em.Close()
+            }
+        }
+        const info = NewPresetPath()
+        info.SetFillMode(p.FillMode())
+        info.SetFill(p.FillMode() != "none")
+        info.SetStroke(p.Stroke())
+        info.SetExtrusionOk(p.ExtrusionOk())
+        afterEach.Call(info)
+    }
+}
+
+fn PresetGeometryTextRect(name String, x f64, y f64, w f64, h f64, adjust cells.Map<String, f64>, &tx f64, &ty f64, &tw f64, &th f64) bool {
+    tx = x
+    ty = y
+    tw = w
+    th = h
+    const shape = PresetGeometryLookup(name)
+    if shape.IsNull() || shape.Rect().IsNull() return false
+    const ev = NewPresetEval(shape, w, h, adjust)
+    const l = ev.Get(shape.Rect().At(0))
+    const t = ev.Get(shape.Rect().At(1))
+    tx = x + l
+    ty = y + t
+    tw = ev.Get(shape.Rect().At(2)) - l
+    th = ev.Get(shape.Rect().At(3)) - t
+    return true
+}
+
+fn PresetGeometryLimit(ev PresetEval, token String) f64 {
+    return 0.0 if token == "-" else ev.Get(token)
+}
+
+fn PresetGeometryRefName(token String) Option<String> {
+    return .None if token == "-" else .Some(strings.Copy(token))
+}
+
+fn PresetGeometryHandles(name String, x f64, y f64, w f64, h f64, adjust cells.Map<String, f64>) cells.List<AdjustHandle> {
+    const list = cells.Handles<AdjustHandle>()
+    const shape = PresetGeometryLookup(name)
+    if shape.IsNull() return list
+    const ev = NewPresetEval(shape, w, h, adjust)
+    for row in shape.Handles().Items() {
+        const d = row.T()
+        const a = NewAdjustHandle()
+        a.SetPolar(d.At(0) == "p")
+        if a.Polar() {
+            a.SetGdR(PresetGeometryRefName(d.At(1)))
+            a.SetMinR(PresetGeometryLimit(ev, d.At(2)))
+            a.SetMaxR(PresetGeometryLimit(ev, d.At(3)))
+            a.SetGdAng(PresetGeometryRefName(d.At(4)))
+            a.SetMinAng(PresetGeometryLimit(ev, d.At(5)))
+            a.SetMaxAng(PresetGeometryLimit(ev, d.At(6)))
+        } else {
+            a.SetGdX(PresetGeometryRefName(d.At(1)))
+            a.SetMinX(PresetGeometryLimit(ev, d.At(2)))
+            a.SetMaxX(PresetGeometryLimit(ev, d.At(3)))
+            a.SetGdY(PresetGeometryRefName(d.At(4)))
+            a.SetMinY(PresetGeometryLimit(ev, d.At(5)))
+            a.SetMaxY(PresetGeometryLimit(ev, d.At(6)))
+        }
+        a.SetPx(x + ev.Get(d.At(7)))
+        a.SetPy(y + ev.Get(d.At(8)))
+        list.Add(a.Clone())
+    }
+    return list
+}
+
+fn PresetGeometryConnectionSites(name String, x f64, y f64, w f64, h f64, adjust cells.Map<String, f64>) cells.List<f64> {
+    const list = cells.Reals()
+    const shape = PresetGeometryLookup(name)
+    if shape.IsNull() return list
+    const ev = NewPresetEval(shape, w, h, adjust)
+    for c in shape.Cxn().Items() {
+        list.Add(x + ev.Get(c.T().At(1)))
+        list.Add(y + ev.Get(c.T().At(2)))
+    }
+    return list
+}
+
+struct pathSinkData {
+    made bool
+}
+
+enum pathSinkSort {
+    Plain
+    CairoSink(cells.Cell<cairoSinkData>)
+    RecordSink(cells.Cell<recordSinkData>)
+}
+
+methods pathSinkSort {
+    fn Clone(self) pathSinkSort {
+        match self {
+            Plain: .Plain
+            CairoSink(held): .CairoSink(held.Clone())
+            RecordSink(held): .RecordSink(held.Clone())
+        }
+    }
+
+    fn asCairoSink(self, node PathSink) CairoSink {
+        match self {
+            CairoSink(held): CairoSink { base = node.Clone() cell = held.Clone() }
+            _: NoCairoSink()
+        }
+    }
+
+    fn isCairoSink(self) bool {
+        match self {
+            CairoSink(_held): true
+            _: false
+        }
+    }
+
+    fn asRecordSink(self, node PathSink) RecordSink {
+        match self {
+            RecordSink(held): RecordSink { base = node.Clone() cell = held.Clone() }
+            _: NoRecordSink()
+        }
+    }
+
+    fn isRecordSink(self) bool {
+        match self {
+            RecordSink(_held): true
+            _: false
+        }
+    }
+}
+
+struct PathSink implements cells.Handle<PathSink> {
+    cell cells.Cell<pathSinkData>
+    sort pathSinkSort
+
+    fn Clone(self) PathSink { PathSink { cell = self.cell.Clone() sort = self.sort.Clone() } }
+
+    fn Same(self, other PathSink) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn MoveTo(self, x f64, y f64) void {
+        if self.IsRecordSink() {
+            self.AsRecordSink().MoveTo(x, y)
+            return
+        }
+        if self.IsCairoSink() {
+            self.AsCairoSink().MoveTo(x, y)
+            return
+        }
+        panic("abstract")
+    }
+
+    fn LineTo(self, x f64, y f64) void {
+        if self.IsRecordSink() {
+            self.AsRecordSink().LineTo(x, y)
+            return
+        }
+        if self.IsCairoSink() {
+            self.AsCairoSink().LineTo(x, y)
+            return
+        }
+        panic("abstract")
+    }
+
+    fn CurveTo(self, x1 f64, y1 f64, x2 f64, y2 f64, x3 f64, y3 f64) void {
+        if self.IsRecordSink() {
+            self.AsRecordSink().CurveTo(x1, y1, x2, y2, x3, y3)
+            return
+        }
+        if self.IsCairoSink() {
+            self.AsCairoSink().CurveTo(x1, y1, x2, y2, x3, y3)
+            return
+        }
+        panic("abstract")
+    }
+
+    fn ClosePath(self) void {
+        if self.IsRecordSink() {
+            self.AsRecordSink().ClosePath()
+            return
+        }
+        if self.IsCairoSink() {
+            self.AsCairoSink().ClosePath()
+            return
+        }
+        panic("abstract")
+    }
+
+    fn AsCairoSink(self) CairoSink { self.sort.asCairoSink(self) }
+
+    fn IsCairoSink(self) bool { self.sort.isCairoSink() }
+
+    fn AsRecordSink(self) RecordSink { self.sort.asRecordSink(self) }
+
+    fn IsRecordSink(self) bool { self.sort.isRecordSink() }
+}
+
+fn NoPathSink() PathSink { PathSink { cell = cells.NullCell<pathSinkData>() sort = .Plain } }
+
+fn pathSinkFields() pathSinkData {
+
+    pathSinkData {
+        made = true
+    }
+}

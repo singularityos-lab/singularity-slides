@@ -1,0 +1,103 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sit
+
+struct mediaArtData {
+    made bool
+}
+
+struct MediaArt implements cells.Handle<MediaArt> {
+    cell cells.Cell<mediaArtData>
+
+    fn Clone(self) MediaArt { MediaArt { cell = self.cell.Clone() } }
+
+    fn Same(self, other MediaArt) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoMediaArt() MediaArt { MediaArt { cell = cells.NullCell<mediaArtData>() } }
+
+fn mediaArtFields() mediaArtData {
+
+    mediaArtData {
+        made = true
+    }
+}
+
+fn freshMediaArt() MediaArt {
+
+    MediaArt { cell = cells.NewCell(mediaArtFields()) }
+}
+
+fn NewMediaArt() MediaArt {
+    const made = freshMediaArt()
+    made
+}
+
+fn MediaArtDraw(cr sit.Canvas, m MediaElement, x f64, y f64, w f64, h f64) void {
+    cr.Save()
+    if m.IsVideo() {
+        cr.Rectangle(x, y, w, h)
+        cr.SetSourceRgb(0.08, 0.08, 0.1)
+        cr.Fill()
+    }
+    const s = numeric.Min(w, h) * (0.28 if m.IsVideo() else 0.8)
+    const cx = x + w / 2.0
+    const cy = y + h / 2.0
+    if m.IsVideo() {
+        cr.Arc(cx, cy, s / 2.0, 0.0, 2.0 * numeric.Pi())
+        cr.SetSourceRgba(1.0, 1.0, 1.0, 0.9)
+        cr.Fill()
+        cr.MoveTo(cx - s * 0.14, cy - s * 0.22)
+        cr.LineTo(cx + s * 0.24, cy)
+        cr.LineTo(cx - s * 0.14, cy + s * 0.22)
+        cr.ClosePath()
+        cr.SetSourceRgb(0.08, 0.08, 0.1)
+        cr.Fill()
+    } else {
+        const u = s / 10.0
+        cr.MoveTo(cx - u * 4.0, cy - u * 1.5)
+        cr.LineTo(cx - u * 2.0, cy - u * 1.5)
+        cr.LineTo(cx + u * 0.5, cy - u * 4.0)
+        cr.LineTo(cx + u * 0.5, cy + u * 4.0)
+        cr.LineTo(cx - u * 2.0, cy + u * 1.5)
+        cr.LineTo(cx - u * 4.0, cy + u * 1.5)
+        cr.ClosePath()
+        cr.SetSourceRgb(0.25, 0.45, 0.85)
+        cr.Fill()
+        cr.SetLineWidth(u * 0.7)
+        cr.SetLineCap(sit.LineCap.Round)
+        for i in range(1, 2 + 1, 1) {
+            cr.Arc(cx + u * 0.5, cy, u * (1.6 * f64.From(i) + 0.4), -numeric.Pi() / 4.0, numeric.Pi() / 4.0)
+            cr.Stroke()
+        }
+    }
+    cr.Restore()
+}
+
+fn MediaArtPosterPng(m MediaElement) values.Octets {
+    const w = numeric.Max(m.base.W(), 16.0)
+    const h = numeric.Max(m.base.H(), 16.0)
+    const scale = numeric.Min(2.0, 1280.0 / w)
+    const pw = numeric.MaxInt(1, values.IntOfF64(w * scale))
+    const ph = numeric.MaxInt(1, values.IntOfF64(h * scale))
+    const surf = drawing.NewPicture(pw, ph)
+    const cr = surf.Canvas()
+    cr.Scale(scale, scale)
+    MediaArtDraw(cr, m, 0.0, 0.0, w, h)
+    const bytes = values.NewOctets(0)
+    const bytes2 = bytes.Clone()
+    const write = fn(data values.Octets) i32 capture($bytes2) {
+        bytes2.AddAll(data)
+        return 0
+    }
+    discard write(surf.Png())
+    return bytes.Copy()
+}

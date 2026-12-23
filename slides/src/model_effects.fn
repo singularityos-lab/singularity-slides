@@ -222,20 +222,20 @@ methods AnimEffect {
     }
 
     fn Label(self, cls AnimClass) String {
-        return EffectCatalogLabel(self, cls)
+        return EffectCatalogLabel(AnimEffectOf(self.Value()), cls)
     }
 
     fn PresetId(self) i32 {
-        return EffectCatalogPresetId(self, AnimClass.Entrance)
+        return EffectCatalogPresetId(AnimEffectOf(self.Value()), AnimClass.Entrance)
     }
 
     fn HasDirection(self) bool {
-        const o = EffectCatalogOptions(self)
+        const o = EffectCatalogOptions(AnimEffectOf(self.Value()))
         return o == EffectOptions.Dir4 || o == EffectOptions.Dir8
     }
 
     fn IsEmphasis(self) bool {
-        return EffectCatalogEmphasisOnly(self)
+        return EffectCatalogEmphasisOnly(AnimEffectOf(self.Value()))
     }
 
     fn IsMedia(self) bool {
@@ -822,49 +822,49 @@ methods MotionPreset {
         const sx = 1.0
         const sy = aspect
         p.Add(NewPathCommand(77, cells.RealsOf([0.0, 0.0])))
-        if self == MotionPreset.LineDown {
+        if self.Value() == MotionPreset.LineDown.Value() {
             p.Add(NewPathCommand(76, cells.RealsOf([0.0, 0.25])))
         }
-        if self == MotionPreset.LineUp {
+        if self.Value() == MotionPreset.LineUp.Value() {
             p.Add(NewPathCommand(76, cells.RealsOf([0.0, -0.25])))
         }
-        if self == MotionPreset.LineLeft {
+        if self.Value() == MotionPreset.LineLeft.Value() {
             p.Add(NewPathCommand(76, cells.RealsOf([-0.25, 0.0])))
         }
-        if self == MotionPreset.LineRight {
+        if self.Value() == MotionPreset.LineRight.Value() {
             p.Add(NewPathCommand(76, cells.RealsOf([0.25, 0.0])))
         }
-        if self == MotionPreset.DiagonalDownRight {
+        if self.Value() == MotionPreset.DiagonalDownRight.Value() {
             p.Add(NewPathCommand(76, cells.RealsOf([0.2, 0.2 * sy])))
         }
-        if self == MotionPreset.DiagonalUpRight {
+        if self.Value() == MotionPreset.DiagonalUpRight.Value() {
             p.Add(NewPathCommand(76, cells.RealsOf([0.2, -0.2 * sy])))
         }
-        if self == MotionPreset.ArcDown {
+        if self.Value() == MotionPreset.ArcDown.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.04, 0.14 * sy, 0.2, 0.14 * sy, 0.24, 0.0])))
         }
-        if self == MotionPreset.ArcUp {
+        if self.Value() == MotionPreset.ArcUp.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.04, -0.14 * sy, 0.2, -0.14 * sy, 0.24, 0.0])))
         }
-        if self == MotionPreset.ArcLeft {
+        if self.Value() == MotionPreset.ArcLeft.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([-0.14, 0.04 * sy, -0.14, 0.2 * sy, 0.0, 0.24 * sy])))
         }
-        if self == MotionPreset.ArcRight {
+        if self.Value() == MotionPreset.ArcRight.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.14, 0.04 * sy, 0.14, 0.2 * sy, 0.0, 0.24 * sy])))
         }
-        if self == MotionPreset.TurnDown {
+        if self.Value() == MotionPreset.TurnDown.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.12, 0.0, 0.18, 0.04 * sy, 0.18, 0.2 * sy])))
         }
-        if self == MotionPreset.TurnUp {
+        if self.Value() == MotionPreset.TurnUp.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.12, 0.0, 0.18, -0.04 * sy, 0.18, -0.2 * sy])))
         }
-        if self == MotionPreset.TurnDownRight {
+        if self.Value() == MotionPreset.TurnDownRight.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.0, 0.12 * sy, 0.04, 0.18 * sy, 0.2, 0.18 * sy])))
         }
-        if self == MotionPreset.TurnUpRight {
+        if self.Value() == MotionPreset.TurnUpRight.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.0, -0.12 * sy, 0.04, -0.18 * sy, 0.2, -0.18 * sy])))
         }
-        if self == MotionPreset.Circle {
+        if self.Value() == MotionPreset.Circle.Value() {
             const k = 0.5523
             const r = 0.1
             p.Add(NewPathCommand(67, cells.RealsOf([r * k, 0.0, r, (r - r * k) * sy, r, r * sy])))
@@ -872,93 +872,93 @@ methods MotionPreset {
             p.Add(NewPathCommand(67, cells.RealsOf([-r * k, 2.0 * r * sy, -r, (r + r * k) * sy, -r, r * sy])))
             p.Add(NewPathCommand(67, cells.RealsOf([-r, (r - r * k) * sy, -r * k, 0.0, 0.0, 0.0])))
         }
-        if self == MotionPreset.Square {
+        if self.Value() == MotionPreset.Square.Value() {
             p.Add(NewPathCommand(76, cells.RealsOf([0.1, 0.0])))
             p.Add(NewPathCommand(76, cells.RealsOf([0.1, 0.2 * sy])))
             p.Add(NewPathCommand(76, cells.RealsOf([-0.1, 0.2 * sy])))
             p.Add(NewPathCommand(76, cells.RealsOf([-0.1, 0.0])))
             p.Add(NewPathCommand(76, cells.RealsOf([0.0, 0.0])))
         }
-        if self == MotionPreset.Triangle {
+        if self.Value() == MotionPreset.Triangle.Value() {
             MotionPresetPolygon(p, sx, sy, 3, 0.11, 0.0)
         }
-        if self == MotionPreset.Diamond {
+        if self.Value() == MotionPreset.Diamond.Value() {
             MotionPresetPolygon(p, sx, sy, 4, 0.11, 0.0)
         }
-        if self == MotionPreset.Hexagon {
+        if self.Value() == MotionPreset.Hexagon.Value() {
             MotionPresetPolygon(p, sx, sy, 6, 0.11, 0.0)
         }
-        if self == MotionPreset.Octagon {
+        if self.Value() == MotionPreset.Octagon.Value() {
             MotionPresetPolygon(p, sx, sy, 8, 0.11, 0.0)
         }
-        if self == MotionPreset.Pentagon {
+        if self.Value() == MotionPreset.Pentagon.Value() {
             MotionPresetPolygon(p, sx, sy, 5, 0.11, 0.0)
         }
-        if self == MotionPreset.Star5 {
+        if self.Value() == MotionPreset.Star5.Value() {
             for i in range(1, 10 + 1, 1) {
                 const a = -numeric.Pi() / 2.0 + f64.From(i) * numeric.Pi() / 5.0
                 const rr = 0.11 if i % 2 == 0 else 0.045
                 p.Add(NewPathCommand(76, cells.RealsOf([rr * numeric.Cos(a), (rr * numeric.Sin(a) + 0.11) * sy])))
             }
         }
-        if self == MotionPreset.Heart {
+        if self.Value() == MotionPreset.Heart.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.02, -0.06 * sy, 0.12, -0.04 * sy, 0.1, 0.04 * sy])))
             p.Add(NewPathCommand(67, cells.RealsOf([0.08, 0.1 * sy, 0.02, 0.14 * sy, 0.0, 0.18 * sy])))
             p.Add(NewPathCommand(67, cells.RealsOf([-0.02, 0.14 * sy, -0.08, 0.1 * sy, -0.1, 0.04 * sy])))
             p.Add(NewPathCommand(67, cells.RealsOf([-0.12, -0.04 * sy, -0.02, -0.06 * sy, 0.0, 0.0])))
         }
-        if self == MotionPreset.Teardrop {
+        if self.Value() == MotionPreset.Teardrop.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.08, 0.06 * sy, 0.1, 0.2 * sy, 0.0, 0.2 * sy])))
             p.Add(NewPathCommand(67, cells.RealsOf([-0.1, 0.2 * sy, -0.08, 0.06 * sy, 0.0, 0.0])))
         }
-        if self == MotionPreset.Loop {
+        if self.Value() == MotionPreset.Loop.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.1, 0.0, 0.14, -0.1 * sy, 0.08, -0.12 * sy])))
             p.Add(NewPathCommand(67, cells.RealsOf([0.02, -0.14 * sy, 0.02, 0.0, 0.12, 0.0])))
             p.Add(NewPathCommand(76, cells.RealsOf([0.24, 0.0])))
         }
-        if self == MotionPreset.SCurve {
+        if self.Value() == MotionPreset.SCurve.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.08, 0.0, 0.08, 0.1 * sy, 0.0, 0.1 * sy])))
             p.Add(NewPathCommand(67, cells.RealsOf([-0.08, 0.1 * sy, -0.08, 0.2 * sy, 0.0, 0.2 * sy])))
         }
-        if self == MotionPreset.SineWave {
+        if self.Value() == MotionPreset.SineWave.Value() {
             for i in range(0, 4, 1) {
                 const x0 = f64.From(i) * 0.06
                 const dir = -1.0 if i % 2 == 0 else 1.0
                 p.Add(NewPathCommand(67, cells.RealsOf([x0 + 0.02, dir * 0.06 * sy, x0 + 0.04, dir * 0.06 * sy, x0 + 0.06, 0.0])))
             }
         }
-        if self == MotionPreset.Zigzag {
+        if self.Value() == MotionPreset.Zigzag.Value() {
             for i in range(1, 6 + 1, 1) {
                 p.Add(NewPathCommand(76, cells.RealsOf([f64.From(i) * 0.04, (-0.04 if i % 2 == 1 else 0.0) * sy])))
             }
         }
-        if self == MotionPreset.Spiral {
+        if self.Value() == MotionPreset.Spiral.Value() {
             for i in range(1, 48 + 1, 1) {
                 const a = f64.From(i) * numeric.Pi() / 8.0
                 const rr = 0.004 * f64.From(i)
                 p.Add(NewPathCommand(76, cells.RealsOf([rr * numeric.Sin(a), (rr * -numeric.Cos(a) + 0.004 * f64.From(i) * 0.2) * sy])))
             }
         }
-        if self == MotionPreset.Bounce {
+        if self.Value() == MotionPreset.Bounce.Value() {
             for i in range(0, 3, 1) {
                 const x0 = f64.From(i) * 0.08
                 const hgt = 0.16 / f64.From(i + 1)
                 p.Add(NewPathCommand(67, cells.RealsOf([x0 + 0.02, -hgt * sy, x0 + 0.06, -hgt * sy, x0 + 0.08, 0.0])))
             }
         }
-        if self == MotionPreset.Stairs {
+        if self.Value() == MotionPreset.Stairs.Value() {
             for i in range(1, 4 + 1, 1) {
                 p.Add(NewPathCommand(76, cells.RealsOf([f64.From(i) * 0.05, f64.From(i - 1) * 0.05 * sy])))
                 p.Add(NewPathCommand(76, cells.RealsOf([f64.From(i) * 0.05, f64.From(i) * 0.05 * sy])))
             }
         }
-        if self == MotionPreset.Figure8 {
+        if self.Value() == MotionPreset.Figure8.Value() {
             p.Add(NewPathCommand(67, cells.RealsOf([0.08, 0.0, 0.08, 0.1 * sy, 0.0, 0.1 * sy])))
             p.Add(NewPathCommand(67, cells.RealsOf([-0.08, 0.1 * sy, -0.08, 0.2 * sy, 0.0, 0.2 * sy])))
             p.Add(NewPathCommand(67, cells.RealsOf([0.08, 0.2 * sy, 0.08, 0.1 * sy, 0.0, 0.1 * sy])))
             p.Add(NewPathCommand(67, cells.RealsOf([-0.08, 0.1 * sy, -0.08, 0.0, 0.0, 0.0])))
         }
-        if self != MotionPreset.LineDown && self != MotionPreset.LineUp && self != MotionPreset.LineLeft && self != MotionPreset.LineRight && self != MotionPreset.DiagonalDownRight && self != MotionPreset.DiagonalUpRight && self != MotionPreset.ArcDown && self != MotionPreset.ArcUp && self != MotionPreset.ArcLeft && self != MotionPreset.ArcRight && self != MotionPreset.TurnDown && self != MotionPreset.TurnUp && self != MotionPreset.TurnDownRight && self != MotionPreset.TurnUpRight && self != MotionPreset.Circle && self != MotionPreset.Square && self != MotionPreset.Triangle && self != MotionPreset.Diamond && self != MotionPreset.Hexagon && self != MotionPreset.Octagon && self != MotionPreset.Pentagon && self != MotionPreset.Star5 && self != MotionPreset.Heart && self != MotionPreset.Teardrop && self != MotionPreset.Loop && self != MotionPreset.SCurve && self != MotionPreset.SineWave && self != MotionPreset.Zigzag && self != MotionPreset.Spiral && self != MotionPreset.Bounce && self != MotionPreset.Stairs && self != MotionPreset.Figure8 {
+        if self.Value() != MotionPreset.LineDown.Value() && self.Value() != MotionPreset.LineUp.Value() && self.Value() != MotionPreset.LineLeft.Value() && self.Value() != MotionPreset.LineRight.Value() && self.Value() != MotionPreset.DiagonalDownRight.Value() && self.Value() != MotionPreset.DiagonalUpRight.Value() && self.Value() != MotionPreset.ArcDown.Value() && self.Value() != MotionPreset.ArcUp.Value() && self.Value() != MotionPreset.ArcLeft.Value() && self.Value() != MotionPreset.ArcRight.Value() && self.Value() != MotionPreset.TurnDown.Value() && self.Value() != MotionPreset.TurnUp.Value() && self.Value() != MotionPreset.TurnDownRight.Value() && self.Value() != MotionPreset.TurnUpRight.Value() && self.Value() != MotionPreset.Circle.Value() && self.Value() != MotionPreset.Square.Value() && self.Value() != MotionPreset.Triangle.Value() && self.Value() != MotionPreset.Diamond.Value() && self.Value() != MotionPreset.Hexagon.Value() && self.Value() != MotionPreset.Octagon.Value() && self.Value() != MotionPreset.Pentagon.Value() && self.Value() != MotionPreset.Star5.Value() && self.Value() != MotionPreset.Heart.Value() && self.Value() != MotionPreset.Teardrop.Value() && self.Value() != MotionPreset.Loop.Value() && self.Value() != MotionPreset.SCurve.Value() && self.Value() != MotionPreset.SineWave.Value() && self.Value() != MotionPreset.Zigzag.Value() && self.Value() != MotionPreset.Spiral.Value() && self.Value() != MotionPreset.Bounce.Value() && self.Value() != MotionPreset.Stairs.Value() && self.Value() != MotionPreset.Figure8.Value() {
             p.Add(NewPathCommand(76, cells.RealsOf([0.2, 0.0])))
         }
         return p

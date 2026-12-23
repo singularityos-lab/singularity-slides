@@ -1,0 +1,256 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import sit
+import std.text as strings
+
+struct morphPairData {
+    from Element
+    to Element
+}
+
+struct MorphPair implements cells.Handle<MorphPair> {
+    cell cells.Cell<morphPairData>
+
+    fn Clone(self) MorphPair { MorphPair { cell = self.cell.Clone() } }
+
+    fn Same(self, other MorphPair) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn From(self) Element { cells.Read(self.cell, fn(data morphPairData) Element { data.from.Clone() }) }
+
+    fn SetFrom(self, value Element) void { self.cell.Edit(fn(&data morphPairData) void capture(value) { data.from = value.Clone() }) }
+
+    fn To(self) Element { cells.Read(self.cell, fn(data morphPairData) Element { data.to.Clone() }) }
+
+    fn SetTo(self, value Element) void { self.cell.Edit(fn(&data morphPairData) void capture(value) { data.to = value.Clone() }) }
+}
+
+fn NoMorphPair() MorphPair { MorphPair { cell = cells.NullCell<morphPairData>() } }
+
+fn morphPairFields() morphPairData {
+
+    morphPairData {
+        from = NoElement()
+        to = NoElement()
+    }
+}
+
+fn freshMorphPair() MorphPair {
+
+    MorphPair { cell = cells.NewCell(morphPairFields()) }
+}
+
+fn NewMorphPair(from Element, to Element) MorphPair {
+    const made = freshMorphPair()
+    made.SetFrom(from.Clone())
+    made.SetTo(to.Clone())
+    made
+}
+
+struct morphData {
+    made bool
+}
+
+struct Morph implements cells.Handle<Morph> {
+    cell cells.Cell<morphData>
+
+    fn Clone(self) Morph { Morph { cell = self.cell.Clone() } }
+
+    fn Same(self, other Morph) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoMorph() Morph { Morph { cell = cells.NullCell<morphData>() } }
+
+fn morphFields() morphData {
+
+    morphData {
+        made = true
+    }
+}
+
+fn freshMorph() Morph {
+
+    Morph { cell = cells.NewCell(morphFields()) }
+}
+
+fn NewMorph() Morph {
+    const made = freshMorph()
+    made
+}
+
+fn MorphKeyText(e Element) String {
+    const b = e.TextBody()
+    return cells.Strip(b.PlainText()) if !b.IsNull() else ""
+}
+
+fn MorphScore(a Element, b Element) i32 {
+    if a.Name() != "" && a.Name() == b.Name() && strings.StartsWith(a.Name(), "!!") return 1000
+    if a.Kind() != b.Kind() return -1
+    var s = 0
+    if a.Name() != "" && a.Name() == b.Name() {
+        s += 200
+    }
+    const ta = MorphKeyText(a)
+    const tb = MorphKeyText(b)
+    if ta != "" && ta == tb {
+        s += 150
+    }
+    if a.Placeholder() != PlaceholderKind.None && a.Placeholder().Matches(b.Placeholder()) {
+        s += 120
+    }
+    const sa = a.AsShapeElement()
+    const sb = b.AsShapeElement()
+    if !sa.IsNull() && !sb.IsNull() && sa.PresetName() == sb.PresetName() {
+        s += 40
+    }
+    const ia = a.AsImageElement()
+    const ib = b.AsImageElement()
+    if !ia.IsNull() && !ib.IsNull() && ia.Data().Compare(ib.Data()) == 0 {
+        s += 300
+    }
+    const d = numeric.Hypot(a.Cx() - b.Cx(), a.Cy() - b.Cy())
+    s += values.IntOfF64(numeric.Max(0.0, 30.0 - d / 20.0))
+    return s if s >= 60 else -1
+}
+
+fn MorphMatch(from Slide, to Slide) cells.List<MorphPair> {
+    const pairs = cells.Handles<MorphPair>()
+    const used = cells.NewSet<Element>(fn(value Element) Element { value.Clone() }, fn(left Element, right Element) bool { left.Same(right) }, fn(value Element) u64 { value.Id() })
+    const matchedFrom = cells.NewSet<Element>(fn(value Element) Element { value.Clone() }, fn(left Element, right Element) bool { left.Same(right) }, fn(value Element) u64 { value.Id() })
+    const candidates = cells.Handles<MorphPair>()
+    const scores = cells.NewMap<MorphPair, i32>(fn(value MorphPair) MorphPair { value.Clone() }, fn(left MorphPair, right MorphPair) bool { left.Same(right) }, fn(value MorphPair) u64 { value.Id() }, fn(value i32) i32 { value })
+    for a in from.Elements().Items() {
+        for b in to.Elements().Items() {
+            const sc = MorphScore(a, b)
+            if sc < 0 continue
+            const p = NewMorphPair(a, b)
+            candidates.Add(p.Clone())
+            scores.Set(p.Clone(), sc)
+        }
+    }
+    candidates.Sort(fn(x MorphPair, y MorphPair) i32 capture(scores) {
+        values.ValueOr<i32>(scores.Get(y), 0) - values.ValueOr<i32>(scores.Get(x), 0)
+    })
+    for c in candidates.Items() {
+        if matchedFrom.Has(c.From()) || used.Has(c.To()) continue
+        discard matchedFrom.Add(c.From())
+        discard used.Add(c.To())
+        pairs.Add(c.Clone())
+    }
+    for a2 in from.Elements().Items() {
+        if !matchedFrom.Has(a2) {
+            pairs.Add(NewMorphPair(a2, NoElement()))
+        }
+    }
+    for b in to.Elements().Items() {
+        if !used.Has(b) {
+            pairs.Add(NewMorphPair(NoElement(), b))
+        }
+    }
+    return pairs
+}
+
+fn MorphLerp(a f64, b f64, t f64) f64 {
+    return a + (b - a) * t
+}
+
+fn MorphBlend(ctx RenderContext, a Element, b Element, t f64) Element {
+    const e = b.Duplicate()
+    const x = MorphLerp(a.X(), b.X(), t)
+    const y = MorphLerp(a.Y(), b.Y(), t)
+    const w = MorphLerp(a.W(), b.W(), t)
+    const h = MorphLerp(a.H(), b.H(), t)
+    e.ScaleInto(x, y, numeric.Max(w, 0.1), numeric.Max(h, 0.1))
+    var ra = a.Rotation()
+    var rb = b.Rotation()
+    if rb - ra > 180.0 {
+        ra = ra + 360.0
+    } else {
+        if ra - rb > 180.0 {
+            rb = rb + 360.0
+        }
+    }
+    e.SetRotation(MorphLerp(ra, rb, t))
+    const sa = a.AsShapeElement()
+    const se = e.AsShapeElement()
+    if !sa.IsNull() && !se.IsNull() {
+        const ca = sa.Fill().FirstColor()
+        const cb = se.Fill().FirstColor()
+        if ca != "" && cb != "" && sa.Fill().Kind() == FillKind.Solid && se.Fill().Kind() == FillKind.Solid {
+            se.SetFill(NewFillSolid(ctx.Theme().Resolve(ca).Mix(ctx.Theme().Resolve(cb), t).ToHex()))
+        }
+        if sa.base.Line().Color() != "" && se.base.Line().Color() != "" {
+            se.base.Line().SetColor(ctx.Theme().Resolve(sa.base.Line().Color()).Mix(ctx.Theme().Resolve(se.base.Line().Color()), t).ToHex())
+            se.base.Line().SetWidth(MorphLerp(sa.base.Line().Width(), se.base.Line().Width(), t))
+        }
+    }
+    return e
+}
+
+fn MorphDraw(cr sit.Canvas, p Presentation, from Slide, to Slide, progress f64) void {
+    const t = PlayerEase(progress)
+    const r = NewRenderer()
+    const hideFrom = cells.IntSet()
+    for e in from.Elements().Items() {
+        discard hideFrom.Add(e.IdValue())
+    }
+    const hideTo = cells.IntSet()
+    for e2 in to.Elements().Items() {
+        discard hideTo.Add(e2.IdValue())
+    }
+    r.SetHidden(hideFrom.Clone())
+    r.DrawSlide(cr, p, from)
+    cr.PushGroup()
+    r.SetHidden(hideTo.Clone())
+    r.DrawSlide(cr, p, to)
+    cr.PopGroupToSource()
+    cr.PaintWithAlpha(t)
+    r.SetHidden(cells.NullSet<i32>())
+    const ctxFrom = NewRenderContext(p, from, p.LayoutFor(from), p.MasterFor(from))
+    const ctxTo = NewRenderContext(p, to, p.LayoutFor(to), p.MasterFor(to))
+    cr.Save()
+    cr.Rectangle(0.0, 0.0, p.Width(), p.Height())
+    cr.Clip()
+    for pair in MorphMatch(from, to).Items() {
+        if !pair.From().IsNull() && pair.To().IsNull() {
+            cr.PushGroup()
+            r.DrawElement(cr, ctxFrom, pair.From(), false)
+            cr.PopGroupToSource()
+            cr.PaintWithAlpha(1.0 - t)
+        } else {
+            if pair.From().IsNull() && !pair.To().IsNull() {
+                cr.PushGroup()
+                r.DrawElement(cr, ctxTo, pair.To(), false)
+                cr.PopGroupToSource()
+                cr.PaintWithAlpha(t)
+            } else {
+                const sameText = MorphKeyText(pair.From()) == MorphKeyText(pair.To())
+                if sameText {
+                    r.DrawElement(cr, ctxTo, MorphBlend(ctxTo, pair.From(), pair.To(), t), false)
+                } else {
+                    const fa = MorphBlend(ctxFrom, pair.To(), pair.From(), 1.0 - t)
+                    const fb = MorphBlend(ctxTo, pair.From(), pair.To(), t)
+                    cr.PushGroup()
+                    r.DrawElement(cr, ctxFrom, fa, false)
+                    cr.PopGroupToSource()
+                    cr.PaintWithAlpha(1.0 - t)
+                    cr.PushGroup()
+                    r.DrawElement(cr, ctxTo, fb, false)
+                    cr.PopGroupToSource()
+                    cr.PaintWithAlpha(t)
+                }
+            }
+        }
+    }
+    cr.Restore()
+}

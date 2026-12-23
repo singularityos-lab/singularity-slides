@@ -22,6 +22,8 @@ dependency sinty.streams 0.1.0 path ../../libsinty-own/repo/streams
 dependency sinty.charts 0.1.1 path ../../libsinty-own/repo/charts
 dependency sinty.chartdoc 0.1.0 path ../../libsinty-own/repo/chartdoc
 dependency sinty.equations 0.1.0 path ../../libsinty-own/repo/equations
+dependency sinty.media 0.1.0 path ../../libsinty-own/repo/media
+dependency sinty.mathobjects 0.1.0 path ../../libsinty-own/repo/mathobjects
 dependency sinty.numeric 0.1.4 path ../../libsinty-own/repo/numeric
 dependency sinty.i18n 0.1.6 path ../../libsinty-own/repo/i18n
 dependency texts ^0.1.15 registry foundation

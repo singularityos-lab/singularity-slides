@@ -1,0 +1,261 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct textEffectsData {
+    made bool
+}
+
+struct TextEffects implements cells.Handle<TextEffects> {
+    cell cells.Cell<textEffectsData>
+
+    fn Clone(self) TextEffects { TextEffects { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextEffects) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoTextEffects() TextEffects { TextEffects { cell = cells.NullCell<textEffectsData>() } }
+
+fn textEffectsFields() textEffectsData {
+
+    textEffectsData {
+        made = true
+    }
+}
+
+fn freshTextEffects() TextEffects {
+
+    TextEffects { cell = cells.NewCell(textEffectsFields()) }
+}
+
+fn NewTextEffects() TextEffects {
+    const made = freshTextEffects()
+    made
+}
+
+fn TextEffectsWarpAt(warp String, u f64, v f64, w f64, h f64, &dx f64, &dy f64, &rot f64, &sy f64) void {
+    dx = 0.0
+    dy = 0.0
+    rot = 0.0
+    sy = 1.0
+    const c = u - 0.5
+    if warp == "textArchUp" || warp == "textCanUp" || warp == "textButton" {
+        dy = -h * 0.5 * (1.0 - 4.0 * c * c) * (0.35 if warp == "textCanUp" else 0.8)
+        rot = numeric.Atan(-h * 0.5 * (-8.0 * c) * (0.35 if warp == "textCanUp" else 0.8) / w)
+    }
+    if warp == "textArchDown" || warp == "textCanDown" {
+        dy = h * 0.5 * (1.0 - 4.0 * c * c) * (0.35 if warp == "textCanDown" else 0.8)
+        rot = numeric.Atan(h * 0.5 * (-8.0 * c) * (0.35 if warp == "textCanDown" else 0.8) / w)
+    }
+    if warp == "textCircle" {
+        const ang = -numeric.Pi() / 2.0 + (u - 0.5) * numeric.Pi() * 1.6
+        const r = numeric.Min(w, h) * 0.45
+        dx = r * numeric.Cos(ang) - (u - 0.5) * w
+        dy = r * numeric.Sin(ang) + h * 0.2
+        rot = ang + numeric.Pi() / 2.0
+    }
+    if warp == "textWave1" || warp == "textWave2" || warp == "textDoubleWave1" {
+        const k = 4.0 if warp == "textDoubleWave1" else 2.0
+        const sgn = -1.0 if warp == "textWave2" else 1.0
+        dy = sgn * h * 0.12 * numeric.Sin(u * numeric.Pi() * k)
+        rot = numeric.Atan(sgn * h * 0.12 * numeric.Pi() * k * numeric.Cos(u * numeric.Pi() * k) / w)
+    }
+    if warp == "textInflate" {
+        sy = 1.0 + 0.6 * (1.0 - 4.0 * c * c)
+    }
+    if warp == "textDeflate" {
+        sy = 1.0 - 0.4 * (1.0 - 4.0 * c * c)
+    }
+    if warp == "textSlantUp" {
+        dy = -h * 0.3 * c * 2.0
+        rot = numeric.Atan(-h * 0.6 / w)
+    }
+    if warp == "textSlantDown" {
+        dy = h * 0.3 * c * 2.0
+        rot = numeric.Atan(h * 0.6 / w)
+    }
+    if warp == "textTriangle" {
+        dy = -h * 0.3 * (1.0 - numeric.Abs(c) * 2.0)
+    }
+    if warp == "textTriangleInverted" {
+        dy = h * 0.3 * (1.0 - numeric.Abs(c) * 2.0)
+    }
+    if warp == "textChevron" {
+        dy = -h * 0.25 * (1.0 - numeric.Abs(c) * 2.0)
+        rot = -0.3 if c < 0.0 else 0.3
+    }
+    if warp == "textChevronInverted" {
+        dy = h * 0.25 * (1.0 - numeric.Abs(c) * 2.0)
+        rot = 0.3 if c < 0.0 else -0.3
+    }
+    if warp == "textFadeRight" {
+        sy = 1.0 - 0.5 * u
+    }
+    if warp == "textFadeLeft" {
+        sy = 0.5 + 0.5 * u
+    }
+    if warp == "textFadeUp" || warp == "textStop" {
+        sy = 1.2
+    }
+    if warp == "textFadeDown" {
+        sy = 0.8
+    }
+    if warp == "textCurveUp" {
+        dy = -h * 0.3 * numeric.Sin(u * numeric.Pi() / 2.0)
+        rot = numeric.Atan(-h * 0.3 * numeric.Pi() / 2.0 * numeric.Cos(u * numeric.Pi() / 2.0) / w)
+    }
+    if warp == "textCurveDown" {
+        dy = h * 0.3 * numeric.Sin(u * numeric.Pi() / 2.0)
+        rot = numeric.Atan(h * 0.3 * numeric.Pi() / 2.0 * numeric.Cos(u * numeric.Pi() / 2.0) / w)
+    }
+}
+
+fn TextEffectsTextPath(cr sit.Canvas, tl TextLayout, ox f64, oy f64) void {
+    for pl in tl.Paras().Items() {
+        cr.MoveTo(ox + pl.X(), oy + pl.Y())
+        pl.Layout().Path(cr)
+    }
+}
+
+fn TextEffectsDraw(r Renderer, cr sit.Canvas, ctx RenderContext, s ShapeElement, x f64, y f64, w f64, h f64, defaultColor String) void {
+    const body = s.Text()
+    const fx = s.Effects()
+    const tl = r.FitText(ctx, s.base, body, w, h, defaultColor)
+    const anchor = ctx.Pres().EffectiveAnchor(ctx.Slide(), ctx.Layout(), ctx.Master(), s.base, body)
+    const avail = h - body.InsetTop() - body.InsetBottom()
+    const oy = values.NewRealVar(y + body.InsetTop())
+    if anchor == TextAnchor.Middle {
+        oy.Set(oy.Get() + (avail - tl.Height()) / 2.0)
+    } else {
+        if anchor == TextAnchor.Bottom {
+            oy.Set(oy.Get() + (avail - tl.Height()))
+        }
+    }
+    const ox = x + body.InsetLeft()
+    const iw = w - body.InsetLeft() - body.InsetRight()
+    if fx.TextShadow() {
+        const tl2 = tl.Clone()
+        const oy2 = oy.Clone()
+        EffectsShadow(cr, "ts" + format.I32(s.base.IdValue()) + ":" + body.PlainText() + ":" + values.General(w, 6) + ":" + values.General(h, 6), x, y, w, h, NewRgba(0.0, 0.0, 0.0, 0.45), 4.0, 2.0, 2.5, NewPathFunc(fn(c sit.Canvas) void capture($tl2, ox, $oy2) {
+            TextEffectsTextPath(c, tl2, ox, oy2.Get())
+        }), false, 0.0)
+    }
+    if fx.TextGlow() != "" && fx.TextGlowRadius() > 0.0 {
+        var gc = ctx.Theme().Resolve(fx.TextGlow())
+        gc.A = gc.A * 0.7
+        const tl2 = tl.Clone()
+        const oy2 = oy.Clone()
+        EffectsShadow(cr, "tg" + format.I32(s.base.IdValue()) + ":" + body.PlainText() + ":" + values.General(w, 6) + ":" + values.General(h, 6) + ":" + values.General(fx.TextGlowRadius(), 6), x, y, w, h, gc, fx.TextGlowRadius(), 0.0, 0.0, NewPathFunc(fn(c sit.Canvas) void capture($tl2, ox, $oy2) {
+            TextEffectsTextPath(c, tl2, ox, oy2.Get())
+        }), true, fx.TextGlowRadius() * 2.0)
+    }
+    if fx.TextReflection() {
+        cr.Save()
+        cr.PushGroup()
+        const baseY = oy.Get() + tl.Height()
+        cr.Translate(0.0, 2.0 * baseY)
+        cr.Scale(1.0, -1.0)
+        TextEffectsPaintText(cr, ctx, tl, ox, oy.Get(), iw, fx)
+        const pat = drawing.InkOf(cr.PopGroup())
+        const mask = drawing.LinearInk(0.0, baseY, 0.0, baseY + tl.Height() * 0.6)
+        mask.AddStop(0.0, 0.0, 0.0, 0.0, 0.45)
+        mask.AddStop(1.0, 0.0, 0.0, 0.0, 0.0)
+        pat.Apply(cr)
+        mask.Mask(cr)
+        cr.Restore()
+    }
+    if fx.TextWarp() != "" && fx.TextWarp() != "textPlain" {
+        TextEffectsWarped(cr, ctx, tl, ox, oy.Get(), iw, numeric.Max(tl.Height(), avail), fx)
+        return
+    }
+    TextEffectsPaintText(cr, ctx, tl, ox, oy.Get(), iw, fx)
+}
+
+fn TextEffectsPaintText(cr sit.Canvas, ctx RenderContext, tl TextLayout, ox f64, oy f64, iw f64, fx ShapeEffects) void {
+    cr.Save()
+    if fx.TextFill() != "" {
+        TextEffectsTextPath(cr, tl, ox, oy)
+        const f = fx.TextFill()
+        if strings.Contains(f, ">") {
+            const parts = cells.Split(f, ">", 0)
+            const g = drawing.LinearInk(ox, oy, ox, oy + tl.Height())
+            const a = ctx.Theme().Resolve(parts.At(0))
+            const b = ctx.Theme().Resolve(parts.At(1))
+            g.AddStop(0.0, a.R, a.G, a.B, a.A)
+            g.AddStop(1.0, b.R, b.G, b.B, b.A)
+            g.Apply(cr)
+        } else {
+            RendererSetSource(cr, ctx.Theme().Resolve(f), 1.0)
+        }
+        cr.Fill()
+    } else {
+        for pl in tl.Paras().Items() {
+            cr.MoveTo(ox + pl.X(), oy + pl.Y())
+            pl.Layout().Show(cr)
+        }
+    }
+    if fx.TextOutline() != "" {
+        TextEffectsTextPath(cr, tl, ox, oy)
+        RendererSetSource(cr, ctx.Theme().Resolve(fx.TextOutline()), 1.0)
+        cr.SetLineWidth(fx.TextOutlineWidth())
+        cr.SetLineJoin(sit.LineJoin.Round)
+        cr.Stroke()
+    }
+    cr.Restore()
+}
+
+fn TextEffectsWarped(cr sit.Canvas, ctx RenderContext, tl TextLayout, ox f64, oy f64, iw f64, ih f64, fx ShapeEffects) void {
+    for pl in tl.Paras().Items() {
+        const text = pl.Layout().Text()
+        var idx = 0
+        var ch u32 = 0
+        var prev = 0
+        while cells.NextChar(text, &idx, &ch) {
+            if ch == 10 || ch == 32 {
+                prev = idx
+                continue
+            }
+            const rect = pl.Layout().IndexToPosition(prev)
+            var cx0 = f64.From(rect.X) / f64.From(1024)
+            const cy0 = f64.From(rect.Y) / f64.From(1024)
+            var cw = f64.From(rect.Width) / f64.From(1024)
+            const chh = f64.From(rect.Height) / f64.From(1024)
+            if cw < 0.0 {
+                cx0 += cw
+                cw = -cw
+            }
+            const gx = ox + pl.X() + cx0
+            const gy = oy + pl.Y() + cy0
+            const u = (pl.X() + cx0 + cw / 2.0) / iw if iw > 0.0 else 0.5
+            const v = (pl.Y() + cy0) / numeric.Max(ih, 1.0)
+            var dx = 0.0
+            var dy = 0.0
+            var rot = 0.0
+            var sy = 0.0
+            TextEffectsWarpAt(fx.TextWarp(), numeric.Clamp(u, 0.0, 1.0), v, iw, ih, &dx, &dy, &rot, &sy)
+            cr.Save()
+            cr.Translate(gx + cw / 2.0 + dx, gy + chh + dy)
+            cr.Rotate(rot)
+            cr.Scale(1.0, sy)
+            cr.Translate(-(gx + cw / 2.0), -(gy + chh))
+            cr.Rectangle(gx - 1.0, gy - chh * 0.3, cw + 2.0, chh * 1.6)
+            cr.Clip()
+            const one = NewTextLayout()
+            one.Paras().Add(pl.Clone())
+            one.SetHeight(pl.Height())
+            TextEffectsPaintText(cr, ctx, one, ox, oy, iw, fx)
+            cr.Restore()
+            prev = idx
+        }
+    }
+}

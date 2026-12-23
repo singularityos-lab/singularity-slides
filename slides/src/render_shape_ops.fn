@@ -1,0 +1,310 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+
+struct recordSinkData {
+    ops cells.List<PathOp>
+}
+
+struct RecordSink implements cells.Handle<RecordSink> {
+    base PathSink
+    cell cells.Cell<recordSinkData>
+
+    fn Clone(self) RecordSink { RecordSink { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other RecordSink) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Ops(self) cells.List<PathOp> { cells.Read(self.cell, fn(data recordSinkData) cells.List<PathOp> { data.ops.Clone() }) }
+
+    fn SetOps(self, value cells.List<PathOp>) void { self.cell.Edit(fn(&data recordSinkData) void capture(value) { data.ops = value.Clone() }) }
+
+    fn MoveTo(self, x f64, y f64) void {
+        self.Ops().Add(NewPathOp(77, cells.RealsOf([x, y])))
+    }
+
+    fn LineTo(self, x f64, y f64) void {
+        self.Ops().Add(NewPathOp(76, cells.RealsOf([x, y])))
+    }
+
+    fn CurveTo(self, x1 f64, y1 f64, x2 f64, y2 f64, x3 f64, y3 f64) void {
+        self.Ops().Add(NewPathOp(67, cells.RealsOf([x1, y1, x2, y2, x3, y3])))
+    }
+
+    fn ClosePath(self) void {
+        self.Ops().Add(NewPathOp(90, cells.Reals()))
+    }
+}
+
+fn NoRecordSink() RecordSink { RecordSink { base = NoPathSink() cell = cells.NullCell<recordSinkData>() } }
+
+fn recordSinkFields() recordSinkData {
+
+    recordSinkData {
+        ops = cells.Handles<PathOp>()
+    }
+}
+
+fn freshRecordSink() RecordSink {
+    const cell0 = cells.NewCell(recordSinkFields())
+    RecordSink { base = PathSink { cell = cells.NewCell(pathSinkFields()) sort = .RecordSink(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewRecordSink() RecordSink {
+    const made = freshRecordSink()
+    made
+}
+
+struct shapeOpsData {
+    made bool
+}
+
+struct ShapeOps implements cells.Handle<ShapeOps> {
+    cell cells.Cell<shapeOpsData>
+
+    fn Clone(self) ShapeOps { ShapeOps { cell = self.cell.Clone() } }
+
+    fn Same(self, other ShapeOps) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoShapeOps() ShapeOps { ShapeOps { cell = cells.NullCell<shapeOpsData>() } }
+
+fn shapeOpsFields() shapeOpsData {
+
+    shapeOpsData {
+        made = true
+    }
+}
+
+fn freshShapeOps() ShapeOps {
+
+    ShapeOps { cell = cells.NewCell(shapeOpsFields()) }
+}
+
+fn NewShapeOps() ShapeOps {
+    const made = freshShapeOps()
+    made
+}
+
+fn ShapeOpsLocalOps(s ShapeElement) cells.List<PathOp> {
+    const sink = NewRecordSink()
+    const x = s.base.X()
+    const y = s.base.Y()
+    const w = s.base.W()
+    const h = s.base.H()
+    if s.Shape() == ShapeKind.Custom {
+        for c in s.Path().Items() {
+            const pts = values.RealsFilled(c.Pts().Size(), 0.0)
+            var i = 0
+            while i + 1 < c.Pts().Size() {
+                pts.Set(i, x + c.Pts().At(i) * w)
+                pts.Set(i + 1, y + c.Pts().At(i + 1) * h)
+                i += 2
+            }
+            if c.Op() == 81 && pts.Size() >= 4 {
+                const last = sink.Ops().At(sink.Ops().Size() - 1) if sink.Ops().Size() > 0 else NoPathOp()
+                const lx = last.Pts().At(last.Pts().Size() - 2) if !last.IsNull() && last.Pts().Size() >= 2 else x
+                const ly = last.Pts().At(last.Pts().Size() - 1) if !last.IsNull() && last.Pts().Size() >= 2 else y
+                sink.CurveTo(lx + 2.0 / 3.0 * (pts.At(0) - lx), ly + 2.0 / 3.0 * (pts.At(1) - ly), pts.At(2) + 2.0 / 3.0 * (pts.At(0) - pts.At(2)), pts.At(3) + 2.0 / 3.0 * (pts.At(1) - pts.At(3)), pts.At(2), pts.At(3))
+                continue
+            }
+            sink.Ops().Add(NewPathOp(77 if c.Op() == 77 else (76 if c.Op() == 76 else (67 if c.Op() == 67 else 90)), pts))
+        }
+    } else {
+        if GeometryUsesPreset(s) {
+            discard PresetGeometryBuild(s.PresetName(), x, y, w, h, GeometryAdjustOf(s), sink.base)
+        } else {
+            sink.MoveTo(x, y)
+            sink.LineTo(x + w, y)
+            sink.LineTo(x + w, y + h)
+            sink.LineTo(x, y + h)
+            sink.ClosePath()
+        }
+    }
+    return sink.Ops()
+}
+
+fn ShapeOpsSlideOps(s ShapeElement) cells.List<PathOp> {
+    const ops = ShapeOpsLocalOps(s)
+    const cx = s.base.X() + s.base.W() / 2.0
+    const cy = s.base.Y() + s.base.H() / 2.0
+    const a = s.base.Rotation() * numeric.Pi() / 180.0
+    const ca = numeric.Cos(a)
+    const sa = numeric.Sin(a)
+    for op in ops.Items() {
+        var i = 0
+        while i + 1 < op.Pts().Size() {
+            var px = op.Pts().At(i)
+            var py = op.Pts().At(i + 1)
+            if s.base.FlipH() {
+                px = 2.0 * cx - px
+            }
+            if s.base.FlipV() {
+                py = 2.0 * cy - py
+            }
+            const dx = px - cx
+            const dy = py - cy
+            op.Pts().Set(i, cx + dx * ca - dy * sa)
+            op.Pts().Set(i + 1, cy + dx * sa + dy * ca)
+            i += 2
+        }
+    }
+    return ops
+}
+
+fn ShapeOpsFromOps(ops cells.List<PathOp>, style ShapeElement) ShapeElement {
+    var x1 = numeric.MaxReal()
+    var y1 = numeric.MaxReal()
+    var x2 = -numeric.MaxReal()
+    var y2 = -numeric.MaxReal()
+    for op in ops.Items() {
+        var i = 0
+        while i + 1 < op.Pts().Size() {
+            x1 = numeric.Min(x1, op.Pts().At(i))
+            y1 = numeric.Min(y1, op.Pts().At(i + 1))
+            x2 = numeric.Max(x2, op.Pts().At(i))
+            y2 = numeric.Max(y2, op.Pts().At(i + 1))
+            i += 2
+        }
+    }
+    if x1 > x2 || y1 > y2 return NoShapeElement()
+    const w = numeric.Max(x2 - x1, 0.5)
+    const h = numeric.Max(y2 - y1, 0.5)
+    const s = NewShapeElement(ShapeKind.Custom)
+    s.base.SetGeometry(x1, y1, w, h)
+    s.SetFill(style.Fill().Duplicate())
+    s.base.SetLine(style.base.Line().Duplicate())
+    s.base.SetShadow(style.base.Shadow().Duplicate())
+    s.SetEffects(style.Effects().Duplicate())
+    if !style.Text().IsNull() && !style.Text().IsEmpty() {
+        s.SetText(style.Text().Duplicate())
+    }
+    for op2 in ops.Items() {
+        const pts = values.RealsFilled(op2.Pts().Size(), 0.0)
+        var i = 0
+        while i + 1 < op2.Pts().Size() {
+            pts.Set(i, (op2.Pts().At(i) - x1) / w)
+            pts.Set(i + 1, (op2.Pts().At(i + 1) - y1) / h)
+            i += 2
+        }
+        s.Path().Add(NewPathCommand(op2.Op(), pts))
+    }
+    return s
+}
+
+fn ShapeOpsToFreeform(s ShapeElement) ShapeElement {
+    if s.Shape() == ShapeKind.Custom || s.Shape() == ShapeKind.Line return NoShapeElement()
+    const ops = ShapeOpsLocalOps(s)
+    const r = ShapeOpsFromOps(ops, s)
+    if r.IsNull() return NoShapeElement()
+    r.base.SetIdValue(s.base.IdValue())
+    r.base.SetName(s.base.Name())
+    r.base.SetDescription(s.base.Description())
+    r.base.SetGeometry(s.base.X(), s.base.Y(), s.base.W(), s.base.H())
+    r.Path().Clear()
+    for op in ops.Items() {
+        const pts = values.RealsFilled(op.Pts().Size(), 0.0)
+        var i = 0
+        while i + 1 < op.Pts().Size() {
+            pts.Set(i, (op.Pts().At(i) - s.base.X()) / s.base.W() if s.base.W() > 0.0 else 0.0)
+            pts.Set(i + 1, (op.Pts().At(i + 1) - s.base.Y()) / s.base.H() if s.base.H() > 0.0 else 0.0)
+            i += 2
+        }
+        r.Path().Add(NewPathCommand(op.Op(), pts))
+    }
+    r.base.SetRotation(s.base.Rotation())
+    r.base.SetFlipH(s.base.FlipH())
+    r.base.SetFlipV(s.base.FlipV())
+    r.SetText(s.Text().Duplicate() if !s.Text().IsNull() else NoTextBody())
+    r.SetListStyle(s.ListStyle().Duplicate() if !s.ListStyle().IsNull() else NoTextStyle())
+    r.base.SetClick(s.base.Click())
+    return r
+}
+
+fn ShapeOpsMerge(shapes cells.List<ShapeElement>, mode MergeMode) cells.List<ShapeElement> {
+    const outlines = cells.Handles<Outline>()
+    for s in shapes.Items() {
+        outlines.Add(PathOpsFlatten(ShapeOpsSlideOps(s), 0.2))
+    }
+    const result = cells.Handles<ShapeElement>()
+    for o in PathOpsMerge(outlines, mode).Items() {
+        const ops = PathOpsToOps(o)
+        const sh = ShapeOpsFromOps(ops, shapes.At(0))
+        if !sh.IsNull() {
+            result.Add(sh.Clone())
+        }
+    }
+    return result
+}
+
+fn ShapeOpsSimplifyStroke(pts cells.List<f64>, tolerance f64) cells.List<PathCommand> {
+    const keep = values.FlagsFilled(pts.Size() / 2, false)
+    const n = pts.Size() / 2
+    if n == 0 return cells.Handles<PathCommand>()
+    keep.Set(0, true)
+    keep.Set(n - 1, true)
+    ShapeOpsRdp(pts, 0, n - 1, tolerance, keep)
+    const list = cells.Handles<PathCommand>()
+    var first = true
+    for i in range(0, n, 1) {
+        if !keep.At(i) continue
+        list.Add(NewPathCommand(77 if first else 76, cells.RealsOf([pts.At(i * 2), pts.At(i * 2 + 1)])))
+        first = false
+    }
+    return list
+}
+
+fn ShapeOpsRdp(pts cells.List<f64>, a i32, b i32, tol f64, keep cells.List<bool>) void {
+    if b <= a + 1 return
+    const ax = pts.At(a * 2)
+    const ay = pts.At(a * 2 + 1)
+    const bx = pts.At(b * 2)
+    const by = pts.At(b * 2 + 1)
+    var best = -1.0
+    var idx = -1
+    const len = numeric.Hypot(bx - ax, by - ay)
+    for i in range(a + 1, b, 1) {
+        const px = pts.At(i * 2)
+        const py = pts.At(i * 2 + 1)
+        const d = numeric.Abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / len if len > 0.0 else numeric.Hypot(px - ax, py - ay)
+        if d > best {
+            best = d
+            idx = i
+        }
+    }
+    if best > tol && idx > 0 {
+        keep.Set(idx, true)
+        ShapeOpsRdp(pts, a, idx, tol, keep)
+        ShapeOpsRdp(pts, idx, b, tol, keep)
+    }
+}
+
+fn ShapeOpsSmooth(poly cells.List<PathCommand>) cells.List<PathCommand> {
+    const outList = cells.Handles<PathCommand>()
+    if poly.Size() < 3 {
+        outList.AddAll(poly)
+        return outList
+    }
+    outList.Add(poly.At(0))
+    for i in range(1, poly.Size(), 1) {
+        const p0 = poly.At(i - 1).Pts().Copy()
+        const p1 = poly.At(i).Pts().Copy()
+        const pm = poly.At(i - 2).Pts() if i >= 2 else p0.Clone()
+        const pn = poly.At(i + 1).Pts() if i + 1 < poly.Size() else p1.Clone()
+        const c1x = p0.At(0) + (p1.At(0) - pm.At(0)) / 6.0
+        const c1y = p0.At(1) + (p1.At(1) - pm.At(1)) / 6.0
+        const c2x = p1.At(0) - (pn.At(0) - p0.At(0)) / 6.0
+        const c2y = p1.At(1) - (pn.At(1) - p0.At(1)) / 6.0
+        outList.Add(NewPathCommand(67, cells.RealsOf([c1x, c1y, c2x, c2y, p1.At(0), p1.At(1)])))
+    }
+    return outList
+}

@@ -1,0 +1,862 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.jsondoc
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct meshData {
+    pos cells.List<f64>
+    tris cells.List<i32>
+    triColor cells.List<f64>
+    cx f64
+    cy f64
+    cz f64
+    radius f64
+}
+
+struct Mesh implements cells.Handle<Mesh> {
+    cell cells.Cell<meshData>
+
+    fn Clone(self) Mesh { Mesh { cell = self.cell.Clone() } }
+
+    fn Same(self, other Mesh) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pos(self) cells.List<f64> { cells.Read(self.cell, fn(data meshData) cells.List<f64> { data.pos.Clone() }) }
+
+    fn SetPos(self, value cells.List<f64>) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.pos = value.Clone() }) }
+
+    fn Tris(self) cells.List<i32> { cells.Read(self.cell, fn(data meshData) cells.List<i32> { data.tris.Clone() }) }
+
+    fn SetTris(self, value cells.List<i32>) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.tris = value.Clone() }) }
+
+    fn TriColor(self) cells.List<f64> { cells.Read(self.cell, fn(data meshData) cells.List<f64> { data.triColor.Clone() }) }
+
+    fn SetTriColor(self, value cells.List<f64>) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.triColor = value.Clone() }) }
+
+    fn Cx(self) f64 { cells.Read(self.cell, fn(data meshData) f64 { data.cx }) }
+
+    fn SetCx(self, value f64) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.cx = value }) }
+
+    fn Cy(self) f64 { cells.Read(self.cell, fn(data meshData) f64 { data.cy }) }
+
+    fn SetCy(self, value f64) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.cy = value }) }
+
+    fn Cz(self) f64 { cells.Read(self.cell, fn(data meshData) f64 { data.cz }) }
+
+    fn SetCz(self, value f64) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.cz = value }) }
+
+    fn Radius(self) f64 { cells.Read(self.cell, fn(data meshData) f64 { data.radius }) }
+
+    fn SetRadius(self, value f64) void { self.cell.Edit(fn(&data meshData) void capture(value) { data.radius = value }) }
+
+    fn TriangleCount(self) i32 {
+        return self.Tris().Size() / 3
+    }
+
+    fn Bounds(self) void {
+        if self.Pos().Size() < 3 return
+        var x0 = numeric.MaxReal()
+        var y0 = numeric.MaxReal()
+        var z0 = numeric.MaxReal()
+        var x1 = -numeric.MaxReal()
+        var y1 = -numeric.MaxReal()
+        var z1 = -numeric.MaxReal()
+        var i = 0
+        while i + 2 < self.Pos().Size() {
+            x0 = numeric.Min(x0, self.Pos().At(i))
+            y0 = numeric.Min(y0, self.Pos().At(i + 1))
+            z0 = numeric.Min(z0, self.Pos().At(i + 2))
+            x1 = numeric.Max(x1, self.Pos().At(i))
+            y1 = numeric.Max(y1, self.Pos().At(i + 1))
+            z1 = numeric.Max(z1, self.Pos().At(i + 2))
+            i += 3
+        }
+        self.SetCx((x0 + x1) / 2.0)
+        self.SetCy((y0 + y1) / 2.0)
+        self.SetCz((z0 + z1) / 2.0)
+        self.SetRadius(0.0)
+        var i2 = 0
+        while i2 + 2 < self.Pos().Size() {
+            const dx = self.Pos().At(i2) - self.Cx()
+            const dy = self.Pos().At(i2 + 1) - self.Cy()
+            const dz = self.Pos().At(i2 + 2) - self.Cz()
+            self.SetRadius(numeric.Max(self.Radius(), numeric.Sqrt(dx * dx + dy * dy + dz * dz)))
+            i2 += 3
+        }
+        if self.Radius() <= 0.0 {
+            self.SetRadius(1.0)
+        }
+    }
+}
+
+fn NoMesh() Mesh { Mesh { cell = cells.NullCell<meshData>() } }
+
+fn meshFields() meshData {
+
+    meshData {
+        pos = cells.Reals()
+        tris = cells.Ints()
+        triColor = cells.Reals()
+        cx = 0.0
+        cy = 0.0
+        cz = 0.0
+        radius = 1.0
+    }
+}
+
+fn freshMesh() Mesh {
+
+    Mesh { cell = cells.NewCell(meshFields()) }
+}
+
+fn NewMesh() Mesh {
+    const made = freshMesh()
+    made
+}
+
+struct meshBuilderData {
+    pos cells.List<f64>
+    tris cells.List<i32>
+    col cells.List<f64>
+}
+
+struct MeshBuilder implements cells.Handle<MeshBuilder> {
+    cell cells.Cell<meshBuilderData>
+
+    fn Clone(self) MeshBuilder { MeshBuilder { cell = self.cell.Clone() } }
+
+    fn Same(self, other MeshBuilder) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pos(self) cells.List<f64> { cells.Read(self.cell, fn(data meshBuilderData) cells.List<f64> { data.pos.Clone() }) }
+
+    fn SetPos(self, value cells.List<f64>) void { self.cell.Edit(fn(&data meshBuilderData) void capture(value) { data.pos = value.Clone() }) }
+
+    fn Tris(self) cells.List<i32> { cells.Read(self.cell, fn(data meshBuilderData) cells.List<i32> { data.tris.Clone() }) }
+
+    fn SetTris(self, value cells.List<i32>) void { self.cell.Edit(fn(&data meshBuilderData) void capture(value) { data.tris = value.Clone() }) }
+
+    fn Col(self) cells.List<f64> { cells.Read(self.cell, fn(data meshBuilderData) cells.List<f64> { data.col.Clone() }) }
+
+    fn SetCol(self, value cells.List<f64>) void { self.cell.Edit(fn(&data meshBuilderData) void capture(value) { data.col = value.Clone() }) }
+
+    fn VertexCount(self) i32 {
+        return self.Pos().Size() / 3
+    }
+
+    fn Vertex(self, x f64, y f64, z f64) void {
+        self.Pos().Add(values.Single(x))
+        self.Pos().Add(values.Single(y))
+        self.Pos().Add(values.Single(z))
+    }
+
+    fn Triangle(self, a i32, b i32, c i32, r f64, g f64, bl f64) void {
+        self.Tris().Add(a)
+        self.Tris().Add(b)
+        self.Tris().Add(c)
+        self.Col().Add(r)
+        self.Col().Add(g)
+        self.Col().Add(bl)
+    }
+
+    fn Build(self) Mesh {
+        const m = NewMesh()
+        m.SetPos(self.Pos().Copy())
+        m.SetTris(self.Tris().Copy())
+        m.SetTriColor(self.Col().Copy())
+        return m
+    }
+}
+
+fn NoMeshBuilder() MeshBuilder { MeshBuilder { cell = cells.NullCell<meshBuilderData>() } }
+
+fn meshBuilderFields() meshBuilderData {
+
+    meshBuilderData {
+        pos = cells.Reals()
+        tris = cells.Ints()
+        col = cells.Reals()
+    }
+}
+
+fn freshMeshBuilder() MeshBuilder {
+
+    MeshBuilder { cell = cells.NewCell(meshBuilderFields()) }
+}
+
+fn NewMeshBuilder() MeshBuilder {
+    const made = freshMeshBuilder()
+    made
+}
+
+struct gltfData {
+    root jsondoc.Object
+    visits i32
+    bin values.Octets
+}
+
+struct Gltf implements cells.Handle<Gltf> {
+    cell cells.Cell<gltfData>
+
+    fn Clone(self) Gltf { Gltf { cell = self.cell.Clone() } }
+
+    fn Same(self, other Gltf) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Root(self) jsondoc.Object { cells.Read(self.cell, fn(data gltfData) jsondoc.Object { data.root.Clone() }) }
+
+    fn SetRoot(self, value jsondoc.Object) void { self.cell.Edit(fn(&data gltfData) void capture(value) { data.root = value.Clone() }) }
+
+    fn Visits(self) i32 { cells.Read(self.cell, fn(data gltfData) i32 { data.visits }) }
+
+    fn SetVisits(self, value i32) void { self.cell.Edit(fn(&data gltfData) void capture(value) { data.visits = value }) }
+
+    fn Bin(self) values.Octets { cells.Read(self.cell, fn(data gltfData) values.Octets { data.bin.Clone() }) }
+
+    fn SetBin(self, value values.Octets) void { self.cell.Edit(fn(&data gltfData) void capture(value) { data.bin = value.Clone() }) }
+}
+
+fn NoGltf() Gltf { Gltf { cell = cells.NullCell<gltfData>() } }
+
+fn gltfFields() gltfData {
+
+    gltfData {
+        root = jsondoc.NoObject()
+        visits = 0
+        bin = values.NoOctets()
+    }
+}
+
+fn freshGltf() Gltf {
+
+    Gltf { cell = cells.NewCell(gltfFields()) }
+}
+
+fn NewGltf() Gltf {
+    const made = freshGltf()
+    made
+}
+
+struct meshLoaderData {
+    made bool
+}
+
+struct MeshLoader implements cells.Handle<MeshLoader> {
+    cell cells.Cell<meshLoaderData>
+
+    fn Clone(self) MeshLoader { MeshLoader { cell = self.cell.Clone() } }
+
+    fn Same(self, other MeshLoader) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoMeshLoader() MeshLoader { MeshLoader { cell = cells.NullCell<meshLoaderData>() } }
+
+fn meshLoaderFields() meshLoaderData {
+
+    meshLoaderData {
+        made = true
+    }
+}
+
+fn freshMeshLoader() MeshLoader {
+
+    MeshLoader { cell = cells.NewCell(meshLoaderFields()) }
+}
+
+fn NewMeshLoader() MeshLoader {
+    const made = freshMeshLoader()
+    made
+}
+
+@threadlocal
+var meshLoaderCacheKept cells.Map<String, Mesh> = cells.NullMap<String, Mesh>()
+
+fn MeshLoaderCache() cells.Map<String, Mesh> { meshLoaderCacheKept.With(fn(value cells.Map<String, Mesh>) cells.Map<String, Mesh> { value.Clone() }) }
+
+fn SetMeshLoaderCache(fresh cells.Map<String, Mesh>) void {
+    meshLoaderCacheKept.Edit(fn(&value cells.Map<String, Mesh>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn MeshLoaderLoad(data values.Octets, formatValue String) Mesh {
+    if MeshLoaderCache().IsNull() {
+        SetMeshLoaderCache(cells.TextMap<Mesh>(fn(value Mesh) Mesh { value.Clone() }))
+    }
+    const key = formatValue + ":" + format.U32(data.Hash()) + ":" + format.I32(data.Size())
+    if MeshLoaderCache().Has(key) return values.ValueOr<Mesh>(MeshLoaderCache().Get(key), NoMesh())
+    var m = NoMesh()
+    var failure Option<values.Fault> = .None
+    while true {
+        var chosen Mesh = NoMesh()
+        if formatValue == "obj" {
+            const got = MeshLoaderLoadObj(data) else fault {
+                failure = .Some(fault)
+                break
+            }
+            chosen = got.Clone()
+        } else {
+            const got2 = MeshLoaderLoadGlb(data) else fault {
+                failure = .Some(fault)
+                break
+            }
+            chosen = got2.Clone()
+        }
+        m = chosen.Clone()
+        break
+    }
+    match failure {
+        Some(e): {
+            values.Warn("3d model: " + e.Message)
+            return NoMesh()
+        }
+        None: {}
+    }
+    if m.IsNull() || m.TriangleCount() == 0 return NoMesh()
+    m.Bounds()
+    if MeshLoaderCache().Size() > 16 {
+        MeshLoaderCache().Clear()
+    }
+    MeshLoaderCache().Set(strings.Copy(key), m.Clone())
+    return m
+}
+
+fn MeshLoaderFormatOf(data values.Octets, name String) String {
+    const d = data.Clone()
+    if d.Size() >= 4 && i32.From(d.At(0)) == 103 && i32.From(d.At(1)) == 108 && i32.From(d.At(2)) == 84 && i32.From(d.At(3)) == 70 return "glb"
+    return "obj" if strings.EndsWith(values.Down(name), ".obj") else "glb"
+}
+
+fn MeshLoaderLoadObj(data values.Octets) Result<Mesh, values.Fault> {
+    const text = ForeignPartBytesText(data)
+    const mb = NewMeshBuilder()
+    const verts = cells.Reals()
+    var colValue = cells.RealsOf([0.7200000286102295, 0.7400000095367432, 0.7799999713897705])
+    for raw in cells.Split(text, "\n", 0).Items() {
+        const line = cells.Strip(raw)
+        if strings.StartsWith(line, "v ") {
+            const p = values.SplitSet(cells.Strip(cells.Substring(line, 2, -1)), " \t")
+            var k = 0
+            for t in p.Items() {
+                if t == "" continue
+                const before = k
+                k += 1
+                if before < 3 {
+                    verts.Add(values.ParseReal(t))
+                }
+            }
+            while true {
+                const before = k
+                k += 1
+                if !(before < 3) break
+                verts.Add(0.0)
+            }
+        } else {
+            if strings.StartsWith(line, "f ") {
+                const idx = cells.Ints()
+                for t in values.SplitSet(cells.Strip(cells.Substring(line, 2, -1)), " \t").Items() {
+                    if t == "" continue
+                    var v = numeric.ParseInt(cells.Split(t, "/", 0).At(0))
+                    const n = verts.Size() / 3
+                    if v < 0 {
+                        v = n + v + 1
+                    }
+                    if v >= 1 && v <= n {
+                        idx.Add(v - 1)
+                    }
+                }
+                var i = 1
+                while i + 1 < idx.Size() {
+                    mb.Triangle(idx.At(0), idx.At(i), idx.At(i + 1), colValue.At(0), colValue.At(1), colValue.At(2))
+                    i += 1
+                }
+            } else {
+                if strings.StartsWith(line, "usemtl ") {
+                    const nm = cells.Strip(cells.Substring(line, 7, -1))
+                    const h = values.Hash(nm)
+                    const c = RgbaFromHsl(f64.From(h % 360) / 360.0, 0.35, 0.6, 1.0)
+                    colValue = cells.RealsOf([values.Single(c.R), values.Single(c.G), values.Single(c.B)])
+                }
+            }
+        }
+    }
+    var i = 0
+    while i + 2 < verts.Size() {
+        mb.Vertex(verts.At(i), verts.At(i + 1), verts.At(i + 2))
+        i += 3
+    }
+    return .Ok(mb.Build())
+}
+
+fn MeshLoaderU32(d values.Octets, o i32) u32 {
+    if o < 0 || i64.From(o) + 4 > i64.From(d.Size()) return 0
+    return ((u32.From(d.At(o)) | (u32.From(d.At(o + 1)) << 8)) | (u32.From(d.At(o + 2)) << 16)) | (u32.From(d.At(o + 3)) << 24)
+}
+
+fn MeshLoaderF32(d values.Octets, o i32) f64 {
+    const v = MeshLoaderU32(d, o)
+    var f = 0.0
+    f = numeric.SingleOfBits(v)
+    return f
+}
+
+fn MeshLoaderMatIdentity() cells.List<f64> {
+    return cells.RealsOf([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+}
+
+fn MeshLoaderMatMul(a cells.List<f64>, b cells.List<f64>) cells.List<f64> {
+    const r = values.RealsFilled(16, 0.0)
+    for c in range(0, 4, 1) {
+        for rr in range(0, 4, 1) {
+            var s = 0.0
+            for k in range(0, 4, 1) {
+                s += a.At(k * 4 + rr) * b.At(c * 4 + k)
+            }
+            r.Set(c * 4 + rr, s)
+        }
+    }
+    return r.Copy()
+}
+
+fn MeshLoaderNodeMatrix(n jsondoc.Object) cells.List<f64> {
+    if n.HasMember("matrix") {
+        const a = n.GetArrayMember("matrix")
+        const m = values.RealsFilled(16, 0.0)
+        var i = 0
+        while i < 16 && values.UintOfI32(i) < a.GetLength() {
+            m.Set(i, a.GetDoubleElement(values.UintOfI32(i)))
+            i += 1
+        }
+        return m.Copy()
+    }
+    var tx = 0.0
+    var ty = 0.0
+    var tz = 0.0
+    var qx = 0.0
+    var qy = 0.0
+    var qz = 0.0
+    var qw = 1.0
+    var sx = 1.0
+    var sy = 1.0
+    var sz = 1.0
+    if n.HasMember("translation") {
+        const t = n.GetArrayMember("translation")
+        tx = t.GetDoubleElement(0)
+        ty = t.GetDoubleElement(1)
+        tz = t.GetDoubleElement(2)
+    }
+    if n.HasMember("rotation") {
+        const q = n.GetArrayMember("rotation")
+        qx = q.GetDoubleElement(0)
+        qy = q.GetDoubleElement(1)
+        qz = q.GetDoubleElement(2)
+        qw = q.GetDoubleElement(3)
+    }
+    if n.HasMember("scale") {
+        const sc = n.GetArrayMember("scale")
+        sx = sc.GetDoubleElement(0)
+        sy = sc.GetDoubleElement(1)
+        sz = sc.GetDoubleElement(2)
+    }
+    return cells.RealsOf([(1.0 - 2.0 * (qy * qy + qz * qz)) * sx, 2.0 * (qx * qy + qz * qw) * sx, 2.0 * (qx * qz - qy * qw) * sx, 0.0, 2.0 * (qx * qy - qz * qw) * sy, (1.0 - 2.0 * (qx * qx + qz * qz)) * sy, 2.0 * (qy * qz + qx * qw) * sy, 0.0, 2.0 * (qx * qz + qy * qw) * sz, 2.0 * (qy * qz - qx * qw) * sz, (1.0 - 2.0 * (qx * qx + qy * qy)) * sz, 0.0, tx, ty, tz, 1.0])
+}
+
+fn MeshLoaderCompSize(ct i64) i32 {
+    if ct == 5120 || ct == 5121 return 1
+    if ct == 5122 || ct == 5123 return 2
+    return 4
+}
+
+fn MeshLoaderReadComp(b values.Octets, o i32, ct i64) f64 {
+    if ct == 5126 return MeshLoaderF32(b, o)
+    if ct == 5125 return f64.From(MeshLoaderU32(b, o))
+    if ct == 5123 return f64.From(i32.From(b.At(o)) | (i32.From(b.At(o + 1)) << 8))
+    if ct == 5121 return f64.From(b.At(o))
+    if ct == 5122 return f64.From(values.ShortOfI32(i32.From(b.At(o)) | (i32.From(b.At(o + 1)) << 8)))
+    return f64.From(values.SmallOfU8(b.At(o)))
+}
+
+fn MeshLoaderElement(root jsondoc.Object, member String, index i64) Result<jsondoc.Object, values.Fault> {
+    if !root.HasMember(member) {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "The 3D model is damaged")))
+    }
+    const array = root.GetArrayMember(member)
+    if array.IsNull() || index < 0 || index >= i64.From(array.GetLength()) {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "The 3D model is damaged")))
+    }
+    const obj = array.GetObjectElement(values.UintOfI64(index))
+    if obj.IsNull() {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "The 3D model is damaged")))
+    }
+    return .Ok(obj)
+}
+
+fn MeshLoaderAccessor(g Gltf, index i32, &comps i32) Result<cells.List<f64>, values.Fault> {
+    comps = 1
+    const got = MeshLoaderElement(g.Root(), "accessors", i64.From(index)) else fault { return .Err(fault) }
+    const a = got.Clone()
+    const count = a.GetIntMember("count")
+    const ct = a.GetIntMember("componentType")
+    const typeValue = a.GetStringMember("type")
+    comps = 1 if typeValue == "SCALAR" else (2 if typeValue == "VEC2" else (3 if typeValue == "VEC3" else 4))
+    if count < 0 || count > i64.From(1 << 24) {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "The 3D model is damaged")))
+    }
+    const result = values.RealsFilled(values.IntOfI64(count * i64.From((comps + 0))), 0.0)
+    if !a.HasMember("bufferView") return .Ok(result.Copy())
+    const got2 = MeshLoaderElement(g.Root(), "bufferViews", a.GetIntMember("bufferView")) else fault { return .Err(fault) }
+    const bv = got2.Clone()
+    const off = (bv.GetIntMember("byteOffset") if bv.HasMember("byteOffset") else 0) + (a.GetIntMember("byteOffset") if a.HasMember("byteOffset") else 0)
+    const cs = MeshLoaderCompSize(ct)
+    const stride i64 = bv.GetIntMember("byteStride") if bv.HasMember("byteStride") else i64.From(cs * comps)
+    if off < 0 || stride < 0 {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "The 3D model is damaged")))
+    }
+    var i i64 = 0
+    while i < count {
+        for c in range(0, comps, 1) {
+            const o = off + i * stride + i64.From(c * cs)
+            if o + i64.From(cs) > i64.From(g.Bin().Size()) {
+                return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "The 3D model is damaged")))
+            }
+            result.Set(values.IntOfI64(i * i64.From((comps + 0)) + i64.From(c)), MeshLoaderReadComp(g.Bin(), values.IntOfI64(o), ct))
+        }
+        i = i + 1
+    }
+    return .Ok(result.Copy())
+}
+
+fn MeshLoaderAddNode(g Gltf, m MeshBuilder, index i32, parent cells.List<f64>, depth i32) Result<bool, values.Fault> {
+    if depth > 32 return .Ok(true)
+    g.SetVisits(g.Visits() + 1)
+    if g.Visits() > 65536 {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "The 3D model is damaged")))
+    }
+    const got = MeshLoaderElement(g.Root(), "nodes", i64.From(index)) else fault { return .Err(fault) }
+    const n = got.Clone()
+    const mat = MeshLoaderMatMul(parent, MeshLoaderNodeMatrix(n))
+    if n.HasMember("mesh") {
+        const got2 = MeshLoaderElement(g.Root(), "meshes", n.GetIntMember("mesh")) else fault { return .Err(fault) }
+        const mesh = got2.Clone()
+        if !mesh.HasMember("primitives") {
+            return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "The 3D model is damaged")))
+        }
+        for pn in mesh.GetArrayMember("primitives").GetElements().Items() {
+            const prim = pn.GetObject()
+            if prim.IsNull() || !prim.HasMember("attributes") continue
+            if prim.HasMember("mode") && prim.GetIntMember("mode") != 4 continue
+            const attrs = prim.GetObjectMember("attributes")
+            if attrs.IsNull() || !attrs.HasMember("POSITION") continue
+            var pc = 0
+            const got3 = MeshLoaderAccessor(g, values.IntOfI64(attrs.GetIntMember("POSITION")), &pc) else fault { return .Err(fault) }
+            const p = got3.Clone()
+            const baseIndex = m.VertexCount()
+            var i = 0
+            while i + 2 < p.Size() {
+                const x = p.At(i)
+                const y = p.At(i + 1)
+                const z = p.At(i + 2)
+                m.Vertex(mat.At(0) * x + mat.At(4) * y + mat.At(8) * z + mat.At(12), mat.At(1) * x + mat.At(5) * y + mat.At(9) * z + mat.At(13), mat.At(2) * x + mat.At(6) * y + mat.At(10) * z + mat.At(14))
+                i += pc
+            }
+            var r = 0.75
+            var gg = 0.7599999904632568
+            var b = 0.800000011920929
+            if prim.HasMember("material") && g.Root().HasMember("materials") {
+                const got4 = MeshLoaderElement(g.Root(), "materials", prim.GetIntMember("material")) else fault { return .Err(fault) }
+                const mt = got4.Clone()
+                if mt.HasMember("pbrMetallicRoughness") {
+                    const pbr = mt.GetObjectMember("pbrMetallicRoughness")
+                    if pbr.HasMember("baseColorFactor") {
+                        const f = pbr.GetArrayMember("baseColorFactor")
+                        r = values.Single(f.GetDoubleElement(0))
+                        gg = values.Single(f.GetDoubleElement(1))
+                        b = values.Single(f.GetDoubleElement(2))
+                    }
+                }
+            }
+            const verts = p.Size() / pc
+            var idx = cells.Ints()
+            if prim.HasMember("indices") {
+                var ic = 0
+                const got4 = MeshLoaderAccessor(g, values.IntOfI64(prim.GetIntMember("indices")), &ic) else fault { return .Err(fault) }
+                const ind = got4.Clone()
+                for v in ind.Items() {
+                    idx.Add(values.IntOfF64(v))
+                }
+            } else {
+                for i2 in range(0, verts, 1) {
+                    idx.Add(i2)
+                }
+            }
+            var i2 = 0
+            while i2 + 2 < idx.Size() {
+                if idx.At(i2) < 0 || idx.At(i2 + 1) < 0 || idx.At(i2 + 2) < 0 {
+                    i2 += 3
+                    continue
+                }
+                if idx.At(i2) >= verts || idx.At(i2 + 1) >= verts || idx.At(i2 + 2) >= verts {
+                    i2 += 3
+                    continue
+                }
+                m.Triangle(baseIndex + idx.At(i2), baseIndex + idx.At(i2 + 1), baseIndex + idx.At(i2 + 2), r, gg, b)
+                i2 += 3
+            }
+        }
+    }
+    if n.HasMember("children") {
+        for c in n.GetArrayMember("children").GetElements().Items() {
+            const done = MeshLoaderAddNode(g, m, values.IntOfI64(c.GetInt()), mat, depth + 1) else fault { return .Err(fault) }
+            discard done
+        }
+    }
+    .Ok(true)
+}
+
+fn MeshLoaderLoadGlb(data values.Octets) Result<Mesh, values.Fault> {
+    const d = data.Clone()
+    if d.Size() < 20 || i32.From(d.At(0)) != 103 || i32.From(d.At(1)) != 108 || i32.From(d.At(2)) != 84 || i32.From(d.At(3)) != 70 {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "Only binary glTF (.glb) models are supported")))
+    }
+    var off = 12
+    var jsonValue Option<String> = .None
+    var bin = values.NewOctets(0)
+    while off + 8 <= d.Size() {
+        const len64 = i64.From(MeshLoaderU32(d, off))
+        const typeValue = MeshLoaderU32(d, off + 4)
+        if i64.From(off + 8) + len64 > i64.From(d.Size()) break
+        const len = values.IntOfI64(len64)
+        if typeValue == 0x4E4F534A {
+            const buf = values.NewOctets(len + 1)
+            buf.Write(0, d, off + 8, len)
+            buf.Set(len, 0)
+            jsonValue = .Some(strings.Copy(buf.Text()))
+        } else {
+            if typeValue == 0x004E4942 {
+                bin = d.Slice(off + 8, off + 8 + len)
+            }
+        }
+        off += 8 + len
+    }
+    if jsonValue.IsNone() {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "The 3D model is damaged")))
+    }
+    const parser = jsondoc.NewParser()
+    const got = parser.LoadFromData(values.ValidText(cells.OrEmpty(jsonValue))) else fault { return .Err(fault) }
+    const g = NewGltf()
+    const top = parser.GetRoot()
+    if top.IsNull() || top.GetNodeType() != jsondoc.NodeType.Object {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "The 3D model is damaged")))
+    }
+    g.SetRoot(top.GetObject())
+    g.SetBin(bin.Copy())
+    const m = NewMeshBuilder()
+    const roots = cells.Ints()
+    if g.Root().HasMember("scenes") {
+        const sc i64 = g.Root().GetIntMember("scene") if g.Root().HasMember("scene") else 0
+        const got2 = MeshLoaderElement(g.Root(), "scenes", sc) else fault { return .Err(fault) }
+        const scene = got2.Clone()
+        if scene.HasMember("nodes") {
+            for n in scene.GetArrayMember("nodes").GetElements().Items() {
+                roots.Add(values.IntOfI64(n.GetInt()))
+            }
+        }
+    } else {
+        if g.Root().HasMember("nodes") {
+            var i = 0
+            while values.UintOfI32(i) < g.Root().GetArrayMember("nodes").GetLength() {
+                roots.Add(i)
+                i += 1
+            }
+        }
+    }
+    for r in roots.Items() {
+        const done = MeshLoaderAddNode(g, m, r, MeshLoaderMatIdentity(), 0) else fault { return .Err(fault) }
+        discard done
+    }
+    return .Ok(m.Build())
+}
+
+struct meshPainterData {
+    made bool
+}
+
+struct MeshPainter implements cells.Handle<MeshPainter> {
+    cell cells.Cell<meshPainterData>
+
+    fn Clone(self) MeshPainter { MeshPainter { cell = self.cell.Clone() } }
+
+    fn Same(self, other MeshPainter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoMeshPainter() MeshPainter { MeshPainter { cell = cells.NullCell<meshPainterData>() } }
+
+fn meshPainterFields() meshPainterData {
+
+    meshPainterData {
+        made = true
+    }
+}
+
+fn freshMeshPainter() MeshPainter {
+
+    MeshPainter { cell = cells.NewCell(meshPainterFields()) }
+}
+
+fn NewMeshPainter() MeshPainter {
+    const made = freshMeshPainter()
+    made
+}
+
+@threadlocal
+var meshPainterCacheKept cells.Map<String, drawing.Picture> = cells.NullMap<String, drawing.Picture>()
+
+fn MeshPainterCache() cells.Map<String, drawing.Picture> { meshPainterCacheKept.With(fn(value cells.Map<String, drawing.Picture>) cells.Map<String, drawing.Picture> { value.Clone() }) }
+
+fn SetMeshPainterCache(fresh cells.Map<String, drawing.Picture>) void {
+    meshPainterCacheKept.Edit(fn(&value cells.Map<String, drawing.Picture>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn MeshPainterDraw(cr sit.Canvas, m Mesh, w f64, h f64, rx f64, ry f64, rz f64, zoom f64) void {
+    const ax = rx * numeric.Pi() / 180.0
+    const ay = ry * numeric.Pi() / 180.0
+    const az = rz * numeric.Pi() / 180.0
+    const cxr = numeric.Cos(ax)
+    const sxr = numeric.Sin(ax)
+    const cyr = numeric.Cos(ay)
+    const syr = numeric.Sin(ay)
+    const czr = numeric.Cos(az)
+    const szr = numeric.Sin(az)
+    const nv = m.Pos().Size() / 3
+    const px = values.RealsFilled(nv, 0.0)
+    const py = values.RealsFilled(nv, 0.0)
+    const pz = values.RealsFilled(nv, 0.0)
+    const r = m.Radius()
+    const dist = r * 3.2
+    const scale = numeric.Min(w, h) * 0.5 / r * zoom * 1.05
+    for i in range(0, nv, 1) {
+        const x = m.Pos().At(i * 3) - m.Cx()
+        const y = m.Pos().At(i * 3 + 1) - m.Cy()
+        const z = m.Pos().At(i * 3 + 2) - m.Cz()
+        const y1 = y * cxr - z * sxr
+        const z1 = y * sxr + z * cxr
+        const x2 = x * cyr + z1 * syr
+        const z2 = -x * syr + z1 * cyr
+        const x3 = x2 * czr - y1 * szr
+        const y3 = x2 * szr + y1 * czr
+        const persp = dist / (dist - z2)
+        px.Set(i, w / 2.0 + x3 * scale * persp * 0.8)
+        py.Set(i, h / 2.0 - y3 * scale * persp * 0.8)
+        pz.Set(i, z2)
+    }
+    const nt = m.TriangleCount()
+    const order = values.IntsFilled(nt, 0)
+    const depth = values.RealsFilled(nt, 0.0)
+    for t in range(0, nt, 1) {
+        order.Set(t, t)
+        depth.Set(t, pz.At(m.Tris().At(t * 3)) + pz.At(m.Tris().At(t * 3 + 1)) + pz.At(m.Tris().At(t * 3 + 2)))
+    }
+    MeshPainterSortByDepth(order, depth)
+    cr.Save()
+    cr.SetLineWidth(0.6)
+    cr.SetLineJoin(sit.LineJoin.Round)
+    const lx = -0.35
+    const ly = 0.55
+    const lz = 0.76
+    for t in order.Items() {
+        const a = m.Tris().At(t * 3)
+        const b = m.Tris().At(t * 3 + 1)
+        const c = m.Tris().At(t * 3 + 2)
+        const e1x = px.At(b) - px.At(a)
+        const e1y = -(py.At(b) - py.At(a))
+        const e1z = pz.At(b) - pz.At(a)
+        const e2x = px.At(c) - px.At(a)
+        const e2y = -(py.At(c) - py.At(a))
+        const e2z = pz.At(c) - pz.At(a)
+        var nx = e1y * e2z - e1z * e2y
+        var ny = e1z * e2x - e1x * e2z
+        var nz = e1x * e2y - e1y * e2x
+        const len = numeric.Sqrt(nx * nx + ny * ny + nz * nz)
+        if len <= 0.0 continue
+        nx /= len
+        ny /= len
+        nz /= len
+        const lambert = numeric.Abs(nx * lx + ny * ly + nz * lz)
+        const shade = 0.32 + 0.68 * lambert
+        cr.SetSourceRgb(m.TriColor().At(t * 3) * shade, m.TriColor().At(t * 3 + 1) * shade, m.TriColor().At(t * 3 + 2) * shade)
+        cr.MoveTo(px.At(a), py.At(a))
+        cr.LineTo(px.At(b), py.At(b))
+        cr.LineTo(px.At(c), py.At(c))
+        cr.ClosePath()
+        cr.FillPreserve()
+        cr.Stroke()
+    }
+    cr.Restore()
+}
+
+fn MeshPainterSortByDepth(order cells.List<i32>, depth cells.List<f64>) void {
+    const list = cells.Ints()
+    for o in order.Items() {
+        list.Add(o)
+    }
+    list.Sort(fn(a i32, b i32) i32 capture(depth) {
+        -1 if depth.At(a) < depth.At(b) else (1 if depth.At(a) > depth.At(b) else 0)
+    })
+    for i in range(0, order.Size(), 1) {
+        order.Set(i, list.At(i))
+    }
+}
+
+fn MeshPainterSurface(e Model3DElement, pw i32, ph i32) drawing.Picture {
+    if e.Data().IsNull() || pw <= 0 || ph <= 0 return drawing.NoPicture()
+    if MeshPainterCache().IsNull() {
+        SetMeshPainterCache(cells.TextMap<drawing.Picture>(fn(value drawing.Picture) drawing.Picture { value.Clone() }))
+    }
+    const key = e.Signature() + "|" + format.I32(pw) + "|" + format.I32(ph) + "|" + format.U32(e.Data().Hash())
+    if MeshPainterCache().Has(key) return values.ValueOr<drawing.Picture>(MeshPainterCache().Get(key), drawing.NoPicture())
+    const mesh = MeshLoaderLoad(e.Data(), e.Format())
+    if mesh.IsNull() return drawing.NoPicture()
+    const surf = drawing.NewPicture(pw, ph)
+    const cr = surf.Canvas()
+    MeshPainterDraw(cr, mesh, f64.From(pw), f64.From(ph), e.RotX(), e.RotY(), e.RotZ(), e.Zoom())
+    if MeshPainterCache().Size() > 24 {
+        MeshPainterCache().Clear()
+    }
+    MeshPainterCache().Set(strings.Copy(key), surf.Clone())
+    return surf
+}
+
+fn MeshPainterPng(e Model3DElement, pw i32, ph i32) values.Octets {
+    const surf = MeshPainterSurface(e, pw, ph)
+    if surf.IsNull() return values.NoOctets()
+    const mem = values.NewOctets(0)
+    const mem2 = mem.Clone()
+    const write = fn(data values.Octets) i32 capture($mem2) {
+        mem2.AddAll(data)
+        return 0
+    }
+    discard write(surf.Png())
+    return mem.Copy()
+}

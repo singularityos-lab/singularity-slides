@@ -1,0 +1,1734 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+enum ClipKind {
+    None
+    Wipe
+    Split
+    Blinds
+    Checkerboard
+    RandomBars
+    Strips
+    Box
+    Circle
+    Diamond
+    Plus
+    Wedge
+    Wheel
+    Dissolve
+    Clock
+    Comb
+}
+
+methods ClipKind {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Wipe: 1
+            Split: 2
+            Blinds: 3
+            Checkerboard: 4
+            RandomBars: 5
+            Strips: 6
+            Box: 7
+            Circle: 8
+            Diamond: 9
+            Plus: 10
+            Wedge: 11
+            Wheel: 12
+            Dissolve: 13
+            Clock: 14
+            Comb: 15
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ClipKindOf(value i32) ClipKind {
+    if value == 1 return ClipKind.Wipe
+    if value == 2 return ClipKind.Split
+    if value == 3 return ClipKind.Blinds
+    if value == 4 return ClipKind.Checkerboard
+    if value == 5 return ClipKind.RandomBars
+    if value == 6 return ClipKind.Strips
+    if value == 7 return ClipKind.Box
+    if value == 8 return ClipKind.Circle
+    if value == 9 return ClipKind.Diamond
+    if value == 10 return ClipKind.Plus
+    if value == 11 return ClipKind.Wedge
+    if value == 12 return ClipKind.Wheel
+    if value == 13 return ClipKind.Dissolve
+    if value == 14 return ClipKind.Clock
+    if value == 15 return ClipKind.Comb
+    ClipKind.None
+}
+
+struct timedAnimationData {
+    anim Animation
+    step i32
+    start f64
+    end f64
+    cycle f64
+}
+
+struct TimedAnimation implements cells.Handle<TimedAnimation> {
+    cell cells.Cell<timedAnimationData>
+
+    fn Clone(self) TimedAnimation { TimedAnimation { cell = self.cell.Clone() } }
+
+    fn Same(self, other TimedAnimation) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Anim(self) Animation { cells.Read(self.cell, fn(data timedAnimationData) Animation { data.anim.Clone() }) }
+
+    fn SetAnim(self, value Animation) void { self.cell.Edit(fn(&data timedAnimationData) void capture(value) { data.anim = value.Clone() }) }
+
+    fn Step(self) i32 { cells.Read(self.cell, fn(data timedAnimationData) i32 { data.step }) }
+
+    fn SetStep(self, value i32) void { self.cell.Edit(fn(&data timedAnimationData) void capture(value) { data.step = value }) }
+
+    fn Start(self) f64 { cells.Read(self.cell, fn(data timedAnimationData) f64 { data.start }) }
+
+    fn SetStart(self, value f64) void { self.cell.Edit(fn(&data timedAnimationData) void capture(value) { data.start = value }) }
+
+    fn End(self) f64 { cells.Read(self.cell, fn(data timedAnimationData) f64 { data.end }) }
+
+    fn SetEnd(self, value f64) void { self.cell.Edit(fn(&data timedAnimationData) void capture(value) { data.end = value }) }
+
+    fn Cycle(self) f64 { cells.Read(self.cell, fn(data timedAnimationData) f64 { data.cycle }) }
+
+    fn SetCycle(self, value f64) void { self.cell.Edit(fn(&data timedAnimationData) void capture(value) { data.cycle = value }) }
+}
+
+fn NoTimedAnimation() TimedAnimation { TimedAnimation { cell = cells.NullCell<timedAnimationData>() } }
+
+fn timedAnimationFields() timedAnimationData {
+
+    timedAnimationData {
+        anim = NoAnimation()
+        step = 0
+        start = 0.0
+        end = 0.0
+        cycle = 0.0
+    }
+}
+
+fn freshTimedAnimation() TimedAnimation {
+
+    TimedAnimation { cell = cells.NewCell(timedAnimationFields()) }
+}
+
+fn NewTimedAnimation(anim Animation, step i32, start f64, end f64) TimedAnimation {
+    const made = freshTimedAnimation()
+    made.SetAnim(anim.Clone())
+    made.SetStep(step)
+    made.SetStart(start)
+    made.SetEnd(end)
+    made.SetCycle(end - start)
+    made
+}
+
+struct playerData {
+    pres Presentation
+    slide Slide
+    timed cells.List<TimedAnimation>
+    stepLengths cells.List<f64>
+    autoFirst bool
+    triggers cells.Map<String, cells.List<TimedAnimation>>
+    triggerElapsed cells.Map<String, f64>
+}
+
+struct Player implements cells.Handle<Player> {
+    cell cells.Cell<playerData>
+
+    fn Clone(self) Player { Player { cell = self.cell.Clone() } }
+
+    fn Same(self, other Player) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pres(self) Presentation { cells.Read(self.cell, fn(data playerData) Presentation { data.pres.Clone() }) }
+
+    fn SetPres(self, value Presentation) void { self.cell.Edit(fn(&data playerData) void capture(value) { data.pres = value.Clone() }) }
+
+    fn Slide(self) Slide { cells.Read(self.cell, fn(data playerData) Slide { data.slide.Clone() }) }
+
+    fn SetSlide(self, value Slide) void { self.cell.Edit(fn(&data playerData) void capture(value) { data.slide = value.Clone() }) }
+
+    fn Timed(self) cells.List<TimedAnimation> { cells.Read(self.cell, fn(data playerData) cells.List<TimedAnimation> { data.timed.Clone() }) }
+
+    fn SetTimed(self, value cells.List<TimedAnimation>) void { self.cell.Edit(fn(&data playerData) void capture(value) { data.timed = value.Clone() }) }
+
+    fn StepLengths(self) cells.List<f64> { cells.Read(self.cell, fn(data playerData) cells.List<f64> { data.stepLengths.Clone() }) }
+
+    fn SetStepLengths(self, value cells.List<f64>) void { self.cell.Edit(fn(&data playerData) void capture(value) { data.stepLengths = value.Clone() }) }
+
+    fn AutoFirst(self) bool { cells.Read(self.cell, fn(data playerData) bool { data.autoFirst }) }
+
+    fn SetAutoFirst(self, value bool) void { self.cell.Edit(fn(&data playerData) void capture(value) { data.autoFirst = value }) }
+
+    fn Triggers(self) cells.Map<String, cells.List<TimedAnimation>> { cells.Read(self.cell, fn(data playerData) cells.Map<String, cells.List<TimedAnimation>> { data.triggers.Clone() }) }
+
+    fn SetTriggers(self, value cells.Map<String, cells.List<TimedAnimation>>) void { self.cell.Edit(fn(&data playerData) void capture(value) { data.triggers = value.Clone() }) }
+
+    fn TriggerElapsed(self) cells.Map<String, f64> { cells.Read(self.cell, fn(data playerData) cells.Map<String, f64> { data.triggerElapsed.Clone() }) }
+
+    fn SetTriggerElapsed(self, value cells.Map<String, f64>) void { self.cell.Edit(fn(&data playerData) void capture(value) { data.triggerElapsed = value.Clone() }) }
+
+    fn StepCount(self) i32 {
+        return self.StepLengths().Size()
+    }
+
+    fn Build(self) void {
+        var step = -1
+        var prevStart = 0.0
+        var prevEnd = 0.0
+        var stepEnd = 0.0
+        const groups = cells.TextMap<f64>(fn(value f64) f64 { value })
+        const groupPrev = cells.TextMap<f64>(fn(value f64) f64 { value })
+        const effective = PlayerWithImpliedMedia(self.Slide())
+        for i in range(0, effective.Size(), 1) {
+            const a = effective.At(i)
+            if self.Slide().Find(a.Target()).IsNull() continue
+            if a.TriggerShape() >= 0 || a.TriggerBookmark() != "" {
+                const key = PlayerTriggerKey(a)
+                if !self.Triggers().Has(key) {
+                    self.Triggers().Set(strings.Copy(key), cells.Handles<TimedAnimation>())
+                    groups.Set(strings.Copy(key), 0.0)
+                    groupPrev.Set(strings.Copy(key), 0.0)
+                }
+                const list = values.ValueOr<cells.List<TimedAnimation>>(self.Triggers().Get(key), cells.NullList<TimedAnimation>())
+                const ps = values.ValueOr<f64>(groupPrev.Get(key), values.Gap())
+                const pe = values.ValueOr<f64>(groups.Get(key), values.Gap())
+                const st = a.Delay() if list.Size() == 0 || a.Trigger() == AnimTrigger.OnClick && list.Size() == 0 else (ps + a.Delay() if a.Trigger() == AnimTrigger.WithPrevious else pe + a.Delay())
+                const ta = NewTimedAnimation(a, 0, st, st + PlayerTotalLength(a))
+                ta.SetCycle(0.01 if a.Effect() == AnimEffect.Appear else numeric.Max(a.Duration(), 0.01))
+                list.Add(ta.Clone())
+                groupPrev.Set(strings.Copy(key), st)
+                groups.Set(strings.Copy(key), st + PlayerTotalLength(a))
+                continue
+            }
+            const newStep = a.Trigger() == AnimTrigger.OnClick || step < 0
+            if newStep {
+                if step >= 0 {
+                    self.StepLengths().Add(stepEnd)
+                }
+                step += 1
+                if step == 0 && a.Trigger() != AnimTrigger.OnClick {
+                    self.SetAutoFirst(true)
+                }
+                prevStart = 0.0
+                prevEnd = 0.0
+                stepEnd = 0.0
+            }
+            var start = 0.0
+            if newStep && a.Trigger() == AnimTrigger.OnClick {
+                start = a.Delay()
+            } else {
+                if a.Trigger() == AnimTrigger.WithPrevious {
+                    start = prevStart + a.Delay()
+                } else {
+                    start = prevEnd + a.Delay()
+                }
+            }
+            var len = PlayerTotalLength(a)
+            if a.AnimClass() == AnimClass.Media && a.Effect() == AnimEffect.MediaPlay {
+                const m = self.Slide().Find(a.Target()).AsMediaElement()
+                if !m.IsNull() && !m.Loop() {
+                    len = numeric.Max(m.PlayLength(), 0.01)
+                }
+            }
+            const end = start + len
+            const ta = NewTimedAnimation(a, step, start, end)
+            ta.SetCycle(0.01 if a.Effect() == AnimEffect.Appear else numeric.Max(a.Duration(), 0.01))
+            self.Timed().Add(ta.Clone())
+            prevStart = start
+            prevEnd = end
+            const visualEnd = start + ta.Cycle() if a.Repeat() < 0.0 else end
+            if a.AnimClass() != AnimClass.Media {
+                stepEnd = numeric.Max(stepEnd, visualEnd)
+            }
+        }
+        if step >= 0 {
+            self.StepLengths().Add(stepEnd)
+        }
+    }
+
+    fn StepLength(self, step i32) f64 {
+        if step < 0 || step >= self.StepLengths().Size() return 0.0
+        return self.StepLengths().At(step)
+    }
+
+    fn TriggerLength(self, key String) f64 {
+        if !self.Triggers().Has(key) return 0.0
+        var m = 0.0
+        for ta in values.ValueOr<cells.List<TimedAnimation>>(self.Triggers().Get(key), cells.NullList<TimedAnimation>()).Items() {
+            m = numeric.Max(m, ta.End())
+        }
+        return m
+    }
+
+    fn TriggerKeysFor(self, shape i32) cells.List<String> {
+        const list = cells.Texts()
+        for k in self.Triggers().Keys().Items() {
+            if k == "s" + format.I32(shape) {
+                list.Add(strings.Copy(k))
+            }
+        }
+        return list
+    }
+
+    fn StateFor(self, map cells.Map<i32, ElementState>, a Animation) ElementState {
+        if !map.Has(a.Target()) {
+            map.Set(a.Target(), NewElementState())
+        }
+        const st = values.ValueOr<ElementState>(map.Get(a.Target()), NoElementState())
+        if a.Paragraph() < 0 return st
+        if st.Paras().IsNull() {
+            st.SetParas(cells.IntMap<ElementState>(fn(value ElementState) ElementState { value.Clone() }))
+        }
+        if !st.Paras().Has(a.Paragraph()) {
+            st.Paras().Set(a.Paragraph(), NewElementState())
+        }
+        return values.ValueOr<ElementState>(st.Paras().Get(a.Paragraph()), NoElementState())
+    }
+
+    fn StatesAt(self, step i32, t f64) cells.Map<i32, ElementState> {
+        const map = cells.IntMap<ElementState>(fn(value ElementState) ElementState { value.Clone() })
+        const firstSeen = cells.TextSet()
+        const all = cells.Handles<TimedAnimation>()
+        all.AddAll(self.Timed())
+        for list in self.Triggers().Values().Items() {
+            all.AddAll(list)
+        }
+        for ta in all.Items() {
+            const a = ta.Anim()
+            if a.AnimClass() == AnimClass.Media continue
+            const key = format.I32(a.Target()) + ":" + format.I32(a.Paragraph())
+            if firstSeen.Has(key) continue
+            discard firstSeen.Add(strings.Copy(key))
+            const st = self.StateFor(map, a)
+            st.SetVisible(a.AnimClass() != AnimClass.Entrance)
+        }
+        for ta2 in self.Timed().Items() {
+            if ta2.Anim().AnimClass() == AnimClass.Media continue
+            var p = 0.0
+            if ta2.Step() < step {
+                p = -1.0 if ta2.Anim().Rewind() else f64.From(0 if ta2.Anim().AutoReverse() else 1)
+                if ta2.Anim().Repeat() < 0.0 && !ta2.Anim().Rewind() {
+                    p = 0.0 if ta2.Anim().AutoReverse() else 1.0
+                }
+            } else {
+                if ta2.Step() > step {
+                    continue
+                } else {
+                    if t < ta2.Start() continue
+                    p = PlayerProgress(ta2, t)
+                    if ta2.Anim().Rewind() && t >= ta2.End() && ta2.Anim().Repeat() >= 0.0 {
+                        p = -1.0
+                    }
+                }
+            }
+            const st = self.StateFor(map, ta2.Anim())
+            if p < 0.0 {
+                if ta2.Anim().AnimClass() == AnimClass.Exit {
+                    st.SetVisible(true)
+                }
+                continue
+            }
+            self.Apply(st, ta2.Anim(), numeric.Clamp(p, 0.0, 1.0))
+            const done = ta2.Step() < step || ta2.Step() == step && t >= ta2.End()
+            if done {
+                self.AfterEffect(st, ta2, step)
+            }
+        }
+        const table = self.Triggers()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            if !self.TriggerElapsed().Has(key) continue
+            const et = values.ValueOr<f64>(self.TriggerElapsed().Get(key), values.Gap())
+            for ta3 in entry.Items() {
+                if et < ta3.Start() continue
+                const st = self.StateFor(map, ta3.Anim())
+                self.Apply(st, ta3.Anim(), numeric.Clamp(PlayerProgress(ta3, et), 0.0, 1.0))
+            }
+        }
+        return map
+    }
+
+    fn AfterEffect(self, st ElementState, ta TimedAnimation, step i32) void {
+        const a = ta.Anim()
+        const subject = a.After()
+        match subject {
+            Hide: {
+                st.SetVisible(false)
+            }
+            HideOnClick: {
+                if ta.Step() < step {
+                    st.SetVisible(false)
+                }
+            }
+            Dim: {
+                if a.DimColor() != "" {
+                    st.SetTextColor(a.DimColor())
+                }
+            }
+            _: {
+            }
+        }
+    }
+
+    fn TargetOf(self, a Animation) Element {
+        return self.Slide().Find(a.Target())
+    }
+
+    fn Apply(self, st ElementState, a Animation, p f64) void {
+        const e = self.TargetOf(a)
+        if e.IsNull() return
+        const subject = a.AnimClass()
+        match subject {
+            Emphasis: {
+                st.SetVisible(true)
+                self.Emphasis(st, a, e, p)
+                return
+            }
+            Path: {
+                st.SetVisible(true)
+                var px = 0.0
+                var py = 0.0
+                var ang = 0.0
+                PathSamplerAt(a.Path(), PlayerEase(p), &px, &py, &ang)
+                st.SetPathDx(st.PathDx() + px * self.Pres().Width())
+                st.SetPathDy(st.PathDy() + py * self.Pres().Height())
+                if a.PathRotate() {
+                    st.SetSpin(st.Spin() + ang)
+                }
+                return
+            }
+            _: {
+            }
+        }
+        const exit = a.AnimClass() == AnimClass.Exit
+        const eIn = 1.0 - PlayerEase(p) if exit else PlayerEaseOut(p)
+        const lin = 1.0 - p if exit else p
+        if exit && p >= 1.0 {
+            st.SetVisible(false)
+            return
+        }
+        st.SetVisible(true)
+        st.SetOpacity(1.0)
+        st.SetDx(0.0)
+        st.SetDy(0.0)
+        st.SetScale(1.0)
+        st.SetSx(1.0)
+        st.SetSy(1.0)
+        st.SetWipe(1.0)
+        st.SetClip(ClipKind.None)
+        var dx = 0.0
+        var dy = 0.0
+        EffectCatalogVector(a.Subtype(), &dx, &dy)
+        const subject2 = a.Effect()
+        if subject2 == AnimEffect.Appear {
+            st.SetVisible(p < 1.0 if exit else p > 0.0)
+        }
+        if subject2 == AnimEffect.FlashOnce {
+            st.SetVisible(p > 0.0 && p < 1.0)
+            if exit {
+                st.SetVisible(p < 1.0)
+            }
+        }
+        if subject2 == AnimEffect.Fade {
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.Fly || subject2 == AnimEffect.Crawl {
+            st.SetDx(dx * self.FlyDistance(e, dx, 0.0) * (1.0 - eIn))
+            st.SetDy(dy * self.FlyDistance(e, 0.0, dy) * (1.0 - eIn))
+        }
+        if subject2 == AnimEffect.Credits {
+            st.SetDy(f64.From(-1 if exit else 1) * self.FlyDistance(e, 0.0, -1.0 if exit else 1.0) * (1.0 - lin))
+        }
+        if subject2 == AnimEffect.Peek {
+            st.SetDx(dx * e.W() * (1.0 - eIn))
+            st.SetDy(dy * e.H() * (1.0 - eIn))
+            st.SetClip(ClipKind.Wipe)
+            st.SetClipSub(a.Subtype())
+            st.SetClipP(eIn)
+        }
+        if subject2 == AnimEffect.Zoom {
+            st.SetScale(numeric.Max(eIn, 0.001))
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.BasicZoom {
+            st.SetScale(1.0 + 3.0 * (1.0 - eIn) if a.Subtype() == 32 else numeric.Max(eIn, 0.001))
+        }
+        if subject2 == AnimEffect.Expand {
+            st.SetSx(0.7 + 0.3 * eIn)
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.EaseIn {
+            st.SetScale(1.0 + 0.5 * (1.0 - eIn))
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.Compress {
+            st.SetSy(1.0 + 2.0 * (1.0 - eIn))
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.Stretch {
+            st.SetSx(numeric.Max(eIn, 0.001))
+        }
+        if subject2 == AnimEffect.Swivel || subject2 == AnimEffect.FadeSwivel {
+            st.SetSx(numeric.Max(numeric.Abs(numeric.Cos((1.0 - eIn) * numeric.Pi() * 2.5)), 0.001))
+            if a.Effect() == AnimEffect.FadeSwivel {
+                st.SetOpacity(eIn)
+            }
+        }
+        if subject2 == AnimEffect.Flip {
+            st.SetSx(numeric.Max(numeric.Abs(numeric.Cos((1.0 - eIn) * numeric.Pi() / 2.0)), 0.001))
+        }
+        if subject2 == AnimEffect.Unfold || subject2 == AnimEffect.Fold {
+            st.SetSx(numeric.Max(eIn, 0.001))
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.Glide {
+            st.SetDx(-0.15 * self.Pres().Width() * (1.0 - eIn))
+            st.SetSx(0.05 + 0.95 * eIn)
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.Zip {
+            st.SetSy(numeric.Max(eIn, 0.001))
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.Float || subject2 == AnimEffect.RiseUp || subject2 == AnimEffect.ArcUp {
+            const d = self.Pres().Height() * 0.08
+            if a.Effect() != AnimEffect.Float {
+                dx = 0.0
+                dy = 1.0
+            }
+            st.SetDx(dx * d * (1.0 - eIn))
+            st.SetDy(dy * d * (1.0 - eIn))
+            if a.Effect() == AnimEffect.ArcUp {
+                st.SetDx(-self.Pres().Width() * 0.05 * numeric.Sin(numeric.Pi() * (1.0 - eIn)))
+            }
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.Bounce {
+            const bp = eIn
+            const h = self.Pres().Height() * 0.25
+            st.SetDy(-h * numeric.Abs(numeric.Cos(bp * numeric.Pi() * 1.5)) * (1.0 - bp))
+            st.SetDx(-self.Pres().Width() * 0.1 * (1.0 - bp))
+            st.SetOpacity(numeric.Min(1.0, bp * 3.0))
+        }
+        if subject2 == AnimEffect.GrowTurn {
+            st.SetScale(numeric.Max(eIn, 0.001))
+            st.SetSpin(-90.0 * (1.0 - eIn))
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.Spinner || subject2 == AnimEffect.CenterRevolve || subject2 == AnimEffect.Spiral {
+            st.SetScale(numeric.Max(eIn, 0.001))
+            st.SetSpin(-360.0 * (1.0 - eIn))
+            st.SetOpacity(eIn)
+            if a.Effect() == AnimEffect.Spiral {
+                st.SetDx(self.Pres().Width() * 0.3 * (1.0 - eIn) * numeric.Cos((1.0 - eIn) * 6.0))
+                st.SetDy(self.Pres().Height() * 0.3 * (1.0 - eIn) * numeric.Sin((1.0 - eIn) * 6.0))
+            }
+        }
+        if subject2 == AnimEffect.Pinwheel {
+            st.SetScale(numeric.Max(eIn, 0.001))
+            st.SetSpin(720.0 * (1.0 - eIn))
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.Boomerang || subject2 == AnimEffect.Sling || subject2 == AnimEffect.Whip || subject2 == AnimEffect.LightSpeed || subject2 == AnimEffect.Swish {
+            st.SetDx(self.Pres().Width() * 0.4 * (1.0 - eIn))
+            st.SetSx(1.0 + (1.0 - eIn) if a.Effect() == AnimEffect.LightSpeed else numeric.Max(0.3 + 0.7 * eIn, 0.001))
+            if a.Effect() == AnimEffect.Boomerang {
+                st.SetSpin(45.0 * (1.0 - eIn))
+            }
+            st.SetOpacity(eIn)
+        }
+        if subject2 == AnimEffect.ThinLine {
+            st.SetSy(numeric.Max(0.03 if eIn < 0.5 else (eIn - 0.5) * 2.0, 0.03))
+            st.SetSx(numeric.Min(eIn * 2.0, 1.0))
+        }
+        if subject2 == AnimEffect.Dissolve || subject2 == AnimEffect.Wipe || subject2 == AnimEffect.Split || subject2 == AnimEffect.Blinds || subject2 == AnimEffect.Checkerboard || subject2 == AnimEffect.RandomBars || subject2 == AnimEffect.Strips || subject2 == AnimEffect.Box || subject2 == AnimEffect.Circle || subject2 == AnimEffect.Diamond || subject2 == AnimEffect.Plus || subject2 == AnimEffect.Wedge || subject2 == AnimEffect.Wheel {
+            st.SetClip(ClipsForEffect(a.Effect()))
+            st.SetClipSub(a.Subtype())
+            st.SetClipP(1.0 - p if exit else p)
+            if a.Effect() == AnimEffect.Wipe {
+                st.SetClipP(eIn)
+            }
+        }
+        if subject2 != AnimEffect.Appear && subject2 != AnimEffect.FlashOnce && subject2 != AnimEffect.Fade && subject2 != AnimEffect.Fly && subject2 != AnimEffect.Crawl && subject2 != AnimEffect.Credits && subject2 != AnimEffect.Peek && subject2 != AnimEffect.Zoom && subject2 != AnimEffect.BasicZoom && subject2 != AnimEffect.Expand && subject2 != AnimEffect.EaseIn && subject2 != AnimEffect.Compress && subject2 != AnimEffect.Stretch && subject2 != AnimEffect.Swivel && subject2 != AnimEffect.FadeSwivel && subject2 != AnimEffect.Flip && subject2 != AnimEffect.Unfold && subject2 != AnimEffect.Fold && subject2 != AnimEffect.Glide && subject2 != AnimEffect.Zip && subject2 != AnimEffect.Float && subject2 != AnimEffect.RiseUp && subject2 != AnimEffect.ArcUp && subject2 != AnimEffect.Bounce && subject2 != AnimEffect.GrowTurn && subject2 != AnimEffect.Spinner && subject2 != AnimEffect.CenterRevolve && subject2 != AnimEffect.Spiral && subject2 != AnimEffect.Pinwheel && subject2 != AnimEffect.Boomerang && subject2 != AnimEffect.Sling && subject2 != AnimEffect.Whip && subject2 != AnimEffect.LightSpeed && subject2 != AnimEffect.Swish && subject2 != AnimEffect.ThinLine && subject2 != AnimEffect.Dissolve && subject2 != AnimEffect.Wipe && subject2 != AnimEffect.Split && subject2 != AnimEffect.Blinds && subject2 != AnimEffect.Checkerboard && subject2 != AnimEffect.RandomBars && subject2 != AnimEffect.Strips && subject2 != AnimEffect.Box && subject2 != AnimEffect.Circle && subject2 != AnimEffect.Diamond && subject2 != AnimEffect.Plus && subject2 != AnimEffect.Wedge && subject2 != AnimEffect.Wheel {
+            st.SetOpacity(eIn)
+        }
+    }
+
+    fn FlyDistance(self, e Element, dx f64, dy f64) f64 {
+        if dx < 0.0 return e.X() + e.W()
+        if dx > 0.0 return self.Pres().Width() - e.X()
+        if dy < 0.0 return e.Y() + e.H()
+        return self.Pres().Height() - e.Y()
+    }
+
+    fn Emphasis(self, st ElementState, a Animation, e Element, p f64) void {
+        const c = a.Color() if a.Color() != "" else "accent2"
+        const subject = a.Effect()
+        if subject == AnimEffect.Spin {
+            st.SetSpin(st.Spin() + PlayerEase(p) * (a.Amount() if a.Amount() != 0.0 else 360.0))
+            if p >= 1.0 && values.IntOfF64(numeric.Round(a.Amount() if a.Amount() != 0.0 else 360.0)) % 360 == 0 {
+                st.SetSpin(st.Spin() - (a.Amount() if a.Amount() != 0.0 else 360.0))
+            }
+        }
+        if subject == AnimEffect.Grow {
+            const target = a.Amount() if a.Amount() > 0.0 else 1.5
+            st.SetScale(st.Scale() * (1.0 + (target - 1.0) * PlayerEase(p)))
+        }
+        if subject == AnimEffect.Teeter {
+            st.SetSpin(st.Spin() + 6.0 * numeric.Sin(p * numeric.Pi() * 4.0) * (1.0 - p * 0.3))
+        }
+        if subject == AnimEffect.Transparency {
+            st.SetOpacity(st.Opacity() * (1.0 - (a.Amount() if a.Amount() > 0.0 else 0.5) * PlayerEase(p)))
+        }
+        if subject == AnimEffect.FillColor || subject == AnimEffect.ObjectColor {
+            st.SetFillColor(strings.Copy(c))
+            st.SetColorMix(PlayerEase(p))
+        }
+        if subject == AnimEffect.LineColor {
+            st.SetLineColor(strings.Copy(c))
+            st.SetColorMix(PlayerEase(p))
+        }
+        if subject == AnimEffect.FontColor {
+            st.SetTextColor(strings.Copy(c))
+            st.SetColorMix(PlayerEase(p))
+        }
+        if subject == AnimEffect.ColorPulse {
+            st.SetFillColor(strings.Copy(c))
+            st.SetColorMix(numeric.Sin(numeric.Pi() * p))
+        }
+        if subject == AnimEffect.GrowColor {
+            st.SetScale(st.Scale() * (1.0 + 0.1 * PlayerEase(p)))
+            st.SetTextColor(strings.Copy(c))
+            st.SetColorMix(PlayerEase(p))
+        }
+        if subject == AnimEffect.Complementary {
+            st.SetHueShift(180.0 * PlayerEase(p))
+        }
+        if subject == AnimEffect.Contrasting {
+            st.SetHueShift(90.0 * PlayerEase(p))
+        }
+        if subject == AnimEffect.Darken {
+            st.SetLightness(-0.25 * PlayerEase(p))
+        }
+        if subject == AnimEffect.Lighten {
+            st.SetLightness(0.25 * PlayerEase(p))
+        }
+        if subject == AnimEffect.Desaturate {
+            st.SetDesaturate(PlayerEase(p))
+        }
+        if subject == AnimEffect.BoldFlash {
+            st.SetBold(p > 0.0 && p < 1.0)
+        }
+        if subject == AnimEffect.BoldReveal {
+            st.SetBold(p > 0.0)
+        }
+        if subject == AnimEffect.Underline {
+            st.SetUnderline(p > 0.0)
+        }
+        if subject == AnimEffect.Wave {
+            st.SetDy(-self.Pres().Height() * 0.03 * numeric.Sin(numeric.Pi() * p))
+        }
+        if subject == AnimEffect.Blink {
+            st.SetVisible(p <= 0.0 || p >= 1.0 || p > 0.5)
+        }
+        if subject == AnimEffect.Flicker || subject == AnimEffect.Shimmer {
+            st.SetOpacity(st.Opacity() * (1.0 - 0.7 * numeric.Abs(numeric.Sin(numeric.Pi() * p * 3.0))))
+        }
+        if subject != AnimEffect.Spin && subject != AnimEffect.Grow && subject != AnimEffect.Teeter && subject != AnimEffect.Transparency && subject != AnimEffect.FillColor && subject != AnimEffect.ObjectColor && subject != AnimEffect.LineColor && subject != AnimEffect.FontColor && subject != AnimEffect.ColorPulse && subject != AnimEffect.GrowColor && subject != AnimEffect.Complementary && subject != AnimEffect.Contrasting && subject != AnimEffect.Darken && subject != AnimEffect.Lighten && subject != AnimEffect.Desaturate && subject != AnimEffect.BoldFlash && subject != AnimEffect.BoldReveal && subject != AnimEffect.Underline && subject != AnimEffect.Wave && subject != AnimEffect.Blink && subject != AnimEffect.Flicker && subject != AnimEffect.Shimmer {
+            st.SetScale(st.Scale() * (1.0 + 0.08 * numeric.Sin(numeric.Pi() * p)))
+        }
+    }
+
+    fn FinalStates(self) cells.Map<i32, ElementState> {
+        return self.StatesAt(self.StepCount(), 0.0)
+    }
+
+    fn InitialStates(self) cells.Map<i32, ElementState> {
+        return self.StatesAt(-1, 0.0)
+    }
+
+    fn MediaEvents(self, step i32) cells.List<TimedAnimation> {
+        const list = cells.Handles<TimedAnimation>()
+        for ta in self.Timed().Items() {
+            if ta.Step() == step && ta.Anim().AnimClass() == AnimClass.Media {
+                list.Add(ta.Clone())
+            }
+        }
+        return list
+    }
+}
+
+fn NoPlayer() Player { Player { cell = cells.NullCell<playerData>() } }
+
+fn playerFields() playerData {
+
+    playerData {
+        pres = NoPresentation()
+        slide = NoSlide()
+        timed = cells.Handles<TimedAnimation>()
+        stepLengths = cells.Reals()
+        autoFirst = false
+        triggers = cells.TextMap<cells.List<TimedAnimation>>(fn(value cells.List<TimedAnimation>) cells.List<TimedAnimation> { value.Clone() })
+        triggerElapsed = cells.TextMap<f64>(fn(value f64) f64 { value })
+    }
+}
+
+fn freshPlayer() Player {
+
+    Player { cell = cells.NewCell(playerFields()) }
+}
+
+fn NewPlayer(pres Presentation, slide Slide) Player {
+    const made = freshPlayer()
+    made.SetPres(pres.Clone())
+    made.SetSlide(slide.Clone())
+    made.Build()
+    made
+}
+
+fn PlayerTriggerKey(a Animation) String {
+    return "b" + format.I32(a.TriggerShape()) + ":" + a.TriggerBookmark() if a.TriggerBookmark() != "" else "s" + format.I32(a.TriggerShape())
+}
+
+fn PlayerTotalLength(a Animation) f64 {
+    if a.AnimClass() == AnimClass.Media return 0.01
+    var d = 0.01 if a.Effect() == AnimEffect.Appear else numeric.Max(a.Duration(), 0.01)
+    if a.AutoReverse() {
+        d = d * 2.0
+    }
+    if a.Repeat() > 1.0 {
+        d *= a.Repeat()
+    }
+    return d
+}
+
+fn PlayerWithImpliedMedia(slide Slide) cells.List<Animation> {
+    const list = cells.Handles<Animation>()
+    const explicitMedia = cells.IntSet()
+    for a in slide.Animations().Items() {
+        if a.AnimClass() == AnimClass.Media && a.Effect() == AnimEffect.MediaPlay {
+            discard explicitMedia.Add(a.Target())
+        }
+    }
+    const all = cells.Handles<Element>()
+    for e in slide.Elements().Items() {
+        PlayerFlatten(e, all)
+    }
+    const tail = cells.Handles<Animation>()
+    for e2 in all.Items() {
+        const m = e2.AsMediaElement()
+        if m.IsNull() || explicitMedia.Has(m.base.IdValue()) || m.Start() == MediaStart.OnClick continue
+        const a2 = NewAnimation(m.base.IdValue())
+        a2.SetAnimClass(AnimClass.Media)
+        a2.SetEffect(AnimEffect.MediaPlay)
+        a2.SetTrigger(AnimTrigger.WithPrevious if m.Start() == MediaStart.Automatic else AnimTrigger.OnClick)
+        if m.Start() == MediaStart.Automatic {
+            list.Add(a2.Clone())
+        } else {
+            tail.Add(a2.Clone())
+        }
+    }
+    list.AddAll(slide.Animations())
+    list.AddAll(tail)
+    return list
+}
+
+fn PlayerFlatten(e Element, list cells.List<Element>) void {
+    list.Add(e.Clone())
+    const g = e.AsGroupElement()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            PlayerFlatten(c, list)
+        }
+    }
+}
+
+fn PlayerEase(t f64) f64 {
+    var t2 = t
+    t2 = numeric.Clamp(t2, 0.0, 1.0)
+    return 4.0 * t2 * t2 * t2 if t2 < 0.5 else 1.0 - numeric.Pow(-2.0 * t2 + 2.0, 3.0) / 2.0
+}
+
+fn PlayerEaseOut(t f64) f64 {
+    var t2 = t
+    t2 = numeric.Clamp(t2, 0.0, 1.0)
+    return 1.0 - numeric.Pow(1.0 - t2, 3.0)
+}
+
+fn PlayerAccelDecel(p f64, a f64, d f64) f64 {
+    var a2 = a
+    var d2 = d
+    if a2 <= 0.0 && d2 <= 0.0 return p
+    if a2 + d2 > 1.0 {
+        const s = a2 + d2
+        a2 /= s
+        d2 /= s
+    }
+    const r = 1.0 / (1.0 - a2 / 2.0 - d2 / 2.0)
+    if p < a2 return r * p * p / (2.0 * a2)
+    if p <= 1.0 - d2 return r * (p - a2 / 2.0)
+    const t = 1.0 - p
+    return 1.0 - r * t * t / (2.0 * d2)
+}
+
+fn PlayerProgress(ta TimedAnimation, t f64) f64 {
+    const a = ta.Anim()
+    const local = t - ta.Start()
+    if local <= 0.0 return 0.0
+    const cyc = ta.Cycle()
+    const span = cyc * 2.0 if a.AutoReverse() else cyc
+    const infinite = a.Repeat() < 0.0
+    const total = numeric.MaxReal() if infinite else span * numeric.Max(a.Repeat(), 1.0)
+    if local >= total {
+        return 0.0 if a.AutoReverse() else 1.0
+    }
+    const inCycle = numeric.Mod(local, span)
+    var p = inCycle / cyc
+    if a.AutoReverse() && p > 1.0 {
+        p = 2.0 - p
+    }
+    return PlayerAccelDecel(numeric.Clamp(p, 0.0, 1.0), a.Accel(), a.Decel())
+}
+
+struct pathSamplerData {
+    made bool
+}
+
+struct PathSampler implements cells.Handle<PathSampler> {
+    cell cells.Cell<pathSamplerData>
+
+    fn Clone(self) PathSampler { PathSampler { cell = self.cell.Clone() } }
+
+    fn Same(self, other PathSampler) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoPathSampler() PathSampler { PathSampler { cell = cells.NullCell<pathSamplerData>() } }
+
+fn pathSamplerFields() pathSamplerData {
+
+    pathSamplerData {
+        made = true
+    }
+}
+
+fn freshPathSampler() PathSampler {
+
+    PathSampler { cell = cells.NewCell(pathSamplerFields()) }
+}
+
+fn NewPathSampler() PathSampler {
+    const made = freshPathSampler()
+    made
+}
+
+fn PathSamplerFlatten(path cells.List<PathCommand>) cells.List<f64> {
+    const pts = cells.Reals()
+    var cx = 0.0
+    var cy = 0.0
+    var sx = 0.0
+    var sy = 0.0
+    for c in path.Items() {
+        const subject = c.Op()
+        if subject == 77 {
+            cx = c.Pts().At(0)
+            cy = c.Pts().At(1)
+            sx = cx
+            sy = cy
+            pts.Add(cx)
+            pts.Add(cy)
+        }
+        if subject == 76 {
+            cx = c.Pts().At(0)
+            cy = c.Pts().At(1)
+            pts.Add(cx)
+            pts.Add(cy)
+        }
+        if subject == 67 || subject == 81 {
+            var x1 = 0.0
+            var y1 = 0.0
+            var x2 = 0.0
+            var y2 = 0.0
+            var x3 = 0.0
+            var y3 = 0.0
+            if c.Op() == 67 {
+                x1 = c.Pts().At(0)
+                y1 = c.Pts().At(1)
+                x2 = c.Pts().At(2)
+                y2 = c.Pts().At(3)
+                x3 = c.Pts().At(4)
+                y3 = c.Pts().At(5)
+            } else {
+                x1 = cx + 2.0 / 3.0 * (c.Pts().At(0) - cx)
+                y1 = cy + 2.0 / 3.0 * (c.Pts().At(1) - cy)
+                x3 = c.Pts().At(2)
+                y3 = c.Pts().At(3)
+                x2 = x3 + 2.0 / 3.0 * (c.Pts().At(0) - x3)
+                y2 = y3 + 2.0 / 3.0 * (c.Pts().At(1) - y3)
+            }
+            for i in range(1, 16 + 1, 1) {
+                const t = f64.From(i) / 16.0
+                const u = 1.0 - t
+                pts.Add(u * u * u * cx + 3.0 * u * u * t * x1 + 3.0 * u * t * t * x2 + t * t * t * x3)
+                pts.Add(u * u * u * cy + 3.0 * u * u * t * y1 + 3.0 * u * t * t * y2 + t * t * t * y3)
+            }
+            cx = x3
+            cy = y3
+        }
+        if subject == 90 {
+            cx = sx
+            cy = sy
+            pts.Add(cx)
+            pts.Add(cy)
+        }
+    }
+    if pts.Size() == 0 {
+        pts.Add(0.0)
+        pts.Add(0.0)
+    }
+    return pts
+}
+
+fn PathSamplerAt(path cells.List<PathCommand>, t f64, &x f64, &y f64, &angle f64) void {
+    const pts = PathSamplerFlatten(path)
+    angle = 0.0
+    var total = 0.0
+    var i = 2
+    while i + 1 < pts.Size() {
+        total += numeric.Hypot(pts.At(i) - pts.At(i - 2), pts.At(i + 1) - pts.At(i - 1))
+        i += 2
+    }
+    x = pts.At(0)
+    y = pts.At(1)
+    if total <= 0.0 return
+    const want = total * numeric.Clamp(t, 0.0, 1.0)
+    var acc = 0.0
+    var i2 = 2
+    while i2 + 1 < pts.Size() {
+        const seg = numeric.Hypot(pts.At(i2) - pts.At(i2 - 2), pts.At(i2 + 1) - pts.At(i2 - 1))
+        if acc + seg >= want && seg > 0.0 {
+            const f = (want - acc) / seg
+            x = pts.At(i2 - 2) + (pts.At(i2) - pts.At(i2 - 2)) * f
+            y = pts.At(i2 - 1) + (pts.At(i2 + 1) - pts.At(i2 - 1)) * f
+            angle = numeric.Atan2(pts.At(i2 + 1) - pts.At(i2 - 1), pts.At(i2) - pts.At(i2 - 2)) * 180.0 / numeric.Pi()
+            return
+        }
+        acc += seg
+        i2 += 2
+    }
+    x = pts.At(pts.Size() - 2)
+    y = pts.At(pts.Size() - 1)
+}
+
+struct clipsData {
+    made bool
+}
+
+struct Clips implements cells.Handle<Clips> {
+    cell cells.Cell<clipsData>
+
+    fn Clone(self) Clips { Clips { cell = self.cell.Clone() } }
+
+    fn Same(self, other Clips) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoClips() Clips { Clips { cell = cells.NullCell<clipsData>() } }
+
+fn clipsFields() clipsData {
+
+    clipsData {
+        made = true
+    }
+}
+
+fn freshClips() Clips {
+
+    Clips { cell = cells.NewCell(clipsFields()) }
+}
+
+fn NewClips() Clips {
+    const made = freshClips()
+    made
+}
+
+fn ClipsForEffect(e AnimEffect) ClipKind {
+    match e {
+        Wipe: {
+            return ClipKind.Wipe
+        }
+        Split: {
+            return ClipKind.Split
+        }
+        Blinds: {
+            return ClipKind.Blinds
+        }
+        Checkerboard: {
+            return ClipKind.Checkerboard
+        }
+        RandomBars: {
+            return ClipKind.RandomBars
+        }
+        Strips: {
+            return ClipKind.Strips
+        }
+        Box: {
+            return ClipKind.Box
+        }
+        Circle: {
+            return ClipKind.Circle
+        }
+        Diamond: {
+            return ClipKind.Diamond
+        }
+        Plus: {
+            return ClipKind.Plus
+        }
+        Wedge: {
+            return ClipKind.Wedge
+        }
+        Wheel: {
+            return ClipKind.Wheel
+        }
+        Dissolve: {
+            return ClipKind.Dissolve
+        }
+        _: {
+            return ClipKind.None
+        }
+    }
+}
+
+fn ClipsHash(x i32, y i32) u32 {
+    var h = values.AddU32(values.MulU32(values.UintOfI32(x), 374761393), values.MulU32(values.UintOfI32(y), 668265263))
+    h = values.MulU32(h ^ (h >> 13), 1274126177)
+    return h ^ (h >> 16)
+}
+
+fn ClipsPath(cr sit.Canvas, kind ClipKind, sub i32, p f64, x f64, y f64, w f64, h f64) void {
+    var p2 = p
+    p2 = numeric.Clamp(p2, 0.0, 1.0)
+    cr.NewPath()
+    const cx = x + w / 2.0
+    const cy = y + h / 2.0
+    const diag = numeric.Sqrt(w * w + h * h) / 2.0
+    if kind == ClipKind.Wipe {
+        if (sub & 8) != 0 {
+            cr.Rectangle(x, y, w * p2, h)
+        } else {
+            if (sub & 2) != 0 {
+                cr.Rectangle(x + w * (1.0 - p2), y, w * p2, h)
+            } else {
+                if (sub & 1) != 0 {
+                    cr.Rectangle(x, y, w, h * p2)
+                } else {
+                    cr.Rectangle(x, y + h * (1.0 - p2), w, h * p2)
+                }
+            }
+        }
+    }
+    if kind == ClipKind.Split {
+        const horz = sub == 26 || sub == 42
+        const outward = sub == 37 || sub == 42
+        if outward {
+            if horz {
+                cr.Rectangle(x, cy - h / 2.0 * p2, w, h * p2)
+            } else {
+                cr.Rectangle(cx - w / 2.0 * p2, y, w * p2, h)
+            }
+        } else {
+            if horz {
+                cr.Rectangle(x, y, w, h / 2.0 * p2)
+                cr.Rectangle(x, y + h - h / 2.0 * p2, w, h / 2.0 * p2)
+            } else {
+                cr.Rectangle(x, y, w / 2.0 * p2, h)
+                cr.Rectangle(x + w - w / 2.0 * p2, y, w / 2.0 * p2, h)
+            }
+        }
+    }
+    if kind == ClipKind.Blinds || kind == ClipKind.Comb {
+        const n = 6
+        for i in range(0, n, 1) {
+            if sub == 5 {
+                cr.Rectangle(x + w * f64.From(i) / f64.From(n), y, w / f64.From(n) * p2, h)
+            } else {
+                cr.Rectangle(x, y + h * f64.From(i) / f64.From(n), w, h / f64.From(n) * p2)
+            }
+        }
+    }
+    if kind == ClipKind.Checkerboard {
+        const cols = 8
+        const rows = 6
+        const bw = w / f64.From(cols)
+        const bh = h / f64.From(rows)
+        for r in range(0, rows, 1) {
+            for c in range(0, cols, 1) {
+                const off = 0.0 if (r + c) % 2 == 0 else 0.5
+                const q = numeric.Clamp(p2 * 1.5 - off * 0.5, 0.0, 1.0)
+                if sub == 5 {
+                    cr.Rectangle(x + f64.From(c) * bw, y + f64.From(r) * bh, bw, bh * q)
+                } else {
+                    cr.Rectangle(x + f64.From(c) * bw, y + f64.From(r) * bh, bw * q, bh)
+                }
+            }
+        }
+    }
+    if kind == ClipKind.RandomBars {
+        const bars = 40
+        for i in range(0, bars, 1) {
+            if f64.From(ClipsHash(i, 7) % 1000) / 1000.0 >= p2 continue
+            if sub == 5 {
+                cr.Rectangle(x + w * f64.From(i) / f64.From(bars), y, w / f64.From(bars) + 0.5, h)
+            } else {
+                cr.Rectangle(x, y + h * f64.From(i) / f64.From(bars), w, h / f64.From(bars) + 0.5)
+            }
+        }
+    }
+    if kind == ClipKind.Dissolve {
+        const dc = 24
+        const dr = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(24.0 * h / numeric.Max(w, 1.0))))
+        const dw = w / f64.From(dc)
+        const dh = h / f64.From(dr)
+        for r in range(0, dr, 1) {
+            for c in range(0, dc, 1) {
+                if f64.From(ClipsHash(c, r) % 1000) / 1000.0 < p2 {
+                    cr.Rectangle(x + f64.From(c) * dw, y + f64.From(r) * dh, dw + 0.5, dh + 0.5)
+                }
+            }
+        }
+    }
+    if kind == ClipKind.Strips {
+        const diagonal = (w + h) * p2
+        const fromLeft = sub == 12 || sub == 9
+        const fromTop = sub == 12 || sub == 6
+        const ox = x if fromLeft else x + w
+        const oy = y if fromTop else y + h
+        const sxs = 1.0 if fromLeft else -1.0
+        const sys = 1.0 if fromTop else -1.0
+        cr.MoveTo(ox, oy)
+        cr.LineTo(ox + sxs * diagonal, oy)
+        cr.LineTo(ox, oy + sys * diagonal)
+        cr.ClosePath()
+    }
+    if kind == ClipKind.Box {
+        if sub == 32 {
+            cr.Rectangle(x, y, w, h)
+            cr.Rectangle(cx + w / 2.0 * (1.0 - p2), cy - h / 2.0 * (1.0 - p2), -w * (1.0 - p2), h * (1.0 - p2))
+        } else {
+            cr.Rectangle(cx - w / 2.0 * p2, cy - h / 2.0 * p2, w * p2, h * p2)
+        }
+    }
+    if kind == ClipKind.Circle {
+        if sub == 32 {
+            cr.SetFillRule(sit.FillRule.EvenOdd)
+            cr.Rectangle(x, y, w, h)
+            cr.Arc(cx, cy, diag * (1.0 - p2), 0.0, 2.0 * numeric.Pi())
+        } else {
+            cr.Arc(cx, cy, diag * p2, 0.0, 2.0 * numeric.Pi())
+        }
+    }
+    if kind == ClipKind.Diamond {
+        const r = (w + h) / 2.0 * (1.0 - p2 if sub == 32 else p2)
+        if sub == 32 {
+            cr.SetFillRule(sit.FillRule.EvenOdd)
+            cr.Rectangle(x, y, w, h)
+        }
+        cr.MoveTo(cx, cy - r)
+        cr.LineTo(cx + r, cy)
+        cr.LineTo(cx, cy + r)
+        cr.LineTo(cx - r, cy)
+        cr.ClosePath()
+    }
+    if kind == ClipKind.Plus {
+        const q = 1.0 - p2 if sub == 32 else p2
+        if sub == 32 {
+            cr.SetFillRule(sit.FillRule.EvenOdd)
+            cr.Rectangle(x, y, w, h)
+        }
+        cr.Rectangle(cx - w / 2.0 * q, y, w * q, h)
+        cr.Rectangle(x, cy - h / 2.0 * q, w, h * q)
+    }
+    if kind == ClipKind.Wedge {
+        cr.MoveTo(cx, cy)
+        cr.Arc(cx, cy, diag, -numeric.Pi() / 2.0 - numeric.Pi() * p2, -numeric.Pi() / 2.0 + numeric.Pi() * p2)
+        cr.ClosePath()
+    }
+    if kind == ClipKind.Wheel || kind == ClipKind.Clock {
+        var spokes = numeric.MaxInt(sub, 1)
+        const reverse = kind == ClipKind.Clock && sub < 0
+        if kind == ClipKind.Clock {
+            spokes = 1
+        }
+        for i in range(0, spokes, 1) {
+            const a0 = -numeric.Pi() / 2.0 + 2.0 * numeric.Pi() * f64.From(i) / f64.From(spokes)
+            const a1 = a0 + 2.0 * numeric.Pi() / f64.From(spokes) * p2 * f64.From(-1 if reverse else 1)
+            cr.MoveTo(cx, cy)
+            if reverse {
+                cr.ArcNegative(cx, cy, diag, a0, a1)
+            } else {
+                cr.Arc(cx, cy, diag, a0, a1)
+            }
+            cr.ClosePath()
+        }
+    }
+    if kind != ClipKind.Wipe && kind != ClipKind.Split && kind != ClipKind.Blinds && kind != ClipKind.Comb && kind != ClipKind.Checkerboard && kind != ClipKind.RandomBars && kind != ClipKind.Dissolve && kind != ClipKind.Strips && kind != ClipKind.Box && kind != ClipKind.Circle && kind != ClipKind.Diamond && kind != ClipKind.Plus && kind != ClipKind.Wedge && kind != ClipKind.Wheel && kind != ClipKind.Clock {
+        cr.Rectangle(x, y, w, h)
+    }
+}
+
+fn ClipsApply(cr sit.Canvas, kind ClipKind, sub i32, p f64, x f64, y f64, w f64, h f64) void {
+    if kind == ClipKind.None return
+    ClipsPath(cr, kind, sub, p, x, y, w, h)
+    cr.Clip()
+    cr.SetFillRule(sit.FillRule.Winding)
+}
+
+struct transitionsData {
+    made bool
+}
+
+struct Transitions implements cells.Handle<Transitions> {
+    cell cells.Cell<transitionsData>
+
+    fn Clone(self) Transitions { Transitions { cell = self.cell.Clone() } }
+
+    fn Same(self, other Transitions) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoTransitions() Transitions { Transitions { cell = cells.NullCell<transitionsData>() } }
+
+fn transitionsFields() transitionsData {
+
+    transitionsData {
+        made = true
+    }
+}
+
+fn freshTransitions() Transitions {
+
+    Transitions { cell = cells.NewCell(transitionsFields()) }
+}
+
+fn NewTransitions() Transitions {
+    const made = freshTransitions()
+    made
+}
+
+fn TransitionsPaint(cr sit.Canvas, s drawing.Picture, x f64, y f64, alpha f64) void {
+    cr.SetSourceSurface(s.Surface(), x, y)
+    if alpha >= 1.0 {
+        cr.Paint()
+    } else {
+        cr.PaintWithAlpha(alpha)
+    }
+}
+
+fn TransitionsPaintScaled(cr sit.Canvas, s drawing.Picture, w f64, h f64, cx f64, cy f64, sx f64, sy f64, rot f64, alpha f64, tx f64, ty f64) void {
+    cr.Save()
+    cr.Translate(cx + tx, cy + ty)
+    if rot != 0.0 {
+        cr.Rotate(rot)
+    }
+    cr.Scale(numeric.Max(sx, 0.0001), numeric.Max(sy, 0.0001))
+    cr.Translate(-cx, -cy)
+    TransitionsPaint(cr, s, 0.0, 0.0, alpha)
+    cr.Restore()
+}
+
+fn TransitionsReveal(cr sit.Canvas, to drawing.Picture, kind ClipKind, sub i32, p f64, w f64, h f64) void {
+    cr.Save()
+    ClipsApply(cr, kind, sub, p, 0.0, 0.0, w, h)
+    TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+    cr.Restore()
+}
+
+fn TransitionsHash(x i32, y i32) u32 {
+    var h = values.AddU32(values.MulU32(values.UintOfI32(x), 374761393), values.MulU32(values.UintOfI32(y), 668265263))
+    h = values.MulU32(h ^ (h >> 13), 1274126177)
+    return h ^ (h >> 16)
+}
+
+fn TransitionsDraw(cr sit.Canvas, kind TransitionKind, dir Direction, progress f64, from drawing.Picture, to drawing.Picture, w f64, h f64) void {
+    const t = NewTransition()
+    t.SetKind(kind)
+    t.SetDirection(dir)
+    TransitionsDrawFull(cr, t, progress, from, to, w, h)
+}
+
+fn TransitionsDrawFull(cr sit.Canvas, tr Transition, progress f64, from drawing.Picture, to drawing.Picture, w f64, h f64) void {
+    const kind = tr.Kind()
+    const p = PlayerEase(progress)
+    var dx = 0.0
+    var dy = 0.0
+    EffectCatalogVector(tr.Subtype(), &dx, &dy)
+    if tr.Subtype() == 0 {
+        dx = 1.0
+        dy = 0.0
+    }
+    const side = -1.0 if tr.Variant() == 1 else 1.0
+    const cx = w / 2.0
+    const cy = h / 2.0
+    cr.Save()
+    cr.SetSourceRgb(0.0, 0.0, 0.0)
+    cr.Paint()
+    if from.IsNull() || kind == TransitionKind.None || progress >= 1.0 {
+        TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+        cr.Restore()
+        return
+    }
+    const subject = kind
+    if subject == TransitionKind.Fade || subject == TransitionKind.Morph {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        TransitionsPaint(cr, to, 0.0, 0.0, progress)
+    }
+    if subject == TransitionKind.FadeBlack {
+        if progress < 0.5 {
+            TransitionsPaint(cr, from, 0.0, 0.0, 1.0 - progress * 2.0)
+        } else {
+            TransitionsPaint(cr, to, 0.0, 0.0, (progress - 0.5) * 2.0)
+        }
+    }
+    if subject == TransitionKind.Cut {
+        if tr.Variant() == 1 {
+            if progress < 0.5 {
+                TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+            }
+        } else {
+            TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+        }
+    }
+    if subject == TransitionKind.Flash {
+        if progress < 0.5 {
+            TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        } else {
+            TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+        }
+        cr.SetSourceRgba(1.0, 1.0, 1.0, 1.0 - numeric.Abs(progress - 0.5) * 2.0)
+        cr.Paint()
+    }
+    if subject == TransitionKind.Push || subject == TransitionKind.Pan {
+        TransitionsPaint(cr, from, -dx * w * p, -dy * h * p, 1.0)
+        TransitionsPaint(cr, to, dx * w * (1.0 - p), dy * h * (1.0 - p), 1.0)
+    }
+    if subject == TransitionKind.Wipe {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        TransitionsReveal(cr, to, ClipKind.Wipe, 2 if dx > 0.0 else (8 if dx < 0.0 else (4 if dy > 0.0 else 1)), p, w, h)
+    }
+    if subject == TransitionKind.Cover {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        TransitionsPaint(cr, to, dx * w * (1.0 - p), dy * h * (1.0 - p), 1.0)
+    }
+    if subject == TransitionKind.Uncover {
+        TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+        TransitionsPaint(cr, from, -dx * w * p, -dy * h * p, 1.0)
+    }
+    if subject == TransitionKind.Reveal {
+        if progress < 0.5 {
+            TransitionsPaint(cr, from, -dx * w * 0.2 * progress * 2.0, 0.0, 1.0 - progress * 2.0)
+        } else {
+            const q = (progress - 0.5) * 2.0
+            TransitionsPaint(cr, to, dx * w * 0.2 * (1.0 - q), 0.0, q)
+        }
+    }
+    if subject == TransitionKind.Split {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        const splitSub = 37 if tr.Variant() == 0 else (21 if tr.Variant() == 1 else (42 if tr.Variant() == 2 else 26))
+        TransitionsReveal(cr, to, ClipKind.Split, splitSub, p, w, h)
+    }
+    if subject == TransitionKind.Zoom || subject == TransitionKind.Newsflash || subject == TransitionKind.FlyThrough {
+        const outDir = tr.Variant() == 1
+        if outDir {
+            TransitionsPaintScaled(cr, from, w, h, cx, cy, 1.0 + p, 1.0 + p, p * 4.0 * numeric.Pi() if kind == TransitionKind.Newsflash else 0.0, 1.0 - p, 0.0, 0.0)
+            TransitionsPaintScaled(cr, to, w, h, cx, cy, 0.6 + 0.4 * p, 0.6 + 0.4 * p, 0.0, p, 0.0, 0.0)
+        } else {
+            TransitionsPaintScaled(cr, from, w, h, cx, cy, 1.0 - 0.4 * p, 1.0 - 0.4 * p, 0.0, 1.0 - p, 0.0, 0.0)
+            TransitionsPaintScaled(cr, to, w, h, cx, cy, 0.3 + 0.7 * p, 0.3 + 0.7 * p, (1.0 - p) * 4.0 * numeric.Pi() if kind == TransitionKind.Newsflash else 0.0, p, 0.0, 0.0)
+        }
+    }
+    if subject == TransitionKind.Dissolve || subject == TransitionKind.Glitter {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        if kind == TransitionKind.Glitter {
+            cr.Save()
+            const gc = 30
+            const gr = values.IntOfF64(numeric.Ceil(30.0 * h / w))
+            const gw = w / f64.From(gc)
+            const gh = h / f64.From(gr)
+            for yy in range(0, gr, 1) {
+                for xx in range(0, gc, 1) {
+                    const th = f64.From(xx if dx >= 0.0 else gc - xx) / f64.From(gc) * 0.6 + f64.From(TransitionsHash(xx, yy) % 1000) / 1000.0 * 0.4
+                    if th < progress {
+                        const hx = f64.From(xx) * gw + gw / 2.0 + f64.From(yy % 2) * gw / 2.0
+                        const hy = f64.From(yy) * gh + gh / 2.0
+                        cr.Arc(hx, hy, gw * 0.62, 0.0, 2.0 * numeric.Pi())
+                        cr.NewSubPath()
+                    }
+                }
+            }
+            cr.Clip()
+            TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+            cr.Restore()
+        } else {
+            TransitionsReveal(cr, to, ClipKind.Dissolve, 0, progress, w, h)
+        }
+    }
+    if subject == TransitionKind.Circle {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        const sk = ClipKind.Diamond if tr.Variant() == 1 else (ClipKind.Plus if tr.Variant() == 2 else (ClipKind.Box if tr.Variant() >= 3 else ClipKind.Circle))
+        if tr.Variant() == 4 {
+            cr.Save()
+            TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+            cr.Restore()
+            cr.Save()
+            ClipsApply(cr, ClipKind.Box, 16, 1.0 - p, 0.0, 0.0, w, h)
+            TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+            cr.Restore()
+        } else {
+            TransitionsReveal(cr, to, sk, 16, p, w, h)
+        }
+    }
+    if subject == TransitionKind.RandomBars {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        TransitionsReveal(cr, to, ClipKind.RandomBars, 10 if tr.Variant() == 1 else 5, progress, w, h)
+    }
+    if subject == TransitionKind.Checkerboard {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        TransitionsReveal(cr, to, ClipKind.Checkerboard, 5 if tr.Variant() == 0 else 10, p, w, h)
+    }
+    if subject == TransitionKind.Blinds {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        TransitionsReveal(cr, to, ClipKind.Blinds, 5 if tr.Variant() == 0 else 10, p, w, h)
+    }
+    if subject == TransitionKind.Comb {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        const teeth = 10
+        for i in range(0, teeth, 1) {
+            cr.Save()
+            const dir2 = 1.0 if i % 2 == 0 else -1.0
+            if tr.Variant() == 0 {
+                cr.Rectangle(w * f64.From(i) / f64.From(teeth), 0.0, w / f64.From(teeth) + 0.5, h)
+                cr.Clip()
+                TransitionsPaint(cr, to, 0.0, dir2 * h * (1.0 - p), 1.0)
+            } else {
+                cr.Rectangle(0.0, h * f64.From(i) / f64.From(teeth), w, h / f64.From(teeth) + 0.5)
+                cr.Clip()
+                TransitionsPaint(cr, to, dir2 * w * (1.0 - p), 0.0, 1.0)
+            }
+            cr.Restore()
+        }
+    }
+    if subject == TransitionKind.Strips {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        const ss = cells.IntsOf([12, 9, 6, 3])
+        TransitionsReveal(cr, to, ClipKind.Strips, ss.At(numeric.ClampInt(tr.Variant(), 0, 3)), p, w, h)
+    }
+    if subject == TransitionKind.Clock {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        if tr.Variant() == 2 {
+            TransitionsReveal(cr, to, ClipKind.Wedge, 0, p, w, h)
+        } else {
+            TransitionsReveal(cr, to, ClipKind.Clock, -1 if tr.Variant() == 1 else 1, p, w, h)
+        }
+    }
+    if subject == TransitionKind.Random {
+        const items = cells.NewList<TransitionKind>(fn(value TransitionKind) TransitionKind { value }, fn(left TransitionKind, right TransitionKind) bool { left == right })
+        items.Add(TransitionKind.Fade)
+        items.Add(TransitionKind.Push)
+        items.Add(TransitionKind.Wipe)
+        items.Add(TransitionKind.Split)
+        items.Add(TransitionKind.Circle)
+        items.Add(TransitionKind.Blinds)
+        items.Add(TransitionKind.Checkerboard)
+        const pool = items.Clone()
+        const rt = tr.Duplicate()
+        rt.SetKind(pool.At(values.IntOfU32(values.UintOfF64(w + h * 7.0) % values.UintOfI32(pool.Size()))))
+        cr.Restore()
+        TransitionsDrawFull(cr, rt, progress, from, to, w, h)
+        return
+    }
+    if subject == TransitionKind.FallOver {
+        TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+        cr.Save()
+        const fall = p * numeric.Pi() / 2.0
+        cr.Translate(w if tr.Variant() == 1 else 0.0, h)
+        cr.Scale(1.0, numeric.Max(numeric.Cos(fall), 0.001))
+        cr.Translate(-(w if tr.Variant() == 1 else 0.0), -h)
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0 - p * 0.3)
+        cr.Restore()
+    }
+    if subject == TransitionKind.Drape || subject == TransitionKind.Curtains {
+        TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+        if kind == TransitionKind.Curtains {
+            for side2 in range(0, 2, 1) {
+                cr.Save()
+                cr.Rectangle(0.0 if side2 == 0 else cx, 0.0, cx, h)
+                cr.Clip()
+                const sxk = 1.0 - p
+                cr.Translate(0.0 if side2 == 0 else w, 0.0)
+                cr.Scale(numeric.Max(sxk, 0.001), 1.0)
+                cr.Translate(0.0 if side2 == 0 else -w, 0.0)
+                TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+                cr.Restore()
+            }
+        } else {
+            cr.Save()
+            cr.Translate(0.0 if tr.Variant() == 1 else w, 0.0)
+            cr.Scale(numeric.Max(1.0 - p, 0.001), 1.0)
+            cr.Translate(0.0 if tr.Variant() == 1 else -w, 0.0)
+            TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+            cr.Restore()
+        }
+    }
+    if subject == TransitionKind.Wind || subject == TransitionKind.Shred || subject == TransitionKind.Fracture || subject == TransitionKind.Crush || subject == TransitionKind.Origami || subject == TransitionKind.Airplane || subject == TransitionKind.Prestige {
+        TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+        const pc = 24 if kind == TransitionKind.Shred else 12
+        const pr = 1 if kind == TransitionKind.Shred else 8
+        const pw = w / f64.From(pc)
+        const ph = h / f64.From(pr)
+        for r in range(0, pr, 1) {
+            for c in range(0, pc, 1) {
+                const delay = f64.From(pc - c if side > 0.0 else c) / f64.From(pc) * 0.5 if kind == TransitionKind.Wind else f64.From(TransitionsHash(c, r) % 1000) / 1000.0 * 0.5
+                const q = numeric.Clamp((progress - delay) / 0.5, 0.0, 1.0)
+                if q >= 1.0 continue
+                cr.Save()
+                const px2 = f64.From(c) * pw
+                const py2 = f64.From(r) * ph
+                const mx = -side * w * q if kind == TransitionKind.Wind || kind == TransitionKind.Airplane else 0.0
+                const my = h * q * f64.From(1 if c % 2 == 0 else -1) if kind == TransitionKind.Shred else (-h * 0.2 * q if kind == TransitionKind.Wind else h * q * q)
+                cr.Translate(px2 + pw / 2.0 + mx, py2 + ph / 2.0 + my)
+                cr.Rotate((0.0 if kind == TransitionKind.Shred else 1.5) * q * f64.From(1 if TransitionsHash(r, c) % 2 == 0 else -1))
+                const sc = 1.0 - q * 0.7 if kind == TransitionKind.Crush else 1.0
+                cr.Scale(sc, sc)
+                cr.Translate(-(px2 + pw / 2.0), -(py2 + ph / 2.0))
+                cr.Rectangle(px2, py2, pw + 0.5, ph + 0.5)
+                cr.Clip()
+                TransitionsPaint(cr, from, 0.0, 0.0, 1.0 - q * 0.5)
+                cr.Restore()
+            }
+        }
+    }
+    if subject == TransitionKind.PeelOff || subject == TransitionKind.PageCurl {
+        TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+        cr.Save()
+        const fromRight = tr.Variant() % 2 == 0
+        const edge = w * (1.0 - p) if fromRight else w * p
+        if fromRight {
+            cr.Rectangle(0.0, 0.0, edge, h)
+        } else {
+            cr.Rectangle(edge, 0.0, w - edge, h)
+        }
+        cr.Clip()
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        cr.Restore()
+        cr.Save()
+        const fold = numeric.Min(w * p, w * 0.25) * 0.6
+        const grad = drawing.LinearInk(edge, 0.0, edge + (fold if fromRight else -fold), 0.0)
+        grad.AddStop(0.0, 0.95, 0.95, 0.95, 1.0)
+        grad.AddStop(1.0, 0.6, 0.6, 0.6, 0.9)
+        if fromRight {
+            cr.Rectangle(edge, 0.0, fold, h)
+        } else {
+            cr.Rectangle(edge - fold, 0.0, fold, h)
+        }
+        grad.Apply(cr)
+        cr.Fill()
+        cr.Restore()
+    }
+    if subject == TransitionKind.Ripple {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        cr.Save()
+        const rr = numeric.Sqrt(w * w + h * h) * p
+        cr.Arc(cx, cy, rr, 0.0, 2.0 * numeric.Pi())
+        cr.Clip()
+        TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+        cr.Restore()
+        cr.SetLineWidth(6.0)
+        for i in range(0, 3, 1) {
+            const ringr = rr - f64.From(i * 18)
+            if ringr <= 0.0 continue
+            cr.Arc(cx, cy, ringr, 0.0, 2.0 * numeric.Pi())
+            cr.SetSourceRgba(1.0, 1.0, 1.0, 0.25 * (1.0 - p))
+            cr.Stroke()
+        }
+    }
+    if subject == TransitionKind.Honeycomb || subject == TransitionKind.Vortex {
+        TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+        const hs = w / 14.0
+        const hcols = values.IntOfF64(numeric.Ceil(w / (hs * 1.5))) + 1
+        const hrows = values.IntOfF64(numeric.Ceil(h / (hs * 1.732))) + 2
+        for r in range(0, hrows, 1) {
+            for c in range(0, hcols, 1) {
+                const hx = f64.From(c) * hs * 1.5
+                const hy = f64.From(r) * hs * 1.732 + f64.From(c % 2) * hs * 0.866
+                const dist = numeric.Hypot(hx - cx, hy - cy) / numeric.Hypot(cx, cy)
+                const delay = dist * 0.5 if kind == TransitionKind.Vortex else f64.From(TransitionsHash(c, r) % 1000) / 1000.0 * 0.5
+                const q = numeric.Clamp((progress - delay) / 0.5, 0.0, 1.0)
+                if q >= 1.0 continue
+                cr.Save()
+                if kind == TransitionKind.Vortex {
+                    cr.Translate(cx, cy)
+                    cr.Rotate(q * 2.0 * side)
+                    cr.Translate(-cx, -cy)
+                }
+                const sc = 1.0 - q
+                cr.Translate(hx, hy)
+                cr.Scale(sc, sc)
+                cr.Translate(-hx, -hy)
+                for k in range(0, 6, 1) {
+                    const a2 = numeric.Pi() / 3.0 * f64.From(k)
+                    if k == 0 {
+                        cr.MoveTo(hx + hs * numeric.Cos(a2), hy + hs * numeric.Sin(a2))
+                    } else {
+                        cr.LineTo(hx + hs * numeric.Cos(a2), hy + hs * numeric.Sin(a2))
+                    }
+                }
+                cr.ClosePath()
+                cr.Clip()
+                TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+                cr.Restore()
+            }
+        }
+    }
+    if subject == TransitionKind.Switch || subject == TransitionKind.Flip || subject == TransitionKind.Gallery || subject == TransitionKind.Cube || subject == TransitionKind.Box || subject == TransitionKind.Rotate || subject == TransitionKind.Orbit || subject == TransitionKind.FerrisWheel || subject == TransitionKind.Conveyor {
+        TransitionsThreeD(cr, kind, side, p, from, to, w, h)
+    }
+    if subject == TransitionKind.Doors {
+        TransitionsPaintScaled(cr, to, w, h, cx, cy, 0.7 + 0.3 * p, 0.7 + 0.3 * p, 0.0, 1.0, 0.0, 0.0)
+        for side2 in range(0, 2, 1) {
+            cr.Save()
+            const open = numeric.Max(numeric.Cos(p * numeric.Pi() / 2.0), 0.001)
+            if tr.Variant() == 1 {
+                cr.Translate(0.0, 0.0 if side2 == 0 else h)
+                cr.Scale(1.0, open)
+                cr.Translate(0.0, 0.0 if side2 == 0 else -h)
+                cr.Rectangle(0.0, 0.0 if side2 == 0 else cy, w, cy)
+            } else {
+                cr.Translate(0.0 if side2 == 0 else w, 0.0)
+                cr.Scale(open, 1.0)
+                cr.Translate(0.0 if side2 == 0 else -w, 0.0)
+                cr.Rectangle(0.0 if side2 == 0 else cx, 0.0, cx, h)
+            }
+            cr.Clip()
+            TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+            cr.Restore()
+        }
+    }
+    if subject == TransitionKind.Window {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        TransitionsPaintScaled(cr, to, w, h, cx, cy, 0.5 + 0.5 * p, 0.5 + 0.5 * p, 0.0, p, 0.0, 0.0)
+        for side2 in range(0, 2, 1) {
+            cr.Save()
+            const open = numeric.Max(1.0 - p, 0.001)
+            cr.Translate(0.0 if side2 == 0 else w, 0.0)
+            cr.Scale(open, 1.0)
+            cr.Translate(0.0 if side2 == 0 else -w, 0.0)
+            cr.Rectangle(0.0 if side2 == 0 else cx, 0.0, cx, h)
+            cr.Clip()
+            TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+            cr.Restore()
+        }
+    }
+    if subject != TransitionKind.Fade && subject != TransitionKind.Morph && subject != TransitionKind.FadeBlack && subject != TransitionKind.Cut && subject != TransitionKind.Flash && subject != TransitionKind.Push && subject != TransitionKind.Pan && subject != TransitionKind.Wipe && subject != TransitionKind.Cover && subject != TransitionKind.Uncover && subject != TransitionKind.Reveal && subject != TransitionKind.Split && subject != TransitionKind.Zoom && subject != TransitionKind.Newsflash && subject != TransitionKind.FlyThrough && subject != TransitionKind.Dissolve && subject != TransitionKind.Glitter && subject != TransitionKind.Circle && subject != TransitionKind.RandomBars && subject != TransitionKind.Checkerboard && subject != TransitionKind.Blinds && subject != TransitionKind.Comb && subject != TransitionKind.Strips && subject != TransitionKind.Clock && subject != TransitionKind.Random && subject != TransitionKind.FallOver && subject != TransitionKind.Drape && subject != TransitionKind.Curtains && subject != TransitionKind.Wind && subject != TransitionKind.Shred && subject != TransitionKind.Fracture && subject != TransitionKind.Crush && subject != TransitionKind.Origami && subject != TransitionKind.Airplane && subject != TransitionKind.Prestige && subject != TransitionKind.PeelOff && subject != TransitionKind.PageCurl && subject != TransitionKind.Ripple && subject != TransitionKind.Honeycomb && subject != TransitionKind.Vortex && subject != TransitionKind.Switch && subject != TransitionKind.Flip && subject != TransitionKind.Gallery && subject != TransitionKind.Cube && subject != TransitionKind.Box && subject != TransitionKind.Rotate && subject != TransitionKind.Orbit && subject != TransitionKind.FerrisWheel && subject != TransitionKind.Conveyor && subject != TransitionKind.Doors && subject != TransitionKind.Window {
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        TransitionsPaint(cr, to, 0.0, 0.0, progress)
+    }
+    cr.Restore()
+}
+
+fn TransitionsFace(cr sit.Canvas, s drawing.Picture, w f64, h f64, x0 f64, width f64, shade f64) void {
+    if width <= 0.5 return
+    cr.Save()
+    cr.Translate(x0, 0.0)
+    cr.Scale(width / w, 1.0)
+    TransitionsPaint(cr, s, 0.0, 0.0, 1.0)
+    if shade > 0.0 {
+        cr.Rectangle(0.0, 0.0, w, h)
+        cr.SetSourceRgba(0.0, 0.0, 0.0, shade)
+        cr.Fill()
+    }
+    cr.Restore()
+}
+
+fn TransitionsThreeD(cr sit.Canvas, kind TransitionKind, side f64, p f64, from drawing.Picture, to drawing.Picture, w f64, h f64) void {
+    const cx = w / 2.0
+    const cy = h / 2.0
+    if kind == TransitionKind.Cube || kind == TransitionKind.Box || kind == TransitionKind.Rotate {
+        const a = p * numeric.Pi() / 2.0
+        const fw = w * numeric.Cos(a)
+        const tw = w * numeric.Sin(a)
+        const depth = 0.85 if kind == TransitionKind.Box else 0.9
+        const sc = 1.0 if kind == TransitionKind.Rotate else depth + (1.0 - depth) * numeric.Abs(numeric.Cos(2.0 * a))
+        cr.Save()
+        cr.Translate(cx, cy)
+        cr.Scale(sc, sc)
+        cr.Translate(-cx, -cy)
+        if side > 0.0 {
+            TransitionsFace(cr, from, w, h, 0.0, fw, p * 0.5)
+            TransitionsFace(cr, to, w, h, fw, tw, (1.0 - p) * 0.5)
+        } else {
+            TransitionsFace(cr, to, w, h, 0.0, tw, (1.0 - p) * 0.5)
+            TransitionsFace(cr, from, w, h, tw, fw, p * 0.5)
+        }
+        cr.Restore()
+    }
+    if kind == TransitionKind.Flip || kind == TransitionKind.Switch || kind == TransitionKind.Orbit {
+        const firstHalf = p < 0.5
+        const q = p * 2.0 if firstHalf else (p - 0.5) * 2.0
+        const sxk = 1.0 - q if firstHalf else q
+        const lift = 0.2 * numeric.Sin(p * numeric.Pi()) if kind == TransitionKind.Orbit else 0.0
+        const s2 = 1.0 - lift
+        TransitionsPaintScaled(cr, from.Clone() if firstHalf else to.Clone(), w, h, cx, cy, sxk * s2, s2, 0.0, 1.0, side * w * 0.3 * numeric.Sin(p * numeric.Pi()) if kind == TransitionKind.Switch else 0.0, 0.0)
+    }
+    if kind == TransitionKind.Gallery || kind == TransitionKind.Conveyor {
+        const s3 = 1.0 - 0.25 * numeric.Sin(p * numeric.Pi())
+        TransitionsPaintScaled(cr, from, w, h, cx, cy, s3, s3, 0.0, 1.0, -side * w * p * 1.05, 0.0)
+        TransitionsPaintScaled(cr, to, w, h, cx, cy, s3, s3, 0.0, 1.0, side * w * (1.0 - p) * 1.05, 0.0)
+    }
+    if kind == TransitionKind.FerrisWheel {
+        const ang = p * numeric.Pi() / 2.0 * side
+        cr.Save()
+        cr.Translate(cx, h * 2.0)
+        cr.Rotate(-ang)
+        cr.Translate(-cx, -h * 2.0)
+        TransitionsPaint(cr, from, 0.0, 0.0, 1.0)
+        cr.Restore()
+        cr.Save()
+        cr.Translate(cx, h * 2.0)
+        cr.Rotate(numeric.Pi() / 2.0 * side - ang)
+        cr.Translate(-cx, -h * 2.0)
+        TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+        cr.Restore()
+    }
+    if kind != TransitionKind.Cube && kind != TransitionKind.Box && kind != TransitionKind.Rotate && kind != TransitionKind.Flip && kind != TransitionKind.Switch && kind != TransitionKind.Orbit && kind != TransitionKind.Gallery && kind != TransitionKind.Conveyor && kind != TransitionKind.FerrisWheel {
+        TransitionsPaint(cr, to, 0.0, 0.0, 1.0)
+    }
+}

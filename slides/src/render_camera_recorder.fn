@@ -1,0 +1,112 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.media
+import sinty.values
+import std.text as strings
+
+struct cameraRecorderData {
+    pipelineValue media.Node
+    path String
+    errorMessage String
+}
+
+struct CameraRecorder implements cells.Handle<CameraRecorder> {
+    cell cells.Cell<cameraRecorderData>
+
+    fn Clone(self) CameraRecorder { CameraRecorder { cell = self.cell.Clone() } }
+
+    fn Same(self, other CameraRecorder) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pipeline(self) media.Node { cells.Read(self.cell, fn(data cameraRecorderData) media.Node { data.pipelineValue.Clone() }) }
+
+    fn SetPipeline(self, value media.Node) void { self.cell.Edit(fn(&data cameraRecorderData) void capture(value) { data.pipelineValue = value.Clone() }) }
+
+    fn Path(self) String { cells.Read(self.cell, fn(data cameraRecorderData) String { strings.Copy(data.path) }) }
+
+    fn SetPath(self, value String) void { self.cell.Edit(fn(&data cameraRecorderData) void capture(value) { data.path = strings.Copy(value) }) }
+
+    fn ErrorMessage(self) String { cells.Read(self.cell, fn(data cameraRecorderData) String { strings.Copy(data.errorMessage) }) }
+
+    fn SetErrorMessage(self, value String) void { self.cell.Edit(fn(&data cameraRecorderData) void capture(value) { data.errorMessage = strings.Copy(value) }) }
+
+    fn Recording(self) bool {
+        return !self.Pipeline().IsNull()
+    }
+
+    fn Start(self, withAudio bool) bool {
+        self.SetPath(values.JoinPath([values.TemporaryDirectory(), "slides-camera-" + values.NewUuid() + ".webm"]))
+        var description = cells.Or(CaptureSourcesGet("CAMERA"), "v4l2src") + " ! videoconvert ! videoscale ! video/x-raw,width=640,height=360 ! videorate ! video/x-raw,framerate=24/1 ! queue ! vp8enc deadline=1 cpu-used=8 ! queue ! webmmux name=mux ! filesink name=sink"
+        if withAudio && media.HasElement("opusenc") && (CaptureSourcesGet("AUDIO").IsSome() || media.HasElement("autoaudiosrc")) {
+            description += " " + cells.Or(CaptureSourcesGet("AUDIO"), "autoaudiosrc") + " ! queue ! audioconvert ! audioresample ! opusenc ! queue ! mux."
+        }
+        const flow = media.ParsePipeline(description) else problem {
+            self.SetErrorMessage(problem)
+            self.SetPipeline(media.NoNode())
+            return false
+        }
+        match flow.Find("sink") {
+            Some(sink): { discard sink.SetText("location", self.Path()) }
+            None: {}
+        }
+        if !flow.SetState(.Playing) {
+            self.SetErrorMessage(i18n.TrIn("singularity-slides", "Couldn't open the camera"))
+            discard flow.SetState(.Null)
+            self.SetPipeline(media.NoNode())
+            return false
+        }
+        self.SetPipeline(media.NodeOf($flow))
+        true
+    }
+
+    fn Stop(self) values.Octets {
+        if self.Pipeline().IsNull() return values.NoOctets()
+        const problem = recordingEnd(self.Pipeline().Element(), 4)
+        if problem != "" { self.SetErrorMessage(problem) }
+        self.SetPipeline(media.NoNode())
+        var result = values.NoOctets()
+        match values.ReadFile(self.Path()) {
+            Ok(data): { if data.Size() > 1024 { result = data.Clone() } }
+            Err(failure): self.SetErrorMessage(failure.Message)
+        }
+        discard values.RemoveFile(self.Path())
+        result
+    }
+}
+
+fn NoCameraRecorder() CameraRecorder { CameraRecorder { cell = cells.NullCell<cameraRecorderData>() } }
+
+fn cameraRecorderFields() cameraRecorderData {
+
+    cameraRecorderData {
+        pipelineValue = media.NoNode()
+        path = ""
+        errorMessage = ""
+    }
+}
+
+fn freshCameraRecorder() CameraRecorder {
+
+    CameraRecorder { cell = cells.NewCell(cameraRecorderFields()) }
+}
+
+fn NewCameraRecorder() CameraRecorder {
+    const made = freshCameraRecorder()
+    made
+}
+
+fn CameraRecorderAvailable() bool {
+    if CaptureSourcesGet("CAMERA").IsSome() return true
+    const source = media.HasElement("v4l2src") || media.HasElement("pipewiresrc")
+    const encoder = media.HasElement("vp8enc") && media.HasElement("webmmux")
+    if !source || !encoder return false
+    for device in ["/dev/video0", "/dev/video1", "/dev/video2"] {
+        if values.FileExists(device) return true
+    }
+    false
+}

@@ -1,0 +1,501 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.streams
+import sinty.values
+import sit
+import std.text as strings
+
+struct sourceFuncData {
+    run fn() bool
+}
+
+struct SourceFunc implements cells.Handle<SourceFunc> {
+    cell cells.Cell<sourceFuncData>
+
+    fn Clone(self) SourceFunc { SourceFunc { cell = self.cell.Clone() } }
+
+    fn Same(self, other SourceFunc) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) bool { cells.Read(self.cell, fn(data sourceFuncData) bool { runSourceFunc(data.run) }) }
+}
+
+fn NoSourceFunc() SourceFunc { SourceFunc { cell = cells.NullCell<sourceFuncData>() } }
+
+fn NewSourceFunc($run fn() bool) SourceFunc { SourceFunc { cell = cells.NewCell<sourceFuncData>(sourceFuncData { run = run }) } }
+
+fn runSourceFunc(call fn() bool) bool { call() }
+
+enum ShowFormat {
+    Mp4
+    Webm
+    Gif
+}
+
+methods ShowFormat {
+    fn Value(self) i32 {
+        match self {
+            Mp4: 0
+            Webm: 1
+            Gif: 2
+        }
+    }
+
+    fn Extension(self) String {
+        match self {
+            Webm: {
+                return "webm"
+            }
+            Gif: {
+                return "gif"
+            }
+            _: {
+                return "mp4"
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ShowFormatOf(value i32) ShowFormat {
+    if value == 1 return ShowFormat.Webm
+    if value == 2 return ShowFormat.Gif
+    ShowFormat.Mp4
+}
+
+struct showExportData {
+    pres Presentation
+    format ShowFormat
+    width i32
+    fps i32
+    secondsPerSlide f64
+    secondsPerClick f64
+    useTimings bool
+    includeAudio bool
+    includeHidden bool
+    audioNote String
+    renderer Renderer
+    height i32
+    scale f64
+    video VideoEncoder
+    gif GifEncoder
+    gifStream streams.OutputStream
+    frames i32
+    tempFiles cells.List<String>
+    progressEvent cells.Signal<f64>
+}
+
+struct ShowExport implements cells.Handle<ShowExport> {
+    cell cells.Cell<showExportData>
+
+    fn Clone(self) ShowExport { ShowExport { cell = self.cell.Clone() } }
+
+    fn Same(self, other ShowExport) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pres(self) Presentation { cells.Read(self.cell, fn(data showExportData) Presentation { data.pres.Clone() }) }
+
+    fn SetPres(self, value Presentation) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.pres = value.Clone() }) }
+
+    fn Format(self) ShowFormat { cells.Read(self.cell, fn(data showExportData) ShowFormat { data.format }) }
+
+    fn SetFormat(self, value ShowFormat) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.format = value }) }
+
+    fn Width(self) i32 { cells.Read(self.cell, fn(data showExportData) i32 { data.width }) }
+
+    fn SetWidth(self, value i32) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.width = value }) }
+
+    fn Fps(self) i32 { cells.Read(self.cell, fn(data showExportData) i32 { data.fps }) }
+
+    fn SetFps(self, value i32) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.fps = value }) }
+
+    fn SecondsPerSlide(self) f64 { cells.Read(self.cell, fn(data showExportData) f64 { data.secondsPerSlide }) }
+
+    fn SetSecondsPerSlide(self, value f64) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.secondsPerSlide = value }) }
+
+    fn SecondsPerClick(self) f64 { cells.Read(self.cell, fn(data showExportData) f64 { data.secondsPerClick }) }
+
+    fn SetSecondsPerClick(self, value f64) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.secondsPerClick = value }) }
+
+    fn UseTimings(self) bool { cells.Read(self.cell, fn(data showExportData) bool { data.useTimings }) }
+
+    fn SetUseTimings(self, value bool) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.useTimings = value }) }
+
+    fn IncludeAudio(self) bool { cells.Read(self.cell, fn(data showExportData) bool { data.includeAudio }) }
+
+    fn SetIncludeAudio(self, value bool) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.includeAudio = value }) }
+
+    fn IncludeHidden(self) bool { cells.Read(self.cell, fn(data showExportData) bool { data.includeHidden }) }
+
+    fn SetIncludeHidden(self, value bool) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.includeHidden = value }) }
+
+    fn AudioNote(self) String { cells.Read(self.cell, fn(data showExportData) String { strings.Copy(data.audioNote) }) }
+
+    fn SetAudioNote(self, value String) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.audioNote = strings.Copy(value) }) }
+
+    fn Renderer(self) Renderer { cells.Read(self.cell, fn(data showExportData) Renderer { data.renderer.Clone() }) }
+
+    fn SetRenderer(self, value Renderer) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.renderer = value.Clone() }) }
+
+    fn Height(self) i32 { cells.Read(self.cell, fn(data showExportData) i32 { data.height }) }
+
+    fn SetHeight(self, value i32) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.height = value }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data showExportData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.scale = value }) }
+
+    fn Video(self) VideoEncoder { cells.Read(self.cell, fn(data showExportData) VideoEncoder { data.video.Clone() }) }
+
+    fn SetVideo(self, value VideoEncoder) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.video = value.Clone() }) }
+
+    fn Gif(self) GifEncoder { cells.Read(self.cell, fn(data showExportData) GifEncoder { data.gif.Clone() }) }
+
+    fn SetGif(self, value GifEncoder) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.gif = value.Clone() }) }
+
+    fn GifStream(self) streams.OutputStream { cells.Read(self.cell, fn(data showExportData) streams.OutputStream { data.gifStream.Clone() }) }
+
+    fn SetGifStream(self, value streams.OutputStream) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.gifStream = value.Clone() }) }
+
+    fn Frames(self) i32 { cells.Read(self.cell, fn(data showExportData) i32 { data.frames }) }
+
+    fn SetFrames(self, value i32) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.frames = value }) }
+
+    fn TempFiles(self) cells.List<String> { cells.Read(self.cell, fn(data showExportData) cells.List<String> { data.tempFiles.Clone() }) }
+
+    fn SetTempFiles(self, value cells.List<String>) void { self.cell.Edit(fn(&data showExportData) void capture(value) { data.tempFiles = value.Clone() }) }
+
+    fn OnProgress(self, $handler fn(f64) void) u64 { cells.Read(self.cell, fn(data showExportData) cells.Signal<f64> { data.progressEvent.Clone() }).Connect($handler) }
+
+    fn EmitProgress(self, fraction f64) void { cells.Read(self.cell, fn(data showExportData) cells.Signal<f64> { data.progressEvent.Clone() }).Emit(fraction) }
+
+    fn ForgetProgress(self, id u64) void { cells.Read(self.cell, fn(data showExportData) cells.Signal<f64> { data.progressEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data showExportData) cells.Signal<f64> { data.progressEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Slides(self) cells.List<Slide> {
+        const list = cells.Handles<Slide>()
+        for s in self.Pres().Slides().Items() {
+            if self.IncludeHidden() || !s.Hidden() {
+                list.Add(s.Clone())
+            }
+        }
+        return list
+    }
+
+    fn SlideHold(self, s Slide) f64 {
+        if self.UseTimings() && s.Transition().AdvanceAfter() >= 0.0 return s.Transition().AdvanceAfter()
+        return self.SecondsPerSlide()
+    }
+
+    fn SlideLength(self, s Slide) f64 {
+        const p = NewPlayer(self.Pres(), s)
+        var anim = 0.0
+        var k = 0
+        while k < p.StepCount() {
+            var auto = false
+            for ta in p.Timed().Items() {
+                if ta.Step() == k && ta.Anim().Trigger() != AnimTrigger.OnClick {
+                    auto = true
+                }
+            }
+            anim += p.StepLength(k) + (0.0 if auto else self.SecondsPerClick())
+            k += 1
+        }
+        const tr = s.Transition().Duration() if s.Transition().Kind() != TransitionKind.None else 0.0
+        return tr + numeric.Max(anim, 0.0) + self.SlideHold(s)
+    }
+
+    fn TotalLength(self) f64 {
+        var t = 0.0
+        for s in self.Slides().Items() {
+            t += self.SlideLength(s)
+        }
+        return t
+    }
+
+    fn RenderStates(self, s Slide, states cells.Map<i32, ElementState>) drawing.Picture {
+        const surf = drawing.NewPicture(self.Width(), self.Height())
+        const cr = surf.Canvas()
+        cr.SetSourceRgb(0.0, 0.0, 0.0)
+        cr.Paint()
+        cr.Scale(self.Scale(), self.Scale())
+        self.Renderer().SetStates(states.Clone())
+        self.Renderer().DrawSlide(cr, self.Pres(), s)
+        self.Renderer().SetStates(cells.NullMap<i32, ElementState>())
+        return surf
+    }
+
+    fn Emit(self, frame drawing.Picture, count i32) Result<bool, values.Fault> {
+        if count <= 0 return .Ok(true)
+        if !self.Video().IsNull() {
+            for i in range(0, count, 1) {
+                const done = self.Video().PushFrame(frame) else fault { return .Err(fault) }
+                discard done
+            }
+        } else {
+            if !self.Gif().IsNull() {
+                const done = self.Gif().AddFrame(frame, numeric.MaxInt(1, values.IntOfF64(numeric.Round(f64.From(count) * 100.0 / f64.From(self.Fps()))))) else fault { return .Err(fault) }
+                discard done
+            }
+        }
+        self.SetFrames(self.Frames() + count)
+        .Ok(true)
+    }
+
+    fn Pause(self) void {
+        const waiting = fibers.Current()
+        const resume2 = NewSourceFunc(fn() bool capture($waiting) {
+            waiting.Resume()
+            false
+        })
+        const resume = resume2.Clone()
+        discard sit.AddIdle(200, fn() bool capture($resume) { resume.Call() })
+        fibers.Pause()
+    }
+
+    fn CollectAudio(self, list cells.List<Slide>) void {
+        if self.Video().IsNull() || !self.IncludeAudio() return
+        var t = 0.0
+        for s in list.Items() {
+            const start = t + (s.Transition().Duration() if s.Transition().Kind() != TransitionKind.None else 0.0)
+            for e in s.Elements().Items() {
+                const m = e.AsMediaElement()
+                if m.IsNull() || m.IsVideo() || m.Data().IsNull() continue
+                if m.Start() != MediaStart.Automatic continue
+                const path = values.JoinPath([values.TemporaryDirectory(), "slides-audio-" + values.NewUuid() + "." + m.Extension()])
+                var failure Option<values.Fault> = .None
+                while true {
+                    const done = values.WriteFile(path, m.Data()) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                    self.TempFiles().Add(strings.Copy(path))
+                    self.Video().AddAudioFile(path, start)
+                    break
+                }
+                match failure {
+                    Some(err): {
+                        values.Warn("audio: " + err.Message)
+                    }
+                    None: {}
+                }
+            }
+            t += self.SlideLength(s)
+        }
+    }
+
+    fn Run(self, path String, cancel streams.Cancellable) Result<bool, values.Fault> {
+        const list = self.Slides()
+        if list.Size() == 0 {
+            return .Err(values.NewFault("GLib.FileError.INVAL", i18n.TrIn("singularity-slides", "There are no slides to export.")))
+        }
+        self.SetWidth(self.Width() / 2 * 2)
+        self.SetHeight(values.IntOfF64(numeric.Round(f64.From(self.Width()) * self.Pres().Height() / self.Pres().Width())) / 2 * 2)
+        self.SetScale(f64.From(self.Width()) / self.Pres().Width())
+        self.SetFrames(0)
+        if self.Format() == ShowFormat.Gif {
+            const file = platform.FileForPath(path)
+            const got = streams.ReplaceFile(cells.OrEmpty(file.GetPath())) else fault { return .Err(fault) }
+            self.SetGifStream(got.Clone())
+            self.SetGif(NewGifEncoder(self.GifStream(), self.Width(), self.Height(), 0))
+        } else {
+            const container = Container.Webm if self.Format() == ShowFormat.Webm else Container.Mp4
+            if !VideoEncoderAvailable(container) {
+                return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.TrIn("singularity-slides", "No video encoder for this format is installed.")))
+            }
+            const got = NewVideoEncoder(path, self.Width(), self.Height(), self.Fps(), container) else fault { return .Err(fault) }
+            self.SetVideo(got.Clone())
+            self.CollectAudio(list)
+        }
+        const total = self.TotalLength()
+        var done = 0.0
+        var prev = drawing.NoPicture()
+        var prevSlide = NoSlide()
+        const gfps = numeric.MinInt(self.Fps(), 15) if self.Format() == ShowFormat.Gif else self.Fps()
+        if self.Format() == ShowFormat.Gif {
+            self.SetFps(gfps)
+        }
+        var left Option<values.Fault> = .None
+        while true {
+            for s in list.Items() {
+                const player = NewPlayer(self.Pres(), s)
+                const startStates = player.InitialStates()
+                if s.Transition().Kind() != TransitionKind.None && !prev.IsNull() {
+                    const to = self.RenderStates(s, startStates)
+                    const n = numeric.MaxInt(1, values.IntOfF64(numeric.Round(s.Transition().Duration() * f64.From(self.Fps()))))
+                    for i in range(0, n, 1) {
+                        const frame = drawing.NewPicture(self.Width(), self.Height())
+                        const cr = frame.Canvas()
+                        const t = (f64.From(i) + 0.5) / f64.From(n)
+                        if s.Transition().Kind() == TransitionKind.Morph && !prevSlide.IsNull() {
+                            cr.SetSourceRgb(0.0, 0.0, 0.0)
+                            cr.Paint()
+                            cr.Scale(self.Scale(), self.Scale())
+                            MorphDraw(cr, self.Pres(), prevSlide, s, t)
+                        } else {
+                            TransitionsDrawFull(cr, s.Transition(), t, prev, to, f64.From(self.Width()), f64.From(self.Height()))
+                        }
+                        const done2 = self.Emit(frame, 1) else fault {
+                            left = .Some(fault)
+                            break
+                        }
+                        discard done2
+                        if !cancel.IsNull() && cancel.IsCancelled() {
+                            left = .Some(values.NewFault("GLib.IOError.CANCELLED", i18n.TrIn("singularity-slides", "Export cancelled")))
+                            break
+                        }
+                        self.Pause()
+                    }
+                    if !left.IsNone() break
+                    done += s.Transition().Duration()
+                    self.EmitProgress(done / total)
+                }
+                var step = -1
+                if player.AutoFirst() {
+                    step = 0
+                }
+                var cur = self.RenderStates(s, startStates.Clone() if step < 0 else player.StatesAt(step, 0.0))
+                var k = 0
+                while k < player.StepCount() {
+                    var auto = false
+                    for ta in player.Timed().Items() {
+                        if ta.Step() == k && ta.Anim().Trigger() != AnimTrigger.OnClick {
+                            auto = true
+                        }
+                    }
+                    if !auto {
+                        const done2 = self.Emit(cur, values.IntOfF64(numeric.Round(self.SecondsPerClick() * f64.From(self.Fps())))) else fault {
+                            left = .Some(fault)
+                            break
+                        }
+                        discard done2
+                        done += self.SecondsPerClick()
+                    }
+                    const len = player.StepLength(k)
+                    const n = values.IntOfF64(numeric.Round(len * f64.From(self.Fps())))
+                    for i in range(0, n, 1) {
+                        cur = self.RenderStates(s, player.StatesAt(k, (f64.From(i) + 1.0) / f64.From(self.Fps())))
+                        const done2 = self.Emit(cur, 1) else fault {
+                            left = .Some(fault)
+                            break
+                        }
+                        discard done2
+                        if !cancel.IsNull() && cancel.IsCancelled() {
+                            left = .Some(values.NewFault("GLib.IOError.CANCELLED", i18n.TrIn("singularity-slides", "Export cancelled")))
+                            break
+                        }
+                        if i % 2 == 0 {
+                            self.Pause()
+                        }
+                    }
+                    if !left.IsNone() break
+                    cur = self.RenderStates(s, player.StatesAt(k, len + 1.0))
+                    done += len
+                    self.EmitProgress(done / total)
+                    k += 1
+                }
+                if !left.IsNone() break
+                const holdFrames = values.IntOfF64(numeric.Round(self.SlideHold(s) * f64.From(self.Fps())))
+                const done2 = self.Emit(cur, holdFrames) else fault {
+                    left = .Some(fault)
+                    break
+                }
+                discard done2
+                done += self.SlideHold(s)
+                self.EmitProgress(done / total)
+                prev = cur.Clone()
+                prevSlide = s.Clone()
+                self.Pause()
+            }
+            if !left.IsNone() break
+            if !self.Video().IsNull() {
+                const done2 = self.Video().Finish() else fault {
+                    left = .Some(fault)
+                    break
+                }
+                discard done2
+                if self.Video().AudioDropped() && !self.Video().AudioDropReason().IsNone() {
+                    self.SetAudioNote(cells.OrEmpty(self.Video().AudioDropReason()))
+                }
+            }
+            if !self.Gif().IsNull() {
+                const done2 = self.Gif().Finish() else fault {
+                    left = .Some(fault)
+                    break
+                }
+                discard done2
+                const got = self.GifStream().Close(streams.NoCancellable()) else fault {
+                    left = .Some(fault)
+                    break
+                }
+            }
+            break
+        }
+        for f in self.TempFiles().Items() {
+            discard values.RemoveFile(f)
+        }
+        self.TempFiles().Clear()
+        match left {
+            Some(raised): {
+                return .Err(raised)
+            }
+            None: {}
+        }
+        self.EmitProgress(1.0)
+        .Ok(true)
+    }
+}
+
+fn NoShowExport() ShowExport { ShowExport { cell = cells.NullCell<showExportData>() } }
+
+fn showExportFields() showExportData {
+
+    showExportData {
+        pres = NoPresentation()
+        format = ShowFormat.Mp4
+        width = 1280
+        fps = 30
+        secondsPerSlide = 5.0
+        secondsPerClick = 1.0
+        useTimings = true
+        includeAudio = true
+        includeHidden = false
+        audioNote = ""
+        renderer = NewRenderer()
+        height = 0
+        scale = 0.0
+        video = NoVideoEncoder()
+        gif = NoGifEncoder()
+        gifStream = streams.NoOutputStream()
+        frames = 0
+        tempFiles = cells.Texts()
+        progressEvent = cells.NewSignal<f64>()
+    }
+}
+
+fn freshShowExport() ShowExport {
+
+    ShowExport { cell = cells.NewCell(showExportFields()) }
+}
+
+fn NewShowExport(pres Presentation) ShowExport {
+    const made = freshShowExport()
+    made.SetPres(pres.Clone())
+    made
+}

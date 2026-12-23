@@ -1,0 +1,534 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.typeset
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+enum PrintWhat {
+    Slides
+    Notes
+    Handout1
+    Handout2
+    Handout3
+    Handout4
+    Handout6
+    Handout9
+    Outline
+}
+
+methods PrintWhat {
+    fn Value(self) i32 {
+        match self {
+            Slides: 0
+            Notes: 1
+            Handout1: 2
+            Handout2: 3
+            Handout3: 4
+            Handout4: 5
+            Handout6: 6
+            Handout9: 7
+            Outline: 8
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Notes: {
+                return i18n.TrIn("singularity-slides", "Notes Pages")
+            }
+            Handout1: {
+                return i18n.TrIn("singularity-slides", "Handouts, 1 Slide per Page")
+            }
+            Handout2: {
+                return i18n.TrIn("singularity-slides", "Handouts, 2 Slides per Page")
+            }
+            Handout3: {
+                return i18n.TrIn("singularity-slides", "Handouts, 3 Slides with Lines")
+            }
+            Handout4: {
+                return i18n.TrIn("singularity-slides", "Handouts, 4 Slides per Page")
+            }
+            Handout6: {
+                return i18n.TrIn("singularity-slides", "Handouts, 6 Slides per Page")
+            }
+            Handout9: {
+                return i18n.TrIn("singularity-slides", "Handouts, 9 Slides per Page")
+            }
+            Outline: {
+                return i18n.TrIn("singularity-slides", "Outline")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "Full Page Slides")
+            }
+        }
+    }
+
+    fn Key(self) String {
+        match self {
+            Notes: {
+                return "notes"
+            }
+            Handout1: {
+                return "handout1"
+            }
+            Handout2: {
+                return "handout2"
+            }
+            Handout3: {
+                return "handout3"
+            }
+            Handout4: {
+                return "handout4"
+            }
+            Handout6: {
+                return "handout6"
+            }
+            Handout9: {
+                return "handout9"
+            }
+            Outline: {
+                return "outline"
+            }
+            _: {
+                return "slides"
+            }
+        }
+    }
+
+    fn PerPage(self) i32 {
+        match self {
+            Handout2: {
+                return 2
+            }
+            Handout3: {
+                return 3
+            }
+            Handout4: {
+                return 4
+            }
+            Handout6: {
+                return 6
+            }
+            Handout9: {
+                return 9
+            }
+            _: {
+                return 1
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn PrintWhatOf(value i32) PrintWhat {
+    if value == 1 return PrintWhat.Notes
+    if value == 2 return PrintWhat.Handout1
+    if value == 3 return PrintWhat.Handout2
+    if value == 4 return PrintWhat.Handout3
+    if value == 5 return PrintWhat.Handout4
+    if value == 6 return PrintWhat.Handout6
+    if value == 7 return PrintWhat.Handout9
+    if value == 8 return PrintWhat.Outline
+    PrintWhat.Slides
+}
+
+fn PrintWhatFromKey(k String) PrintWhat {
+    for w in PrintWhatAll().Items() {
+        if w.Key() == k return w
+    }
+    return PrintWhat.Slides
+}
+
+fn printWhatAllMade() cells.List<PrintWhat> {
+    const items = cells.NewList<PrintWhat>(fn(value PrintWhat) PrintWhat { value }, fn(left PrintWhat, right PrintWhat) bool { left == right })
+    items.Add(PrintWhat.Slides)
+    items.Add(PrintWhat.Notes)
+    items.Add(PrintWhat.Handout1)
+    items.Add(PrintWhat.Handout2)
+    items.Add(PrintWhat.Handout3)
+    items.Add(PrintWhat.Handout4)
+    items.Add(PrintWhat.Handout6)
+    items.Add(PrintWhat.Handout9)
+    items.Add(PrintWhat.Outline)
+    items.Clone()
+}
+
+@threadlocal
+var printWhatAllKept cells.List<PrintWhat> = printWhatAllMade()
+
+fn PrintWhatAll() cells.List<PrintWhat> { printWhatAllKept.With(fn(value cells.List<PrintWhat>) cells.List<PrintWhat> { value.Clone() }) }
+
+struct printLayoutData {
+    pres Presentation
+    what PrintWhat
+    frameSlides bool
+    includeHidden bool
+    includeComments bool
+    footerNumbers bool
+    slides cells.List<Slide>
+    outlineLines cells.List<String>
+    outlineLevels cells.List<i32>
+    outlineBreaks cells.List<i32>
+}
+
+struct PrintLayout implements cells.Handle<PrintLayout> {
+    cell cells.Cell<printLayoutData>
+
+    fn Clone(self) PrintLayout { PrintLayout { cell = self.cell.Clone() } }
+
+    fn Same(self, other PrintLayout) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pres(self) Presentation { cells.Read(self.cell, fn(data printLayoutData) Presentation { data.pres.Clone() }) }
+
+    fn SetPres(self, value Presentation) void { self.cell.Edit(fn(&data printLayoutData) void capture(value) { data.pres = value.Clone() }) }
+
+    fn What(self) PrintWhat { cells.Read(self.cell, fn(data printLayoutData) PrintWhat { data.what }) }
+
+    fn SetWhat(self, value PrintWhat) void { self.cell.Edit(fn(&data printLayoutData) void capture(value) { data.what = value }) }
+
+    fn FrameSlides(self) bool { cells.Read(self.cell, fn(data printLayoutData) bool { data.frameSlides }) }
+
+    fn SetFrameSlides(self, value bool) void { self.cell.Edit(fn(&data printLayoutData) void capture(value) { data.frameSlides = value }) }
+
+    fn IncludeHidden(self) bool { cells.Read(self.cell, fn(data printLayoutData) bool { data.includeHidden }) }
+
+    fn SetIncludeHidden(self, value bool) void { self.cell.Edit(fn(&data printLayoutData) void capture(value) { data.includeHidden = value }) }
+
+    fn IncludeComments(self) bool { cells.Read(self.cell, fn(data printLayoutData) bool { data.includeComments }) }
+
+    fn SetIncludeComments(self, value bool) void { self.cell.Edit(fn(&data printLayoutData) void capture(value) { data.includeComments = value }) }
+
+    fn FooterNumbers(self) bool { cells.Read(self.cell, fn(data printLayoutData) bool { data.footerNumbers }) }
+
+    fn SetFooterNumbers(self, value bool) void { self.cell.Edit(fn(&data printLayoutData) void capture(value) { data.footerNumbers = value }) }
+
+    fn Slides(self) cells.List<Slide> { cells.Read(self.cell, fn(data printLayoutData) cells.List<Slide> { data.slides.Clone() }) }
+
+    fn SetSlides(self, value cells.List<Slide>) void { self.cell.Edit(fn(&data printLayoutData) void capture(value) { data.slides = value.Clone() }) }
+
+    fn OutlineLines(self) cells.List<String> { cells.Read(self.cell, fn(data printLayoutData) cells.List<String> { data.outlineLines.Clone() }) }
+
+    fn SetOutlineLines(self, value cells.List<String>) void { self.cell.Edit(fn(&data printLayoutData) void capture(value) { data.outlineLines = value.Clone() }) }
+
+    fn OutlineLevels(self) cells.List<i32> { cells.Read(self.cell, fn(data printLayoutData) cells.List<i32> { data.outlineLevels.Clone() }) }
+
+    fn SetOutlineLevels(self, value cells.List<i32>) void { self.cell.Edit(fn(&data printLayoutData) void capture(value) { data.outlineLevels = value.Clone() }) }
+
+    fn OutlineBreaks(self) cells.List<i32> { cells.Read(self.cell, fn(data printLayoutData) cells.List<i32> { data.outlineBreaks.Clone() }) }
+
+    fn SetOutlineBreaks(self, value cells.List<i32>) void { self.cell.Edit(fn(&data printLayoutData) void capture(value) { data.outlineBreaks = value.Clone() }) }
+
+    fn Collect(self) void {
+        self.Slides().Clear()
+        for s in self.Pres().Slides().Items() {
+            if self.IncludeHidden() || !s.Hidden() {
+                self.Slides().Add(s.Clone())
+            }
+        }
+    }
+
+    fn Pages(self, w f64, h f64) i32 {
+        self.Collect()
+        if self.Slides().Size() == 0 return 0
+        const subject = self.What()
+        if subject == PrintWhat.Slides || subject == PrintWhat.Notes || subject == PrintWhat.Handout1 {
+            return self.Slides().Size() + (self.CommentPages() if self.IncludeComments() else 0)
+        }
+        if subject == PrintWhat.Outline return self.PaginateOutline(w, h)
+        const per = self.What().PerPage()
+        return (self.Slides().Size() + per - 1) / per
+    }
+
+    fn CommentPages(self) i32 {
+        var n = 0
+        for s in self.Slides().Items() {
+            if s.Comments().Size() > 0 {
+                n += 1
+            }
+        }
+        return n
+    }
+
+    fn TextLayout(self, cr sit.Canvas, font String, width f64) typeset.Paragraph {
+        const l = newLayout()
+        l.SetFont(drawing.ParseFontSpec(font))
+        if width > 0.0 {
+            l.SetWidth(values.IntOfF64(width * f64.From(1024)))
+            l.SetWrap(sit.WrapMode.WordChar)
+        }
+        return l
+    }
+
+    fn PaginateOutline(self, w f64, h f64) i32 {
+        self.OutlineLines().Clear()
+        self.OutlineLevels().Clear()
+        self.OutlineBreaks().Clear()
+        const surf = drawing.NewPicture(1, 1)
+        const cr = surf.Canvas()
+        var y = 0.0
+        const avail = h - 60.0
+        self.OutlineBreaks().Add(0)
+        var i = 0
+        while i < self.Slides().Size() {
+            const s = self.Slides().At(i)
+            const title = s.Title()
+            self.AddOutline(cr, format.I32(self.Pres().Slides().IndexOf(s) + 1) + "  " + (strings.Copy(title) if title != "" else i18n.TrIn("singularity-slides", "Untitled Slide")), 0, w, avail, &y)
+            for e in s.Elements().Items() {
+                if e.Placeholder().IsTitle() continue
+                const b = e.TextBody()
+                if b.IsNull() || b.IsEmpty() continue
+                for p in b.Paragraphs().Items() {
+                    const t = cells.Strip(p.Text())
+                    if t != "" {
+                        self.AddOutline(cr, t, p.Level() + 1, w, avail, &y)
+                    }
+                }
+            }
+            i += 1
+        }
+        return self.OutlineBreaks().Size()
+    }
+
+    fn AddOutline(self, cr sit.Canvas, text String, level i32, w f64, avail f64, &y f64) void {
+        const l = self.TextLayout(cr, "Inter Bold 13" if level == 0 else "Inter 11", w - f64.From(24 * level))
+        l.SetText(text)
+        var lw = 0
+        var lh = 0
+        const size = l.PixelSize()
+        lw = size.Width
+        lh = size.Height
+        const need = f64.From(lh + (10 if level == 0 else 4))
+        if y + need > avail && y > 0.0 {
+            self.OutlineBreaks().Add(self.OutlineLines().Size())
+            y = 0.0
+        }
+        self.OutlineLines().Add(strings.Copy(text))
+        self.OutlineLevels().Add(level)
+        y += need
+    }
+
+    fn DrawSlideBox(self, cr sit.Canvas, s Slide, x f64, y f64, w f64, h f64) void {
+        var sw = w
+        var sh = sw * self.Pres().Height() / self.Pres().Width()
+        if sh > h {
+            sh = h
+            sw = sh * self.Pres().Width() / self.Pres().Height()
+        }
+        const ox = x + (w - sw) / 2.0
+        const oy = y + (h - sh) / 2.0
+        cr.Save()
+        cr.Translate(ox, oy)
+        cr.Rectangle(0.0, 0.0, sw, sh)
+        cr.Clip()
+        cr.Scale(sw / self.Pres().Width(), sh / self.Pres().Height())
+        NewRenderer().DrawSlide(cr, self.Pres(), s)
+        cr.Restore()
+        if self.FrameSlides() || self.What() != PrintWhat.Slides {
+            cr.Save()
+            cr.Rectangle(ox - 0.5, oy - 0.5, sw + 1.0, sh + 1.0)
+            cr.SetSourceRgb(0.6, 0.6, 0.6)
+            cr.SetLineWidth(0.75)
+            cr.Stroke()
+            cr.Restore()
+        }
+    }
+
+    fn Footer(self, cr sit.Canvas, x f64, y f64, w f64, h f64, n i32, total i32) void {
+        if !self.FooterNumbers() return
+        const l = self.TextLayout(cr, "Inter 8", 0.0)
+        l.SetText(format.I32(n) + " / " + format.I32(total))
+        var lw = 0
+        var lh = 0
+        const size = l.PixelSize()
+        lw = size.Width
+        lh = size.Height
+        cr.Save()
+        cr.SetSourceRgb(0.45, 0.45, 0.45)
+        cr.MoveTo(x + w - f64.From(lw), y + h - f64.From(lh))
+        l.Show(cr)
+        cr.Restore()
+    }
+
+    fn CommentsPage(self, cr sit.Canvas, s Slide, x f64, y f64, w f64, h f64) void {
+        const l = self.TextLayout(cr, "Inter Bold 14", w)
+        l.SetText(i18n.Fill1(i18n.TrIn("singularity-slides", "Comments on Slide %d"), format.I32(self.Pres().Slides().IndexOf(s) + 1)))
+        cr.SetSourceRgb(0.1, 0.1, 0.1)
+        cr.MoveTo(x, y)
+        l.Show(cr)
+        var cy = y + 30.0
+        for c in s.Comments().Items() {
+            for item in PrintLayoutThread(c).Items() {
+                const t = self.TextLayout(cr, "Inter 10", w - f64.From(0 if item.Same(c) else 24))
+                t.SetMarkup("<b>" + cells.EscapeMarkup(item.Author()) + "</b>  " + cells.EscapeMarkup(item.DisplayDate()) + "\n" + cells.EscapeMarkup(item.Text()))
+                var tw = 0
+                var th = 0
+                const size = t.PixelSize()
+                tw = size.Width
+                th = size.Height
+                if cy + f64.From(th) > y + h return
+                cr.MoveTo(x + f64.From(0 if item.Same(c) else 24), cy)
+                t.Show(cr)
+                cy = cy + f64.From(th + 10)
+            }
+        }
+    }
+
+    fn DrawPage(self, cr sit.Canvas, index i32, x f64, y f64, w f64, h f64) void {
+        if self.Slides().Size() == 0 {
+            self.Collect()
+        }
+        if self.Slides().Size() == 0 return
+        const subject = self.What()
+        if subject == PrintWhat.Slides || subject == PrintWhat.Notes || subject == PrintWhat.Handout1 {
+            var k = index
+            var si = 0
+            var s = NoSlide()
+            var commentPage = false
+            for sl in self.Slides().Items() {
+                if k == 0 {
+                    s = sl.Clone()
+                    break
+                }
+                k -= 1
+                if self.IncludeComments() && sl.Comments().Size() > 0 {
+                    if k == 0 {
+                        s = sl.Clone()
+                        commentPage = true
+                        break
+                    }
+                    k -= 1
+                }
+                si += 1
+            }
+            if s.IsNull() return
+            if commentPage {
+                self.CommentsPage(cr, s, x, y, w, h)
+                return
+            }
+            if self.What() == PrintWhat.Slides {
+                self.DrawSlideBox(cr, s, x, y, w, h)
+            } else {
+                if self.What() == PrintWhat.Handout1 {
+                    self.DrawSlideBox(cr, s, x, y, w, h * 0.85)
+                    self.Footer(cr, x, y, w, h, si + 1, self.Slides().Size())
+                } else {
+                    const sh = h * 0.45
+                    self.DrawSlideBox(cr, s, x, y, w, sh)
+                    const l = self.TextLayout(cr, "Inter 12", w)
+                    l.SetText(s.Notes())
+                    cr.Save()
+                    cr.SetSourceRgb(0.1, 0.1, 0.1)
+                    cr.Rectangle(x, y + sh + 24.0, w, h - sh - 48.0)
+                    cr.Clip()
+                    cr.MoveTo(x, y + sh + 24.0)
+                    l.Show(cr)
+                    cr.Restore()
+                    self.Footer(cr, x, y, w, h, si + 1, self.Slides().Size())
+                }
+            }
+        }
+        if subject == PrintWhat.Outline {
+            if self.OutlineBreaks().Size() == 0 {
+                discard self.PaginateOutline(w, h)
+            }
+            if index >= self.OutlineBreaks().Size() return
+            const start = self.OutlineBreaks().At(index)
+            const end = self.OutlineBreaks().At(index + 1) if index + 1 < self.OutlineBreaks().Size() else self.OutlineLines().Size()
+            var oy = y
+            cr.SetSourceRgb(0.1, 0.1, 0.1)
+            for i in range(start, end, 1) {
+                const lv = self.OutlineLevels().At(i)
+                const l = self.TextLayout(cr, "Inter Bold 13" if lv == 0 else "Inter 11", w - f64.From(24 * lv))
+                l.SetText(("• " if lv > 0 else "") + self.OutlineLines().At(i))
+                if lv == 0 && i > start {
+                    oy = oy + 6.0
+                }
+                cr.MoveTo(x + f64.From(24 * lv), oy)
+                l.Show(cr)
+                var lw = 0
+                var lh = 0
+                const size = l.PixelSize()
+                lw = size.Width
+                lh = size.Height
+                oy = oy + f64.From(lh + (4 if lv == 0 else 4))
+            }
+            self.Footer(cr, x, y, w, h, index + 1, self.OutlineBreaks().Size())
+        }
+        if subject != PrintWhat.Slides && subject != PrintWhat.Notes && subject != PrintWhat.Handout1 && subject != PrintWhat.Outline {
+            const per = self.What().PerPage()
+            const cols = 3 if per == 9 else (2 if per == 4 || per == 6 else 1)
+            const rows = (per + cols - 1) / cols
+            const gap = 18.0
+            const bodyH = h - 24.0
+            const cellW = w * 0.48 if per == 3 else (w - f64.From(cols - 1) * gap) / f64.From(cols)
+            const cellH = (bodyH - f64.From(rows - 1) * gap) / f64.From(rows)
+            for k in range(0, per, 1) {
+                const si = index * per + k
+                if si >= self.Slides().Size() break
+                const c = k % cols
+                const r = k / cols
+                const cx = x + f64.From(c) * (cellW + gap)
+                const cy = y + f64.From(r) * (cellH + gap)
+                self.DrawSlideBox(cr, self.Slides().At(si), cx, cy, cellW, cellH)
+                if per == 3 {
+                    cr.Save()
+                    cr.SetSourceRgb(0.75, 0.75, 0.75)
+                    cr.SetLineWidth(0.5)
+                    for ln in range(1, 6 + 1, 1) {
+                        const ly = cy + cellH * f64.From(ln) / 7.0
+                        cr.MoveTo(x + cellW + 24.0, ly)
+                        cr.LineTo(x + w, ly)
+                    }
+                    cr.Stroke()
+                    cr.Restore()
+                }
+            }
+            self.Footer(cr, x, y, w, h, index + 1, (self.Slides().Size() + per - 1) / per)
+        }
+    }
+}
+
+fn NoPrintLayout() PrintLayout { PrintLayout { cell = cells.NullCell<printLayoutData>() } }
+
+fn printLayoutFields() printLayoutData {
+
+    printLayoutData {
+        pres = NoPresentation()
+        what = PrintWhat.Slides
+        frameSlides = false
+        includeHidden = false
+        includeComments = false
+        footerNumbers = true
+        slides = cells.Handles<Slide>()
+        outlineLines = cells.Texts()
+        outlineLevels = cells.Ints()
+        outlineBreaks = cells.Ints()
+    }
+}
+
+fn freshPrintLayout() PrintLayout {
+
+    PrintLayout { cell = cells.NewCell(printLayoutFields()) }
+}
+
+fn NewPrintLayout(pres Presentation) PrintLayout {
+    const made = freshPrintLayout()
+    made.SetPres(pres.Clone())
+    made
+}
+
+fn PrintLayoutThread(c Comment) cells.List<Comment> {
+    const list = cells.Handles<Comment>()
+    list.Add(c.Clone())
+    list.AddAll(c.Replies())
+    return list
+}

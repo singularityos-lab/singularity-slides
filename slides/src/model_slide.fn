@@ -393,7 +393,7 @@ methods TransitionKind {
     }
 
     fn HasDirection(self) bool {
-        const o = TransitionCatalogOptions(self)
+        const o = TransitionCatalogOptions(TransitionKindOf(self.Value()))
         return o == TransitionOptions.Dir4 || o == TransitionOptions.Dir8
     }
 }
@@ -1448,7 +1448,7 @@ struct Slide implements cells.Handle<Slide> {
     fn SetExtras(self, value cells.List<ForeignElement>) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.extras = value.Clone() }) }
 
     fn Duplicate(self) Slide {
-        const s = self.Duplicate()
+        const s = self.DuplicateExact()
         SetSlideUidCounter(SlideUidCounter() + 1)
         s.SetUid(SlideUidCounter())
         s.SetSection(NoSectionMark())
@@ -1456,7 +1456,7 @@ struct Slide implements cells.Handle<Slide> {
         return s
     }
 
-    fn Duplicate(self) Slide {
+    fn DuplicateExact(self) Slide {
         const s = NewSlide()
         s.SetUid(self.Uid())
         s.SetSection(self.Section().Duplicate() if !self.Section().IsNull() else NoSectionMark())

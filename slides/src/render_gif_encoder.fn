@@ -1,0 +1,819 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.streams
+import sinty.values
+import sit
+
+struct gifEncoderData {
+    dither bool
+    output streams.OutputStream
+    loopCount i32
+    headerWritten bool
+    finished bool
+    framesWritten i32
+    previous cells.List<u32>
+    hasPrevious bool
+    pending values.Octets
+    pendingDelay i32
+    dictCode cells.List<i32>
+    dictStamp cells.List<i32>
+    stamp i32
+    lookup cells.List<i16>
+    palR cells.List<i32>
+    palG cells.List<i32>
+    palB cells.List<i32>
+    palSize i32
+    bitAcc u32
+    bitCount i32
+    block values.Octets
+    blockLen i32
+    sink values.Octets
+    width i32
+    height i32
+}
+
+struct GifEncoder implements cells.Handle<GifEncoder> {
+    cell cells.Cell<gifEncoderData>
+
+    fn Clone(self) GifEncoder { GifEncoder { cell = self.cell.Clone() } }
+
+    fn Same(self, other GifEncoder) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Dither(self) bool { cells.Read(self.cell, fn(data gifEncoderData) bool { data.dither }) }
+
+    fn SetDither(self, value bool) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.dither = value }) }
+
+    fn Output(self) streams.OutputStream { cells.Read(self.cell, fn(data gifEncoderData) streams.OutputStream { data.output.Clone() }) }
+
+    fn SetOutput(self, value streams.OutputStream) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.output = value.Clone() }) }
+
+    fn LoopCount(self) i32 { cells.Read(self.cell, fn(data gifEncoderData) i32 { data.loopCount }) }
+
+    fn SetLoopCount(self, value i32) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.loopCount = value }) }
+
+    fn HeaderWritten(self) bool { cells.Read(self.cell, fn(data gifEncoderData) bool { data.headerWritten }) }
+
+    fn SetHeaderWritten(self, value bool) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.headerWritten = value }) }
+
+    fn Finished(self) bool { cells.Read(self.cell, fn(data gifEncoderData) bool { data.finished }) }
+
+    fn SetFinished(self, value bool) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.finished = value }) }
+
+    fn FramesWritten(self) i32 { cells.Read(self.cell, fn(data gifEncoderData) i32 { data.framesWritten }) }
+
+    fn SetFramesWritten(self, value i32) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.framesWritten = value }) }
+
+    fn Previous(self) cells.List<u32> { cells.Read(self.cell, fn(data gifEncoderData) cells.List<u32> { data.previous.Clone() }) }
+
+    fn SetPrevious(self, value cells.List<u32>) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.previous = value.Clone() }) }
+
+    fn HasPrevious(self) bool { cells.Read(self.cell, fn(data gifEncoderData) bool { data.hasPrevious }) }
+
+    fn SetHasPrevious(self, value bool) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.hasPrevious = value }) }
+
+    fn Pending(self) values.Octets { cells.Read(self.cell, fn(data gifEncoderData) values.Octets { data.pending.Clone() }) }
+
+    fn SetPending(self, value values.Octets) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.pending = value.Clone() }) }
+
+    fn PendingDelay(self) i32 { cells.Read(self.cell, fn(data gifEncoderData) i32 { data.pendingDelay }) }
+
+    fn SetPendingDelay(self, value i32) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.pendingDelay = value }) }
+
+    fn DictCode(self) cells.List<i32> { cells.Read(self.cell, fn(data gifEncoderData) cells.List<i32> { data.dictCode.Clone() }) }
+
+    fn SetDictCode(self, value cells.List<i32>) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.dictCode = value.Clone() }) }
+
+    fn DictStamp(self) cells.List<i32> { cells.Read(self.cell, fn(data gifEncoderData) cells.List<i32> { data.dictStamp.Clone() }) }
+
+    fn SetDictStamp(self, value cells.List<i32>) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.dictStamp = value.Clone() }) }
+
+    fn Stamp(self) i32 { cells.Read(self.cell, fn(data gifEncoderData) i32 { data.stamp }) }
+
+    fn SetStamp(self, value i32) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.stamp = value }) }
+
+    fn Lookup(self) cells.List<i16> { cells.Read(self.cell, fn(data gifEncoderData) cells.List<i16> { data.lookup.Clone() }) }
+
+    fn SetLookup(self, value cells.List<i16>) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.lookup = value.Clone() }) }
+
+    fn PalR(self) cells.List<i32> { cells.Read(self.cell, fn(data gifEncoderData) cells.List<i32> { data.palR.Clone() }) }
+
+    fn SetPalR(self, value cells.List<i32>) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.palR = value.Clone() }) }
+
+    fn PalG(self) cells.List<i32> { cells.Read(self.cell, fn(data gifEncoderData) cells.List<i32> { data.palG.Clone() }) }
+
+    fn SetPalG(self, value cells.List<i32>) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.palG = value.Clone() }) }
+
+    fn PalB(self) cells.List<i32> { cells.Read(self.cell, fn(data gifEncoderData) cells.List<i32> { data.palB.Clone() }) }
+
+    fn SetPalB(self, value cells.List<i32>) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.palB = value.Clone() }) }
+
+    fn PalSize(self) i32 { cells.Read(self.cell, fn(data gifEncoderData) i32 { data.palSize }) }
+
+    fn SetPalSize(self, value i32) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.palSize = value }) }
+
+    fn BitAcc(self) u32 { cells.Read(self.cell, fn(data gifEncoderData) u32 { data.bitAcc }) }
+
+    fn SetBitAcc(self, value u32) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.bitAcc = value }) }
+
+    fn BitCount(self) i32 { cells.Read(self.cell, fn(data gifEncoderData) i32 { data.bitCount }) }
+
+    fn SetBitCount(self, value i32) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.bitCount = value }) }
+
+    fn Block(self) values.Octets { cells.Read(self.cell, fn(data gifEncoderData) values.Octets { data.block.Clone() }) }
+
+    fn SetBlock(self, value values.Octets) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.block = value.Clone() }) }
+
+    fn BlockLen(self) i32 { cells.Read(self.cell, fn(data gifEncoderData) i32 { data.blockLen }) }
+
+    fn SetBlockLen(self, value i32) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.blockLen = value }) }
+
+    fn Sink(self) values.Octets { cells.Read(self.cell, fn(data gifEncoderData) values.Octets { data.sink.Clone() }) }
+
+    fn SetSink(self, value values.Octets) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.sink = value.Clone() }) }
+
+    fn Width(self) i32 { cells.Read(self.cell, fn(data gifEncoderData) i32 { data.width }) }
+
+    fn SetWidth(self, value i32) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.width = value }) }
+
+    fn Height(self) i32 { cells.Read(self.cell, fn(data gifEncoderData) i32 { data.height }) }
+
+    fn SetHeight(self, value i32) void { self.cell.Edit(fn(&data gifEncoderData) void capture(value) { data.height = value }) }
+
+    fn AddFrame(self, frame drawing.Picture, delayCentiseconds i32) Result<bool, values.Fault> {
+        if self.Finished() {
+            return .Err(values.NewFault("GLib.IOError.CLOSED", i18n.TrIn("singularity-slides", "The animation has already been finished.")))
+        }
+        const delay = numeric.ClampInt(delayCentiseconds, 0, 65535)
+        const cur = self.ReadPixels(frame)
+        if !self.HeaderWritten() {
+            const done = self.WriteHeader() else fault { return .Err(fault) }
+            discard done
+        }
+        var x0 = 0
+        var y0 = 0
+        var x1 = self.Width() - 1
+        var y1 = self.Height() - 1
+        if self.HasPrevious() && !self.ChangedRect(cur, &x0, &y0, &x1, &y1) {
+            if !self.Pending().IsNull() && self.PendingDelay() + delay <= 65535 {
+                self.SetPendingDelay(self.PendingDelay() + delay)
+                return .Ok(true)
+            }
+            x0 = 0
+            y0 = 0
+            x1 = 0
+            y1 = 0
+        }
+        const body = self.EncodeRegion(cur, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+        const done = self.FlushPending() else fault { return .Err(fault) }
+        discard done
+        self.SetPending(body.Clone())
+        self.SetPendingDelay(delay)
+        self.SetPrevious(cur.Clone())
+        self.SetHasPrevious(true)
+        .Ok(true)
+    }
+
+    fn Finish(self) Result<bool, values.Fault> {
+        if self.Finished() return .Ok(true)
+        const done = self.FlushPending() else fault { return .Err(fault) }
+        discard done
+        if self.FramesWritten() == 0 {
+            return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-slides", "There are no frames to export.")))
+        }
+        const done2 = self.WriteBytes(values.OctetsOfInts([0x3B])) else fault { return .Err(fault) }
+        discard done2
+        const got = self.Output().Flush(streams.NoCancellable()) else fault { return .Err(fault) }
+        self.SetFinished(true)
+        .Ok(true)
+    }
+
+    fn ReadPixels(self, frame drawing.Picture) cells.List<u32> {
+        const fits = frame.Width() == self.Width() && frame.Height() == self.Height()
+        const layout = frame.Surface().Format()
+        var opaque = layout == sit.SurfaceFormat.Rgb24
+        var surface = frame.Clone()
+        if !fits || (layout != sit.SurfaceFormat.Argb32 && !opaque) {
+            surface = drawing.NewPicture(self.Width(), self.Height())
+            const canvas = surface.Canvas()
+            canvas.Scale(f64.From(self.Width()) / f64.From(numeric.MaxInt(1, frame.Width())), f64.From(self.Height()) / f64.From(numeric.MaxInt(1, frame.Height())))
+            canvas.SetSourceSurface(frame.Surface(), 0.0, 0.0)
+            drawing.SourceOf(canvas).SetFilter(sit.CanvasFilter.Good)
+            canvas.Paint()
+            opaque = false
+        }
+        const rows = surface.Rows()
+        const count = self.Width() * self.Height()
+        const pixels = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        pixels.Resize(count, 0)
+        for index in range(0, count, 1) {
+            const at = index * 4
+            const alpha = u32.From(rows.At(at + 3))
+            const missing u32 = 0 if opaque || alpha == 255 else 255 - alpha
+            const red = values.MinUint(255, u32.From(rows.At(at + 2)) + missing)
+            const green = values.MinUint(255, u32.From(rows.At(at + 1)) + missing)
+            const blue = values.MinUint(255, u32.From(rows.At(at)) + missing)
+            pixels.Set(index, red << 16 | green << 8 | blue)
+        }
+        pixels
+    }
+
+    fn ChangedRect(self, cur cells.List<u32>, &x0 i32, &y0 i32, &x1 i32, &y1 i32) bool {
+        const width = self.Width()
+        const height = self.Height()
+        const old = self.Previous()
+        x0 = 0
+        y0 = 0
+        x1 = width - 1
+        y1 = height - 1
+        var top = 0
+        while top < height && sameRow(cur, old, top * width, width) { top += 1 }
+        if top == height return false
+        var bottom = height - 1
+        while bottom > top && sameRow(cur, old, bottom * width, width) { bottom -= 1 }
+        var left = width
+        var right = -1
+        for y in range(top, bottom + 1, 1) {
+            const start = y * width
+            var x = 0
+            while x < left {
+                if cur.At(start + x) != old.At(start + x) {
+                    left = x
+                    break
+                }
+                x += 1
+            }
+            x = width - 1
+            while x > right {
+                if cur.At(start + x) != old.At(start + x) {
+                    right = x
+                    break
+                }
+                x -= 1
+            }
+        }
+        if right < left return false
+        x0 = left
+        y0 = top
+        x1 = right
+        y1 = bottom
+        true
+    }
+
+    fn EncodeRegion(self, cur cells.List<u32>, rx i32, ry i32, rw i32, rh i32) values.Octets {
+        const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        items.Resize(rw * rh, 0)
+        const region = items.Clone()
+        for y in range(0, rh, 1) {
+            region.Set(y * rw, cur.At((ry + y) * self.Width() + rx))
+        }
+        const indices = values.NewOctets(rw * rh)
+        if !self.ExactPalette(region, indices) {
+            self.MedianCut(region)
+            self.MapPixels(region, indices, rw, rh)
+        }
+        var bits = 1
+        while values.ShlI32(1, bits) < self.PalSize() {
+            bits += 1
+        }
+        const body = values.NewOctets(0)
+        body.AddAll(values.OctetsOfInts([0x2C]))
+        self.Put16(body, rx)
+        self.Put16(body, ry)
+        self.Put16(body, rw)
+        self.Put16(body, rh)
+        body.AddAll(values.OctetsOfInts([i32.From(values.ByteOfI32(0x80 | (bits - 1)))]))
+        const table = values.NewOctets(values.ShlI32(3, bits))
+        var i = 0
+        while i < self.PalSize() {
+            table.Set(i * 3, values.ByteOfI32(self.PalR().At(i)))
+            table.Set(i * 3 + 1, values.ByteOfI32(self.PalG().At(i)))
+            table.Set(i * 3 + 2, values.ByteOfI32(self.PalB().At(i)))
+            i += 1
+        }
+        body.AddAll(table)
+        self.Lzw(body, indices, numeric.MaxInt(2, bits))
+        return body
+    }
+
+    fn ExactPalette(self, region cells.List<u32>, indices values.Octets) bool {
+        const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        items.Resize(1024, 0)
+        const keys = items.Clone()
+        const vals = values.NewOctets(1024)
+        var count = 0
+        var last u32 = 4294967295
+        var lastIndex u8 = 0
+        for i in range(0, region.Size(), 1) {
+            const c = region.At(i)
+            if c == last {
+                indices.Set(i, lastIndex)
+                continue
+            }
+            const tagged = c | 0x1000000
+            const m = values.MulU32(c, 0x9E3779B1)
+            var h = (m >> 22) & 1023
+            while keys.At(values.IntOfU32(h)) != 0 && keys.At(values.IntOfU32(h)) != tagged {
+                h = values.AddU32(h, 1) & 1023
+            }
+            if keys.At(values.IntOfU32(h)) == 0 {
+                if count == 256 return false
+                keys.Set(values.IntOfU32(h), tagged)
+                vals.Set(values.IntOfU32(h), values.ByteOfI32(count))
+                self.PalR().Set(count, values.IntOfU32((c >> 16) & 255))
+                self.PalG().Set(count, values.IntOfU32((c >> 8) & 255))
+                self.PalB().Set(count, values.IntOfU32(c & 255))
+                count += 1
+            }
+            last = c
+            lastIndex = vals.At(values.IntOfU32(h))
+            indices.Set(i, lastIndex)
+        }
+        self.SetPalSize(numeric.MaxInt(1, count))
+        return true
+    }
+
+    fn MedianCut(self, region cells.List<u32>) void {
+        const hist = values.IntsFilled(32768, 0)
+        const items = cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right })
+        items.Resize(32768, 0)
+        const sumR = items.Clone()
+        const items2 = cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right })
+        items2.Resize(32768, 0)
+        const sumG = items2.Clone()
+        const items3 = cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right })
+        items3.Resize(32768, 0)
+        const sumB = items3.Clone()
+        for i in range(0, region.Size(), 1) {
+            const c = region.At(i)
+            const r = values.IntOfU32((c >> 16) & 255)
+            const g = values.IntOfU32((c >> 8) & 255)
+            const b = values.IntOfU32(c & 255)
+            const k = (values.ShlI32(r >> 3, 10) | values.ShlI32(g >> 3, 5)) | (b >> 3)
+            hist.Set(k, hist.At(k) + 1)
+            sumR.Set(k, sumR.At(k) + i64.From(r))
+            sumG.Set(k, sumG.At(k) + i64.From(g))
+            sumB.Set(k, sumB.At(k) + i64.From(b))
+        }
+        var nbins = 0
+        for k in range(0, 32768, 1) {
+            if hist.At(k) > 0 {
+                nbins += 1
+            }
+        }
+        const bins = values.IntsFilled(nbins, 0)
+        const scratch = values.IntsFilled(nbins, 0)
+        nbins = 0
+        for k in range(0, 32768, 1) {
+            if hist.At(k) > 0 {
+                const before = nbins
+                nbins += 1
+                bins.Set(before, k)
+            }
+        }
+        const boxStart = values.IntsFilled(256, 0)
+        const boxEnd = values.IntsFilled(256, 0)
+        const items4 = cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right })
+        items4.Resize(256, 0)
+        const boxCount = items4.Clone()
+        const boxAxis = values.IntsFilled(256, 0)
+        const boxRange = values.IntsFilled(256, 0)
+        const items5 = cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right })
+        items5.Resize(256, 0)
+        const boxVolume = items5.Clone()
+        var boxes = 1
+        boxStart.Set(0, 0)
+        boxEnd.Set(0, nbins)
+        self.MeasureBox(bins, hist, 0, boxStart, boxEnd, boxCount, boxAxis, boxRange, boxVolume)
+        while boxes < 256 {
+            var best = -1
+            var bestScore = 0.0
+            const byVolume = boxes >= 128
+            for i in range(0, boxes, 1) {
+                if boxEnd.At(i) - boxStart.At(i) < 2 || boxRange.At(i) == 0 continue
+                const score = values.RealOfI64(boxCount.At(i)) * values.RealOfI64(boxVolume.At(i)) if byVolume else values.RealOfI64(boxCount.At(i))
+                if score > bestScore {
+                    bestScore = score
+                    best = i
+                }
+            }
+            if best < 0 break
+            const s = boxStart.At(best)
+            const e = boxEnd.At(best)
+            const shift = 10 if boxAxis.At(best) == 0 else (5 if boxAxis.At(best) == 1 else 0)
+            const buckets = values.IntsFilled(33, 0)
+            for i in range(s, e, 1) {
+                const held = ((bins.At(i) >> shift) & 31) + 1
+                buckets.Set(held, buckets.At(held) + 1)
+            }
+            for v in range(1, 33, 1) {
+                buckets.Set(v, buckets.At(v) + buckets.At(v - 1))
+            }
+            for i in range(s, e, 1) {
+                const before = buckets.At((bins.At(i) >> shift) & 31)
+                const held = (bins.At(i) >> shift) & 31
+                buckets.Set(held, buckets.At(held) + 1)
+                scratch.Set(s + before, bins.At(i))
+            }
+            bins.Set(s, scratch.At(s))
+            const half = boxCount.At(best) / 2
+            var acc i64 = 0
+            var split = s + 1
+            for i in range(s, e - 1, 1) {
+                acc = acc + i64.From(hist.At(bins.At(i)))
+                split = i + 1
+                if acc >= half break
+            }
+            const runValue = (bins.At(split - 1) >> shift) & 31
+            while split < e && ((bins.At(split) >> shift) & 31) == runValue {
+                split += 1
+            }
+            if split == e {
+                split -= 1
+                while ((bins.At(split - 1) >> shift) & 31) == runValue {
+                    split -= 1
+                }
+            }
+            boxStart.Set(boxes, split)
+            boxEnd.Set(boxes, e)
+            boxEnd.Set(best, split)
+            self.MeasureBox(bins, hist, best, boxStart, boxEnd, boxCount, boxAxis, boxRange, boxVolume)
+            self.MeasureBox(bins, hist, boxes, boxStart, boxEnd, boxCount, boxAxis, boxRange, boxVolume)
+            boxes += 1
+        }
+        self.SetPalSize(boxes)
+        for i in range(0, boxes, 1) {
+            var n i64 = 0
+            var r i64 = 0
+            var g i64 = 0
+            var b i64 = 0
+            var j = boxStart.At(i)
+            while j < boxEnd.At(i) {
+                const k = bins.At(j)
+                n = n + i64.From(hist.At(k))
+                r += sumR.At(k)
+                g += sumG.At(k)
+                b += sumB.At(k)
+                j += 1
+            }
+            if n == 0 {
+                n = 1
+            }
+            self.PalR().Set(i, values.IntOfI64((r + n / 2) / n))
+            self.PalG().Set(i, values.IntOfI64((g + n / 2) / n))
+            self.PalB().Set(i, values.IntOfI64((b + n / 2) / n))
+        }
+        if nbins <= 4096 {
+            const items6 = cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right })
+            items6.Resize(256, 0)
+            const accR = items6.Clone()
+            const items7 = cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right })
+            items7.Resize(256, 0)
+            const accG = items7.Clone()
+            const items8 = cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right })
+            items8.Resize(256, 0)
+            const accB = items8.Clone()
+            const items9 = cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right })
+            items9.Resize(256, 0)
+            const accN = items9.Clone()
+            for j in range(0, nbins, 1) {
+                const k = bins.At(j)
+                const n = hist.At(k)
+                const r = values.IntOfI64(sumR.At(k) / i64.From(n))
+                const g = values.IntOfI64(sumG.At(k) / i64.From(n))
+                const b = values.IntOfI64(sumB.At(k) / i64.From(n))
+                const p = self.Nearest(r, g, b)
+                accR.Set(p, accR.At(p) + sumR.At(k))
+                accG.Set(p, accG.At(p) + sumG.At(k))
+                accB.Set(p, accB.At(p) + sumB.At(k))
+                accN.Set(p, accN.At(p) + i64.From(n))
+            }
+            var i = 0
+            while i < self.PalSize() {
+                if accN.At(i) == 0 {
+                    i += 1
+                    continue
+                }
+                self.PalR().Set(i, values.IntOfI64((accR.At(i) + accN.At(i) / 2) / accN.At(i)))
+                self.PalG().Set(i, values.IntOfI64((accG.At(i) + accN.At(i) / 2) / accN.At(i)))
+                self.PalB().Set(i, values.IntOfI64((accB.At(i) + accN.At(i) / 2) / accN.At(i)))
+                i += 1
+            }
+        }
+    }
+
+    fn MeasureBox(self, bins cells.List<i32>, hist cells.List<i32>, i i32, boxStart cells.List<i32>, boxEnd cells.List<i32>, boxCount cells.List<i64>, boxAxis cells.List<i32>, boxRange cells.List<i32>, boxVolume cells.List<i64>) void {
+        var r0 = 31
+        var r1 = 0
+        var g0 = 31
+        var g1 = 0
+        var b0 = 31
+        var b1 = 0
+        var n i64 = 0
+        var j = boxStart.At(i)
+        while j < boxEnd.At(i) {
+            const k = bins.At(j)
+            const r = k >> 10
+            const g = (k >> 5) & 31
+            const b = k & 31
+            if r < r0 {
+                r0 = r
+            }
+            if r > r1 {
+                r1 = r
+            }
+            if g < g0 {
+                g0 = g
+            }
+            if g > g1 {
+                g1 = g
+            }
+            if b < b0 {
+                b0 = b
+            }
+            if b > b1 {
+                b1 = b
+            }
+            n = n + i64.From(hist.At(k))
+            j += 1
+        }
+        boxCount.Set(i, n)
+        const dr = (r1 - r0) * 3
+        const dg = (g1 - g0) * 4
+        const db = (b1 - b0) * 2
+        if dg >= dr && dg >= db {
+            boxAxis.Set(i, 1)
+            boxRange.Set(i, g1 - g0)
+        } else {
+            if dr >= db {
+                boxAxis.Set(i, 0)
+                boxRange.Set(i, r1 - r0)
+            } else {
+                boxAxis.Set(i, 2)
+                boxRange.Set(i, b1 - b0)
+            }
+        }
+        boxVolume.Set(i, i64.From(r1 - r0 + 1) * i64.From(g1 - g0 + 1) * i64.From(b1 - b0 + 1))
+    }
+
+    fn Nearest(self, r i32, g i32, b i32) i32 {
+        var best = 0
+        var bestD = 2147483647
+        var i = 0
+        while i < self.PalSize() {
+            const dr = r - self.PalR().At(i)
+            const dg = g - self.PalG().At(i)
+            const db = b - self.PalB().At(i)
+            const d = 3 * dr * dr + 4 * dg * dg + 2 * db * db
+            if d < bestD {
+                bestD = d
+                best = i
+                if d == 0 break
+            }
+            i += 1
+        }
+        return best
+    }
+
+    fn LookupIndex(self, r i32, g i32, b i32) i32 {
+        const k = (values.ShlI32(r >> 2, 12) | values.ShlI32(g >> 2, 6)) | (b >> 2)
+        var v = i32.From(self.Lookup().At(k))
+        if v < 0 {
+            v = self.Nearest((r & (~3)) + 2, (g & (~3)) + 2, (b & (~3)) + 2)
+            self.Lookup().Set(k, values.ShortOfI32(v))
+        }
+        return v
+    }
+
+    fn MapPixels(self, region cells.List<u32>, indices values.Octets, rw i32, rh i32) void {
+        const filled = self.Lookup()
+        for index in range(0, filled.Size(), 1) { filled.Set(index, -1) }
+        if !self.Dither() {
+            for i in range(0, region.Size(), 1) {
+                const c = region.At(i)
+                indices.Set(i, values.ByteOfI32(self.LookupIndex(values.IntOfU32((c >> 16) & 255), values.IntOfU32((c >> 8) & 255), values.IntOfU32(c & 255))))
+            }
+            return
+        }
+        var errCur = values.IntsFilled((rw + 2) * 3, 0)
+        var errNext = values.IntsFilled((rw + 2) * 3, 0)
+        for y in range(0, rh, 1) {
+            for index2 in range(0, errNext.Size(), 1) { errNext.Set(index2, 0) }
+            const o = y * rw
+            for x in range(0, rw, 1) {
+                const c = region.At(o + x)
+                const e = (x + 1) * 3
+                const r = numeric.ClampInt(values.IntOfU32((c >> 16) & 255) + numeric.ClampInt(errCur.At(e) / 16, -24, 24), 0, 255)
+                const g = numeric.ClampInt(values.IntOfU32((c >> 8) & 255) + numeric.ClampInt(errCur.At(e + 1) / 16, -24, 24), 0, 255)
+                const b = numeric.ClampInt(values.IntOfU32(c & 255) + numeric.ClampInt(errCur.At(e + 2) / 16, -24, 24), 0, 255)
+                const p = self.LookupIndex(r, g, b)
+                indices.Set(o + x, values.ByteOfI32(p))
+                const er = r - self.PalR().At(p)
+                const eg = g - self.PalG().At(p)
+                const eb = b - self.PalB().At(p)
+                errCur.Set(e + 3, errCur.At(e + 3) + er * 7)
+                errCur.Set(e + 4, errCur.At(e + 4) + eg * 7)
+                errCur.Set(e + 5, errCur.At(e + 5) + eb * 7)
+                errNext.Set(e - 3, errNext.At(e - 3) + er * 3)
+                errNext.Set(e - 2, errNext.At(e - 2) + eg * 3)
+                errNext.Set(e - 1, errNext.At(e - 1) + eb * 3)
+                errNext.Set(e, errNext.At(e) + er * 5)
+                errNext.Set(e + 1, errNext.At(e + 1) + eg * 5)
+                errNext.Set(e + 2, errNext.At(e + 2) + eb * 5)
+                errNext.Set(e + 3, errNext.At(e + 3) + er)
+                errNext.Set(e + 4, errNext.At(e + 4) + eg)
+                errNext.Set(e + 5, errNext.At(e + 5) + eb)
+            }
+            const t = errCur.Clone()
+            errCur = errNext.Clone()
+            errNext = t.Clone()
+        }
+    }
+
+    fn Lzw(self, body values.Octets, indices values.Octets, minSize i32) void {
+        self.SetSink(body.Clone())
+        self.SetBitAcc(0)
+        self.SetBitCount(0)
+        self.SetBlockLen(0)
+        body.AddAll(values.OctetsOfInts([i32.From(values.ByteOfI32(minSize))]))
+        const clear = values.ShlI32(1, minSize)
+        const eoi = clear + 1
+        var next = clear + 2
+        var bits = minSize + 1
+        self.SetStamp(self.Stamp() + 1)
+        self.PutCode(clear, bits)
+        var prefix = i32.From(indices.At(0))
+        for i in range(1, indices.Size(), 1) {
+            const c = i32.From(indices.At(i))
+            const key = values.ShlI32(prefix, 8) | c
+            if self.DictStamp().At(key) == self.Stamp() {
+                prefix = self.DictCode().At(key)
+                continue
+            }
+            self.PutCode(prefix, bits)
+            if next >= values.ShlI32(1, bits) && bits < 12 {
+                bits += 1
+            }
+            if next >= 4095 {
+                self.PutCode(clear, bits)
+                self.SetStamp(self.Stamp() + 1)
+                next = clear + 2
+                bits = minSize + 1
+            } else {
+                self.DictStamp().Set(key, self.Stamp())
+                const before = next
+                next += 1
+                self.DictCode().Set(key, before)
+            }
+            prefix = c
+        }
+        self.PutCode(prefix, bits)
+        if next >= values.ShlI32(1, bits) && bits < 12 {
+            bits += 1
+        }
+        self.PutCode(eoi, bits)
+        if self.BitCount() > 0 {
+            self.PutByte(values.ByteOfU32(self.BitAcc() & 255))
+        }
+        if self.BlockLen() > 0 {
+            self.FlushBlock()
+        }
+        body.AddAll(values.OctetsOfInts([0]))
+        self.SetSink(values.NoOctets())
+    }
+
+    fn PutCode(self, code i32, bits i32) void {
+        self.SetBitAcc(self.BitAcc() | values.ShlU32(values.UintOfI32(code), values.IntOfU32(values.UintOfI32(self.BitCount()))))
+        self.SetBitCount(self.BitCount() + bits)
+        while self.BitCount() >= 8 {
+            self.PutByte(values.ByteOfU32(self.BitAcc() & 255))
+            self.SetBitAcc(self.BitAcc() >> 8)
+            self.SetBitCount(self.BitCount() - 8)
+        }
+    }
+
+    fn PutByte(self, b u8) void {
+        const before = self.BlockLen()
+        self.SetBlockLen(self.BlockLen() + 1)
+        self.Block().Set(before, b)
+        if self.BlockLen() == 255 {
+            self.FlushBlock()
+        }
+    }
+
+    fn FlushBlock(self) void {
+        self.Sink().AddAll(values.OctetsOfInts([i32.From(values.ByteOfI32(self.BlockLen()))]))
+        self.Sink().AddAll(self.Block().Slice(0, self.BlockLen()))
+        self.SetBlockLen(0)
+    }
+
+    fn Put16(self, b values.Octets, v i32) void {
+        b.AddAll(values.OctetsOfInts([i32.From(values.ByteOfI32(v & 255)), i32.From(values.ByteOfI32((v >> 8) & 255))]))
+    }
+
+    fn WriteHeader(self) Result<bool, values.Fault> {
+        const h = values.NewOctets(0)
+        h.AddAll(values.OctetsOfText("GIF89a"))
+        self.Put16(h, self.Width())
+        self.Put16(h, self.Height())
+        h.AddAll(values.OctetsOfInts([0x70, 0, 0]))
+        if self.LoopCount() >= 0 {
+            h.AddAll(values.OctetsOfInts([0x21, 0xFF, 0x0B]))
+            h.AddAll(values.OctetsOfText("NETSCAPE2.0"))
+            h.AddAll(values.OctetsOfInts([0x03, 0x01]))
+            self.Put16(h, numeric.MinInt(self.LoopCount(), 65535))
+            h.AddAll(values.OctetsOfInts([0]))
+        }
+        const done = self.WriteBytes(h) else fault { return .Err(fault) }
+        discard done
+        self.SetHeaderWritten(true)
+        .Ok(true)
+    }
+
+    fn FlushPending(self) Result<bool, values.Fault> {
+        if self.Pending().IsNull() return .Ok(true)
+        const g = values.NewOctets(0)
+        g.AddAll(values.OctetsOfInts([0x21, 0xF9, 0x04, 0x04]))
+        self.Put16(g, self.PendingDelay())
+        g.AddAll(values.OctetsOfInts([0, 0]))
+        const done = self.WriteBytes(g) else fault { return .Err(fault) }
+        discard done
+        const done2 = self.WriteBytes(self.Pending()) else fault { return .Err(fault) }
+        discard done2
+        self.SetPending(values.NoOctets())
+        self.SetPendingDelay(0)
+        self.SetFramesWritten(self.FramesWritten() + 1)
+        .Ok(true)
+    }
+
+    fn WriteBytes(self, data values.Octets) Result<bool, values.Fault> {
+        var written u64 = 0
+        var count i64 = 0
+        const got = self.Output().WriteAll(data, &count, streams.NoCancellable()) else fault { return .Err(fault) }
+        written = values.UlongOfI64(count)
+        .Ok(true)
+    }
+}
+
+fn NoGifEncoder() GifEncoder { GifEncoder { cell = cells.NullCell<gifEncoderData>() } }
+
+fn gifEncoderFields() gifEncoderData {
+
+    gifEncoderData {
+        dither = true
+        output = streams.NoOutputStream()
+        loopCount = 0
+        headerWritten = false
+        finished = false
+        framesWritten = 0
+        previous = cells.NullList<u32>()
+        hasPrevious = false
+        pending = values.NoOctets()
+        pendingDelay = 0
+        dictCode = cells.NullList<i32>()
+        dictStamp = cells.NullList<i32>()
+        stamp = 0
+        lookup = cells.NullList<i16>()
+        palR = cells.NullList<i32>()
+        palG = cells.NullList<i32>()
+        palB = cells.NullList<i32>()
+        palSize = 0
+        bitAcc = 0
+        bitCount = 0
+        block = values.NoOctets()
+        blockLen = 0
+        sink = values.NoOctets()
+        width = 0
+        height = 0
+    }
+}
+
+fn freshGifEncoder() GifEncoder {
+
+    GifEncoder { cell = cells.NewCell(gifEncoderFields()) }
+}
+
+fn NewGifEncoder(out streams.OutputStream, width i32, height i32, loopCount i32) GifEncoder {
+    const made = freshGifEncoder()
+    made.SetOutput(out.Clone())
+    made.SetWidth(numeric.MaxInt(1, width))
+    made.SetHeight(numeric.MaxInt(1, height))
+    made.SetLoopCount(loopCount)
+    made.SetDictCode(values.IntsFilled(4096 * 256, 0))
+    made.SetDictStamp(values.IntsFilled(4096 * 256, 0))
+    const items = cells.NewList<i16>(fn(value i16) i16 { value }, fn(left i16, right i16) bool { left == right })
+    items.Resize(1 << 18, 0)
+    made.SetLookup(items.Clone())
+    made.SetPalR(values.IntsFilled(256, 0))
+    made.SetPalG(values.IntsFilled(256, 0))
+    made.SetPalB(values.IntsFilled(256, 0))
+    made.SetBlock(values.NewOctets(255))
+    made
+}

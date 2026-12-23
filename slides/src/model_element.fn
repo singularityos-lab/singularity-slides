@@ -271,35 +271,37 @@ methods PlaceholderKind {
     }
 
     fn Label(self) String {
-        if self == PlaceholderKind.Title || self == PlaceholderKind.CenterTitle return i18n.TrIn("singularity-slides", "Title")
-        if self == PlaceholderKind.Subtitle return i18n.TrIn("singularity-slides", "Subtitle")
-        if self == PlaceholderKind.Picture return i18n.TrIn("singularity-slides", "Picture Placeholder")
-        if self == PlaceholderKind.Date return i18n.TrIn("singularity-slides", "Date Placeholder")
-        if self == PlaceholderKind.Footer return i18n.TrIn("singularity-slides", "Footer Placeholder")
-        if self == PlaceholderKind.SlideNumber return i18n.TrIn("singularity-slides", "Slide Number Placeholder")
-        if self == PlaceholderKind.Chart return i18n.TrIn("singularity-slides", "Chart Placeholder")
-        if self == PlaceholderKind.Table return i18n.TrIn("singularity-slides", "Table Placeholder")
-        if self == PlaceholderKind.Media return i18n.TrIn("singularity-slides", "Media Placeholder")
-        if self == PlaceholderKind.Diagram return i18n.TrIn("singularity-slides", "SmartArt Placeholder")
-        if self == PlaceholderKind.ClipArt return i18n.TrIn("singularity-slides", "Online Image Placeholder")
-        if self == PlaceholderKind.Body return i18n.TrIn("singularity-slides", "Text Placeholder")
+        if self.Value() == PlaceholderKind.Title.Value() || self.Value() == PlaceholderKind.CenterTitle.Value() {
+            return i18n.TrIn("singularity-slides", "Title")
+        }
+        if self.Value() == PlaceholderKind.Subtitle.Value() return i18n.TrIn("singularity-slides", "Subtitle")
+        if self.Value() == PlaceholderKind.Picture.Value() return i18n.TrIn("singularity-slides", "Picture Placeholder")
+        if self.Value() == PlaceholderKind.Date.Value() return i18n.TrIn("singularity-slides", "Date Placeholder")
+        if self.Value() == PlaceholderKind.Footer.Value() return i18n.TrIn("singularity-slides", "Footer Placeholder")
+        if self.Value() == PlaceholderKind.SlideNumber.Value() return i18n.TrIn("singularity-slides", "Slide Number Placeholder")
+        if self.Value() == PlaceholderKind.Chart.Value() return i18n.TrIn("singularity-slides", "Chart Placeholder")
+        if self.Value() == PlaceholderKind.Table.Value() return i18n.TrIn("singularity-slides", "Table Placeholder")
+        if self.Value() == PlaceholderKind.Media.Value() return i18n.TrIn("singularity-slides", "Media Placeholder")
+        if self.Value() == PlaceholderKind.Diagram.Value() return i18n.TrIn("singularity-slides", "SmartArt Placeholder")
+        if self.Value() == PlaceholderKind.ClipArt.Value() return i18n.TrIn("singularity-slides", "Online Image Placeholder")
+        if self.Value() == PlaceholderKind.Body.Value() return i18n.TrIn("singularity-slides", "Text Placeholder")
         return i18n.TrIn("singularity-slides", "Content Placeholder")
     }
 
     fn Prompt(self) String {
-        if self == PlaceholderKind.Title || self == PlaceholderKind.CenterTitle {
+        if self.Value() == PlaceholderKind.Title.Value() || self.Value() == PlaceholderKind.CenterTitle.Value() {
             return i18n.TrIn("singularity-slides", "Click to add title")
         }
-        if self == PlaceholderKind.Subtitle return i18n.TrIn("singularity-slides", "Click to add subtitle")
-        if self == PlaceholderKind.Picture return i18n.TrIn("singularity-slides", "Click to add a picture")
-        if self == PlaceholderKind.Date return i18n.TrIn("singularity-slides", "Date")
-        if self == PlaceholderKind.Footer return i18n.TrIn("singularity-slides", "Footer")
-        if self == PlaceholderKind.SlideNumber return "#"
-        if self == PlaceholderKind.Chart return i18n.TrIn("singularity-slides", "Click to add a chart")
-        if self == PlaceholderKind.Table return i18n.TrIn("singularity-slides", "Click to add a table")
-        if self == PlaceholderKind.Media return i18n.TrIn("singularity-slides", "Click to add media")
-        if self == PlaceholderKind.Diagram return i18n.TrIn("singularity-slides", "Click to add a SmartArt graphic")
-        if self == PlaceholderKind.ClipArt return i18n.TrIn("singularity-slides", "Click to add an online picture")
+        if self.Value() == PlaceholderKind.Subtitle.Value() return i18n.TrIn("singularity-slides", "Click to add subtitle")
+        if self.Value() == PlaceholderKind.Picture.Value() return i18n.TrIn("singularity-slides", "Click to add a picture")
+        if self.Value() == PlaceholderKind.Date.Value() return i18n.TrIn("singularity-slides", "Date")
+        if self.Value() == PlaceholderKind.Footer.Value() return i18n.TrIn("singularity-slides", "Footer")
+        if self.Value() == PlaceholderKind.SlideNumber.Value() return "#"
+        if self.Value() == PlaceholderKind.Chart.Value() return i18n.TrIn("singularity-slides", "Click to add a chart")
+        if self.Value() == PlaceholderKind.Table.Value() return i18n.TrIn("singularity-slides", "Click to add a table")
+        if self.Value() == PlaceholderKind.Media.Value() return i18n.TrIn("singularity-slides", "Click to add media")
+        if self.Value() == PlaceholderKind.Diagram.Value() return i18n.TrIn("singularity-slides", "Click to add a SmartArt graphic")
+        if self.Value() == PlaceholderKind.ClipArt.Value() return i18n.TrIn("singularity-slides", "Click to add an online picture")
         return i18n.TrIn("singularity-slides", "Click to add text")
     }
 }

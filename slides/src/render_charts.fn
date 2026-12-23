@@ -2,6 +2,7 @@ package slides
 
 import sinty.cells
 import sinty.drawing
+import sinty.i18n
 import sinty.numeric
 import sinty.typeset
 import sinty.values
@@ -263,10 +264,10 @@ fn ChartPainterNiceScale(min f64, max f64, &lo f64, &hi f64, &step f64) void {
 }
 
 fn ChartPainterFormatValue(v f64) String {
-    if numeric.Abs(v) >= 1000000.0 return values.General(numeric.Round(v / 100000.0) / 10.0, 6) + "M"
-    if numeric.Abs(v) >= 10000.0 return values.General(numeric.Round(v / 100.0) / 10.0, 6) + "K"
+    if numeric.Abs(v) >= 1000000.0 return i18n.FormatGeneral(numeric.Round(v / 100000.0) / 10.0, 6) + "M"
+    if numeric.Abs(v) >= 10000.0 return i18n.FormatGeneral(numeric.Round(v / 100.0) / 10.0, 6) + "K"
     if v == numeric.Floor(v) return values.Fixed(v, 0)
-    return values.General(numeric.Round(v * 100.0) / 100.0, 6)
+    return i18n.FormatGeneral(numeric.Round(v * 100.0) / 100.0, 6)
 }
 
 fn ChartPainterDraw(cr sit.Canvas, ctx RenderContext, ch ChartElement, x f64, y f64, w f64, h f64) void {
@@ -1009,7 +1010,7 @@ fn ChartPainterDrawAxes(cr sit.Canvas, ctx RenderContext, ch ChartElement, x f64
                 if sb.Len() > 0 {
                     sb.Append("\n")
                 }
-                sb.Append("R² = " + values.Fixed(fit.R2(), 4))
+                sb.Append("R² = " + i18n.FormatFixed(fit.R2(), 4))
             }
             const l = ChartPainterLabel(sb.Text(), fs * 0.8, false)
             var tw = 0.0

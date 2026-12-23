@@ -1144,13 +1144,13 @@ fn SlidesRibbonAccel(actionValue String) Option<String> {
 }
 
 fn SlidesRibbonSizeId(s f64) String {
-    return format.I32(values.IntOfF64(s)) if s == numeric.Floor(s) else values.Fixed(s, 1)
+    return format.I32(values.IntOfF64(s)) if s == numeric.Floor(s) else i18n.FormatFixed(s, 1)
 }
 
 fn SlidesRibbonDurationId(d f64) String {
-    return values.Fixed(d, 2)
+    return i18n.FormatFixed(d, 2)
 }
 
 fn SlidesRibbonSecondsLabel(d f64) String {
-    return i18n.Fill1(i18n.TrIn("singularity-slides", "%s s"), (format.I32(values.IntOfF64(d)) if d == numeric.Floor(d) else values.General(d, 2)))
+    return i18n.Fill1(i18n.TrIn("singularity-slides", "%s s"), (format.I32(values.IntOfF64(d)) if d == numeric.Floor(d) else i18n.FormatGeneral(d, 2)))
 }

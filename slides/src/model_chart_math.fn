@@ -251,10 +251,10 @@ struct ChartAxis implements cells.Handle<ChartAxis> {
     fn FormatValue(self, v f64) String {
         const subject = self.Format()
         if subject == "0%" return values.Fixed(v * 100.0, 0) + "%"
-        if subject == "0.0%" return values.Fixed(v * 100.0, 1) + "%"
+        if subject == "0.0%" return i18n.FormatFixed(v * 100.0, 1) + "%"
         if subject == "0" return values.Fixed(v, 0)
-        if subject == "0.0" return values.Fixed(v, 1)
-        if subject == "0.00" return values.Fixed(v, 2)
+        if subject == "0.0" return i18n.FormatFixed(v, 1)
+        if subject == "0.00" return i18n.FormatFixed(v, 2)
         if subject == "#,##0" return ChartAxisThousands(v, 0)
         if subject == "#,##0.00" return ChartAxisThousands(v, 2)
         if subject == "\"$\"#,##0" || subject == "$#,##0" return "$" + ChartAxisThousands(v, 0)
@@ -442,7 +442,7 @@ fn NewTrendFit() TrendFit {
 
 fn TrendFitNum(v f64) String {
     const a = numeric.Abs(v)
-    const s = values.FormatReal(a, "%.3e") if a >= 1000.0 || a < 0.001 && a > 0.0 else values.General(a, 4)
+    const s = i18n.FormatExponent(a, 3) if a >= 1000.0 || a < 0.001 && a > 0.0 else i18n.FormatGeneral(a, 4)
     return s
 }
 

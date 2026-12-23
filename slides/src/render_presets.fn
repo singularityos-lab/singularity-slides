@@ -604,7 +604,7 @@ fn NewPresetEval(shape PresetShape, w f64, h f64, adjust cells.Map<String, f64>)
     made.SetW(w)
     made.SetH(h)
     for g in shape.Av().Items() {
-        const v = values.ValueOr<f64>(adjust.Get(g.Name()), values.Gap()) if !adjust.IsNull() && adjust.Has(g.Name()) else 0.0
+        const v = values.ValueOr<f64>(adjust.Get(g.Name()), values.Gap()) if !adjust.IsNull() && adjust.Has(g.Name()) else values.Gap()
         made.Vars().Set(g.Name(), v if !values.IsGap(v) else made.Formula(g.Fmla()))
     }
     for g2 in shape.Gd().Items() {

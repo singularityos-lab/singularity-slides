@@ -261,10 +261,10 @@ fn ChartBridgeFromSpec(spec chartdoc.ChartSpec) ChartElement {
     for es in spec.Series().Items() {
         const s = NewChartSeries(es.Name())
         for v in es.Values().Items() {
-            s.Values().Add(0.0 if numeric.IsNaN(v) else v)
+            s.Values().Add(values.Gap() if numeric.IsNaN(v) else v)
         }
         for v2 in es.Sizes().Items() {
-            s.Sizes().Add(0.0 if numeric.IsNaN(v2) else v2)
+            s.Sizes().Add(values.Gap() if numeric.IsNaN(v2) else v2)
         }
         s.SetColor(es.Color())
         s.SetSecondary(es.Secondary())

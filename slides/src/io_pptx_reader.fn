@@ -3439,7 +3439,7 @@ struct PptxReader implements cells.Handle<PptxReader> {
             count = numeric.MaxInt(count, XmlInIntAttr(pt, "idx", 0) + 1)
         }
         for i in range(0, count, 1) {
-            into.Add(0.0)
+            into.Add(values.Gap())
         }
         for pt2 in XmlInElements(vcache, .Some("pt")).Items() {
             const idx = XmlInIntAttr(pt2, "idx", 0)

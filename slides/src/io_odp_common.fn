@@ -307,7 +307,7 @@ fn OdfApplyChartExtra(ch ChartElement, code String) void {
         const sz = OdfDec(p.At(7))
         if sz != "" {
             for v in cells.Split(sz, " ", 0).Items() {
-                s.Sizes().Add(0.0 if v == "n" else OdfToDouble(v, 0.0))
+                s.Sizes().Add(values.Gap() if v == "n" else OdfToDouble(v, 0.0))
             }
         }
         i += 1

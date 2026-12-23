@@ -4440,7 +4440,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
                     failure = .Some(fault)
                     break
                 }
-                const payload = linkData.Text()
+                const payload = values.TextFrom(linkData, 0)
                 const nl = cells.IndexOfChar(payload, 10, 0)
                 const spec = chartdoc.ReadDrawingMlChart(cells.Substring(payload, nl + 1, -1)) if nl > 0 else chartdoc.NoChartSpec()
                 if !spec.IsNull() {

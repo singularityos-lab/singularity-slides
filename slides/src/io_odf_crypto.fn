@@ -148,7 +148,7 @@ fn OdfCryptoDeflate(data values.Octets) Result<values.Octets, values.Fault> {
 fn OdfCryptoInflate(data values.Octets) Result<values.Octets, values.Fault> {
     const conv = streams.ZipSettings { Format = streams.ZipFormat.Raw Level = -1 }
     const mem = streams.NewMemoryOutput()
-    const stream = streams.DeflateOutput(mem, conv.Format, conv.Level)
+    const stream = streams.InflateOutput(mem, conv.Format)
     var written u64 = 0
     var count i64 = 0
     const got = stream.WriteAll(data, &count, streams.NoCancellable()) else fault { return .Err(fault) }

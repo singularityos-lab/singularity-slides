@@ -138,7 +138,7 @@ fn ForeignPartBytesText(data values.Octets) String {
         buf.Write(0, data, 0, values.IntOfU64(n))
     }
     buf.Set(values.IntOfU64(n), 0)
-    return strings.Copy(buf.Text())
+    return values.TextFrom(buf, 0)
 }
 
 struct foreignRelData {

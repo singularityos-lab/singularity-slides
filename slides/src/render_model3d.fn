@@ -648,7 +648,7 @@ fn MeshLoaderLoadGlb(data values.Octets) Result<Mesh, values.Fault> {
             const buf = values.NewOctets(len + 1)
             buf.Write(0, d, off + 8, len)
             buf.Set(len, 0)
-            jsonValue = .Some(strings.Copy(buf.Text()))
+            jsonValue = .Some(values.TextFrom(buf, 0))
         } else {
             if typeValue == 0x004E4942 {
                 bin = d.Slice(off + 8, off + 8 + len)

@@ -688,7 +688,7 @@ fn LiveSessionEncode(o jsondoc.Object) String {
 }
 
 fn LiveSessionDecode(bytes values.Octets) jsondoc.Object {
-    const text = values.ValidText(bytes.Text())
+    const text = values.ValidText(values.RawText(bytes, 0, bytes.Size()))
     var failure Option<values.Fault> = .None
     while true {
         const parser = jsondoc.NewParser()

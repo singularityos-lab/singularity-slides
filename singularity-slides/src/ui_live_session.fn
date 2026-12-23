@@ -733,7 +733,8 @@ fn LiveSessionParseLink(link String, &url String, &key String) bool {
     }
     const uri = appcore.ParseUri(l) else { return false }
     const q = uri.GetQuery() else { return false }
-    const found = cells.Or(appcore.UriParams(q).Get("key"), "")
+    const params = appcore.ParseUriParams(q) else { return false }
+    const found = cells.Or(params.Get("key"), "")
     url = "ws://" + cells.OrEmpty(uri.GetHost()) + ":" + format.I32(uri.GetPort() if uri.GetPort() > 0 else 7790) + "/slides"
     key = strings.Copy(found)
     found != ""

@@ -4592,6 +4592,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
         if self.PreviewStage().IsNull() return
         self.PreviewStage().Slideshow().Stop()
         self.StageOverlay().RemoveOverlay(self.PreviewStage().Base)
+        sit.ReleaseWidget(self.PreviewStage().Base)
         self.SetPreviewStage(NoShowStage())
     }
 

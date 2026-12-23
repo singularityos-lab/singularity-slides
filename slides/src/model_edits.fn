@@ -336,15 +336,15 @@ fn HeaderFooterSetMeta(p Presentation, kind PlaceholderKind, on bool, text Strin
             }
             if src.IsNull() continue
             const c = src.Duplicate().AsShapeElement()
-            c.base.SetInheritGeometry(true)
+            c.Base.SetInheritGeometry(true)
             c.SetListStyle(NoTextStyle())
-            p.AssignIds(c.base)
+            p.AssignIds(c.Base)
             var x = 0.0
             var y = 0.0
             var w = 0.0
             var h = 0.0
-            p.EffectiveGeometry(s, layout, p.MasterFor(s), c.base, &x, &y, &w, &h)
-            c.base.SetGeometry(x, y, w, h)
+            p.EffectiveGeometry(s, layout, p.MasterFor(s), c.Base, &x, &y, &w, &h)
+            c.Base.SetGeometry(x, y, w, h)
             c.SetText(NewTextBody())
             const para = NewParagraph("")
             if kind == PlaceholderKind.SlideNumber {
@@ -355,8 +355,8 @@ fn HeaderFooterSetMeta(p Presentation, kind PlaceholderKind, on bool, text Strin
                 }
             }
             c.Text().Paragraphs().Add(para.Clone())
-            s.Elements().Add(c.base.Clone())
-            existing = c.base.Clone()
+            s.Elements().Add(c.Base.Clone())
+            existing = c.Base.Clone()
         }
         if kind == PlaceholderKind.Footer {
             existing.AsShapeElement().Text().SetPlain(text)

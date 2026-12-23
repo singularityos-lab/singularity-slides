@@ -412,7 +412,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
             }
         }
         const found = owner.Clone()
-        const e = found.Clone() if !found.IsNull() else f.base.Clone()
+        const e = found.Clone() if !found.IsNull() else f.Base.Clone()
         const moved = numeric.Abs(e.X() - f.OrigX()) > 0.01 || numeric.Abs(e.Y() - f.OrigY()) > 0.01 || numeric.Abs(e.W() - f.OrigW()) > 0.01 || numeric.Abs(e.H() - f.OrigH()) > 0.01 || numeric.Abs(e.Rotation() - f.OrigRot()) > 0.01
         const xml = self.RemapXml(f.Xml(), map, self.IdOf(e), e.Clone() if moved else NoElement(), .Some(e.Name()) if e.Name() != "" else .None)
         if !xml.IsNone() {
@@ -1346,10 +1346,10 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
 
     fn ModelEl(self, x XmlOut, m Model3DElement) void {
         if m.Pristine() {
-            self.Foreign(x, m.Original(), m.base)
+            self.Foreign(x, m.Original(), m.Base)
             return
         }
-        const found = MeshPainterPng(m, numeric.MaxInt(values.IntOfF64(m.base.W() * 2.0), 16), numeric.MaxInt(values.IntOfF64(m.base.H() * 2.0), 16))
+        const found = MeshPainterPng(m, numeric.MaxInt(values.IntOfF64(m.Base.W() * 2.0), 16), numeric.MaxInt(values.IntOfF64(m.Base.H() * 2.0), 16))
         const png = found.Clone() if !found.IsNull() else m.Preview()
         const imgRid Option<String> = .Some(self.ImageRel(png, "image/png")) if !png.IsNull() else .None
         var modelRid Option<String> = .None
@@ -1368,11 +1368,11 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
             discard x.Start("p:cNvGraphicFramePr").Start("a:graphicFrameLocks").A("noGrp", "1").End().End()
             discard x.Empty("p:nvPr")
             discard x.End()
-            self.Xfrm(x, m.base, "p:xfrm")
+            self.Xfrm(x, m.Base, "p:xfrm")
             discard x.Start("a:graphic").Start("a:graphicData").A("uri", OoxmlUriModel3d())
             discard x.Start("am3d:model3d").A("r:embed", cells.OrEmpty(modelRid))
             discard x.Start("am3d:spPr")
-            self.Xfrm(x, m.base, "a:xfrm")
+            self.Xfrm(x, m.Base, "a:xfrm")
             self.Preset(x, "rect", -1.0)
             discard x.End()
             discard x.Start("am3d:camera")
@@ -1395,7 +1395,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
             if !imgRid.IsNone() {
                 discard x.Start("am3d:raster").A("rName", "Office3DRenderer").A("rVer", "16.0.8326").Start("am3d:blip").A("r:embed", cells.OrEmpty(imgRid)).End().End()
             }
-            discard x.Start("am3d:objViewport").A("viewportSz", format.I64(OoxmlEmu(numeric.Max(m.base.W(), m.base.H())))).End()
+            discard x.Start("am3d:objViewport").A("viewportSz", format.I64(OoxmlEmu(numeric.Max(m.Base.W(), m.Base.H())))).End()
             discard x.Start("am3d:ambientLight").Start("am3d:clr").Start("a:scrgbClr").A("r", "50000").A("g", "50000").A("b", "50000").End().End().Start("am3d:illuminance").A("n", "500000").A("d", "1000000").End().End()
             discard x.End()
             discard x.End().End()
@@ -1410,7 +1410,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
             discard x.Start("p:cNvPicPr").Start("a:picLocks").A("noChangeAspect", "1").End().End()
             discard x.Empty("p:nvPr")
             discard x.End()
-            self.PicFrame(x, m.base, cells.OrEmpty(imgRid))
+            self.PicFrame(x, m.Base, cells.OrEmpty(imgRid))
             discard x.End()
         }
         if !modelRid.IsNone() {
@@ -1420,9 +1420,9 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
     }
 
     fn ModelNv(self, x XmlOut, m Model3DElement) void {
-        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(m.base))).A("name", m.base.Name() if m.base.Name() != "" else "3D Model")
-        if m.base.Description() != "" {
-            discard x.A("descr", m.base.Description())
+        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(m.Base))).A("name", m.Base.Name() if m.Base.Name() != "" else "3D Model")
+        if m.Base.Description() != "" {
+            discard x.A("descr", m.Base.Description())
         }
         discard x.End()
     }
@@ -1482,9 +1482,9 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         const posterRid = self.ImageRel(poster, m.PosterMime() if !m.Poster().IsNull() else "image/png")
         discard x.Start("p:pic")
         discard x.Start("p:nvPicPr")
-        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(m.base))).A("name", m.base.Name() if m.base.Name() != "" else ("Video" if m.IsVideo() else "Audio"))
-        if m.base.Description() != "" {
-            discard x.A("descr", m.base.Description())
+        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(m.Base))).A("name", m.Base.Name() if m.Base.Name() != "" else ("Video" if m.IsVideo() else "Audio"))
+        if m.Base.Description() != "" {
+            discard x.A("descr", m.Base.Description())
         }
         discard x.Start("a:hlinkClick").A("r:id", "").A("action", "ppaction://media").End()
         discard x.End()
@@ -1531,10 +1531,10 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         discard x.Start("a:stretch").Empty("a:fillRect").End()
         discard x.End()
         discard x.Start("p:spPr")
-        self.Xfrm(x, m.base, "a:xfrm")
+        self.Xfrm(x, m.Base, "a:xfrm")
         self.Preset(x, "rect", -1.0)
-        self.Line(x, m.base.Line(), false)
-        self.Effects(x, m.base.Shadow(), NoShapeEffects())
+        self.Line(x, m.Base.Line(), false)
+        self.Effects(x, m.Base.Shadow(), NoShapeEffects())
         discard x.End()
         discard x.End()
     }
@@ -1548,21 +1548,21 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         discard x.Start("mc:Choice").A("xmlns:p14", OoxmlNsP14()).A("Requires", "p14")
         discard x.Start("p:contentPart").A("p14:bwMode", "auto").A("r:id", rid)
         discard x.Start("p14:nvContentPartPr")
-        discard x.Start("p14:cNvPr").Ai("id", i64.From(self.IdOf(ink.base))).A("name", ink.base.Name() if ink.base.Name() != "" else "Ink " + format.I32(self.InkCount())).End()
+        discard x.Start("p14:cNvPr").Ai("id", i64.From(self.IdOf(ink.Base))).A("name", ink.Base.Name() if ink.Base.Name() != "" else "Ink " + format.I32(self.InkCount())).End()
         discard x.Empty("p14:cNvContentPartPr")
         discard x.Empty("p14:nvPr")
         discard x.End()
-        self.Xfrm(x, ink.base, "p14:xfrm")
+        self.Xfrm(x, ink.Base, "p14:xfrm")
         discard x.End()
         discard x.End()
         discard x.Start("mc:Fallback")
         discard x.Start("p:pic")
         discard x.Start("p:nvPicPr")
-        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(ink.base))).A("name", ink.base.Name() if ink.base.Name() != "" else "Ink " + format.I32(self.InkCount())).End()
+        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(ink.Base))).A("name", ink.Base.Name() if ink.Base.Name() != "" else "Ink " + format.I32(self.InkCount())).End()
         discard x.Empty("p:cNvPicPr")
         discard x.Empty("p:nvPr")
         discard x.End()
-        self.PicFrame(x, ink.base, self.ImageRel(self.RenderPng(ink.base, ink.base.W(), ink.base.H(), 2.0), "image/png"))
+        self.PicFrame(x, ink.Base, self.ImageRel(self.RenderPng(ink.Base, ink.Base.W(), ink.Base.H(), 2.0), "image/png"))
         discard x.End()
         discard x.End()
         discard x.End()
@@ -1570,7 +1570,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
 
     fn DiagramEl(self, x XmlOut, d DiagramElement) void {
         if d.Pristine() {
-            self.Foreign(x, d.Original(), d.base)
+            self.Foreign(x, d.Original(), d.Base)
             return
         }
         const shapes = d.Build()
@@ -1579,7 +1579,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         }
         discard x.Start("p:grpSp")
         discard x.Start("p:nvGrpSpPr")
-        self.CNvPr(x, d.base, "p:cNvPr")
+        self.CNvPr(x, d.Base, "p:cNvPr")
         discard x.Empty("p:cNvGrpSpPr")
         discard x.Start("p:nvPr").Start("p:extLst").Start("p:ext").A("uri", OoxmlExtUri())
         discard x.Start("sg:diagram").A("xmlns:sg", OoxmlNsSg()).A("layout", d.Layout().OoxmlId()).Ai("colors", i64.From(d.Colors().Value())).Ai("style", i64.From(d.Style().Value()))
@@ -1591,10 +1591,10 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         discard x.End()
         discard x.Start("p:grpSpPr")
         discard x.Start("a:xfrm")
-        discard x.Start("a:off").Ai("x", OoxmlEmu(d.base.X())).Ai("y", OoxmlEmu(d.base.Y())).End()
-        discard x.Start("a:ext").Ai("cx", OoxmlEmu(numeric.Max(d.base.W(), 0.0))).Ai("cy", OoxmlEmu(numeric.Max(d.base.H(), 0.0))).End()
-        discard x.Start("a:chOff").Ai("x", OoxmlEmu(d.base.X())).Ai("y", OoxmlEmu(d.base.Y())).End()
-        discard x.Start("a:chExt").Ai("cx", OoxmlEmu(numeric.Max(d.base.W(), 0.0))).Ai("cy", OoxmlEmu(numeric.Max(d.base.H(), 0.0))).End()
+        discard x.Start("a:off").Ai("x", OoxmlEmu(d.Base.X())).Ai("y", OoxmlEmu(d.Base.Y())).End()
+        discard x.Start("a:ext").Ai("cx", OoxmlEmu(numeric.Max(d.Base.W(), 0.0))).Ai("cy", OoxmlEmu(numeric.Max(d.Base.H(), 0.0))).End()
+        discard x.Start("a:chOff").Ai("x", OoxmlEmu(d.Base.X())).Ai("y", OoxmlEmu(d.Base.Y())).End()
+        discard x.Start("a:chExt").Ai("cx", OoxmlEmu(numeric.Max(d.Base.W(), 0.0))).Ai("cy", OoxmlEmu(numeric.Max(d.Base.H(), 0.0))).End()
         discard x.End()
         discard x.End()
         for e2 in shapes.Items() {
@@ -1624,14 +1624,14 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         const target = z.Target(self.Pres())
         var img = z.Image()
         if img.IsNull() && !target.IsNull() {
-            const surf = NewRenderer().Thumbnail(self.Pres(), target, values.IntOfF64(numeric.Ceil(numeric.Max(z.base.W(), 64.0) * 2.0)))
+            const surf = NewRenderer().Thumbnail(self.Pres(), target, values.IntOfF64(numeric.Ceil(numeric.Max(z.Base.W(), 64.0) * 2.0)))
             img = PptxWriterPngOf(surf)
         }
         if img.IsNull() {
-            img = self.RenderPng(z.base, z.base.W(), z.base.H(), 2.0)
+            img = self.RenderPng(z.Base, z.Base.W(), z.Base.H(), 2.0)
         }
         const imgRid = self.ImageRel(img, z.ImageMime() if !z.Image().IsNull() else "image/png")
-        const name = z.base.Name() if z.base.Name() != "" else ("Slide Zoom" if z.Zoom() == ZoomKind.Slide else "Section Zoom")
+        const name = z.Base.Name() if z.Base.Name() != "" else ("Slide Zoom" if z.Zoom() == ZoomKind.Slide else "Section Zoom")
         var slideRid = ""
         if !target.IsNull() && self.SlidePartByUid().Has(target.Uid()) {
             slideRid = self.Rels().Add(OoxmlRelSlide(), PptxWriterRelative(self.CurrentPart(), cells.OrEmpty(self.SlidePartByUid().Get(target.Uid()))), false)
@@ -1643,11 +1643,11 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         discard x.Start("mc:Choice").A("xmlns:" + pfx, ns).A("Requires", pfx)
         discard x.Start("p:graphicFrame")
         discard x.Start("p:nvGraphicFramePr")
-        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(z.base))).A("name", name).End()
+        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(z.Base))).A("name", name).End()
         discard x.Start("p:cNvGraphicFramePr").Start("a:graphicFrameLocks").A("noChangeAspect", "1").End().End()
         discard x.Empty("p:nvPr")
         discard x.End()
-        self.Xfrm(x, z.base, "p:xfrm")
+        self.Xfrm(x, z.Base, "p:xfrm")
         discard x.Start("a:graphic").Start("a:graphicData").A("uri", OoxmlUriSlideZoom() if slide else OoxmlUriSectionZoom())
         discard x.Start(pfx + (":sldZm" if slide else ":sectionZm"))
         discard x.Start(pfx + (":sldZmObj" if slide else ":sectionZmObj"))
@@ -1665,7 +1665,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         discard x.Start("a:stretch").Empty("a:fillRect").End()
         discard x.End()
         discard x.Start("p166:spPr").A("xmlns:p166", OoxmlNsP166())
-        discard x.Start("a:xfrm").Start("a:off").A("x", "0").A("y", "0").End().Start("a:ext").Ai("cx", OoxmlEmu(z.base.W())).Ai("cy", OoxmlEmu(z.base.H())).End().End()
+        discard x.Start("a:xfrm").Start("a:off").A("x", "0").A("y", "0").End().Start("a:ext").Ai("cx", OoxmlEmu(z.Base.W())).Ai("cy", OoxmlEmu(z.Base.H())).End().End()
         self.Preset(x, "rect", -1.0)
         discard x.Start("a:ln").Ai("w", 3175).Start("a:solidFill").Start("a:prstClr").A("val", "ltGray").End().End().End()
         discard x.End()
@@ -1678,7 +1678,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         discard x.Start("mc:Fallback")
         discard x.Start("p:pic")
         discard x.Start("p:nvPicPr")
-        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(z.base))).A("name", name)
+        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(z.Base))).A("name", name)
         if slideRid != "" {
             discard x.Start("a:hlinkClick").A("r:id", slideRid).A("action", "ppaction://hlinksldjump").End()
         }
@@ -1686,7 +1686,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         discard x.Start("p:cNvPicPr").Start("a:picLocks").A("noGrp", "1").A("noRot", "1").A("noChangeAspect", "1").End().End()
         discard x.Empty("p:nvPr")
         discard x.End()
-        self.PicFrame(x, z.base, imgRid)
+        self.PicFrame(x, z.Base, imgRid)
         discard x.End()
         discard x.End()
         discard x.End()
@@ -1694,10 +1694,10 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
 
     fn EquationEl(self, x XmlOut, q EquationElement) void {
         if !q.Original().IsNull() && q.OriginalSig() != "" && q.OriginalSig() == EquationCodecSignature(q) {
-            self.Foreign(x, q.Original(), q.base)
+            self.Foreign(x, q.Original(), q.Base)
             return
         }
-        const img = EquationCodecPngFor(q) if !q.Image().IsNull() else self.RenderPng(q.base, q.base.W(), q.base.H(), 2.0)
+        const img = EquationCodecPngFor(q) if !q.Image().IsNull() else self.RenderPng(q.Base, q.Base.W(), q.Base.H(), 2.0)
         const imgRid = self.ImageRel(img, "image/png")
         const omml = EquationCodecOmmlFor(q)
         if omml != "" {
@@ -1710,7 +1710,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
             discard x.Empty("p:nvPr")
             discard x.End()
             discard x.Start("p:spPr")
-            self.Xfrm(x, q.base, "a:xfrm")
+            self.Xfrm(x, q.Base, "a:xfrm")
             self.Preset(x, "rect", -1.0)
             discard x.Empty("a:noFill")
             discard x.End()
@@ -1734,7 +1734,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         discard x.Start("p:cNvPicPr").Start("a:picLocks").A("noChangeAspect", "1").End().End()
         discard x.Empty("p:nvPr")
         discard x.End()
-        self.PicFrame(x, q.base, imgRid)
+        self.PicFrame(x, q.Base, imgRid)
         discard x.End()
         if omml != "" {
             discard x.End()
@@ -1743,8 +1743,8 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
     }
 
     fn EquationNv(self, x XmlOut, q EquationElement) void {
-        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(q.base))).A("name", q.base.Name() if q.base.Name() != "" else "Equation")
-        discard x.A("descr", q.base.Description() if q.base.Description() != "" else q.Latex())
+        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(q.Base))).A("name", q.Base.Name() if q.Base.Name() != "" else "Equation")
+        discard x.A("descr", q.Base.Description() if q.Base.Description() != "" else q.Latex())
         discard x.Start("a:extLst").Start("a:ext").A("uri", OoxmlExtEquation())
         discard x.Start("sg:equation").A("xmlns:sg", OoxmlNsSg())
         discard x.Element("sg:latex", q.Latex())
@@ -1759,13 +1759,13 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
 
     fn Shape(self, x XmlOut, s ShapeElement) void {
         const connector = PptxWriterIsConnector(s)
-        const ph = s.base.Placeholder() != PlaceholderKind.None
+        const ph = s.Base.Placeholder() != PlaceholderKind.None
         discard x.Start("p:cxnSp" if connector else "p:sp")
         discard x.Start("p:nvCxnSpPr" if connector else "p:nvSpPr")
-        self.CNvPr(x, s.base, "p:cNvPr")
+        self.CNvPr(x, s.Base, "p:cNvPr")
         if connector {
             discard x.Start("p:cNvCxnSpPr")
-            if s.base.Locked() {
+            if s.Base.Locked() {
                 discard x.Start("a:cxnSpLocks").A("noMove", "1").A("noResize", "1").End()
             }
             discard x.End()
@@ -1774,31 +1774,31 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
             if s.TextBox() {
                 discard x.A("txBox", "1")
             }
-            if ph || s.base.Locked() {
+            if ph || s.Base.Locked() {
                 discard x.Start("a:spLocks")
                 if ph {
                     discard x.A("noGrp", "1")
                 }
-                if s.base.Locked() {
+                if s.Base.Locked() {
                     discard x.A("noMove", "1").A("noResize", "1").A("noRot", "1")
                 }
                 discard x.End()
             }
             discard x.End()
         }
-        self.NvPr(x, s.base)
+        self.NvPr(x, s.Base)
         discard x.End()
         discard x.Start("p:spPr")
-        if !s.base.InheritGeometry() {
-            self.Xfrm(x, s.base, "a:xfrm")
+        if !s.Base.InheritGeometry() {
+            self.Xfrm(x, s.Base, "a:xfrm")
         }
-        const styled = !ph || s.Shape() != ShapeKind.Rect || s.Fill().Kind() != FillKind.None || s.base.Line().Color() != "" || s.base.Shadow().Enabled()
+        const styled = !ph || s.Shape() != ShapeKind.Rect || s.Fill().Kind() != FillKind.None || s.Base.Line().Color() != "" || s.Base.Shadow().Enabled()
         if !ph || styled {
             self.Geometry(x, s)
         }
         self.Fill(x, s.Fill(), !ph)
-        self.Line(x, s.base.Line(), !ph)
-        self.Effects(x, s.base.Shadow(), s.Effects())
+        self.Line(x, s.Base.Line(), !ph)
+        self.Effects(x, s.Base.Shadow(), s.Effects())
         discard x.End()
         self.SetTextFx(s.Effects() if s.Effects().HasTextEffects() else NoShapeEffects())
         if !connector {
@@ -1812,16 +1812,16 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
     fn Picture(self, x XmlOut, img ImageElement) void {
         discard x.Start("p:pic")
         discard x.Start("p:nvPicPr")
-        self.CNvPr(x, img.base, "p:cNvPr")
+        self.CNvPr(x, img.Base, "p:cNvPr")
         discard x.Start("p:cNvPicPr").Start("a:picLocks").A("noChangeAspect", "1")
-        if img.base.Placeholder() != PlaceholderKind.None {
+        if img.Base.Placeholder() != PlaceholderKind.None {
             discard x.A("noGrp", "1")
         }
-        if img.base.Locked() {
+        if img.Base.Locked() {
             discard x.A("noMove", "1").A("noResize", "1").A("noRot", "1")
         }
         discard x.End().End()
-        self.NvPr(x, img.base)
+        self.NvPr(x, img.Base)
         discard x.End()
         discard x.Start("p:blipFill")
         discard x.Start("a:blip").A("r:embed", self.ImageRel(img.Data(), img.Mime()))
@@ -1866,16 +1866,16 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         discard x.Start("a:stretch").Empty("a:fillRect").End()
         discard x.End()
         discard x.Start("p:spPr")
-        if !img.base.InheritGeometry() {
-            self.Xfrm(x, img.base, "a:xfrm")
+        if !img.Base.InheritGeometry() {
+            self.Xfrm(x, img.Base, "a:xfrm")
         }
         if img.Corner() > 0.0 {
             self.Preset(x, "roundRect", img.Corner())
         } else {
             self.Preset(x, "rect", -1.0)
         }
-        self.Line(x, img.base.Line(), false)
-        self.Effects(x, img.base.Shadow(), NoShapeEffects())
+        self.Line(x, img.Base.Line(), false)
+        self.Effects(x, img.Base.Shadow(), NoShapeEffects())
         discard x.End()
         discard x.End()
     }
@@ -1896,7 +1896,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
     }
 
     fn Table(self, x XmlOut, t TableElement) void {
-        self.FrameStart(x, t.base, OoxmlUriTable())
+        self.FrameStart(x, t.Base, OoxmlUriTable())
         discard x.Start("a:tbl")
         discard x.Start("a:tblPr")
         if t.FirstRow() {
@@ -1985,7 +1985,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
 
     fn Chart(self, x XmlOut, ch ChartElement) void {
         if ch.Pristine() {
-            self.Foreign(x, ch.Original(), ch.base)
+            self.Foreign(x, ch.Original(), ch.Base)
             return
         }
         if ch.Chart().IsChartex() {
@@ -2017,7 +2017,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         self.AddPart(part, cxml, .Some(OoxmlCtChart()))
         self.AddRels(part, crels)
         const rid = self.Rels().Add(OoxmlRelChart(), "../charts/" + values.BaseName(part), false)
-        self.FrameStart(x, ch.base, OoxmlUriChart())
+        self.FrameStart(x, ch.Base, OoxmlUriChart())
         discard x.Start("c:chart").A("xmlns:c", OoxmlNsC()).A("xmlns:r", OoxmlNsR()).A("r:id", rid).End()
         discard x.End().End()
         discard x.End()
@@ -2028,10 +2028,10 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         const part = "ppt/charts/chartEx" + format.I32(self.ChartexCount()) + ".xml"
         self.AddPart(part, chartdoc.WriteDrawingMlChartEx(ChartBridgeToSpec(ch, self.Pres().Theme())), .Some(charts.DrawingMlChartExContentType()))
         const rid = self.Rels().Add(charts.DrawingMlChartExRelationType(), "../charts/" + values.BaseName(part), false)
-        const imgRid = self.ImageRel(self.RenderPng(ch.base, ch.base.W(), ch.base.H(), 2.0), "image/png")
+        const imgRid = self.ImageRel(self.RenderPng(ch.Base, ch.Base.W(), ch.Base.H(), 2.0), "image/png")
         discard x.Start("mc:AlternateContent").A("xmlns:mc", OoxmlNsMc())
         discard x.Start("mc:Choice").A("xmlns:cx1", OoxmlNsCx1()).A("Requires", "cx1")
-        self.FrameStart(x, ch.base, OoxmlUriChartex())
+        self.FrameStart(x, ch.Base, OoxmlUriChartex())
         discard x.Start("cx:chart").A("xmlns:cx", OoxmlUriChartex()).A("xmlns:r", OoxmlNsR()).A("r:id", rid).End()
         discard x.End().End()
         discard x.End()
@@ -2039,15 +2039,15 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         discard x.Start("mc:Fallback")
         discard x.Start("p:pic")
         discard x.Start("p:nvPicPr")
-        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(ch.base))).A("name", ch.base.Name() if ch.base.Name() != "" else "Chart")
-        if ch.base.Description() != "" {
-            discard x.A("descr", ch.base.Description())
+        discard x.Start("p:cNvPr").Ai("id", i64.From(self.IdOf(ch.Base))).A("name", ch.Base.Name() if ch.Base.Name() != "" else "Chart")
+        if ch.Base.Description() != "" {
+            discard x.A("descr", ch.Base.Description())
         }
         discard x.End()
         discard x.Start("p:cNvPicPr").Start("a:picLocks").A("noChangeAspect", "1").End().End()
         discard x.Empty("p:nvPr")
         discard x.End()
-        self.PicFrame(x, ch.base, imgRid)
+        self.PicFrame(x, ch.Base, imgRid)
         discard x.End()
         discard x.End()
         discard x.End()
@@ -2412,33 +2412,33 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
     fn Group(self, x XmlOut, g GroupElement) void {
         discard x.Start("p:grpSp")
         discard x.Start("p:nvGrpSpPr")
-        self.CNvPr(x, g.base, "p:cNvPr")
+        self.CNvPr(x, g.Base, "p:cNvPr")
         discard x.Start("p:cNvGrpSpPr")
-        if g.base.Locked() {
+        if g.Base.Locked() {
             discard x.Start("a:grpSpLocks").A("noMove", "1").A("noResize", "1").End()
         }
         discard x.End()
-        self.NvPr(x, g.base)
+        self.NvPr(x, g.Base)
         discard x.End()
         discard x.Start("p:grpSpPr")
         discard x.Start("a:xfrm")
-        if g.base.Rotation() != 0.0 {
-            var r = numeric.Mod(g.base.Rotation(), 360.0)
+        if g.Base.Rotation() != 0.0 {
+            var r = numeric.Mod(g.Base.Rotation(), 360.0)
             if r < 0.0 {
                 r = r + 360.0
             }
             discard x.Ai("rot", values.LongOfF64(numeric.Round(r * 60000.0)))
         }
-        if g.base.FlipH() {
+        if g.Base.FlipH() {
             discard x.A("flipH", "1")
         }
-        if g.base.FlipV() {
+        if g.Base.FlipV() {
             discard x.A("flipV", "1")
         }
-        discard x.Start("a:off").Ai("x", OoxmlEmu(g.base.X())).Ai("y", OoxmlEmu(g.base.Y())).End()
-        discard x.Start("a:ext").Ai("cx", OoxmlEmu(numeric.Max(g.base.W(), 0.0))).Ai("cy", OoxmlEmu(numeric.Max(g.base.H(), 0.0))).End()
-        discard x.Start("a:chOff").Ai("x", OoxmlEmu(g.base.X())).Ai("y", OoxmlEmu(g.base.Y())).End()
-        discard x.Start("a:chExt").Ai("cx", OoxmlEmu(numeric.Max(g.base.W(), 0.0))).Ai("cy", OoxmlEmu(numeric.Max(g.base.H(), 0.0))).End()
+        discard x.Start("a:off").Ai("x", OoxmlEmu(g.Base.X())).Ai("y", OoxmlEmu(g.Base.Y())).End()
+        discard x.Start("a:ext").Ai("cx", OoxmlEmu(numeric.Max(g.Base.W(), 0.0))).Ai("cy", OoxmlEmu(numeric.Max(g.Base.H(), 0.0))).End()
+        discard x.Start("a:chOff").Ai("x", OoxmlEmu(g.Base.X())).Ai("y", OoxmlEmu(g.Base.Y())).End()
+        discard x.Start("a:chExt").Ai("cx", OoxmlEmu(numeric.Max(g.Base.W(), 0.0))).Ai("cy", OoxmlEmu(numeric.Max(g.Base.H(), 0.0))).End()
         discard x.End()
         discard x.End()
         for c in g.Children().Items() {
@@ -3416,17 +3416,17 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
             }
         }
         for m in medias.Items() {
-            if explicitMedia.Has(m.base.IdValue()) || m.Start() == MediaStart.OnClick continue
-            const a2 = NewAnimation(m.base.IdValue())
+            if explicitMedia.Has(m.Base.IdValue()) || m.Start() == MediaStart.OnClick continue
+            const a2 = NewAnimation(m.Base.IdValue())
             a2.SetAnimClass(AnimClass.Media)
             a2.SetEffect(AnimEffect.MediaPlay)
             a2.SetTrigger(AnimTrigger.WithPrevious if m.Start() == MediaStart.Automatic else AnimTrigger.OnClick)
             if m.Start() == MediaStart.Automatic {
                 anims.Add(a2.Clone())
-                targets.Add(m.base.Clone())
+                targets.Add(m.Base.Clone())
             } else {
                 tailAnims.Add(a2.Clone())
-                tailTargets.Add(m.base.Clone())
+                tailTargets.Add(m.Base.Clone())
             }
         }
         const triggered = cells.TextMap<cells.List<i32>>(fn(value cells.List<i32>) cells.List<i32> { value.Clone() }).Ordered(cells.CompareTexts)
@@ -3501,19 +3501,19 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
                 discard x.Start("p:endCondLst").Start("p:cond").A("evt", "onStopAudio").A("delay", "0").Start("p:tgtEl").Empty("p:sldTgt").End().End().End()
             }
             discard x.End()
-            self.Tgt(x, self.IdOf(m2.base))
+            self.Tgt(x, self.IdOf(m2.Base))
             discard x.End()
             discard x.End()
         }
         for m3 in medias.Items() {
             var hasTrigger = false
             for k in triggered.Keys().Items() {
-                if k == "s" + format.I32(m3.base.IdValue()) {
+                if k == "s" + format.I32(m3.Base.IdValue()) {
                     hasTrigger = true
                 }
             }
             if hasTrigger continue
-            self.InteractiveSeq(x, s, m3.base.IdValue(), "", .Some(AnimEffect.MediaPlay) if m3.Start() == MediaStart.OnClick else .Some(AnimEffect.MediaPause), cells.NullList<Animation>())
+            self.InteractiveSeq(x, s, m3.Base.IdValue(), "", .Some(AnimEffect.MediaPlay) if m3.Start() == MediaStart.OnClick else .Some(AnimEffect.MediaPause), cells.NullList<Animation>())
         }
         for key in triggered.Keys().Items() {
             const entry = triggered.At(key)
@@ -3930,7 +3930,7 @@ fn PptxWriterPngOf(surf drawing.Picture) values.Octets {
 }
 
 fn PptxWriterIsConnector(s ShapeElement) bool {
-    return s.Shape() == ShapeKind.Line && (s.Text().IsNull() || s.Text().IsEmpty()) && s.base.Placeholder() == PlaceholderKind.None
+    return s.Shape() == ShapeKind.Line && (s.Text().IsNull() || s.Text().IsEmpty()) && s.Base.Placeholder() == PlaceholderKind.None
 }
 
 fn PptxWriterFindOrigin(t TableElement, r i32, c i32, &orow i32, &ocol i32) void {

@@ -1,0 +1,1376 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import slides as engine
+import std.format
+import std.text as strings
+
+struct findPopoverData {
+    win SlidesWindow
+    findEntry Option<sit.Entry>
+    replaceEntry Option<sit.Entry>
+    matchCase Option<sit.CheckButton>
+    whole Option<sit.CheckButton>
+    status Option<sit.Label>
+    last engine.TextSpot
+}
+
+struct FindPopover implements cells.Handle<FindPopover> {
+    native Option<sit.Popover>
+    cell cells.Cell<findPopoverData>
+
+    fn Clone(self) FindPopover { FindPopover { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other FindPopover) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Popover { values.Must(self.native) }
+
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data findPopoverData) SlidesWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data findPopoverData) void capture(value) { data.win = value.Clone() }) }
+
+    fn FindEntry(self) sit.Entry { cells.Read(self.cell, fn(data findPopoverData) sit.Entry { values.Must(data.findEntry) }) }
+
+    fn SetFindEntry(self, value sit.Entry) void { self.cell.Edit(fn(&data findPopoverData) void capture(value) { data.findEntry = .Some(value) }) }
+
+    fn ReplaceEntry(self) sit.Entry { cells.Read(self.cell, fn(data findPopoverData) sit.Entry { values.Must(data.replaceEntry) }) }
+
+    fn SetReplaceEntry(self, value sit.Entry) void { self.cell.Edit(fn(&data findPopoverData) void capture(value) { data.replaceEntry = .Some(value) }) }
+
+    fn MatchCase(self) sit.CheckButton { cells.Read(self.cell, fn(data findPopoverData) sit.CheckButton { values.Must(data.matchCase) }) }
+
+    fn SetMatchCase(self, value sit.CheckButton) void { self.cell.Edit(fn(&data findPopoverData) void capture(value) { data.matchCase = .Some(value) }) }
+
+    fn Whole(self) sit.CheckButton { cells.Read(self.cell, fn(data findPopoverData) sit.CheckButton { values.Must(data.whole) }) }
+
+    fn SetWhole(self, value sit.CheckButton) void { self.cell.Edit(fn(&data findPopoverData) void capture(value) { data.whole = .Some(value) }) }
+
+    fn Status(self) sit.Label { cells.Read(self.cell, fn(data findPopoverData) sit.Label { values.Must(data.status) }) }
+
+    fn SetStatus(self, value sit.Label) void { self.cell.Edit(fn(&data findPopoverData) void capture(value) { data.status = .Some(value) }) }
+
+    fn Last(self) engine.TextSpot { cells.Read(self.cell, fn(data findPopoverData) engine.TextSpot { data.last.Clone() }) }
+
+    fn SetLast(self, value engine.TextSpot) void { self.cell.Edit(fn(&data findPopoverData) void capture(value) { data.last = value.Clone() }) }
+
+    fn IsWordChar(self, c u32) bool {
+        return cells.IsAlphanumeric(c) || c == 95
+    }
+
+    fn Matches(self) cells.List<engine.TextSpot> {
+        const list = cells.Handles<engine.TextSpot>()
+        const needle = self.FindEntry().GetText()
+        if needle == "" || self.Win().Doc().IsNull() return list
+        const mc = self.MatchCase().GetActive()
+        const n = strings.Copy(needle) if mc else values.Down(needle)
+        const n2 = strings.Copy(n)
+        const owner = self.Clone()
+        const needle2 = strings.Copy(needle)
+        const list2 = list.Clone()
+        engine.TextWalkerWalk(self.Win().Doc().Pres(), engine.NewVisit(fn(spot engine.TextSpot, text String) void capture(mc, $n2, $owner, $needle2, $list2) {
+            var hay = strings.Copy(text) if mc else values.Down(text)
+            if cells.Length(hay) != cells.Length(text) {
+                hay = strings.Copy(text)
+            }
+            var pos = 0
+            while true {
+                const i = cells.IndexOf(hay, n2, pos)
+                if i < 0 break
+                pos = i + cells.Length(n2)
+                if owner.Whole().GetActive() {
+                    if i > 0 {
+                        const before = cells.CharAt(values.Reversed(cells.Substring(text, 0, i)), 0)
+                        if owner.IsWordChar(before) continue
+                    }
+                    if pos < cells.Length(text) && owner.IsWordChar(cells.CharAt(text, pos)) continue
+                }
+                const m = engine.NewTextSpot(spot.Slide(), spot.Element())
+                m.SetRow(spot.Row())
+                m.SetCol(spot.Col())
+                m.SetNotes(spot.Notes())
+                m.SetBody(spot.Body())
+                m.SetStart(cells.CharCount(cells.Substring(text, 0, i)))
+                m.SetLength(cells.CharCount(needle2))
+                list2.Add(m.Clone())
+            }
+        }))
+        return list
+    }
+
+    fn UpdateCount(self) void {
+        const list = self.Matches()
+        if self.FindEntry().GetText() == "" {
+            self.Status().SetLabel("")
+        } else {
+            if list.Size() == 0 {
+                self.Status().SetLabel(i18n.TrIn("singularity-slides", "No matches"))
+            } else {
+                self.Status().SetLabel(i18n.Fill1(i18n.TrNIn("singularity-slides", "%d match", "%d matches", list.Size()), format.I32(list.Size())))
+            }
+        }
+    }
+
+    fn Find(self, forward bool) void {
+        const list = self.Matches()
+        self.UpdateCount()
+        if list.Size() == 0 return
+        var idx = -1
+        if !self.Last().IsNull() {
+            for i in range(0, list.Size(), 1) {
+                const m = list.At(i)
+                if m.Slide() == self.Last().Slide() && m.Element() == self.Last().Element() && m.Row() == self.Last().Row() && m.Col() == self.Last().Col() && m.Notes() == self.Last().Notes() && m.Start() == self.Last().Start() {
+                    idx = i
+                }
+            }
+        }
+        if idx < 0 {
+            idx = 0 if forward else list.Size() - 1
+            for i in range(0, list.Size(), 1) {
+                if list.At(i).Slide() >= self.Win().Doc().CurrentSlide() {
+                    idx = i if forward else numeric.MaxInt(i - 1, 0)
+                    break
+                }
+            }
+        } else {
+            idx = (idx + 1) % list.Size() if forward else (idx - 1 + list.Size()) % list.Size()
+        }
+        self.SetLast(list.At(idx))
+        self.Win().RevealSpot(self.Last())
+        self.Status().SetLabel(i18n.Fill2(i18n.TrIn("singularity-slides", "Match %d of %d"), format.I32(idx + 1), format.I32(list.Size())))
+    }
+
+    fn ReplaceOne(self) void {
+        if self.Last().IsNull() {
+            self.Find(true)
+            return
+        }
+        if self.Win().ReplaceSpot(self.Last(), self.ReplaceEntry().GetText()) {
+            self.SetLast(engine.NoTextSpot())
+            self.Find(true)
+        }
+    }
+
+    fn ReplaceAll(self) void {
+        const needle = self.FindEntry().GetText()
+        if needle == "" || self.Win().Doc().IsNull() return
+        const list = self.Matches()
+        if list.Size() == 0 return
+        self.Win().Canvas().CommitEdit()
+        const rep = self.ReplaceEntry().GetText()
+        self.Win().Doc().Checkpoint(i18n.TrIn("singularity-slides", "Replace All"), "")
+        for i in range(list.Size() - 1, 0 - 1, -1) {
+            discard engine.SpotEditReplace(self.Win().Doc().Pres(), list.At(i), rep)
+        }
+        self.Win().Doc().Touch()
+        self.Win().ContentEdited()
+        self.Win().RefreshThumbnails()
+        self.Status().SetLabel(i18n.Fill1(i18n.TrNIn("singularity-slides", "Replaced %d match", "Replaced %d matches", list.Size()), format.I32(list.Size())))
+        self.SetLast(engine.NoTextSpot())
+    }
+}
+
+fn NoFindPopover() FindPopover { FindPopover { native = .None cell = cells.NullCell<findPopoverData>() } }
+
+fn findPopoverFields() findPopoverData {
+
+    findPopoverData {
+        win = NoSlidesWindow()
+        findEntry = .None
+        replaceEntry = .None
+        matchCase = .None
+        whole = .None
+        status = .None
+        last = engine.NoTextSpot()
+    }
+}
+
+fn freshFindPopover() FindPopover {
+    const base = sit.NewPopover()
+    FindPopover { native = .Some(base) cell = cells.NewCell(findPopoverFields()) }
+}
+
+fn NewFindPopover(win SlidesWindow, replaceValue bool) FindPopover {
+    const made = freshFindPopover()
+    made.SetWin(win.Clone())
+    made.base().SetHasArrow(false)
+    const box = sit.NewBox(sit.Orientation.Vertical, 8)
+    box.SetMarginEnd(10)
+    box.SetMarginStart(box.GetMarginEnd())
+    box.SetMarginBottom(box.GetMarginStart())
+    box.SetMarginTop(box.GetMarginBottom())
+    box.SetSizeRequest(320, box.GetSizeRequest()[1])
+    made.SetFindEntry(sit.NewEntry())
+    made.FindEntry().SetPlaceholderText(i18n.TrIn("singularity-slides", "Find"))
+    made.FindEntry().SetIconFromIconName(.Primary, "edit-find-symbolic")
+    const owner = made.Clone()
+    discard made.FindEntry().OnActivate(fn() void capture($owner) {
+        owner.Find(true)
+    })
+    const owner2 = made.Clone()
+    discard made.FindEntry().OnChanged(fn() void capture($owner2) {
+        owner2.SetLast(engine.NoTextSpot())
+        owner2.UpdateCount()
+    })
+    made.SetReplaceEntry(sit.NewEntry())
+    made.ReplaceEntry().SetPlaceholderText(i18n.TrIn("singularity-slides", "Replace with"))
+    const owner3 = made.Clone()
+    discard made.ReplaceEntry().OnActivate(fn() void capture($owner3) {
+        owner3.ReplaceOne()
+    })
+    box.Append(made.FindEntry())
+    box.Append(made.ReplaceEntry())
+    const opts = sit.NewBox(sit.Orientation.Horizontal, 10)
+    made.SetMatchCase(sit.NewCheckButtonWithLabel(i18n.TrIn("singularity-slides", "Match case")))
+    made.SetWhole(sit.NewCheckButtonWithLabel(i18n.TrIn("singularity-slides", "Whole words")))
+    const owner4 = made.Clone()
+    discard made.MatchCase().OnToggled(fn() void capture($owner4) { discard owner4.UpdateCount() })
+    const owner5 = made.Clone()
+    discard made.Whole().OnToggled(fn() void capture($owner5) { discard owner5.UpdateCount() })
+    opts.Append(made.MatchCase())
+    opts.Append(made.Whole())
+    box.Append(opts)
+    const buttons = sit.NewBox(sit.Orientation.Horizontal, 6)
+    const prev = sit.NewButtonFromIconName("go-up-symbolic")
+    prev.SetTooltipText(i18n.TrIn("singularity-slides", "Previous"))
+    const owner6 = made.Clone()
+    discard prev.OnClicked(fn() void capture($owner6) {
+        owner6.Find(false)
+    })
+    const next = sit.NewButtonFromIconName("go-down-symbolic")
+    next.SetTooltipText(i18n.TrIn("singularity-slides", "Next"))
+    const owner7 = made.Clone()
+    discard next.OnClicked(fn() void capture($owner7) {
+        owner7.Find(true)
+    })
+    const rep = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Replace"))
+    const owner8 = made.Clone()
+    discard rep.OnClicked(fn() void capture($owner8) {
+        owner8.ReplaceOne()
+    })
+    const repAll = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Replace All"))
+    repAll.AddCssClass("suggested-action")
+    const owner9 = made.Clone()
+    discard repAll.OnClicked(fn() void capture($owner9) {
+        owner9.ReplaceAll()
+    })
+    buttons.Append(prev)
+    buttons.Append(next)
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    buttons.Append(spacer)
+    buttons.Append(rep)
+    buttons.Append(repAll)
+    box.Append(buttons)
+    made.SetStatus(sit.NewLabel(""))
+    made.Status().AddCssClass("dim-label")
+    made.Status().AddCssClass("caption")
+    made.Status().SetHalign(sit.Align.Start)
+    box.Append(made.Status())
+    made.base().SetChild(box)
+    const owner10 = made.Clone()
+    discard made.base().OnMap(fn() void capture(replaceValue, $owner10) {
+        if replaceValue {
+            discard owner10.ReplaceEntry().GrabFocus()
+        } else {
+            discard owner10.FindEntry().GrabFocus()
+        }
+    })
+    made
+}
+
+struct chartDataEditorData {
+    cats cells.List<String>
+    series cells.List<engine.ChartSeries>
+    scroller Option<sit.ScrolledWindow>
+    grid Option<sit.Grid>
+    cells values.Grid<Option<sit.Entry>>
+}
+
+struct ChartDataEditor implements cells.Handle<ChartDataEditor> {
+    cell cells.Cell<chartDataEditorData>
+
+    fn Clone(self) ChartDataEditor { ChartDataEditor { cell = self.cell.Clone() } }
+
+    fn Same(self, other ChartDataEditor) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Cats(self) cells.List<String> { cells.Read(self.cell, fn(data chartDataEditorData) cells.List<String> { data.cats.Clone() }) }
+
+    fn SetCats(self, value cells.List<String>) void { self.cell.Edit(fn(&data chartDataEditorData) void capture(value) { data.cats = value.Clone() }) }
+
+    fn Series(self) cells.List<engine.ChartSeries> { cells.Read(self.cell, fn(data chartDataEditorData) cells.List<engine.ChartSeries> { data.series.Clone() }) }
+
+    fn SetSeries(self, value cells.List<engine.ChartSeries>) void { self.cell.Edit(fn(&data chartDataEditorData) void capture(value) { data.series = value.Clone() }) }
+
+    fn Scroller(self) sit.ScrolledWindow { cells.Read(self.cell, fn(data chartDataEditorData) sit.ScrolledWindow { values.Must(data.scroller) }) }
+
+    fn SetScroller(self, value sit.ScrolledWindow) void { self.cell.Edit(fn(&data chartDataEditorData) void capture(value) { data.scroller = .Some(value) }) }
+
+    fn Grid(self) sit.Grid { cells.Read(self.cell, fn(data chartDataEditorData) sit.Grid { values.Must(data.grid) }) }
+
+    fn SetGrid(self, value sit.Grid) void { self.cell.Edit(fn(&data chartDataEditorData) void capture(value) { data.grid = .Some(value) }) }
+
+    fn Cells(self) values.Grid<Option<sit.Entry>> { cells.Read(self.cell, fn(data chartDataEditorData) values.Grid<Option<sit.Entry>> { data.cells.Clone() }) }
+
+    fn SetCells(self, value values.Grid<Option<sit.Entry>>) void { self.cell.Edit(fn(&data chartDataEditorData) void capture(value) { data.cells = value.Clone() }) }
+
+    fn Read(self) void {
+        if self.Cells().Rows() == 0 return
+        var r = 0
+        while r < self.Cats().Size() && r + 1 < self.Cells().Rows() {
+            self.Cats().Set(r, values.Must(self.Cells().At(r + 1, 0)).GetText())
+            r += 1
+        }
+        var c = 0
+        while c < self.Series().Size() && c + 1 < self.Cells().Columns() {
+            self.Series().At(c).SetName(values.Must(self.Cells().At(0, c + 1)).GetText())
+            self.Series().At(c).Values().Clear()
+            var r2 = 0
+            while r2 < self.Cats().Size() && r2 + 1 < self.Cells().Rows() {
+                var v = 0.0
+                const t = values.Replaced(cells.Strip(values.Must(self.Cells().At(r2 + 1, c + 1)).GetText()), ",", ".")
+                if !values.TryReal(t, &v) {
+                    v = 0.0
+                }
+                self.Series().At(c).Values().Add(v)
+                r2 += 1
+            }
+            c += 1
+        }
+    }
+
+    fn Rebuild(self) void {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Grid().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Grid().Remove(values.Must(child))
+        }
+        self.SetCells(values.NewGrid<Option<sit.Entry>>(entryCells(), self.Cats().Size() + 1, self.Series().Size() + 1, .None))
+        const corner = sit.NewLabel(i18n.TrIn("singularity-slides", "Category"))
+        corner.AddCssClass("dim-label")
+        self.Grid().Attach(corner, 0, 0, 1, 1)
+        self.Cells().Set(0, 0, .Some(sit.NewEntry()))
+        for c in range(0, self.Series().Size(), 1) {
+            const e = sit.NewEntry()
+            e.SetText(self.Series().At(c).Name())
+            e.AddCssClass("heading")
+            e.SetWidthChars(10)
+            self.Cells().Set(0, c + 1, .Some(e))
+            self.Grid().Attach(e, c + 1, 0, 1, 1)
+        }
+        var r = 0
+        while r < self.Cats().Size() {
+            const ce = sit.NewEntry()
+            ce.SetText(self.Cats().At(r))
+            ce.SetWidthChars(12)
+            self.Cells().Set(r + 1, 0, .Some(ce))
+            self.Grid().Attach(ce, 0, r + 1, 1, 1)
+            var c = 0
+            while c < self.Series().Size() {
+                const e = sit.NewEntry()
+                e.SetText(engine.NumFmt(self.Series().At(c).ValueAt(r)))
+                e.SetWidthChars(8)
+                e.EditableSetAlignment(1.0)
+                e.SetInputPurpose(sit.InputPurpose.Number)
+                self.Cells().Set(r + 1, c + 1, .Some(e))
+                self.Grid().Attach(e, c + 1, r + 1, 1, 1)
+                c += 1
+            }
+            r += 1
+        }
+    }
+
+    fn AddCategory(self) void {
+        self.Read()
+        self.Cats().Add(i18n.Fill1(i18n.TrIn("singularity-slides", "Category %d"), format.I32(self.Cats().Size() + 1)))
+        for s in self.Series().Items() {
+            s.Values().Add(0.0)
+        }
+        self.Rebuild()
+    }
+
+    fn RemoveCategory(self) void {
+        self.Read()
+        if self.Cats().Size() <= 1 return
+        discard self.Cats().RemoveAt(self.Cats().Size() - 1)
+        for s in self.Series().Items() {
+            if s.Values().Size() > self.Cats().Size() {
+                discard s.Values().RemoveAt(s.Values().Size() - 1)
+            }
+        }
+        self.Rebuild()
+    }
+
+    fn AddSeries(self) void {
+        self.Read()
+        const s = engine.NewChartSeries(i18n.Fill1(i18n.TrIn("singularity-slides", "Series %d"), format.I32(self.Series().Size() + 1)))
+        for i in range(0, self.Cats().Size(), 1) {
+            s.Values().Add(0.0)
+        }
+        self.Series().Add(s.Clone())
+        self.Rebuild()
+    }
+
+    fn RemoveSeries(self) void {
+        self.Read()
+        if self.Series().Size() <= 1 return
+        discard self.Series().RemoveAt(self.Series().Size() - 1)
+        self.Rebuild()
+    }
+
+    fn LoadText(self, text String) void {
+        const lines = cells.Texts()
+        for l in cells.Split(text, "\n", 0).Items() {
+            if cells.Strip(l) != "" {
+                lines.Add(values.Replaced(l, "\r", ""))
+            }
+        }
+        if lines.Size() < 2 return
+        const sep = "\t" if strings.Contains(lines.At(0), "\t") else (";" if strings.Contains(lines.At(0), ";") else ",")
+        const head = cells.Split(lines.At(0), sep, 0)
+        self.Cats().Clear()
+        self.Series().Clear()
+        for c in range(1, head.Size(), 1) {
+            self.Series().Add(engine.NewChartSeries(cells.Strip(head.At(c))))
+        }
+        for r in range(1, lines.Size(), 1) {
+            const f = cells.Split(lines.At(r), sep, 0)
+            self.Cats().Add(cells.Strip(f.At(0)) if f.Size() > 0 else "")
+            for c in range(1, head.Size(), 1) {
+                var v = 0.0
+                if c < f.Size() {
+                    discard values.TryReal(values.Replaced(cells.Strip(f.At(c)), ",", "."), &v)
+                }
+                self.Series().At(c - 1).Values().Add(v)
+            }
+        }
+        self.Rebuild()
+    }
+}
+
+fn NoChartDataEditor() ChartDataEditor { ChartDataEditor { cell = cells.NullCell<chartDataEditorData>() } }
+
+fn entryCells() cells.List<Option<sit.Entry>> { cells.NewList<Option<sit.Entry>>(fn(value Option<sit.Entry>) Option<sit.Entry> { value }, fn(left Option<sit.Entry>, right Option<sit.Entry>) bool { false }) }
+
+fn chartDataEditorFields() chartDataEditorData {
+
+    chartDataEditorData {
+        cats = cells.Texts()
+        series = cells.Handles<engine.ChartSeries>()
+        scroller = .None
+        grid = .None
+        cells = values.NewGrid<Option<sit.Entry>>(entryCells(), 0, 0, .None)
+    }
+}
+
+fn freshChartDataEditor() ChartDataEditor {
+
+    ChartDataEditor { cell = cells.NewCell(chartDataEditorFields()) }
+}
+
+fn NewChartDataEditor(ch engine.ChartElement) ChartDataEditor {
+    const made = freshChartDataEditor()
+    made.SetGrid(sit.NewGrid())
+    made.Grid().SetRowSpacing(4)
+    made.Grid().SetColumnSpacing(4)
+    made.Grid().AddCssClass("slides-data-grid")
+    made.Grid().SetMarginTop(8)
+    made.Grid().SetMarginBottom(8)
+    made.Grid().SetMarginStart(8)
+    made.Grid().SetMarginEnd(8)
+    made.SetScroller(sit.NewScrolledWindow())
+    const policy = made.Scroller().GetPolicy()
+    made.Scroller().SetPolicy(policy.HscrollbarPolicy, sit.PolicyType.Never)
+    made.Scroller().SetChild(made.Grid())
+    made.Cats().AddAll(ch.Categories())
+    for s in ch.Series().Items() {
+        made.Series().Add(s.Duplicate())
+    }
+    var ncat = made.Cats().Size()
+    for s2 in made.Series().Items() {
+        ncat = numeric.MaxInt(ncat, s2.Values().Size())
+    }
+    while made.Cats().Size() < ncat {
+        made.Cats().Add(i18n.Fill1(i18n.TrIn("singularity-slides", "Category %d"), format.I32(made.Cats().Size() + 1)))
+    }
+    made.Rebuild()
+    made
+}
+
+struct applyData {
+    run fn() void
+}
+
+struct Apply implements cells.Handle<Apply> {
+    cell cells.Cell<applyData>
+
+    fn Clone(self) Apply { Apply { cell = self.cell.Clone() } }
+
+    fn Same(self, other Apply) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data applyData) void { runApply(data.run) }) }
+}
+
+fn NoApply() Apply { Apply { cell = cells.NullCell<applyData>() } }
+
+fn NewApply($run fn() void) Apply { Apply { cell = cells.NewCell<applyData>(applyData { run = run }) } }
+
+fn runApply(call fn() void) void { call() }
+
+struct spotApplyData {
+    run fn(String) void
+}
+
+struct SpotApply implements cells.Handle<SpotApply> {
+    cell cells.Cell<spotApplyData>
+
+    fn Clone(self) SpotApply { SpotApply { cell = self.cell.Clone() } }
+
+    fn Same(self, other SpotApply) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, valueValue String) void { self.cell.With(fn(data spotApplyData) void capture(valueValue) { runSpotApply(data.run, valueValue) }) }
+}
+
+fn NoSpotApply() SpotApply { SpotApply { cell = cells.NullCell<spotApplyData>() } }
+
+fn NewSpotApply($run fn(String) void) SpotApply { SpotApply { cell = cells.NewCell<spotApplyData>(spotApplyData { run = run }) } }
+
+fn runSpotApply(call fn(String) void, valueValue String) void { call(valueValue) }
+
+struct dialogsData {
+    made bool
+}
+
+struct Dialogs implements cells.Handle<Dialogs> {
+    cell cells.Cell<dialogsData>
+
+    fn Clone(self) Dialogs { Dialogs { cell = self.cell.Clone() } }
+
+    fn Same(self, other Dialogs) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDialogs() Dialogs { Dialogs { cell = cells.NullCell<dialogsData>() } }
+
+fn dialogsFields() dialogsData {
+
+    dialogsData {
+        made = true
+    }
+}
+
+fn freshDialogs() Dialogs {
+
+    Dialogs { cell = cells.NewCell(dialogsFields()) }
+}
+
+fn NewDialogs() Dialogs {
+    const made = freshDialogs()
+    made
+}
+
+fn DialogsMake(win SlidesWindow, title String, width i32, height i32) sinty.AppDialog {
+    const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
+    dlg.Window.SetTitle(title)
+    dlg.Window.SetTransientFor(win.Clone())
+    dlg.Window.SetDefaultSize(width, height)
+    return dlg
+}
+
+fn DialogsBody(dlg sinty.AppDialog) sit.Box {
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetVexpand(true)
+    const box = sit.NewBox(sit.Orientation.Vertical, 14)
+    box.SetMarginEnd(18)
+    box.SetMarginStart(box.GetMarginEnd())
+    box.SetMarginTop(6)
+    box.SetMarginBottom(12)
+    scroll.SetChild(box)
+    dlg.Content.Append(scroll)
+    return box
+}
+
+fn DialogsFooter(dlg sinty.AppDialog, label String, apply Apply, closeAfter bool) sit.Button {
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 8)
+    bar.SetMarginEnd(18)
+    bar.SetMarginStart(bar.GetMarginEnd())
+    bar.SetMarginBottom(16)
+    bar.SetMarginTop(4)
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    bar.Append(spacer)
+    const cancel = dlg.AddCancelButton("")
+    const ok = sit.NewButtonWithLabel(label)
+    ok.AddCssClass("suggested-action")
+    const apply2 = apply.Clone()
+    discard ok.OnClicked(fn() void capture($apply2, closeAfter, dlg) {
+        apply2.Call()
+        if closeAfter {
+            dlg.CloseDialog()
+        }
+    })
+    bar.Append(cancel)
+    bar.Append(ok)
+    dlg.Content.Append(bar)
+    return ok
+}
+
+fn DialogsTemplateCard(t engine.Template, width i32, activate Apply) sit.WidgetRef {
+    const b = sit.NewButton()
+    b.AddCssClass("flat")
+    b.AddCssClass("slides-template-card")
+    b.SetHalign(sit.Align.Center)
+    b.SetValign(sit.Align.Start)
+    b.SetTooltipText(t.Description())
+    const box = sit.NewBox(sit.Orientation.Vertical, 6)
+    const pic = sit.NewPicture()
+    pic.AddCssClass("slides-template-thumb")
+    pic.SetCanShrink(true)
+    pic.SetContentFit(sit.ContentFit.Fill)
+    pic.SetSizeRequest(width, values.IntOfF64(f64.From(width * 9) / 16.0))
+    pic.SetOverflow(sit.Overflow.Hidden)
+    const p = engine.TemplatesBuild(t.IdValue())
+    const r = engine.NewRenderer()
+    pic.SetPaintable(ThumbCacheTextureOf(r.Thumbnail(p, p.Slides().At(0), width)))
+    pic.SetHalign(sit.Align.Start)
+    box.Append(pic)
+    const name = sit.NewLabel(t.Name())
+    name.AddCssClass("caption")
+    name.AddCssClass("heading")
+    name.SetXalign(0)
+    box.Append(name)
+    b.SetChild(box)
+    const activate2 = activate.Clone()
+    discard b.OnClicked(fn() void capture($activate2) {
+        activate2.Call()
+    })
+    return b.AsWidget()
+}
+
+fn DialogsTemplates(win SlidesWindow) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "New from Template"), 760, 700)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Templates"), i18n.TrIn("singularity-slides", "Every template can be restyled later with any theme"))
+    const flow = sit.NewFlowBox()
+    flow.SetSelectionMode(sit.SelectionMode.None)
+    flow.SetMaxChildrenPerLine(3)
+    flow.SetMinChildrenPerLine(2)
+    flow.SetColumnSpacing(12)
+    flow.SetRowSpacing(12)
+    flow.SetMarginTop(8)
+    flow.SetMarginBottom(8)
+    flow.SetMarginStart(8)
+    flow.SetMarginEnd(8)
+    const aspect = win.App().GetString("default-aspect", "16:9")
+    const size = sinty.NewSelectionRow(i18n.TrIn("singularity-slides", "Slide Size"), values.PlainTexts(cells.TextsOf([i18n.TrIn("singularity-slides", "Widescreen (16:9)"), i18n.TrIn("singularity-slides", "Standard (4:3)"), "16:10"])), i18n.TrIn("singularity-slides", "Standard (4:3)") if aspect == "4:3" else ("16:10" if aspect == "16:10" else i18n.TrIn("singularity-slides", "Widescreen (16:9)")))
+    for t in engine.TemplatesAll().Items() {
+        const tt = t.Clone()
+        const win2 = win.Clone()
+        const tt2 = tt.Clone()
+        flow.Append(DialogsTemplateCard(t, 200, NewApply(fn() void capture(size, $win2, $tt2, dlg) {
+            const a = "4:3" if strings.Equal(size.CurrentValue(), i18n.TrIn("singularity-slides", "Standard (4:3)")) else ("16:10" if size.CurrentValue() == "16:10" else "16:9")
+            win2.NewFromTemplate(tt2.IdValue(), a)
+            dlg.CloseDialog()
+        })))
+    }
+    g.AddRow(flow)
+    box.Append(g.AsWidget())
+    const personal = engine.PersonalTemplatesList()
+    if personal.Size() > 0 {
+        const pg = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Personal"), i18n.TrIn("singularity-slides", "Templates you saved from your own presentations"))
+        const pflow = sit.NewFlowBox()
+        pflow.SetSelectionMode(sit.SelectionMode.None)
+        pflow.SetMaxChildrenPerLine(3)
+        pflow.SetMinChildrenPerLine(2)
+        pflow.SetColumnSpacing(12)
+        pflow.SetRowSpacing(12)
+        pflow.SetMarginEnd(8)
+        pflow.SetMarginStart(pflow.GetMarginEnd())
+        pflow.SetMarginBottom(pflow.GetMarginStart())
+        pflow.SetMarginTop(pflow.GetMarginBottom())
+        for path in personal.Items() {
+            var pres = engine.NoPresentation()
+            var failure Option<values.Fault> = .None
+            while true {
+                var data = values.NoOctets()
+                const got = values.ReadFile(path) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                data = got.Clone()
+                const got2 = engine.DocumentLoadBytes(data, path) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                pres = got2.Clone()
+                break
+            }
+            match failure {
+                Some(e): {
+                    continue
+                }
+                None: {}
+            }
+            if pres.Slides().Size() == 0 continue
+            const b = sit.NewButton()
+            b.AddCssClass("flat")
+            b.AddCssClass("slides-template-card")
+            const v = sit.NewBox(sit.Orientation.Vertical, 6)
+            const pic = sit.NewPicture()
+            pic.SetCanShrink(true)
+            pic.SetSizeRequest(200, values.IntOfF64(200.0 * pres.Height() / pres.Width()))
+            pic.AddCssClass("slides-template-thumb")
+            pic.SetPaintable(ThumbCacheTextureOf(engine.NewRenderer().Thumbnail(pres, pres.Slides().At(0), 400)))
+            v.Append(pic)
+            const nm = values.BaseName(path)
+            const dot = values.LastIndexOf(nm, ".", 0)
+            v.Append(sit.NewLabel(cells.Substring(nm, 0, dot) if dot > 0 else strings.Copy(nm)))
+            b.SetChild(v)
+            const file = strings.Copy(path)
+            const file2 = strings.Copy(file)
+            const win2 = win.Clone()
+            discard b.OnClicked(fn() void capture($file2, $win2, dlg) {
+                var failure2 Option<values.Fault> = .None
+                while true {
+                    const got = engine.DocumentOpen(file2, "") else fault {
+                        failure2 = .Some(fault)
+                        break
+                    }
+                    const d = got.Clone()
+                    d.SetPath(.None)
+                    win2.LoadOrOpenNew(d)
+                    dlg.CloseDialog()
+                    break
+                }
+                match failure2 {
+                    Some(e): {
+                        win2.ShowError(i18n.TrIn("singularity-slides", "Can't Open"), e.Message)
+                    }
+                    None: {}
+                }
+            })
+            pflow.Append(b)
+        }
+        pg.AddRow(pflow)
+        box.Append(pg.AsWidget())
+    }
+    const sg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-slides", "Format"))
+    sg.AddRow(size.AsWidget())
+    box.Append(sg.AsWidget())
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 8)
+    bar.SetMarginEnd(18)
+    bar.SetMarginStart(bar.GetMarginEnd())
+    bar.SetMarginBottom(16)
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    bar.Append(spacer)
+    bar.Append(dlg.AddCancelButton(""))
+    dlg.Content.Append(bar)
+    dlg.OpenDialog()
+}
+
+fn DialogsInsertTable(win SlidesWindow) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Insert Table"), 400, 400)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Size"), i18n.TrIn("singularity-slides", "You can add rows and columns later"))
+    const rows = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Rows"), "", 1.0, 100.0, 1.0, 4.0)
+    const cols = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Columns"), "", 1.0, 30.0, 1.0, 3.0)
+    g.AddRow(rows.AsWidget())
+    g.AddRow(cols.AsWidget())
+    box.Append(g.AsWidget())
+    const win2 = win.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-slides", "Insert"), NewApply(fn() void capture($win2, rows, cols) {
+        win2.InsertTable(values.IntOfF64(rows.Spin.GetValue()), values.IntOfF64(cols.Spin.GetValue()))
+    }), true)
+    dlg.OpenDialog()
+}
+
+fn DialogsChartData(win SlidesWindow, ch engine.ChartElement) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Chart Data"), 720, 660)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Data"), i18n.TrIn("singularity-slides", "The first series gives the slice sizes; each row is a slice") if ch.Chart().IsRadial() else i18n.TrIn("singularity-slides", "Each row is a category, each column is a series"))
+    box.Append(g.AsWidget())
+    const editor = NewChartDataEditor(ch)
+    g.AddRow(editor.Scroller())
+    const edits = sinty.NewPreferencesGroup(i18n.TrIn("singularity-slides", "Rows and Series"))
+    const rowTools = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Categories"), "")
+    const addRow = sit.NewButtonFromIconName("list-add-symbolic")
+    addRow.SetTooltipText(i18n.TrIn("singularity-slides", "Add Category"))
+    addRow.SetValign(sit.Align.Center)
+    const editor2 = editor.Clone()
+    discard addRow.OnClicked(fn() void capture($editor2) {
+        editor2.AddCategory()
+    })
+    const delRow = sit.NewButtonFromIconName("list-remove-symbolic")
+    delRow.SetTooltipText(i18n.TrIn("singularity-slides", "Remove Last Category"))
+    delRow.SetValign(sit.Align.Center)
+    const editor3 = editor.Clone()
+    discard delRow.OnClicked(fn() void capture($editor3) {
+        editor3.RemoveCategory()
+    })
+    rowTools.AddSuffix(addRow)
+    rowTools.AddSuffix(delRow)
+    edits.AddRow(rowTools.AsWidget())
+    const colTools = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Series"), "")
+    const addCol = sit.NewButtonFromIconName("list-add-symbolic")
+    addCol.SetTooltipText(i18n.TrIn("singularity-slides", "Add Series"))
+    addCol.SetValign(sit.Align.Center)
+    const editor4 = editor.Clone()
+    discard addCol.OnClicked(fn() void capture($editor4) {
+        editor4.AddSeries()
+    })
+    const delCol = sit.NewButtonFromIconName("list-remove-symbolic")
+    delCol.SetTooltipText(i18n.TrIn("singularity-slides", "Remove Last Series"))
+    delCol.SetValign(sit.Align.Center)
+    const editor5 = editor.Clone()
+    discard delCol.OnClicked(fn() void capture($editor5) {
+        editor5.RemoveSeries()
+    })
+    colTools.AddSuffix(addCol)
+    colTools.AddSuffix(delCol)
+    edits.AddRow(colTools.AsWidget())
+    const paste = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Paste from Spreadsheet"), i18n.TrIn("singularity-slides", "Tab-separated text with a header row"))
+    const pasteBtn = sit.NewButtonFromIconName("edit-paste-symbolic")
+    pasteBtn.SetValign(sit.Align.Center)
+    pasteBtn.SetTooltipText(i18n.TrIn("singularity-slides", "Paste from Spreadsheet"))
+    const editor7 = editor.Clone()
+    discard pasteBtn.OnClicked(fn() void capture(dlg, $editor7) {
+        const cb = dlg.Window.GetClipboard()
+        const editor6 = editor7.Clone()
+        fibers.Start(fn() void capture(cb, $editor6) {
+            const pasted = appcore.ClipboardText(cb) else { return }
+            editor6.LoadText(pasted)
+        })
+    })
+    paste.AddSuffix(pasteBtn)
+    edits.AddRow(paste.AsWidget())
+    box.Append(edits.AsWidget())
+    const editor8 = editor.Clone()
+    const win2 = win.Clone()
+    const ch2 = ch.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-slides", "Apply"), NewApply(fn() void capture($editor8, $win2, $ch2) {
+        editor8.Read()
+        win2.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Chart Data"), "")
+        ch2.Categories().Clear()
+        ch2.Categories().AddAll(editor8.Cats())
+        ch2.Series().Clear()
+        ch2.Series().AddAll(editor8.Series())
+        win2.Doc().Touch()
+        win2.ContentEdited()
+        win2.Canvas().Base.QueueDraw()
+    }), true)
+    dlg.OpenDialog()
+}
+
+fn DialogsExportPdf(win SlidesWindow) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Export as PDF"), 440, 480)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Layout"), i18n.TrIn("singularity-slides", "What each page of the PDF contains"))
+    const layouts = values.NewVar<cells.List<String>>(cells.Texts(), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+    for w in engine.PrintWhatAll().Items() {
+        layouts.Get().Add(w.Label())
+    }
+    const layout = sinty.NewSelectionRow(i18n.TrIn("singularity-slides", "Pages"), values.PlainTexts(layouts.Get()), layouts.Get().At(0))
+    g.AddRow(layout.AsWidget())
+    const hidden = sinty.NewSwitchRow(i18n.TrIn("singularity-slides", "Include Hidden Slides"), "", false)
+    g.AddRow(hidden.AsWidget())
+    const comments = sinty.NewSwitchRow(i18n.TrIn("singularity-slides", "Include Comments"), i18n.TrIn("singularity-slides", "A page with the comments after each commented slide"), false)
+    g.AddRow(comments.AsWidget())
+    box.Append(g.AsWidget())
+    const layouts2 = layouts.Clone()
+    const win3 = win.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-slides", "Export"), NewApply(fn() void capture($layouts2, layout, $win3, hidden, comments) {
+        const k = values.NewIntVar(0)
+        for i in range(0, layouts2.Get().Size(), 1) {
+            if strings.Equal(layouts2.Get().At(i), layout.CurrentValue()) {
+                k.Set(i)
+            }
+        }
+        const win2 = win3.Clone()
+        const k2 = k.Clone()
+        fibers.Start(fn() void capture($win2, $k2, hidden, comments) {
+            win2.ExportPdf(engine.PrintWhatAll().At(k2.Get()), hidden.GetActive(), comments.GetActive())
+        })
+    }), true)
+    dlg.OpenDialog()
+}
+
+fn DialogsExportVideo(win SlidesWindow) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Export as Video"), 460, 560)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Video"), i18n.TrIn("singularity-slides", "The slideshow with its transitions, animations and narration"))
+    const formats = values.NewVar<cells.List<String>>(cells.Texts(), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+    const kinds = values.NewVar<cells.List<engine.ShowFormat>>(cells.NewList<engine.ShowFormat>(fn(value engine.ShowFormat) engine.ShowFormat { value }, fn(left engine.ShowFormat, right engine.ShowFormat) bool { left == right }), fn(value cells.List<engine.ShowFormat>) cells.List<engine.ShowFormat> { value.Clone() })
+    if engine.VideoEncoderAvailable(engine.Container.Mp4) {
+        formats.Get().Add(i18n.TrIn("singularity-slides", "MP4 Video"))
+        kinds.Get().Add(engine.ShowFormat.Mp4)
+    }
+    if engine.VideoEncoderAvailable(engine.Container.Webm) {
+        formats.Get().Add(i18n.TrIn("singularity-slides", "WebM Video"))
+        kinds.Get().Add(engine.ShowFormat.Webm)
+    }
+    formats.Get().Add(i18n.TrIn("singularity-slides", "Animated GIF"))
+    kinds.Get().Add(engine.ShowFormat.Gif)
+    const fmt = sinty.NewSelectionRow(i18n.TrIn("singularity-slides", "Format"), values.PlainTexts(formats.Get()), formats.Get().At(0))
+    g.AddRow(fmt.AsWidget())
+    const sizes = cells.TextsOf([i18n.TrIn("singularity-slides", "Full HD (1920 wide)"), i18n.TrIn("singularity-slides", "HD (1280 wide)"), i18n.TrIn("singularity-slides", "Standard (854 wide)"), i18n.TrIn("singularity-slides", "Small (640 wide)")])
+    const widths = cells.IntsOf([1920, 1280, 854, 640])
+    const size = sinty.NewSelectionRow(i18n.TrIn("singularity-slides", "Quality"), values.PlainTexts(sizes), sizes.At(1))
+    g.AddRow(size.AsWidget())
+    const per = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Seconds on Each Slide"), i18n.TrIn("singularity-slides", "Used when a slide has no recorded timing"), 1.0, 120.0, 1.0, 5.0)
+    g.AddRow(per.AsWidget())
+    const timings = sinty.NewSwitchRow(i18n.TrIn("singularity-slides", "Use Recorded Timings and Narration"), "", true)
+    g.AddRow(timings.AsWidget())
+    box.Append(g.AsWidget())
+    const formats2 = formats.Clone()
+    const sizes2 = sizes.Clone()
+    const win3 = win.Clone()
+    const kinds3 = kinds.Clone()
+    const widths3 = widths.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-slides", "Export"), NewApply(fn() void capture($formats2, fmt, $sizes2, size, $win3, $kinds3, $widths3, per, timings) {
+        const fi = values.NewIntVar(0)
+        const si = values.NewIntVar(1)
+        for i in range(0, formats2.Get().Size(), 1) {
+            if strings.Equal(formats2.Get().At(i), fmt.CurrentValue()) {
+                fi.Set(i)
+            }
+        }
+        for i in range(0, sizes2.Size(), 1) {
+            if strings.Equal(sizes2.At(i), size.CurrentValue()) {
+                si.Set(i)
+            }
+        }
+        const win2 = win3.Clone()
+        const kinds2 = kinds3.Clone()
+        const fi2 = fi.Clone()
+        const widths2 = widths3.Clone()
+        const si2 = si.Clone()
+        fibers.Start(fn() void capture($win2, $kinds2, $fi2, $widths2, $si2, per, timings) {
+            win2.ExportVideo(kinds2.Get().At(fi2.Get()), widths2.At(si2.Get()), per.Spin.GetValue(), timings.GetActive())
+        })
+    }), true)
+    dlg.OpenDialog()
+}
+
+fn DialogsRemoveBackground(win SlidesWindow, img engine.ImageElement) void {
+    const src = engine.ImageCacheSurface(img.Data())
+    if src.IsNull() return
+    const maxw = 520
+    const k = numeric.Min(1.0, f64.From(maxw) / f64.From(src.Width()))
+    const small = drawing.NewPicture(numeric.MaxInt(1, values.IntOfF64(f64.From(src.Width()) * k)), numeric.MaxInt(1, values.IntOfF64(f64.From(src.Height()) * k)))
+    const scr = small.Canvas()
+    scr.Scale(k, k)
+    scr.SetSourceSurface(src.Surface(), 0.0, 0.0)
+    scr.Paint()
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Remove Background"), 600, 640)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Preview"), i18n.TrIn("singularity-slides", "The checkered area becomes transparent"))
+    const pic = sit.NewPicture()
+    pic.SetCanShrink(true)
+    pic.SetSizeRequest(-1, 320)
+    g.AddRow(pic)
+    const tol = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Tolerance"), i18n.TrIn("singularity-slides", "Higher removes more colors similar to the edges"), 1.0, 60.0, 1.0, 14.0)
+    g.AddRow(tol.AsWidget())
+    box.Append(g.AsWidget())
+    const result = values.NewVar<drawing.Picture>(drawing.NoPicture(), fn(value drawing.Picture) drawing.Picture { value.Clone() })
+    const result2 = result.Clone()
+    const small2 = small.Clone()
+    const refresh = NewApply(fn() void capture($result2, $small2, tol, pic) {
+        result2.Set(engine.BackgroundRemoverRun(small2, tol.Spin.GetValue() / 100.0))
+        if result2.Get().IsNull() return
+        const viewValue = drawing.NewPicture(result2.Get().Width(), result2.Get().Height())
+        const vcr = viewValue.Canvas()
+        var y = 0
+        while y < result2.Get().Height() {
+            var x = 0
+            while x < result2.Get().Width() {
+                vcr.Rectangle(f64.From(x), f64.From(y), 10.0, 10.0)
+                const c = 0.85 if (x / 10 + y / 10) % 2 == 0 else 0.65
+                vcr.SetSourceRgb(c, c, c)
+                vcr.Fill()
+                x += 10
+            }
+            y += 10
+        }
+        vcr.SetSourceSurface(result2.Get().Surface(), 0.0, 0.0)
+        vcr.Paint()
+        pic.SetPaintable(ThumbCacheTextureOf(viewValue))
+    })
+    refresh.Call()
+    const refresh2 = refresh.Clone()
+    discard tol.Spin.OnValueChanged(fn() void capture($refresh2) {
+        refresh2.Call()
+    })
+    const src2 = src.Clone()
+    const win2 = win.Clone()
+    const img2 = img.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-slides", "Remove Background"), NewApply(fn() void capture($src2, tol, $win2, $img2) {
+        const full = engine.BackgroundRemoverRun(src2, tol.Spin.GetValue() / 100.0)
+        if full.IsNull() return
+        const data = engine.BackgroundRemoverPng(full)
+        win2.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Remove Background"), "")
+        img2.SetData(data.Clone())
+        img2.SetMime("image/png")
+        win2.Doc().Touch()
+        win2.ContentEdited()
+    }), true)
+    dlg.OpenDialog()
+}
+
+fn DialogsExportImages(win SlidesWindow) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Export Slides as Images"), 440, 460)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Images"), i18n.TrIn("singularity-slides", "One file per slide in the folder you choose"))
+    const fmt = sinty.NewSelectionRow(i18n.TrIn("singularity-slides", "Format"), values.PlainTexts(cells.TextsOf(["PNG", "JPEG"])), "PNG")
+    g.AddRow(fmt.AsWidget())
+    const width = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Width in Pixels"), "", 320.0, 7680.0, 160.0, f64.From(win.App().GetInt("export-width", 1920)))
+    g.AddRow(width.AsWidget())
+    const hidden = sinty.NewSwitchRow(i18n.TrIn("singularity-slides", "Include Hidden Slides"), "", false)
+    g.AddRow(hidden.AsWidget())
+    box.Append(g.AsWidget())
+    const win3 = win.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-slides", "Export"), NewApply(fn() void capture($win3, fmt, width, hidden) {
+        const win2 = win3.Clone()
+        fibers.Start(fn() void capture($win2, fmt, width, hidden) {
+            win2.ExportImages("jpg" if fmt.CurrentValue() == "JPEG" else "png", values.IntOfF64(width.Spin.GetValue()), hidden.GetActive())
+        })
+    }), true)
+    dlg.OpenDialog()
+}
+
+fn DialogsProperties(win SlidesWindow) void {
+    const p = win.Doc().Pres().Properties()
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Properties"), 460, 600)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Document"), i18n.TrIn("singularity-slides", "Stored in the file and shown by other apps"))
+    const title = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Title"), "")
+    title.Entry.SetText(p.Title())
+    const author = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Author"), "")
+    author.Entry.SetText(p.Author())
+    const subject = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Subject"), "")
+    subject.Entry.SetText(p.Subject())
+    const keywords = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Keywords"), "")
+    keywords.Entry.SetText(p.Keywords())
+    g.AddRow(title.AsWidget())
+    g.AddRow(author.AsWidget())
+    g.AddRow(subject.AsWidget())
+    g.AddRow(keywords.AsWidget())
+    box.Append(g.AsWidget())
+    const s = sinty.NewPreferencesGroup(i18n.TrIn("singularity-slides", "Statistics"))
+    const words = values.NewIntVar(0)
+    const words2 = words.Clone()
+    engine.TextWalkerWalk(win.Doc().Pres(), engine.NewVisit(fn(spot engine.TextSpot, text String) void capture($words2) {
+        for w in values.SplitSet(text, (" \n\t" + cells.CharText(11))).Items() {
+            if cells.Strip(w) != "" {
+                words2.Set(words2.Get() + 1)
+            }
+        }
+    }))
+    s.AddRow(sinty.NewActionRow(i18n.TrIn("singularity-slides", "Slides"), format.I32(win.Doc().Pres().Slides().Size())).AsWidget())
+    s.AddRow(sinty.NewActionRow(i18n.TrIn("singularity-slides", "Words"), format.I32(words.Get())).AsWidget())
+    s.AddRow(sinty.NewActionRow(i18n.TrIn("singularity-slides", "Slide Size"), win.Doc().Pres().AspectLabel() + ", " + engine.NumFmt(numeric.Round(win.Doc().Pres().Width())) + " × " + engine.NumFmt(numeric.Round(win.Doc().Pres().Height())) + " pt").AsWidget())
+    box.Append(s.AsWidget())
+    const win2 = win.Clone()
+    const p2 = p.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-slides", "Save"), NewApply(fn() void capture($win2, $p2, title, author, subject, keywords) {
+        win2.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Properties"), "")
+        p2.SetTitle(title.Entry.GetText())
+        p2.SetAuthor(author.Entry.GetText())
+        p2.SetSubject(subject.Entry.GetText())
+        p2.SetKeywords(keywords.Entry.GetText())
+        win2.Doc().Touch()
+    }), true)
+    dlg.OpenDialog()
+}
+
+fn DialogsHyperlink(win SlidesWindow, current String, apply SpotApply) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Insert Hyperlink"), 440, 340)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Link"), i18n.TrIn("singularity-slides", "A web address or an email address"))
+    const url = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Address"), "")
+    url.Entry.SetText(strings.Copy(current))
+    g.AddRow(url.AsWidget())
+    box.Append(g.AsWidget())
+    const apply2 = apply.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-slides", "Apply"), NewApply(fn() void capture(url, $apply2) {
+        var u = cells.Strip(url.Entry.GetText())
+        if u != "" && !strings.Contains(u, ":") {
+            u = "mailto:" + u if strings.Contains(u, "@") else "https://" + u
+        }
+        apply2.Call(u)
+    }), true)
+    dlg.OpenDialog()
+}
+
+fn DialogsSpelling(win SlidesWindow) void {
+    const checker = sinty.DefaultSpellChecker()
+    if !checker.Available() {
+        win.ShowError(i18n.TrIn("singularity-slides", "Spelling Unavailable"), i18n.TrIn("singularity-slides", "No dictionary is installed for the current language."))
+        return
+    }
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Check Spelling"), 480, 620)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-slides", "Not in Dictionary"))
+    const word = sit.NewLabel("")
+    word.AddCssClass("title-2")
+    word.SetXalign(0)
+    word.SetMarginTop(8)
+    word.SetMarginBottom(4)
+    word.SetMarginStart(12)
+    const context = sit.NewLabel("")
+    context.AddCssClass("dim-label")
+    context.SetWrap(true)
+    context.SetXalign(0)
+    context.SetMarginBottom(8)
+    context.SetMarginStart(12)
+    context.SetMarginEnd(12)
+    const wbox = sit.NewBox(sit.Orientation.Vertical, 0)
+    wbox.Append(word)
+    wbox.Append(context)
+    g.AddRow(wbox)
+    box.Append(g.AsWidget())
+    const sg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-slides", "Suggestions"))
+    const list = sit.NewListBox()
+    list.AddCssClass("navigation-sidebar")
+    sg.AddRow(list)
+    const changeTo = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Change To"), "")
+    sg.AddRow(changeTo.AsWidget())
+    box.Append(sg.AsWidget())
+    const ignored = cells.TextSet()
+    const current = values.NewVar<engine.TextSpot>(engine.NoTextSpot(), fn(value engine.TextSpot) engine.TextSpot { value.Clone() })
+    const currentWord = values.NewTextVar("")
+    const skip = values.NewIntVar(0)
+    const advance = values.NewVar<Apply>(NoApply(), fn(value Apply) Apply { value.Clone() })
+    const current3 = current.Clone()
+    const win2 = win.Clone()
+    const ignored3 = ignored.Clone()
+    const skip3 = skip.Clone()
+    const currentWord3 = currentWord.Clone()
+    advance.Set(NewApply(fn() void capture($current3, $win2, $ignored3, checker, $skip3, $currentWord3, context, list, word, changeTo) {
+        current3.Set(engine.NoTextSpot())
+        const seen = values.NewIntVar(0)
+        const current2 = current3.Clone()
+        const ignored2 = ignored3.Clone()
+        const seen2 = seen.Clone()
+        const skip2 = skip3.Clone()
+        const currentWord2 = currentWord3.Clone()
+        engine.TextWalkerWalk(win2.Doc().Pres(), engine.NewVisit(fn(spot engine.TextSpot, text String) void capture($current2, $ignored2, checker, $seen2, $skip2, $currentWord2, context) {
+            if !current2.Get().IsNull() return
+            var i = 0
+            var c u32 = 0
+            var start = -1
+            var ci = 0
+            var cstart = 0
+            while true {
+                const prev = i
+                const more = cells.NextChar(text, &i, &c)
+                const letter = more && (cells.IsLetter(c) || c == 39)
+                if letter && start < 0 {
+                    start = prev
+                    cstart = ci
+                }
+                if !letter && start >= 0 {
+                    var w = cells.Strip(cells.Substring(text, start, prev - start))
+                    while strings.EndsWith(w, "'") {
+                        w = cells.Substring(w, 0, cells.Length(w) - 1)
+                    }
+                    if cells.CharCount(w) > 1 && !ignored2.Has(w) && !checker.Check(w) {
+                        const before = seen2.Get()
+                        seen2.Set(seen2.Get() + 1)
+                        if before >= skip2.Get() {
+                            current2.Set(engine.NewTextSpot(spot.Slide(), spot.Element()))
+                            current2.Get().SetRow(spot.Row())
+                            current2.Get().SetCol(spot.Col())
+                            current2.Get().SetNotes(spot.Notes())
+                            current2.Get().SetBody(spot.Body())
+                            current2.Get().SetStart(cstart)
+                            current2.Get().SetLength(cells.CharCount(w))
+                            currentWord2.Set(strings.Copy(w))
+                            context.SetLabel(cells.Substring(text, 0, cells.CharOffset(text, numeric.MinInt(cells.CharCount(text), 150))) + "…" if cells.Length(text) > 160 else strings.Copy(text))
+                            return
+                        }
+                    }
+                    start = -1
+                }
+                if !more break
+                ci += 1
+            }
+        }))
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = list.GetFirstChild()
+            if !(!child.IsNone()) break
+            list.Remove(values.Must(child))
+        }
+        if current3.Get().IsNull() {
+            word.SetLabel(i18n.TrIn("singularity-slides", "Spelling Check Complete"))
+            context.SetLabel(i18n.TrIn("singularity-slides", "No other misspelled words were found."))
+            changeTo.Entry.SetText("")
+            return
+        }
+        word.SetLabel(currentWord3.Get())
+        const sugg = checker.Suggest(currentWord3.Get(), 6)
+        changeTo.Entry.SetText(sugg.At(0) if sugg.Size() > 0 else currentWord3.Get())
+        for s in sugg.Items() {
+            const l = sit.NewLabel(s)
+            l.SetXalign(0)
+            l.SetMarginBottom(4)
+            l.SetMarginTop(l.GetMarginBottom())
+            l.SetMarginStart(8)
+            list.Append(l)
+        }
+        win2.RevealSpot(current3.Get())
+    }))
+    discard list.OnRowActivated(fn(row sit.ListBoxRow) void capture(changeTo) {
+        changeTo.Entry.SetText(values.Must(values.Must(row.GetChild()).AsLabel()).GetLabel())
+    })
+    discard list.OnRowSelected(fn(row sit.ListBoxRow) void capture(changeTo) {
+        if !row.IsNull() {
+            changeTo.Entry.SetText(values.Must(values.Must(row.GetChild()).AsLabel()).GetLabel())
+        }
+    })
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 6)
+    bar.SetMarginEnd(18)
+    bar.SetMarginStart(bar.GetMarginEnd())
+    bar.SetMarginBottom(16)
+    const ignore = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Ignore"))
+    const skip4 = skip.Clone()
+    const advance2 = advance.Clone()
+    discard ignore.OnClicked(fn() void capture($skip4, $advance2) {
+        skip4.Set(skip4.Get() + 1)
+        advance2.Get().Call()
+    })
+    const ignoreAll = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Ignore All"))
+    const ignored4 = ignored.Clone()
+    const currentWord4 = currentWord.Clone()
+    const advance3 = advance.Clone()
+    discard ignoreAll.OnClicked(fn() void capture($ignored4, $currentWord4, $advance3) {
+        discard ignored4.Add(currentWord4.Get())
+        advance3.Get().Call()
+    })
+    const add = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Add"))
+    add.SetTooltipText(i18n.TrIn("singularity-slides", "Add to Dictionary"))
+    const currentWord5 = currentWord.Clone()
+    const advance4 = advance.Clone()
+    discard add.OnClicked(fn() void capture($currentWord5, checker, $advance4) {
+        if currentWord5.Get() != "" {
+            checker.AddToDictionary(currentWord5.Get())
+        }
+        advance4.Get().Call()
+    })
+    const change = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Change"))
+    change.AddCssClass("suggested-action")
+    const current4 = current.Clone()
+    const win3 = win.Clone()
+    const advance5 = advance.Clone()
+    discard change.OnClicked(fn() void capture($current4, $win3, changeTo, $advance5) {
+        if current4.Get().IsNull() return
+        win3.Canvas().CommitEdit()
+        win3.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Spelling"), "")
+        discard engine.SpotEditReplace(win3.Doc().Pres(), current4.Get(), changeTo.Entry.GetText())
+        win3.Doc().Touch()
+        win3.ContentEdited()
+        advance5.Get().Call()
+    })
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    const close = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Close"))
+    dlg.SetCancelButton(close)
+    discard close.OnClicked(fn() void capture(dlg) {
+        dlg.CloseDialog()
+    })
+    bar.Append(close)
+    bar.Append(spacer)
+    bar.Append(ignore)
+    bar.Append(ignoreAll)
+    bar.Append(add)
+    bar.Append(change)
+    dlg.Content.Append(bar)
+    advance.Get().Call()
+    dlg.OpenDialog()
+}
+
+fn DialogsKeepInk(win SlidesWindow, show SlideShow) void {
+    if !show.HasInk() return
+    const dlg = sinty.NewConfirmDialog(win.App(), i18n.TrIn("singularity-slides", "Keep Your Ink Annotations?"), "x-office-presentation", i18n.TrIn("singularity-slides", "Adds pen and highlighter drawings to the slides as editable ink."), i18n.TrIn("singularity-slides", "Keep"), sinty.ConfirmActionStyle.Suggested)
+    dlg.Dialog.Window.SetTransientFor(win.Clone())
+    const win2 = win.Clone()
+    const show2 = show.Clone()
+    discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($win2, $show2) {
+        if !r.Same(sinty.ConfirmResponse.Primary) return
+        win2.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Keep Ink Annotations"), "")
+        const table = show2.Ink()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            if key >= win2.Doc().Pres().Slides().Size() || entry.Size() == 0 continue
+            const ink = engine.NewInkElement()
+            for st in entry.Items() {
+                ink.Strokes().Add(st.Duplicate())
+            }
+            ink.Fit()
+            ink.Base.SetName(i18n.TrIn("singularity-slides", "Ink Annotation"))
+            win2.Doc().Pres().AssignIds(ink.Base)
+            win2.Doc().Pres().Slides().At(key).Elements().Add(ink.Base.Clone())
+        }
+        win2.Doc().Touch()
+        win2.ContentEdited()
+    })
+    dlg.Present()
+}
+
+fn DialogsKeepTimings(win SlidesWindow, show SlideShow) void {
+    if show.Rehearsed().Size() == 0 return
+    var total = 0.0
+    for v in show.Rehearsed().Values().Items() {
+        total += v
+    }
+    const t = values.IntOfF64(total)
+    const dlg = sinty.NewConfirmDialog(win.App(), i18n.TrIn("singularity-slides", "Keep the New Slide Timings?"), "x-office-presentation", i18n.Fill2(i18n.TrIn("singularity-slides", "The slideshow took %d:%02d. Use these timings to advance the slides automatically?"), format.I32(t / 60), values.PadZero(format.I32(t % 60), 2)), i18n.TrIn("singularity-slides", "Keep Timings"), sinty.ConfirmActionStyle.Suggested)
+    dlg.Dialog.Window.SetTransientFor(win.Clone())
+    const win2 = win.Clone()
+    const show2 = show.Clone()
+    discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($win2, $show2) {
+        if !r.Same(sinty.ConfirmResponse.Primary) return
+        win2.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Rehearse Timings"), "")
+        const table = show2.Rehearsed()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            if key < win2.Doc().Pres().Slides().Size() {
+                win2.Doc().Pres().Slides().At(key).Transition().SetAdvanceAfter(numeric.Round(entry * 10.0) / 10.0)
+            }
+        }
+        win2.Doc().Pres().SetUseTimings(true)
+        win2.Doc().Touch()
+        win2.ContentEdited()
+    })
+    dlg.Present()
+}

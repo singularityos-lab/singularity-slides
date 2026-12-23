@@ -758,9 +758,9 @@ struct Renderer implements cells.Handle<Renderer> {
                 sh.SetFill(NewFillSolid(RendererShiftColor(ctx, sh.Fill().FirstColor(), st.HueShift())))
             }
             if st.LineColor() != "" {
-                sh.base.Line().SetColor(RendererMixColor(ctx, sh.base.Line().Color(), st.LineColor(), st.ColorMix()))
-                if sh.base.Line().Width() <= 0.0 {
-                    sh.base.Line().SetWidth(1.0)
+                sh.Base.Line().SetColor(RendererMixColor(ctx, sh.Base.Line().Color(), st.LineColor(), st.ColorMix()))
+                if sh.Base.Line().Width() <= 0.0 {
+                    sh.Base.Line().SetWidth(1.0)
                 }
             }
         }
@@ -812,7 +812,7 @@ struct Renderer implements cells.Handle<Renderer> {
             Foreign: {
                 const f = e.AsForeignElement()
                 if !f.Preview().IsNull() {
-                    if f.base.Rotation() != 0.0 {
+                    if f.Base.Rotation() != 0.0 {
                         cr.Translate(x + w / 2.0, y + h / 2.0)
                         cr.Rotate(-e.Rotation() * numeric.Pi() / 180.0)
                         cr.Translate(-(x + w / 2.0), -(y + h / 2.0))
@@ -834,7 +834,7 @@ struct Renderer implements cells.Handle<Renderer> {
             Diagram: {
                 const d = e.AsDiagramElement()
                 if !d.Drawing().IsNull() && d.Pristine() {
-                    if d.base.Rotation() != 0.0 {
+                    if d.Base.Rotation() != 0.0 {
                         cr.Translate(x + w / 2.0, y + h / 2.0)
                         cr.Rotate(-e.Rotation() * numeric.Pi() / 180.0)
                         cr.Translate(-(x + w / 2.0), -(y + h / 2.0))
@@ -906,12 +906,12 @@ struct Renderer implements cells.Handle<Renderer> {
     }
 
     fn DrawMedia(self, cr sit.Canvas, ctx RenderContext, m MediaElement, x f64, y f64, w f64, h f64) void {
-        var surf = values.ValueOr<drawing.Picture>(self.MediaFrames().Get(m.base.IdValue()), drawing.NoPicture()) if !self.MediaFrames().IsNull() && self.MediaFrames().Has(m.base.IdValue()) else drawing.NoPicture()
+        var surf = values.ValueOr<drawing.Picture>(self.MediaFrames().Get(m.Base.IdValue()), drawing.NoPicture()) if !self.MediaFrames().IsNull() && self.MediaFrames().Has(m.Base.IdValue()) else drawing.NoPicture()
         if surf.IsNull() && !m.Poster().IsNull() {
             surf = ImageCacheSurface(m.Poster())
         }
         cr.Save()
-        self.FlipTransform(cr, m.base, x, y, w, h)
+        self.FlipTransform(cr, m.Base, x, y, w, h)
         if !surf.IsNull() {
             cr.Rectangle(x, y, w, h)
             cr.Clip()
@@ -924,10 +924,10 @@ struct Renderer implements cells.Handle<Renderer> {
             MediaArtDraw(cr, m, x, y, w, h)
         }
         cr.Restore()
-        if m.base.Line().Visible() {
+        if m.Base.Line().Visible() {
             cr.Save()
             cr.Rectangle(x, y, w, h)
-            self.StrokeLine(cr, ctx, m.base.Line())
+            self.StrokeLine(cr, ctx, m.Base.Line())
             cr.NewPath()
             cr.Restore()
         }
@@ -1059,7 +1059,7 @@ struct Renderer implements cells.Handle<Renderer> {
             const ctx2 = ctx.Clone()
             const s2 = s.Clone()
             const page = cr.Share()
-            PresetGeometryBuildEach(name, x, y, w, h, adj, sink.base, NewPathCallback(fn(info PresetPath) void capture($page, $owner, $ctx2, $s2, x, y, w, h) {
+            PresetGeometryBuildEach(name, x, y, w, h, adj, sink.Base, NewPathCallback(fn(info PresetPath) void capture($page, $owner, $ctx2, $s2, x, y, w, h) {
                 if info.Fill() && info.FillMode() != "none" {
                     page.SetFillRule(sit.FillRule.EvenOdd)
                     owner.ApplyFill(page, ctx2, s2.Fill(), x, y, w, h, true)
@@ -1097,9 +1097,9 @@ struct Renderer implements cells.Handle<Renderer> {
             const ctx2 = ctx.Clone()
             const s2 = s.Clone()
             const page = cr.Share()
-            PresetGeometryBuildEach(name, x, y, w, h, adj, sink.base, NewPathCallback(fn(info PresetPath) void capture($owner, $page, $ctx2, $s2) {
+            PresetGeometryBuildEach(name, x, y, w, h, adj, sink.Base, NewPathCallback(fn(info PresetPath) void capture($owner, $page, $ctx2, $s2) {
                 if info.Stroke() {
-                    owner.StrokeLine(page, ctx2, s2.base.Line())
+                    owner.StrokeLine(page, ctx2, s2.Base.Line())
                 }
                 page.NewPath()
             }))
@@ -1109,27 +1109,27 @@ struct Renderer implements cells.Handle<Renderer> {
     fn DrawShapeBody(self, cr sit.Canvas, ctx RenderContext, s ShapeElement, x f64, y f64, w f64, h f64, inherited bool) void {
         const closed = GeometryIsClosed(s)
         const hasFill = closed && s.Fill().Kind() != FillKind.None
-        const hasLine = s.base.Line().Visible()
+        const hasLine = s.Base.Line().Visible()
         const fx = s.Effects()
         const pkey = s.PresetName() + RendererAdjustKey(s) if s.Shape() == ShapeKind.Preset || s.AdjustValues().Size() > 0 else ""
         if fx.GlowColor() != "" && fx.GlowRadius() > 0.0 && (hasFill || hasLine) {
             const gc = ctx.Theme().Resolve(fx.GlowColor())
-            const key = "g" + format.I32(s.base.IdValue()) + ":" + format.I32(s.Shape().Value()) + ":" + pkey + ":" + values.General(fx.GlowRadius(), 6)
+            const key = "g" + format.I32(s.Base.IdValue()) + ":" + format.I32(s.Shape().Value()) + ":" + pkey + ":" + values.General(fx.GlowRadius(), 6)
             const owner = self.Clone()
             const s2 = s.Clone()
             EffectsShadow(cr, key, x, y, w, h, gc, fx.GlowRadius(), 0.0, 0.0, NewPathFunc(fn(c sit.Canvas) void capture($owner, $s2, x, y, w, h) {
                 owner.FlipShapePath(c, s2, x, y, w, h)
             }), true, fx.GlowRadius() * 2.0)
         }
-        if s.base.Shadow().Enabled() && (hasFill || hasLine) {
-            var sc = ctx.Theme().Resolve(s.base.Shadow().Color())
-            sc.A = sc.A * s.base.Shadow().Opacity()
-            const key = "s" + format.I32(s.base.IdValue()) + ":" + format.I32(s.Shape().Value()) + ":" + values.General(s.Corner(), 6) + ":" + format.Bool(s.base.FlipH()) + ":" + format.Bool(s.base.FlipV()) + ":" + pkey
+        if s.Base.Shadow().Enabled() && (hasFill || hasLine) {
+            var sc = ctx.Theme().Resolve(s.Base.Shadow().Color())
+            sc.A = sc.A * s.Base.Shadow().Opacity()
+            const key = "s" + format.I32(s.Base.IdValue()) + ":" + format.I32(s.Shape().Value()) + ":" + values.General(s.Corner(), 6) + ":" + format.Bool(s.Base.FlipH()) + ":" + format.Bool(s.Base.FlipV()) + ":" + pkey
             const owner = self.Clone()
             const s2 = s.Clone()
-            EffectsShadow(cr, key, x, y, w, h, sc, s.base.Shadow().Blur(), s.base.Shadow().Dx(), s.base.Shadow().Dy(), NewPathFunc(fn(c sit.Canvas) void capture($owner, $s2, x, y, w, h) {
+            EffectsShadow(cr, key, x, y, w, h, sc, s.Base.Shadow().Blur(), s.Base.Shadow().Dx(), s.Base.Shadow().Dy(), NewPathFunc(fn(c sit.Canvas) void capture($owner, $s2, x, y, w, h) {
                 owner.FlipShapePath(c, s2, x, y, w, h)
-            }), !hasFill, s.base.Line().Width())
+            }), !hasFill, s.Base.Line().Width())
         }
         if hasFill || hasLine {
             const soft = fx.SoftEdge() > 0.0 && hasFill
@@ -1139,7 +1139,7 @@ struct Renderer implements cells.Handle<Renderer> {
             cr.Save()
             cr.NewPath()
             if s.Shape() != ShapeKind.Line {
-                self.FlipTransform(cr, s.base, x, y, w, h)
+                self.FlipTransform(cr, s.Base, x, y, w, h)
             }
             if GeometryUsesPreset(s) && PresetGeometryNames().Size() > 0 && s.Shape() != ShapeKind.Rect && s.Shape() != ShapeKind.Ellipse {
                 self.PresetPasses(cr, ctx, s, x, y, w, h, hasFill, hasLine)
@@ -1152,7 +1152,7 @@ struct Renderer implements cells.Handle<Renderer> {
                     self.ApplyFill(cr, ctx, s.Fill(), x, y, w, h, true)
                 }
                 if hasLine {
-                    self.StrokeLine(cr, ctx, s.base.Line())
+                    self.StrokeLine(cr, ctx, s.Base.Line())
                 }
             }
             cr.NewPath()
@@ -1170,14 +1170,14 @@ struct Renderer implements cells.Handle<Renderer> {
                 cr.Stroke()
                 cr.Restore()
             }
-            if hasLine && (s.base.Line().Head() != ArrowKind.None || s.base.Line().Tail() != ArrowKind.None) && s.Shape() == ShapeKind.Line {
-                const x1 = x + w if s.base.FlipH() else x
-                const y1 = y + h if s.base.FlipV() else y
-                const x2 = x if s.base.FlipH() else x + w
-                const y2 = y if s.base.FlipV() else y + h
-                RendererSetSource(cr, ctx.Theme().Resolve(s.base.Line().Color()), 1.0)
-                GeometryArrowHead(cr, s.base.Line().Tail(), x2, y2, x1, y1, s.base.Line().Width())
-                GeometryArrowHead(cr, s.base.Line().Head(), x1, y1, x2, y2, s.base.Line().Width())
+            if hasLine && (s.Base.Line().Head() != ArrowKind.None || s.Base.Line().Tail() != ArrowKind.None) && s.Shape() == ShapeKind.Line {
+                const x1 = x + w if s.Base.FlipH() else x
+                const y1 = y + h if s.Base.FlipV() else y
+                const x2 = x if s.Base.FlipH() else x + w
+                const y2 = y if s.Base.FlipV() else y + h
+                RendererSetSource(cr, ctx.Theme().Resolve(s.Base.Line().Color()), 1.0)
+                GeometryArrowHead(cr, s.Base.Line().Tail(), x2, y2, x1, y1, s.Base.Line().Width())
+                GeometryArrowHead(cr, s.Base.Line().Head(), x1, y1, x2, y2, s.Base.Line().Width())
             }
             cr.Restore()
             if soft {
@@ -1208,9 +1208,9 @@ struct Renderer implements cells.Handle<Renderer> {
             }
         }
         const empty = s.Text().IsNull() || s.Text().IsEmpty()
-        if s.base.Placeholder() != PlaceholderKind.None && self.EditMode() && !inherited {
-            if empty && s.base.IdValue() != self.HiddenTextId() {
-                if s.base.Placeholder() == PlaceholderKind.Picture {
+        if s.Base.Placeholder() != PlaceholderKind.None && self.EditMode() && !inherited {
+            if empty && s.Base.IdValue() != self.HiddenTextId() {
+                if s.Base.Placeholder() == PlaceholderKind.Picture {
                     self.DrawPicturePrompt(cr, ctx, x, y, w, h)
                 }
                 RendererDrawPromptFrame(cr, x, y, w, h)
@@ -1218,16 +1218,16 @@ struct Renderer implements cells.Handle<Renderer> {
                 return
             }
         }
-        if !s.Text().IsNull() && !empty && s.base.IdValue() != self.HiddenTextId() {
+        if !s.Text().IsNull() && !empty && s.Base.IdValue() != self.HiddenTextId() {
             var tx = 0.0
             var ty = 0.0
             var tw = 0.0
             var th = 0.0
             GeometryTextRect(s, x, y, w, h, &tx, &ty, &tw, &th)
             if fx.HasTextEffects() {
-                TextEffectsDraw(self, cr, ctx, s, tx, ty, tw, th, self.DefaultTextColor(ctx, s.base))
+                TextEffectsDraw(self, cr, ctx, s, tx, ty, tw, th, self.DefaultTextColor(ctx, s.Base))
             } else {
-                self.DrawText(cr, ctx, s.base, s.Text(), tx, ty, tw, th, self.DefaultTextColor(ctx, s.base))
+                self.DrawText(cr, ctx, s.Base, s.Text(), tx, ty, tw, th, self.DefaultTextColor(ctx, s.Base))
             }
         }
     }
@@ -1235,7 +1235,7 @@ struct Renderer implements cells.Handle<Renderer> {
     fn FlipShapePath(self, c sit.Canvas, s ShapeElement, x f64, y f64, w f64, h f64) void {
         c.Save()
         if s.Shape() != ShapeKind.Line {
-            self.FlipTransform(c, s.base, x, y, w, h)
+            self.FlipTransform(c, s.Base, x, y, w, h)
         }
         GeometryPath(c, s, x, y, w, h)
         c.Restore()
@@ -1274,7 +1274,7 @@ struct Renderer implements cells.Handle<Renderer> {
         body.SetInsetBottom(src.InsetBottom())
         body.SetAnchor(src.Anchor())
         body.SetAnchorSet(src.AnchorSet())
-        const p = NewParagraph(s.base.Placeholder().Prompt())
+        const p = NewParagraph(s.Base.Placeholder().Prompt())
         if src.Paragraphs().Size() > 0 {
             p.CopyFormat(src.Paragraphs().At(0))
             p.Runs().At(0).CopyFormat(src.Paragraphs().At(0).EndFormat())
@@ -1287,7 +1287,7 @@ struct Renderer implements cells.Handle<Renderer> {
         var tw = 0.0
         var th = 0.0
         GeometryTextRect(s, x, y, w, h, &tx, &ty, &tw, &th)
-        self.DrawText(cr, ctx, s.base, body, tx, ty, tw, th, self.DefaultTextColor(ctx, s.base))
+        self.DrawText(cr, ctx, s.Base, body, tx, ty, tw, th, self.DefaultTextColor(ctx, s.Base))
         cr.PopGroupToSource()
         cr.PaintWithAlpha(0.45)
         cr.Restore()
@@ -1295,7 +1295,7 @@ struct Renderer implements cells.Handle<Renderer> {
 
     fn DefaultTextColor(self, ctx RenderContext, e Element) String {
         const s = e.AsShapeElement()
-        if s.IsNull() || s.TextBox() || s.base.Placeholder() != PlaceholderKind.None return ""
+        if s.IsNull() || s.TextBox() || s.Base.Placeholder() != PlaceholderKind.None return ""
         const fc = s.Fill().FirstColor()
         if fc == "" || s.Fill().Kind() == FillKind.Image return ""
         const c = ctx.Theme().Resolve(fc)
@@ -1550,7 +1550,7 @@ struct Renderer implements cells.Handle<Renderer> {
         var th = 0.0
         GeometryTextRect(s, x, y, w, h, &tx, &ty, &tw, &th)
         const body = s.Text()
-        const tl = self.FitText(ctx, e, body, tw, th, self.DefaultTextColor(ctx, s.base))
+        const tl = self.FitText(ctx, e, body, tw, th, self.DefaultTextColor(ctx, s.Base))
         const anchor = ctx.Pres().EffectiveAnchor(ctx.Slide(), ctx.Layout(), ctx.Master(), e, body)
         const avail = th - body.InsetTop() - body.InsetBottom()
         var oy = ty + body.InsetTop()
@@ -1641,17 +1641,17 @@ struct Renderer implements cells.Handle<Renderer> {
 
     fn DrawImage(self, cr sit.Canvas, ctx RenderContext, img ImageElement, x f64, y f64, w f64, h f64) void {
         const surf = ImageCacheFiltered(img)
-        if img.base.Shadow().Enabled() {
-            var sc = ctx.Theme().Resolve(img.base.Shadow().Color())
-            sc.A = sc.A * img.base.Shadow().Opacity()
-            const key = "i" + format.I32(img.base.IdValue()) + ":" + values.General(img.Corner(), 6)
+        if img.Base.Shadow().Enabled() {
+            var sc = ctx.Theme().Resolve(img.Base.Shadow().Color())
+            sc.A = sc.A * img.Base.Shadow().Opacity()
+            const key = "i" + format.I32(img.Base.IdValue()) + ":" + values.General(img.Corner(), 6)
             const img2 = img.Clone()
-            EffectsShadow(cr, key, x, y, w, h, sc, img.base.Shadow().Blur(), img.base.Shadow().Dx(), img.base.Shadow().Dy(), NewPathFunc(fn(c sit.Canvas) void capture(x, y, w, h, $img2) {
+            EffectsShadow(cr, key, x, y, w, h, sc, img.Base.Shadow().Blur(), img.Base.Shadow().Dx(), img.Base.Shadow().Dy(), NewPathFunc(fn(c sit.Canvas) void capture(x, y, w, h, $img2) {
                 GeometryRoundRect(c, x, y, w, h, img2.Corner() * numeric.Min(w, h))
             }), false, 0.0)
         }
         cr.Save()
-        self.FlipTransform(cr, img.base, x, y, w, h)
+        self.FlipTransform(cr, img.Base, x, y, w, h)
         GeometryRoundRect(cr, x, y, w, h, img.Corner() * numeric.Min(w, h))
         if surf.IsNull() {
             cr.SetSourceRgba(0.6, 0.6, 0.6, 0.4)
@@ -1683,10 +1683,10 @@ struct Renderer implements cells.Handle<Renderer> {
             cr.Paint()
         }
         cr.Restore()
-        if img.base.Line().Visible() {
+        if img.Base.Line().Visible() {
             cr.Save()
             GeometryRoundRect(cr, x, y, w, h, img.Corner() * numeric.Min(w, h))
-            self.StrokeLine(cr, ctx, img.base.Line())
+            self.StrokeLine(cr, ctx, img.Base.Line())
             cr.NewPath()
             cr.Restore()
         }
@@ -1716,10 +1716,10 @@ struct Renderer implements cells.Handle<Renderer> {
 
     fn DrawTable(self, cr sit.Canvas, ctx RenderContext, t TableElement, x f64, y f64) void {
         self.FitTableRows(ctx, t)
-        const ox = t.base.X()
-        const oy = t.base.Y()
-        t.base.SetX(x)
-        t.base.SetY(y)
+        const ox = t.Base.X()
+        const oy = t.Base.Y()
+        t.Base.SetX(x)
+        t.Base.SetY(y)
         var r = 0
         while r < t.Rows() {
             var c = 0
@@ -1748,7 +1748,7 @@ struct Renderer implements cells.Handle<Renderer> {
                 cr.Rectangle(cx, cy, cw, ch)
                 RendererSetSource(cr, fc, 1.0)
                 cr.Fill()
-                if t.base.IdValue() == self.HiddenTextId() && r == self.HiddenCellRow() && c == self.HiddenCellCol() {
+                if t.Base.IdValue() == self.HiddenTextId() && r == self.HiddenCellRow() && c == self.HiddenCellCol() {
                     c += 1
                     continue
                 }
@@ -1766,7 +1766,7 @@ struct Renderer implements cells.Handle<Renderer> {
                     }
                     body.SetAnchor(cell.Anchor())
                     body.SetAnchorSet(true)
-                    self.DrawText(cr, ctx, t.base, body, cx, cy, cw, ch, colValue)
+                    self.DrawText(cr, ctx, t.Base, body, cx, cy, cw, ch, colValue)
                 }
                 c += 1
             }
@@ -1803,8 +1803,8 @@ struct Renderer implements cells.Handle<Renderer> {
             }
             cr.Stroke()
         }
-        t.base.SetX(ox)
-        t.base.SetY(oy)
+        t.Base.SetX(ox)
+        t.Base.SetY(oy)
     }
 
     fn TableRowNeeded(self, ctx RenderContext, t TableElement, r i32) f64 {
@@ -1822,7 +1822,7 @@ struct Renderer implements cells.Handle<Renderer> {
                 cw = cw + t.ColWidths().At(k)
                 k += 1
             }
-            need = numeric.Max(need, self.TextHeight(ctx, t.base, cell.Text(), cw))
+            need = numeric.Max(need, self.TextHeight(ctx, t.Base, cell.Text(), cw))
             c += 1
         }
         return need

@@ -1,0 +1,1038 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sit
+import slides as engine
+import std.format
+import std.text as strings
+
+struct textEditorData {
+    element engine.Element
+    source engine.TextBody
+    cellRow i32
+    cellCol i32
+    ctx engine.RenderContext
+    defaultColor String
+    scale f64
+    fontScale f64
+    typing engine.TextRun
+    pending cells.List<sit.TextTag>
+    loading bool
+    lastFormat engine.Paragraph
+    boldDefault bool
+    contentChangedEvent cells.Signal<bool>
+    formatChangedEvent cells.Signal<bool>
+}
+
+struct TextEditor implements cells.Handle<TextEditor> {
+    native Option<sit.TextView>
+    cell cells.Cell<textEditorData>
+
+    fn Clone(self) TextEditor { TextEditor { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other TextEditor) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.TextView { values.Must(self.native) }
+
+    fn Element(self) engine.Element { cells.Read(self.cell, fn(data textEditorData) engine.Element { data.element.Clone() }) }
+
+    fn SetElement(self, value engine.Element) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.element = value.Clone() }) }
+
+    fn Source(self) engine.TextBody { cells.Read(self.cell, fn(data textEditorData) engine.TextBody { data.source.Clone() }) }
+
+    fn SetSource(self, value engine.TextBody) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.source = value.Clone() }) }
+
+    fn CellRow(self) i32 { cells.Read(self.cell, fn(data textEditorData) i32 { data.cellRow }) }
+
+    fn SetCellRow(self, value i32) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.cellRow = value }) }
+
+    fn CellCol(self) i32 { cells.Read(self.cell, fn(data textEditorData) i32 { data.cellCol }) }
+
+    fn SetCellCol(self, value i32) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.cellCol = value }) }
+
+    fn Ctx(self) engine.RenderContext { cells.Read(self.cell, fn(data textEditorData) engine.RenderContext { data.ctx.Clone() }) }
+
+    fn SetCtx(self, value engine.RenderContext) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.ctx = value.Clone() }) }
+
+    fn DefaultColor(self) String { cells.Read(self.cell, fn(data textEditorData) String { strings.Copy(data.defaultColor) }) }
+
+    fn SetDefaultColor(self, value String) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.defaultColor = strings.Copy(value) }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data textEditorData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.scale = value }) }
+
+    fn FontScale(self) f64 { cells.Read(self.cell, fn(data textEditorData) f64 { data.fontScale }) }
+
+    fn SetFontScale(self, value f64) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.fontScale = value }) }
+
+    fn Typing(self) engine.TextRun { cells.Read(self.cell, fn(data textEditorData) engine.TextRun { data.typing.Clone() }) }
+
+    fn SetTyping(self, value engine.TextRun) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.typing = value.Clone() }) }
+
+    fn Pending(self) cells.List<sit.TextTag> { cells.Read(self.cell, fn(data textEditorData) cells.List<sit.TextTag> { data.pending.Clone() }) }
+
+    fn SetPending(self, value cells.List<sit.TextTag>) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.pending = value.Clone() }) }
+
+    fn Loading(self) bool { cells.Read(self.cell, fn(data textEditorData) bool { data.loading }) }
+
+    fn SetLoading(self, value bool) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.loading = value }) }
+
+    fn LastFormat(self) engine.Paragraph { cells.Read(self.cell, fn(data textEditorData) engine.Paragraph { data.lastFormat.Clone() }) }
+
+    fn SetLastFormat(self, value engine.Paragraph) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.lastFormat = value.Clone() }) }
+
+    fn BoldDefault(self) bool { cells.Read(self.cell, fn(data textEditorData) bool { data.boldDefault }) }
+
+    fn SetBoldDefault(self, value bool) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.boldDefault = value }) }
+
+    fn OnContentChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.contentChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitContentChanged(self) void { cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.contentChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetContentChanged(self, id u64) void { cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.contentChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnFormatChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.formatChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitFormatChanged(self) void { cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.formatChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetFormatChanged(self, id u64) void { cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.formatChangedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.contentChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.formatChangedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Configure(self, ctx engine.RenderContext, element engine.Element, body engine.TextBody, scale f64, defaultColor String, boldDefault bool) void {
+        self.SetCtx(ctx.Clone())
+        self.SetElement(element.Clone())
+        self.SetSource(body.Clone())
+        self.SetScale(scale)
+        self.SetFontScale(body.FontScale() if body.Autofit() == engine.AutoFit.Shrink else 1.0)
+        self.SetDefaultColor(strings.Copy(defaultColor))
+        self.SetBoldDefault(boldDefault)
+        self.SetCellRow(-1)
+        self.SetCellCol(-1)
+        self.SetTyping(engine.NoTextRun())
+        self.base().SetWrapMode(sit.WrapMode.WordChar if body.Wrap() else sit.WrapMode.None)
+        self.base().GetBuffer().SetEnableUndo(false)
+        const dead = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
+        const dead2 = dead.Clone()
+        self.base().GetBuffer().GetTagTable().Foreach(fn(t sit.TextTag) void capture($dead2) {
+            if !false && (strings.StartsWith(t.GetName(), "para|") || TextEditorIsRunTag(.Some(t.GetName()))) {
+                dead2.Add(t)
+            }
+        })
+        self.SetLoading(true)
+        self.base().GetBuffer().SetText("", -1)
+        self.SetLoading(false)
+        for t in dead.Items() {
+            self.base().GetBuffer().GetTagTable().Remove(t)
+        }
+        self.Load(body)
+        self.base().GetBuffer().SetEnableUndo(true)
+    }
+
+    fn Rescale(self, newScale f64) void {
+        const current = self.ToBody()
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        const selection = sinty.TextSelection(self.base().GetBuffer())
+        a = selection.Start
+        b = selection.End
+        const so = sit.TextIterOffset(a)
+        const eo = sit.TextIterOffset(b)
+        const original = self.Source()
+        self.SetScale(newScale)
+        const keepTyping = self.Typing()
+        const dead = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
+        const dead2 = dead.Clone()
+        self.base().GetBuffer().GetTagTable().Foreach(fn(t sit.TextTag) void capture($dead2) {
+            if !false && (strings.StartsWith(t.GetName(), "para|") || TextEditorIsRunTag(.Some(t.GetName()))) {
+                dead2.Add(t)
+            }
+        })
+        const undo = self.base().GetBuffer().GetEnableUndo()
+        self.base().GetBuffer().SetEnableUndo(false)
+        self.SetLoading(true)
+        self.base().GetBuffer().SetText("", -1)
+        self.SetLoading(false)
+        for t in dead.Items() {
+            self.base().GetBuffer().GetTagTable().Remove(t)
+        }
+        self.Load(current)
+        self.SetSource(original.Clone())
+        self.base().GetBuffer().SetEnableUndo(undo)
+        self.SetTyping(keepTyping.Clone())
+        var na = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var nb = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        na = sit.TextBufferIterAtOffset(self.base().GetBuffer(), so)
+        nb = sit.TextBufferIterAtOffset(self.base().GetBuffer(), eo)
+        sit.TextBufferSelectRange(self.base().GetBuffer(), na, nb)
+    }
+
+    fn LevelStyle(self, p engine.Paragraph) engine.LevelStyle {
+        const ls = self.Ctx().Pres().LevelStyle(self.Ctx().Slide(), self.Ctx().Layout(), self.Ctx().Master(), self.Element(), p.Level())
+        if self.DefaultColor() != "" {
+            ls.SetColor(self.DefaultColor())
+        }
+        if self.BoldDefault() && ls.Bold() < 0 {
+            ls.SetBold(1)
+        }
+        return ls
+    }
+
+    fn ParaTag(self, p engine.Paragraph) sit.TextTag {
+        const key = TextEditorParaKey(p)
+        const table = self.base().GetBuffer().GetTagTable()
+        var tag = table.Lookup(key)
+        if !tag.IsNone() return values.Must(tag)
+        tag = .Some(sit.NewTextTag(key))
+        const ls = self.LevelStyle(p)
+        const ps = self.Ctx().Pres().ParaStyle(ls, p, self.Ctx().Theme())
+        const rs = self.Ctx().Pres().RunStyle(ls, engine.NewTextRun(""), self.Ctx().Theme())
+        values.Must(tag).SetFamily(rs.Font())
+        values.Must(tag).SetNumberProperty("size-points", rs.Size() * self.Scale() * self.FontScale() * TextEditorDpi())
+        values.Must(tag).SetWeight(700 if rs.Bold() else 400)
+        values.Must(tag).SetNumberProperty("style", sit.FontStyle.Italic if rs.Italic() else sit.FontStyle.Normal)
+        values.Must(tag).SetNumberProperty("foreground-rgba", TextEditorRgba(rs.Color()))
+        const subject = ps.Align()
+        match subject {
+            Center: {
+                values.Must(tag).SetNumberProperty("justification", sit.Justification.Center)
+            }
+            Right: {
+                values.Must(tag).SetNumberProperty("justification", sit.Justification.Right)
+            }
+            Justify: {
+                values.Must(tag).SetNumberProperty("justification", sit.Justification.Fill)
+            }
+            _: {
+                values.Must(tag).SetNumberProperty("justification", sit.Justification.Left)
+            }
+        }
+        const margin = ps.Margin()
+        const indent = ps.Indent()
+        if ps.Bullet() != engine.BulletKind.None {
+            const bl = engine.RendererLayout()
+            bl.SetFont(engine.RendererFontFor(rs, self.FontScale()))
+            bl.SetText(TextEditorBulletText(ps, p, 1) + " ")
+            var bw = 0
+            var bh = 0
+            const extents = bl.Extents()
+            bw = extents.Logical.Width
+            bh = extents.Logical.Height
+            const bulletEnd = margin + indent + f64.From(bw) / f64.From(1024)
+            values.Must(tag).SetNumberProperty("left-margin", f64.From(values.IntOfF64(numeric.Round(margin * self.Scale()))))
+            values.Must(tag).SetNumberProperty("indent", f64.From(values.IntOfF64(numeric.Round((bulletEnd - margin) * self.Scale()))) if bulletEnd > margin else 0.0)
+        } else {
+            values.Must(tag).SetNumberProperty("left-margin", f64.From(values.IntOfF64(numeric.Round(margin * self.Scale()))))
+            values.Must(tag).SetNumberProperty("indent", f64.From(values.IntOfF64(numeric.Round(indent * self.Scale()))))
+        }
+        values.Must(tag).SetNumberProperty("pixels-above-lines", f64.From(values.IntOfF64(numeric.Round(ps.SpaceBefore() * self.Scale() * self.FontScale()))))
+        values.Must(tag).SetNumberProperty("pixels-below-lines", f64.From(values.IntOfF64(numeric.Round(ps.SpaceAfter() * self.Scale() * self.FontScale()))))
+        const lsp = ps.LineSpacing() * (1.0 - self.Source().LineReduction())
+        if numeric.Abs(lsp - 1.0) > 0.001 {
+            values.Must(tag).SetNumberProperty("line-height", values.Single(lsp))
+        }
+        discard table.Add(values.Must(tag))
+        values.Must(tag).SetPriority(0)
+        return values.Must(tag)
+    }
+
+    fn RunTag(self, key String) Option<sit.TextTag> {
+        const table = self.base().GetBuffer().GetTagTable()
+        var tag = table.Lookup(key)
+        if !tag.IsNone() return tag
+        tag = .Some(sit.NewTextTag(key))
+        const colon = cells.IndexOf(key, ":", 0)
+        const kind = cells.Substring(key, 0, colon)
+        const val = cells.Substring(key, colon + 1, -1)
+        if kind == "b" {
+            values.Must(tag).SetWeight(700 if val == "1" else 400)
+        }
+        if kind == "i" {
+            values.Must(tag).SetNumberProperty("style", sit.FontStyle.Italic if val == "1" else sit.FontStyle.Normal)
+        }
+        if kind == "u" {
+            values.Must(tag).SetNumberProperty("underline", "single" if val == "1" else "none")
+        }
+        if kind == "s" {
+            values.Must(tag).SetBoolProperty("strikethrough", val == "1")
+        }
+        if kind == "size" {
+            values.Must(tag).SetNumberProperty("size-points", values.ParseReal(val) * self.Scale() * self.FontScale() * TextEditorDpi())
+        }
+        if kind == "font" {
+            values.Must(tag).SetFamily(self.Ctx().Theme().ResolveFont(val))
+        }
+        if kind == "color" {
+            values.Must(tag).SetNumberProperty("foreground-rgba", TextEditorRgba(self.Ctx().Theme().Resolve(val)))
+        }
+        if kind == "hl" {
+            values.Must(tag).SetNumberProperty("background-rgba", TextEditorRgba(self.Ctx().Theme().Resolve(val)))
+        }
+        if kind == "base" {
+            const b = numeric.ParseInt(val)
+            values.Must(tag).SetNumberProperty("rise", f64.From(values.IntOfF64(8.0 * self.Scale() * f64.From(1024) if b > 0 else -3.0 * self.Scale() * f64.From(1024))))
+            values.Must(tag).SetScale(0.66)
+        }
+        if kind == "link" {
+            values.Must(tag).SetNumberProperty("underline", "single")
+            values.Must(tag).SetNumberProperty("foreground-rgba", TextEditorRgba(self.Ctx().Theme().Resolve("hlink")))
+        }
+        if kind == "field" {
+            values.Must(tag).SetNumberProperty("background-rgba", TextEditorRgba(engine.NewRgba(0.5, 0.5, 0.5, 0.18)))
+        }
+        if kind != "b" && kind != "i" && kind != "u" && kind != "s" && kind != "size" && kind != "font" && kind != "color" && kind != "hl" && kind != "base" && kind != "link" && kind != "field" {
+            return .None
+        }
+        discard table.Add(values.Must(tag))
+        return tag
+    }
+
+    fn InsertRun(self, &it sit.TextIter, text String, r engine.TextRun, ptag sit.TextTag) void {
+        const startOff = sit.TextIterOffset(it)
+        const offset = sit.TextIterOffset(it)
+        const inserted = text
+        sit.TextBufferInsertAt(self.base().GetBuffer(), it, inserted)
+        it = sit.TextBufferIterAtOffset(self.base().GetBuffer(), offset + cells.CharCount(inserted))
+        var s = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        s = sit.TextBufferIterAtOffset(self.base().GetBuffer(), startOff)
+        sit.TextBufferApplyTag(self.base().GetBuffer(), ptag, s, it)
+        for k in TextEditorRunKeys(r).Items() {
+            const t = self.RunTag(k)
+            if !t.IsNone() {
+                sit.TextBufferApplyTag(self.base().GetBuffer(), t, s, it)
+            }
+        }
+    }
+
+    fn Load(self, body engine.TextBody) void {
+        self.SetLoading(true)
+        self.base().GetBuffer().SetText("", -1)
+        var it = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        it = sit.TextBufferIterAtOffset(self.base().GetBuffer(), -1)
+        var i = 0
+        while i < body.Paragraphs().Size() {
+            const p = body.Paragraphs().At(i)
+            const ptag = self.ParaTag(p)
+            for r in p.Runs().Items() {
+                const text = engine.NewRenderer().FieldText(self.Ctx(), r) if r.Field() != "" else values.Replaced(values.Replaced(r.Text(), cells.CharText(11), " "), "\n", " ")
+                if text == "" continue
+                self.InsertRun(&it, text, r, ptag)
+            }
+            if i < body.Paragraphs().Size() - 1 {
+                self.InsertRun(&it, "\n", p.EndFormat(), ptag)
+            } else {
+                self.SetLastFormat(p.Duplicate())
+                self.LastFormat().Runs().Clear()
+            }
+            i += 1
+        }
+        if body.Paragraphs().Size() > 0 {
+            const lp = body.Paragraphs().At(body.Paragraphs().Size() - 1)
+            if lp.Text() == "" {
+                self.SetTyping(lp.EndFormat().Duplicate())
+            }
+        }
+        self.SetLoading(false)
+    }
+
+    fn ParaAt(self, lineStart sit.TextIter) engine.Paragraph {
+        const found = sit.TextIterTags(lineStart)
+        const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+        for at in range(0, found.Len()) {
+            const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+            each.Add(taken)
+        }
+        for t in each.Items() {
+            if !false && strings.StartsWith(t.GetName(), "para|") return TextEditorParsePara(t.GetName())
+        }
+        if sit.TextIterIsEnd(lineStart) return self.LastFormat().Duplicate()
+        var prev = lineStart
+        const step = sit.TextIterBackwardChar(prev)
+        prev = step.At
+        if step.Done {
+            const found2 = sit.TextIterTags(prev)
+            const each2 = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+            for at2 in range(0, found2.Len()) {
+                const taken = found2.At(at2, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+                each2.Add(taken)
+            }
+            for t2 in each2.Items() {
+                if !false && strings.StartsWith(t2.GetName(), "para|") return TextEditorParsePara(t2.GetName())
+            }
+        }
+        return self.LastFormat().Duplicate()
+    }
+
+    fn ToBody(self) engine.TextBody {
+        const body = self.Source().Duplicate()
+        body.Paragraphs().Clear()
+        const lines = self.base().GetBuffer().GetLineCount()
+        for ln in range(0, lines, 1) {
+            var start = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+            var end = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+            const step = sinty.TextBufferIterAtLine(self.base().GetBuffer(), ln)
+            start = step.At
+            end = start
+            if !sit.TextIterEndsLine(end) {
+                const step2 = sit.TextIterForwardToLineEnd(end)
+                end = step2.At
+            }
+            const p = self.ParaAt(start)
+            var seg = start
+            while sit.TextIterCompare(seg, end) < 0 {
+                var next = seg
+                next = self.afterToggle(next)
+                if sit.TextIterCompare(next, end) > 0 || sit.TextIterCompare(next, seg) <= 0 {
+                    next = end
+                }
+                const r = engine.NewTextRun("")
+                const found = sit.TextIterTags(seg)
+                const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+                for at in range(0, found.Len()) {
+                    const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+                    each.Add(taken)
+                }
+                for t in each.Items() {
+                    if TextEditorIsRunTag(.Some(t.GetName())) {
+                        TextEditorApplyKey(r, t.GetName())
+                    }
+                }
+                r.SetText(values.Replaced(sit.TextBufferRangeText(self.base().GetBuffer(), seg, next, true), " ", cells.CharText(11)))
+                if r.Field() == "slidenum" {
+                    r.SetText("‹#›")
+                }
+                p.Runs().Add(r.Clone())
+                seg = next
+            }
+            const endfmt = engine.NewTextRun("")
+            const probe = end
+            if !sit.TextIterIsEnd(probe) {
+                const found = sit.TextIterTags(probe)
+                const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+                for at in range(0, found.Len()) {
+                    const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+                    each.Add(taken)
+                }
+                for t in each.Items() {
+                    if TextEditorIsRunTag(.Some(t.GetName())) {
+                        TextEditorApplyKey(endfmt, t.GetName())
+                    }
+                }
+            } else {
+                if p.Runs().Size() > 0 {
+                    endfmt.CopyFormat(p.Runs().At(p.Runs().Size() - 1))
+                } else {
+                    if !self.Typing().IsNull() {
+                        endfmt.CopyFormat(self.Typing())
+                    }
+                }
+            }
+            endfmt.SetField("")
+            p.SetEndFormat(endfmt.Clone())
+            p.Normalize()
+            body.Paragraphs().Add(p.Clone())
+        }
+        if body.Paragraphs().Size() == 0 {
+            body.Paragraphs().Add(engine.NewParagraph(""))
+        }
+        return body
+    }
+
+    fn BeforeInsert(self, &pos sit.TextIter, text String, len i32) void {
+        self.Pending().Clear()
+        if self.Loading() return
+        if !self.Typing().IsNull() {
+            for k in TextEditorRunKeys(self.Typing()).Items() {
+                const t = self.RunTag(k)
+                if !t.IsNone() {
+                    self.Pending().Add(values.Must(t))
+                }
+            }
+            var ln = pos
+            ln = sit.TextIterSetLineOffset(ln, 0)
+            self.Pending().Add(self.ParaTag(self.ParaAt(ln)))
+            return
+        }
+        var probe = pos
+        var holds = !sit.TextIterStartsLine(pos)
+        if holds {
+            const step = sit.TextIterBackwardChar(probe)
+            probe = step.At
+            holds = step.Done
+        }
+        const usePrev = holds
+        if !usePrev {
+            probe = pos
+        }
+        const found = sit.TextIterTags(probe)
+        const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+        for at in range(0, found.Len()) {
+            const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+            each.Add(taken)
+        }
+        for t in each.Items() {
+            if false continue
+            if strings.StartsWith(t.GetName(), "para|") || TextEditorIsRunTag(.Some(t.GetName())) && !strings.StartsWith(t.GetName(), "field:") && !strings.StartsWith(t.GetName(), "link:") {
+                self.Pending().Add(t)
+            }
+        }
+        var hasPara = false
+        for t2 in self.Pending().Items() {
+            if strings.StartsWith(t2.GetName(), "para|") {
+                hasPara = true
+            }
+        }
+        if !hasPara {
+            var ln = pos
+            ln = sit.TextIterSetLineOffset(ln, 0)
+            self.Pending().Add(self.ParaTag(self.ParaAt(ln)))
+        }
+    }
+
+    fn AfterInsert(self, &pos sit.TextIter, text String, len i32) void {
+        if !self.Loading() && strings.Contains(text, "\n") && sit.TextIterIsEnd(pos) {
+            var prev = pos
+            const step = sit.TextIterBackwardChar(prev)
+            prev = step.At
+            prev = sit.TextIterSetLineOffset(prev, 0)
+            self.SetLastFormat(self.ParaAt(prev))
+            self.LastFormat().Runs().Clear()
+        }
+        if self.Loading() || self.Pending().Size() == 0 return
+        var start = pos
+        const step = sinty.TextIterMoved(start, -cells.CharCount(text))
+        start = step.At
+        const found = sit.TextIterTags(start)
+        const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+        for at in range(0, found.Len()) {
+            const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+            each.Add(taken)
+        }
+        for t in each.Items() {
+            if !false && (TextEditorIsRunTag(.Some(t.GetName())) || strings.StartsWith(t.GetName(), "para|")) {
+                sit.TextBufferRemoveTag(self.base().GetBuffer(), t, start, pos)
+            }
+        }
+        for t2 in self.Pending().Items() {
+            sit.TextBufferApplyTag(self.base().GetBuffer(), t2, start, pos)
+        }
+    }
+
+    fn HasSelection(self) bool {
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        const selection = sinty.TextSelection(self.base().GetBuffer())
+        a = selection.Start
+        b = selection.End
+        return selection.Any
+    }
+
+    fn CurrentFormat(self) engine.TextRun {
+        const r = engine.NewTextRun("")
+        if !self.Typing().IsNull() && !self.HasSelection() {
+            r.CopyFormat(self.Typing())
+            return r
+        }
+        var it = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        const selection = sinty.TextSelection(self.base().GetBuffer())
+        a = selection.Start
+        b = selection.End
+        if selection.Any {
+            it = a
+        } else {
+            it = sit.TextBufferIterAtMark(self.base().GetBuffer(), self.base().GetBuffer().GetInsert())
+            if !sit.TextIterStartsLine(it) {
+                const step = sit.TextIterBackwardChar(it)
+                it = step.At
+            }
+        }
+        const found = sit.TextIterTags(it)
+        const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+        for at in range(0, found.Len()) {
+            const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+            each.Add(taken)
+        }
+        for t in each.Items() {
+            if TextEditorIsRunTag(.Some(t.GetName())) {
+                TextEditorApplyKey(r, t.GetName())
+            }
+        }
+        return r
+    }
+
+    fn CurrentParagraph(self) engine.Paragraph {
+        var it = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        it = sit.TextBufferIterAtMark(self.base().GetBuffer(), self.base().GetBuffer().GetInsert())
+        it = sit.TextIterSetLineOffset(it, 0)
+        return self.ParaAt(it)
+    }
+
+    fn CurrentStyle(self) engine.RunStyle {
+        const p = self.CurrentParagraph()
+        const ls = self.LevelStyle(p)
+        return self.Ctx().Pres().RunStyle(ls, self.CurrentFormat(), self.Ctx().Theme())
+    }
+
+    fn ApplyRun(self, editValue engine.RunEdit) void {
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        const selection = sinty.TextSelection(self.base().GetBuffer())
+        a = selection.Start
+        b = selection.End
+        if !selection.Any {
+            const t = self.CurrentFormat()
+            editValue.Call(t)
+            self.SetTyping(t.Clone())
+            self.EmitFormatChanged()
+            return
+        }
+        const so = sit.TextIterOffset(a)
+        const eo = sit.TextIterOffset(b)
+        const runs = cells.Handles<engine.TextRun>()
+        const offsets = cells.Ints()
+        var seg = a
+        while sit.TextIterOffset(seg) < eo {
+            var next = seg
+            next = self.afterToggle(next)
+            if sit.TextIterOffset(next) > eo || sit.TextIterCompare(next, seg) <= 0 {
+                next = sit.TextBufferIterAtOffset(self.base().GetBuffer(), eo)
+            }
+            const r = engine.NewTextRun("")
+            const found = sit.TextIterTags(seg)
+            const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+            for at in range(0, found.Len()) {
+                const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+                each.Add(taken)
+            }
+            for t in each.Items() {
+                if TextEditorIsRunTag(.Some(t.GetName())) {
+                    TextEditorApplyKey(r, t.GetName())
+                }
+            }
+            editValue.Call(r)
+            runs.Add(r.Clone())
+            offsets.Add(sit.TextIterOffset(seg))
+            seg = next
+        }
+        offsets.Add(eo)
+        self.SetLoading(true)
+        for i in range(0, runs.Size(), 1) {
+            var s = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+            var e = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+            s = sit.TextBufferIterAtOffset(self.base().GetBuffer(), offsets.At(i))
+            e = sit.TextBufferIterAtOffset(self.base().GetBuffer(), offsets.At(i + 1))
+            const remove = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
+            var probe = s
+            while sit.TextIterCompare(probe, e) < 0 {
+                const found = sit.TextIterTags(probe)
+                const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+                for at in range(0, found.Len()) {
+                    const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+                    each.Add(taken)
+                }
+                for t in each.Items() {
+                    if TextEditorIsRunTag(.Some(t.GetName())) && !remove.Contains(t) {
+                        remove.Add(t)
+                    }
+                }
+                const following = sit.TextIterForwardToAnyTagToggle(probe) else { break }
+                probe = following
+            }
+            for t in remove.Items() {
+                sit.TextBufferRemoveTag(self.base().GetBuffer(), t, s, e)
+            }
+            for k in TextEditorRunKeys(runs.At(i)).Items() {
+                const t2 = self.RunTag(k)
+                if !t2.IsNone() {
+                    sit.TextBufferApplyTag(self.base().GetBuffer(), t2, s, e)
+                }
+            }
+        }
+        self.SetLoading(false)
+        var ns = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var ne = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        ns = sit.TextBufferIterAtOffset(self.base().GetBuffer(), so)
+        ne = sit.TextBufferIterAtOffset(self.base().GetBuffer(), eo)
+        sit.TextBufferSelectRange(self.base().GetBuffer(), ns, ne)
+        self.EmitContentChanged()
+        self.EmitFormatChanged()
+    }
+
+    fn ApplyParagraph(self, editValue engine.ParagraphEdit) void {
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        const selection = sinty.TextSelection(self.base().GetBuffer())
+        a = selection.Start
+        b = selection.End
+        if !selection.Any {
+            a = sit.TextBufferIterAtMark(self.base().GetBuffer(), self.base().GetBuffer().GetInsert())
+            b = a
+        }
+        const first = sit.TextIterLine(a)
+        const last = sit.TextIterLine(b)
+        self.SetLoading(true)
+        for ln in range(first, last + 1, 1) {
+            var s = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+            var e = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+            const step = sinty.TextBufferIterAtLine(self.base().GetBuffer(), ln)
+            s = step.At
+            const p = self.ParaAt(s)
+            editValue.Call(p)
+            e = s
+            const step2 = sit.TextIterForwardLine(e)
+            e = step2.At
+            if sit.TextIterCompare(e, s) == 0 || ln == self.base().GetBuffer().GetLineCount() - 1 {
+                e = sit.TextBufferIterAtOffset(self.base().GetBuffer(), -1)
+            }
+            const remove = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
+            var probe = s
+            while sit.TextIterCompare(probe, e) < 0 {
+                const found = sit.TextIterTags(probe)
+                const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+                for at in range(0, found.Len()) {
+                    const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+                    each.Add(taken)
+                }
+                for t in each.Items() {
+                    if !false && strings.StartsWith(t.GetName(), "para|") && !remove.Contains(t) {
+                        remove.Add(t)
+                    }
+                }
+                const following = sit.TextIterForwardToAnyTagToggle(probe) else { break }
+                probe = following
+            }
+            for t in remove.Items() {
+                sit.TextBufferRemoveTag(self.base().GetBuffer(), t, s, e)
+            }
+            const tag = self.ParaTag(p)
+            sit.TextBufferApplyTag(self.base().GetBuffer(), tag, s, e)
+            if ln == self.base().GetBuffer().GetLineCount() - 1 {
+                self.SetLastFormat(p.Duplicate())
+                self.LastFormat().Runs().Clear()
+            }
+        }
+        self.SetLoading(false)
+        self.EmitContentChanged()
+        self.EmitFormatChanged()
+        self.base().QueueDraw()
+    }
+
+    fn InsertField(self, field String) void {
+        const r = self.CurrentFormat()
+        r.SetField(strings.Copy(field))
+        var it = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        discard self.base().GetBuffer().DeleteSelection(true, true)
+        it = sit.TextBufferIterAtMark(self.base().GetBuffer(), self.base().GetBuffer().GetInsert())
+        var ln = it
+        ln = sit.TextIterSetLineOffset(ln, 0)
+        const ptag = self.ParaTag(self.ParaAt(ln))
+        self.SetLoading(true)
+        const probe = engine.NewTextRun("")
+        probe.SetField(strings.Copy(field))
+        const text = format.I32(self.Ctx().Number()) if field == "slidenum" else engine.NewRenderer().FieldText(self.Ctx(), probe)
+        self.InsertRun(&it, text, r, ptag)
+        self.SetLoading(false)
+        sit.TextBufferPlaceCursor(self.base().GetBuffer(), it)
+        self.EmitContentChanged()
+    }
+
+    fn SetLink(self, url String) void {
+        const url2 = strings.Copy(url)
+        self.ApplyRun(engine.NewRunEdit(fn(r engine.TextRun) void capture($url2) {
+            r.SetLink(strings.Copy(url2))
+        }))
+    }
+
+    fn afterToggle(self, from sit.TextIter) sit.TextIter {
+        const following = sit.TextIterForwardToAnyTagToggle(from) else { return sit.TextBufferEndIter(self.base().GetBuffer()) }
+        following
+    }
+
+    fn SelectOffsets(self, start i32, end i32) void {
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        a = sit.TextBufferIterAtOffset(self.base().GetBuffer(), start)
+        b = sit.TextBufferIterAtOffset(self.base().GetBuffer(), end)
+        sit.TextBufferSelectRange(self.base().GetBuffer(), a, b)
+    }
+
+    fn SnapshotLayer(self, layer sit.TextViewLayer, snapshot sit.Snapshot) void {
+        if layer != .BelowText return
+        const lines = self.base().GetBuffer().GetLineCount()
+        const counters = values.IntsFilled(9, 0)
+        var prevLevel = -1
+        for ln in range(0, lines, 1) {
+            var it = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+            const step = sinty.TextBufferIterAtLine(self.base().GetBuffer(), ln)
+            it = step.At
+            const p = self.ParaAt(it)
+            const ls = self.LevelStyle(p)
+            const ps = self.Ctx().Pres().ParaStyle(ls, p, self.Ctx().Theme())
+            var end = it
+            if !sit.TextIterEndsLine(end) {
+                const step2 = sit.TextIterForwardToLineEnd(end)
+                end = step2.At
+            }
+            const empty = sit.TextIterEqual(it, end)
+            var bullet = ""
+            if ps.Bullet() == engine.BulletKind.Char && !empty {
+                bullet = ps.BulletChar()
+            }
+            if ps.Bullet() == engine.BulletKind.Number && !empty {
+                const lv = numeric.ClampInt(p.Level(), 0, 8)
+                if prevLevel < 0 || prevLevel < lv {
+                    counters.Set(lv, 0)
+                }
+                for k in range(lv + 1, 9, 1) {
+                    counters.Set(k, 0)
+                }
+                counters.Set(lv, counters.At(lv) + 1)
+                bullet = p.NumberStyle().Label(p.NumberStart() - 1 + counters.At(lv))
+            } else {
+                if !empty {
+                    counters.Set(numeric.ClampInt(p.Level(), 0, 8), 0)
+                }
+            }
+            prevLevel = p.Level()
+            if bullet == "" continue
+            const r = engine.NewTextRun("")
+            const found = sit.TextIterTags(it)
+            const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+            for at in range(0, found.Len()) {
+                const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+                each.Add(taken)
+            }
+            for t in each.Items() {
+                if TextEditorIsRunTag(.Some(t.GetName())) {
+                    TextEditorApplyKey(r, t.GetName())
+                }
+            }
+            const rs = self.Ctx().Pres().RunStyle(ls, r, self.Ctx().Theme())
+            const lineY = sit.TextViewLineYrange(self.base(), it).Y
+            const fd = engine.RendererFontFor(rs, self.Scale() * self.FontScale() * TextEditorDpi())
+            const layout = drawing.WidgetTextLayout(self.base(), bullet)
+            layout.SetFont(fd)
+            const probeLayout = drawing.WidgetTextLayout(self.base(), "X")
+            probeLayout.SetFont(fd)
+            const colValue = self.Ctx().Theme().Resolve(ps.BulletColor()) if ps.BulletColor() != "" else rs.Color()
+            const above = values.IntOfF64(numeric.Round(ps.SpaceBefore() * self.Scale() * self.FontScale()))
+            const baseline = f64.From(lineY + above) + f64.From(probeLayout.Baseline()) / f64.From(1024)
+            const bx = (ps.Margin() + ps.Indent()) * self.Scale()
+            snapshot.Save()
+            const point = sit.WidgetPoint { X = values.Single(bx) Y = values.Single(baseline - f64.From(layout.Baseline()) / f64.From(1024)) }
+            snapshot.Translate(point.X, point.Y)
+            layout.AppendTo(snapshot, TextEditorRgba(colValue))
+            snapshot.Restore()
+        }
+    }
+}
+
+fn NoTextEditor() TextEditor { TextEditor { native = .None cell = cells.NullCell<textEditorData>() } }
+
+fn textEditorFields() textEditorData {
+
+    textEditorData {
+        element = engine.NoElement()
+        source = engine.NoTextBody()
+        cellRow = -1
+        cellCol = -1
+        ctx = engine.NoRenderContext()
+        defaultColor = ""
+        scale = 0.0
+        fontScale = 0.0
+        typing = engine.NoTextRun()
+        pending = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
+        loading = false
+        lastFormat = engine.NewParagraph("")
+        boldDefault = false
+        contentChangedEvent = cells.NewSignal<bool>()
+        formatChangedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshTextEditor() TextEditor {
+    const base = sit.NewTextView()
+    TextEditor { native = .Some(base) cell = cells.NewCell(textEditorFields()) }
+}
+
+fn NewTextEditor() TextEditor {
+    const made = freshTextEditor()
+    made.base().AddCssClass("slides-text-editor")
+    made.base().SetAcceptsTab(false)
+    made.base().SetTopMargin(0)
+    made.base().SetBottomMargin(0)
+    made.base().SetLeftMargin(0)
+    made.base().SetRightMargin(0)
+    made.base().SetInputHints(sit.InputHintsSpellcheck())
+    const before = made.Clone()
+    discard sit.TextBufferConnectInsertText(made.base().GetBuffer(), fn(at sit.TextIter, value String) void capture($before) {
+        var place = at
+        before.BeforeInsert(&place, value, -1)
+    })
+    const after = made.Clone()
+    discard sit.TextBufferConnectInsertTextAfter(made.base().GetBuffer(), fn(at sit.TextIter, value String) void capture($after) {
+        var place = at
+        after.AfterInsert(&place, value, -1)
+    })
+    const owner = made.Clone()
+    discard made.base().GetBuffer().OnChanged(fn() void capture($owner) {
+        if !owner.Loading() {
+            owner.EmitContentChanged()
+        }
+    })
+    const moved = made.Clone()
+    discard made.base().GetBuffer().OnCursorPosition(fn() void capture($moved) {
+        if moved.Loading() return
+        moved.SetTyping(engine.NoTextRun())
+        moved.EmitFormatChanged()
+    })
+    const drawn = made.Clone()
+    sit.TextViewOnSnapshotLayer(made.base(), fn(layer sit.TextViewLayer, snapshot sit.Snapshot) void capture($drawn) { drawn.SnapshotLayer(layer, snapshot) })
+    made
+}
+
+fn TextEditorDpi() f64 { 72.0 / 96.0 }
+
+fn TextEditorParaKey(p engine.Paragraph) String {
+    return "para|" + format.I32(p.Align().Value()) + "|" + format.I32(p.Level()) + "|" + format.I32(p.Bullet().Value()) + "|" + p.BulletChar() + "|" + p.BulletColor() + "|" + format.I32(p.NumberStyle().Value()) + "|" + format.I32(p.NumberStart()) + "|" + engine.NumFmt(p.SpaceBefore()) + "|" + engine.NumFmt(p.SpaceAfter()) + "|" + engine.NumFmt(p.LineSpacing())
+}
+
+fn TextEditorParsePara(name String) engine.Paragraph {
+    const p = engine.NewParagraph("")
+    const f = cells.Split(name, "|", 0)
+    if f.Size() < 11 return p
+    p.SetAlign(engine.TextAlignOf(numeric.ParseInt(f.At(1))))
+    p.SetLevel(numeric.ParseInt(f.At(2)))
+    p.SetBullet(engine.BulletKindOf(numeric.ParseInt(f.At(3))))
+    p.SetBulletChar(f.At(4))
+    p.SetBulletColor(f.At(5))
+    p.SetNumberStyle(engine.NumberStyleOf(numeric.ParseInt(f.At(6))))
+    p.SetNumberStart(numeric.ParseInt(f.At(7)))
+    p.SetSpaceBefore(values.ParseReal(f.At(8)))
+    p.SetSpaceAfter(values.ParseReal(f.At(9)))
+    p.SetLineSpacing(values.ParseReal(f.At(10)))
+    return p
+}
+
+fn TextEditorBulletText(ps engine.ParaStyle, p engine.Paragraph, n i32) String {
+    if ps.Bullet() == engine.BulletKind.Number return p.NumberStyle().Label(p.NumberStart() - 1 + n)
+    return ps.BulletChar()
+}
+
+fn TextEditorRgba(c engine.Rgba) sit.Rgba {
+    const g = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
+    g.Red = values.Single(c.R)
+    g.Green = values.Single(c.G)
+    g.Blue = values.Single(c.B)
+    g.Alpha = values.Single(c.A)
+    return g
+}
+
+fn TextEditorRunKeys(r engine.TextRun) cells.List<String> {
+    var keys = cells.Texts()
+    if r.Bold() >= 0 {
+        keys.Add("b:" + format.I32(r.Bold()))
+    }
+    if r.Italic() >= 0 {
+        keys.Add("i:" + format.I32(r.Italic()))
+    }
+    if r.Underline() >= 0 {
+        keys.Add("u:" + format.I32(r.Underline()))
+    }
+    if r.Strike() >= 0 {
+        keys.Add("s:" + format.I32(r.Strike()))
+    }
+    if r.Size() > 0.0 {
+        keys.Add("size:" + engine.NumFmt(r.Size()))
+    }
+    if r.Font() != "" {
+        keys.Add("font:" + r.Font())
+    }
+    if r.Color() != "" {
+        keys.Add("color:" + r.Color())
+    }
+    if r.Highlight() != "" {
+        keys.Add("hl:" + r.Highlight())
+    }
+    if r.Baseline() != 0 {
+        keys.Add("base:" + format.I32(r.Baseline()))
+    }
+    if r.Link() != "" {
+        keys.Add("link:" + r.Link())
+    }
+    if r.Field() != "" {
+        keys.Add("field:" + r.Field())
+    }
+    return keys.Copy()
+}
+
+fn TextEditorIsRunTag(name Option<String>) bool {
+    if name.IsNone() return false
+    for p in cells.TextsOf(["b:", "i:", "u:", "s:", "size:", "font:", "color:", "hl:", "base:", "link:", "field:"]).Items() {
+        if strings.StartsWith(cells.OrEmpty(name), p) return true
+    }
+    return false
+}
+
+fn TextEditorApplyKey(r engine.TextRun, name String) void {
+    const colon = cells.IndexOf(name, ":", 0)
+    const kind = cells.Substring(name, 0, colon)
+    const val = cells.Substring(name, colon + 1, -1)
+    if kind == "b" {
+        r.SetBold(numeric.ParseInt(val))
+    }
+    if kind == "i" {
+        r.SetItalic(numeric.ParseInt(val))
+    }
+    if kind == "u" {
+        r.SetUnderline(numeric.ParseInt(val))
+    }
+    if kind == "s" {
+        r.SetStrike(numeric.ParseInt(val))
+    }
+    if kind == "size" {
+        r.SetSize(values.ParseReal(val))
+    }
+    if kind == "font" {
+        r.SetFont(strings.Copy(val))
+    }
+    if kind == "color" {
+        r.SetColor(strings.Copy(val))
+    }
+    if kind == "hl" {
+        r.SetHighlight(strings.Copy(val))
+    }
+    if kind == "base" {
+        r.SetBaseline(numeric.ParseInt(val))
+    }
+    if kind == "link" {
+        r.SetLink(strings.Copy(val))
+    }
+    if kind == "field" {
+        r.SetField(strings.Copy(val))
+    }
+}
+
+fn TextEditorOffsetInBody(body engine.TextBody, paragraph i32, index i32) i32 {
+    var off = 0
+    var i = 0
+    while i < paragraph && i < body.Paragraphs().Size() {
+        off += cells.CharCount(body.Paragraphs().At(i).Text()) + 1
+        i += 1
+    }
+    return off + index
+}

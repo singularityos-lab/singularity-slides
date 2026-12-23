@@ -1,0 +1,4073 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import slides as engine
+import std.format
+import std.text as strings
+
+struct slideCanvasContextRequested {
+    x f64
+    y f64
+}
+
+enum DragMode {
+    None
+    Move
+    Resize
+    Rotate
+    Rubber
+    LineStart
+    LineEnd
+    Crop
+    CropPan
+    TableCol
+    TableRow
+    Ink
+    Scribble
+    Adjust
+    Point
+    Guide
+    Comment
+}
+
+methods DragMode {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Move: 1
+            Resize: 2
+            Rotate: 3
+            Rubber: 4
+            LineStart: 5
+            LineEnd: 6
+            Crop: 7
+            CropPan: 8
+            TableCol: 9
+            TableRow: 10
+            Ink: 11
+            Scribble: 12
+            Adjust: 13
+            Point: 14
+            Guide: 15
+            Comment: 16
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn DragModeOf(value i32) DragMode {
+    if value == 1 return DragMode.Move
+    if value == 2 return DragMode.Resize
+    if value == 3 return DragMode.Rotate
+    if value == 4 return DragMode.Rubber
+    if value == 5 return DragMode.LineStart
+    if value == 6 return DragMode.LineEnd
+    if value == 7 return DragMode.Crop
+    if value == 8 return DragMode.CropPan
+    if value == 9 return DragMode.TableCol
+    if value == 10 return DragMode.TableRow
+    if value == 11 return DragMode.Ink
+    if value == 12 return DragMode.Scribble
+    if value == 13 return DragMode.Adjust
+    if value == 14 return DragMode.Point
+    if value == 15 return DragMode.Guide
+    if value == 16 return DragMode.Comment
+    DragMode.None
+}
+
+enum CanvasTool {
+    Select
+    InkPen
+    InkHighlighter
+    InkEraser
+    Freeform
+    Scribble
+    MotionPath
+    Painter
+}
+
+methods CanvasTool {
+    fn Value(self) i32 {
+        match self {
+            Select: 0
+            InkPen: 1
+            InkHighlighter: 2
+            InkEraser: 3
+            Freeform: 4
+            Scribble: 5
+            MotionPath: 6
+            Painter: 7
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn CanvasToolOf(value i32) CanvasTool {
+    if value == 1 return CanvasTool.InkPen
+    if value == 2 return CanvasTool.InkHighlighter
+    if value == 3 return CanvasTool.InkEraser
+    if value == 4 return CanvasTool.Freeform
+    if value == 5 return CanvasTool.Scribble
+    if value == 6 return CanvasTool.MotionPath
+    if value == 7 return CanvasTool.Painter
+    CanvasTool.Select
+}
+
+struct formatClipData {
+    fill engine.Fill
+    line engine.Line
+    shadow engine.Shadow
+    effects engine.ShapeEffects
+    run engine.TextRun
+    para engine.Paragraph
+}
+
+struct FormatClip implements cells.Handle<FormatClip> {
+    cell cells.Cell<formatClipData>
+
+    fn Clone(self) FormatClip { FormatClip { cell = self.cell.Clone() } }
+
+    fn Same(self, other FormatClip) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Fill(self) engine.Fill { cells.Read(self.cell, fn(data formatClipData) engine.Fill { data.fill.Clone() }) }
+
+    fn SetFill(self, value engine.Fill) void { self.cell.Edit(fn(&data formatClipData) void capture(value) { data.fill = value.Clone() }) }
+
+    fn Line(self) engine.Line { cells.Read(self.cell, fn(data formatClipData) engine.Line { data.line.Clone() }) }
+
+    fn SetLine(self, value engine.Line) void { self.cell.Edit(fn(&data formatClipData) void capture(value) { data.line = value.Clone() }) }
+
+    fn Shadow(self) engine.Shadow { cells.Read(self.cell, fn(data formatClipData) engine.Shadow { data.shadow.Clone() }) }
+
+    fn SetShadow(self, value engine.Shadow) void { self.cell.Edit(fn(&data formatClipData) void capture(value) { data.shadow = value.Clone() }) }
+
+    fn Effects(self) engine.ShapeEffects { cells.Read(self.cell, fn(data formatClipData) engine.ShapeEffects { data.effects.Clone() }) }
+
+    fn SetEffects(self, value engine.ShapeEffects) void { self.cell.Edit(fn(&data formatClipData) void capture(value) { data.effects = value.Clone() }) }
+
+    fn Run(self) engine.TextRun { cells.Read(self.cell, fn(data formatClipData) engine.TextRun { data.run.Clone() }) }
+
+    fn SetRun(self, value engine.TextRun) void { self.cell.Edit(fn(&data formatClipData) void capture(value) { data.run = value.Clone() }) }
+
+    fn Para(self) engine.Paragraph { cells.Read(self.cell, fn(data formatClipData) engine.Paragraph { data.para.Clone() }) }
+
+    fn SetPara(self, value engine.Paragraph) void { self.cell.Edit(fn(&data formatClipData) void capture(value) { data.para = value.Clone() }) }
+
+    fn Apply(self, e engine.Element) void {
+        if !self.Line().IsNull() {
+            e.SetLine(self.Line().Duplicate())
+        }
+        if !self.Shadow().IsNull() {
+            e.SetShadow(self.Shadow().Duplicate())
+        }
+        const s = e.AsShapeElement()
+        if s.IsNull() return
+        if !self.Fill().IsNull() && s.Shape() != engine.ShapeKind.Line {
+            s.SetFill(self.Fill().Duplicate())
+        }
+        if !self.Effects().IsNull() {
+            s.SetEffects(self.Effects().Duplicate())
+        }
+        if !self.Run().IsNull() && !s.Text().IsNull() {
+            const fmt = self.Run()
+            const fmt2 = fmt.Clone()
+            s.Text().ApplyToRuns(engine.NewRunEdit(fn(r engine.TextRun) void capture($fmt2) {
+                const t = r.Text()
+                const link = r.Link()
+                const field = r.Field()
+                r.CopyFormat(fmt2)
+                r.SetText(strings.Copy(t))
+                r.SetLink(strings.Copy(link))
+                r.SetField(strings.Copy(field))
+            }))
+        }
+        if !self.Para().IsNull() && !s.Text().IsNull() {
+            for p in s.Text().Paragraphs().Items() {
+                p.SetAlign(self.Para().Align())
+                p.SetLineSpacing(self.Para().LineSpacing())
+                p.SetSpaceBefore(self.Para().SpaceBefore())
+                p.SetSpaceAfter(self.Para().SpaceAfter())
+            }
+        }
+    }
+}
+
+fn NoFormatClip() FormatClip { FormatClip { cell = cells.NullCell<formatClipData>() } }
+
+fn formatClipFields() formatClipData {
+
+    formatClipData {
+        fill = engine.NoFill()
+        line = engine.NoLine()
+        shadow = engine.NoShadow()
+        effects = engine.NoShapeEffects()
+        run = engine.NoTextRun()
+        para = engine.NoParagraph()
+    }
+}
+
+fn freshFormatClip() FormatClip {
+
+    FormatClip { cell = cells.NewCell(formatClipFields()) }
+}
+
+fn NewFormatClip() FormatClip {
+    const made = freshFormatClip()
+    made
+}
+
+fn FormatClipFrom(e engine.Element) FormatClip {
+    const c = NewFormatClip()
+    c.SetLine(e.Line().Duplicate())
+    c.SetShadow(e.Shadow().Duplicate())
+    const s = e.AsShapeElement()
+    if !s.IsNull() {
+        c.SetFill(s.Fill().Duplicate())
+        c.SetEffects(s.Effects().Duplicate())
+        if !s.Text().IsNull() && s.Text().Paragraphs().Size() > 0 {
+            c.SetPara(s.Text().Paragraphs().At(0).Duplicate())
+            const r = engine.NewTextRun("")
+            s.Text().FirstRunFormat(r)
+            c.SetRun(r.Clone())
+        }
+    }
+    return c
+}
+
+struct snapshot0Data {
+    element engine.Element
+    x f64
+    y f64
+    w f64
+    h f64
+    rotation f64
+    copy engine.Element
+}
+
+struct Snapshot0 implements cells.Handle<Snapshot0> {
+    cell cells.Cell<snapshot0Data>
+
+    fn Clone(self) Snapshot0 { Snapshot0 { cell = self.cell.Clone() } }
+
+    fn Same(self, other Snapshot0) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Element(self) engine.Element { cells.Read(self.cell, fn(data snapshot0Data) engine.Element { data.element.Clone() }) }
+
+    fn SetElement(self, value engine.Element) void { self.cell.Edit(fn(&data snapshot0Data) void capture(value) { data.element = value.Clone() }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data snapshot0Data) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data snapshot0Data) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data snapshot0Data) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data snapshot0Data) void capture(value) { data.y = value }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data snapshot0Data) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data snapshot0Data) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data snapshot0Data) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data snapshot0Data) void capture(value) { data.h = value }) }
+
+    fn Rotation(self) f64 { cells.Read(self.cell, fn(data snapshot0Data) f64 { data.rotation }) }
+
+    fn SetRotation(self, value f64) void { self.cell.Edit(fn(&data snapshot0Data) void capture(value) { data.rotation = value }) }
+
+    fn Copy(self) engine.Element { cells.Read(self.cell, fn(data snapshot0Data) engine.Element { data.copy.Clone() }) }
+
+    fn SetCopy(self, value engine.Element) void { self.cell.Edit(fn(&data snapshot0Data) void capture(value) { data.copy = value.Clone() }) }
+}
+
+fn NoSnapshot0() Snapshot0 { Snapshot0 { cell = cells.NullCell<snapshot0Data>() } }
+
+fn snapshot0Fields() snapshot0Data {
+
+    snapshot0Data {
+        element = engine.NoElement()
+        x = 0.0
+        y = 0.0
+        w = 0.0
+        h = 0.0
+        rotation = 0.0
+        copy = engine.NoElement()
+    }
+}
+
+fn freshSnapshot0() Snapshot0 {
+
+    Snapshot0 { cell = cells.NewCell(snapshot0Fields()) }
+}
+
+fn NewSnapshot0(e engine.Element) Snapshot0 {
+    const made = freshSnapshot0()
+    made.SetElement(e.Clone())
+    made.SetX(e.X())
+    made.SetY(e.Y())
+    made.SetW(e.W())
+    made.SetH(e.H())
+    made.SetRotation(e.Rotation())
+    made.SetCopy(e.Duplicate())
+    made
+}
+
+struct pointRefData {
+    cmd i32
+    idx i32
+    control bool
+}
+
+struct PointRef implements cells.Handle<PointRef> {
+    cell cells.Cell<pointRefData>
+
+    fn Clone(self) PointRef { PointRef { cell = self.cell.Clone() } }
+
+    fn Same(self, other PointRef) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Cmd(self) i32 { cells.Read(self.cell, fn(data pointRefData) i32 { data.cmd }) }
+
+    fn SetCmd(self, value i32) void { self.cell.Edit(fn(&data pointRefData) void capture(value) { data.cmd = value }) }
+
+    fn Idx(self) i32 { cells.Read(self.cell, fn(data pointRefData) i32 { data.idx }) }
+
+    fn SetIdx(self, value i32) void { self.cell.Edit(fn(&data pointRefData) void capture(value) { data.idx = value }) }
+
+    fn Control(self) bool { cells.Read(self.cell, fn(data pointRefData) bool { data.control }) }
+
+    fn SetControl(self, value bool) void { self.cell.Edit(fn(&data pointRefData) void capture(value) { data.control = value }) }
+}
+
+fn NoPointRef() PointRef { PointRef { cell = cells.NullCell<pointRefData>() } }
+
+fn pointRefFields() pointRefData {
+
+    pointRefData {
+        cmd = 0
+        idx = 0
+        control = false
+    }
+}
+
+fn freshPointRef() PointRef {
+
+    PointRef { cell = cells.NewCell(pointRefFields()) }
+}
+
+fn NewPointRef(cmd i32, idx i32, control bool) PointRef {
+    const made = freshPointRef()
+    made.SetCmd(cmd)
+    made.SetIdx(idx)
+    made.SetControl(control)
+    made
+}
+
+struct slideCanvasData {
+    doc engine.Document
+    slide engine.Slide
+    layout engine.Layout
+    master engine.Master
+    selection cells.List<engine.Element>
+    renderer engine.Renderer
+    zoom f64
+    scale f64
+    ox f64
+    oy f64
+    snap bool
+    showBadges bool
+    editor TextEditor
+    editorInstance TextEditor
+    editSelectAll bool
+    editCursor i32
+    cropMode bool
+    cellR1 i32
+    cellC1 i32
+    cellR2 i32
+    cellC2 i32
+    mode DragMode
+    handleX i32
+    handleY i32
+    pressX f64
+    pressY f64
+    lastX f64
+    lastY f64
+    dragStarted bool
+    dragCopy bool
+    dragOrig cells.List<Snapshot0>
+    rubberX2 f64
+    rubberY2 f64
+    vguides cells.List<f64>
+    hguides cells.List<f64>
+    spacingMarks cells.List<f64>
+    hover engine.Element
+    tableLine i32
+    tableOrig f64
+    tableNext f64
+    dragGesture Option<sit.GestureDrag>
+    editClickX i32
+    editClickY i32
+    tool CanvasTool
+    inkColor String
+    inkWidth f64
+    pointsMode bool
+    showComments bool
+    activeComment engine.Comment
+    pathAnimation engine.Animation
+    painter FormatClip
+    painterSticky bool
+    liveInk engine.InkElement
+    liveStroke engine.InkStroke
+    freePts cells.List<f64>
+    adjustIndex i32
+    pointIndex i32
+    guideOrig f64
+    guideIndex i32
+    dragComment engine.Comment
+    hoverX f64
+    hoverY f64
+    rescaleId u32
+    selectionChangedEvent cells.Signal<bool>
+    editedEvent cells.Signal<bool>
+    contextRequestedEvent cells.Signal<slideCanvasContextRequested>
+    zoomChangedEvent cells.Signal<bool>
+    editingChangedEvent cells.Signal<bool>
+    pageRequestedEvent cells.Signal<i32>
+    doubleClickedEmptyEvent cells.Signal<bool>
+    commentClickedEvent cells.Signal<engine.Comment>
+    toolChangedEvent cells.Signal<bool>
+}
+
+struct SlideCanvas implements cells.Handle<SlideCanvas> {
+    Base sit.WidgetRef
+    cell cells.Cell<slideCanvasData>
+
+    fn Clone(self) SlideCanvas { SlideCanvas { Base = self.Base cell = self.cell.Clone() } }
+
+    fn Same(self, other SlideCanvas) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Doc(self) engine.Document { cells.Read(self.cell, fn(data slideCanvasData) engine.Document { data.doc.Clone() }) }
+
+    fn SetDoc(self, value engine.Document) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Slide(self) engine.Slide { cells.Read(self.cell, fn(data slideCanvasData) engine.Slide { data.slide.Clone() }) }
+
+    fn SetSlide(self, value engine.Slide) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.slide = value.Clone() }) }
+
+    fn Layout(self) engine.Layout { cells.Read(self.cell, fn(data slideCanvasData) engine.Layout { data.layout.Clone() }) }
+
+    fn SetLayout(self, value engine.Layout) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.layout = value.Clone() }) }
+
+    fn Master(self) engine.Master { cells.Read(self.cell, fn(data slideCanvasData) engine.Master { data.master.Clone() }) }
+
+    fn SetMaster(self, value engine.Master) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.master = value.Clone() }) }
+
+    fn Selection(self) cells.List<engine.Element> { cells.Read(self.cell, fn(data slideCanvasData) cells.List<engine.Element> { data.selection.Clone() }) }
+
+    fn SetSelection(self, value cells.List<engine.Element>) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.selection = value.Clone() }) }
+
+    fn Renderer(self) engine.Renderer { cells.Read(self.cell, fn(data slideCanvasData) engine.Renderer { data.renderer.Clone() }) }
+
+    fn SetRenderer(self, value engine.Renderer) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.renderer = value.Clone() }) }
+
+    fn Zoom(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.zoom }) }
+
+    fn SetZoom(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.zoom = value }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.scale = value }) }
+
+    fn Ox(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.ox }) }
+
+    fn SetOx(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.ox = value }) }
+
+    fn Oy(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.oy }) }
+
+    fn SetOy(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.oy = value }) }
+
+    fn Snap(self) bool { cells.Read(self.cell, fn(data slideCanvasData) bool { data.snap }) }
+
+    fn SetSnap(self, value bool) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.snap = value }) }
+
+    fn ShowBadges(self) bool { cells.Read(self.cell, fn(data slideCanvasData) bool { data.showBadges }) }
+
+    fn SetShowBadges(self, value bool) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.showBadges = value }) }
+
+    fn Editor(self) TextEditor { cells.Read(self.cell, fn(data slideCanvasData) TextEditor { data.editor.Clone() }) }
+
+    fn SetEditor(self, value TextEditor) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.editor = value.Clone() }) }
+
+    fn EditorInstance(self) TextEditor { cells.Read(self.cell, fn(data slideCanvasData) TextEditor { data.editorInstance.Clone() }) }
+
+    fn SetEditorInstance(self, value TextEditor) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.editorInstance = value.Clone() }) }
+
+    fn EditSelectAll(self) bool { cells.Read(self.cell, fn(data slideCanvasData) bool { data.editSelectAll }) }
+
+    fn SetEditSelectAll(self, value bool) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.editSelectAll = value }) }
+
+    fn EditCursor(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.editCursor }) }
+
+    fn SetEditCursor(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.editCursor = value }) }
+
+    fn CropMode(self) bool { cells.Read(self.cell, fn(data slideCanvasData) bool { data.cropMode }) }
+
+    fn SetCropMode(self, value bool) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.cropMode = value }) }
+
+    fn CellR1(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.cellR1 }) }
+
+    fn SetCellR1(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.cellR1 = value }) }
+
+    fn CellC1(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.cellC1 }) }
+
+    fn SetCellC1(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.cellC1 = value }) }
+
+    fn CellR2(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.cellR2 }) }
+
+    fn SetCellR2(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.cellR2 = value }) }
+
+    fn CellC2(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.cellC2 }) }
+
+    fn SetCellC2(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.cellC2 = value }) }
+
+    fn Mode(self) DragMode { cells.Read(self.cell, fn(data slideCanvasData) DragMode { data.mode }) }
+
+    fn SetMode(self, value DragMode) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.mode = value }) }
+
+    fn HandleX(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.handleX }) }
+
+    fn SetHandleX(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.handleX = value }) }
+
+    fn HandleY(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.handleY }) }
+
+    fn SetHandleY(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.handleY = value }) }
+
+    fn PressX(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.pressX }) }
+
+    fn SetPressX(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.pressX = value }) }
+
+    fn PressY(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.pressY }) }
+
+    fn SetPressY(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.pressY = value }) }
+
+    fn LastX(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.lastX }) }
+
+    fn SetLastX(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.lastX = value }) }
+
+    fn LastY(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.lastY }) }
+
+    fn SetLastY(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.lastY = value }) }
+
+    fn DragStarted(self) bool { cells.Read(self.cell, fn(data slideCanvasData) bool { data.dragStarted }) }
+
+    fn SetDragStarted(self, value bool) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.dragStarted = value }) }
+
+    fn DragCopy(self) bool { cells.Read(self.cell, fn(data slideCanvasData) bool { data.dragCopy }) }
+
+    fn SetDragCopy(self, value bool) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.dragCopy = value }) }
+
+    fn DragOrig(self) cells.List<Snapshot0> { cells.Read(self.cell, fn(data slideCanvasData) cells.List<Snapshot0> { data.dragOrig.Clone() }) }
+
+    fn SetDragOrig(self, value cells.List<Snapshot0>) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.dragOrig = value.Clone() }) }
+
+    fn RubberX2(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.rubberX2 }) }
+
+    fn SetRubberX2(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.rubberX2 = value }) }
+
+    fn RubberY2(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.rubberY2 }) }
+
+    fn SetRubberY2(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.rubberY2 = value }) }
+
+    fn Vguides(self) cells.List<f64> { cells.Read(self.cell, fn(data slideCanvasData) cells.List<f64> { data.vguides.Clone() }) }
+
+    fn SetVguides(self, value cells.List<f64>) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.vguides = value.Clone() }) }
+
+    fn Hguides(self) cells.List<f64> { cells.Read(self.cell, fn(data slideCanvasData) cells.List<f64> { data.hguides.Clone() }) }
+
+    fn SetHguides(self, value cells.List<f64>) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.hguides = value.Clone() }) }
+
+    fn SpacingMarks(self) cells.List<f64> { cells.Read(self.cell, fn(data slideCanvasData) cells.List<f64> { data.spacingMarks.Clone() }) }
+
+    fn SetSpacingMarks(self, value cells.List<f64>) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.spacingMarks = value.Clone() }) }
+
+    fn Hover(self) engine.Element { cells.Read(self.cell, fn(data slideCanvasData) engine.Element { data.hover.Clone() }) }
+
+    fn SetHover(self, value engine.Element) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.hover = value.Clone() }) }
+
+    fn TableLine(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.tableLine }) }
+
+    fn SetTableLine(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.tableLine = value }) }
+
+    fn TableOrig(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.tableOrig }) }
+
+    fn SetTableOrig(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.tableOrig = value }) }
+
+    fn TableNext(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.tableNext }) }
+
+    fn SetTableNext(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.tableNext = value }) }
+
+    fn DragGesture(self) sit.GestureDrag { cells.Read(self.cell, fn(data slideCanvasData) sit.GestureDrag { values.Must(data.dragGesture) }) }
+
+    fn SetDragGesture(self, value sit.GestureDrag) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.dragGesture = .Some(value) }) }
+
+    fn EditClickX(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.editClickX }) }
+
+    fn SetEditClickX(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.editClickX = value }) }
+
+    fn EditClickY(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.editClickY }) }
+
+    fn SetEditClickY(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.editClickY = value }) }
+
+    fn Tool(self) CanvasTool { cells.Read(self.cell, fn(data slideCanvasData) CanvasTool { data.tool }) }
+
+    fn SetTool(self, value CanvasTool) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.tool = value }) }
+
+    fn InkColor(self) String { cells.Read(self.cell, fn(data slideCanvasData) String { strings.Copy(data.inkColor) }) }
+
+    fn SetInkColor(self, value String) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.inkColor = strings.Copy(value) }) }
+
+    fn InkWidth(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.inkWidth }) }
+
+    fn SetInkWidth(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.inkWidth = value }) }
+
+    fn PointsMode(self) bool { cells.Read(self.cell, fn(data slideCanvasData) bool { data.pointsMode }) }
+
+    fn SetPointsMode(self, value bool) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.pointsMode = value }) }
+
+    fn ShowComments(self) bool { cells.Read(self.cell, fn(data slideCanvasData) bool { data.showComments }) }
+
+    fn SetShowComments(self, value bool) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.showComments = value }) }
+
+    fn ActiveComment(self) engine.Comment { cells.Read(self.cell, fn(data slideCanvasData) engine.Comment { data.activeComment.Clone() }) }
+
+    fn SetActiveComment(self, value engine.Comment) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.activeComment = value.Clone() }) }
+
+    fn PathAnimation(self) engine.Animation { cells.Read(self.cell, fn(data slideCanvasData) engine.Animation { data.pathAnimation.Clone() }) }
+
+    fn SetPathAnimation(self, value engine.Animation) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.pathAnimation = value.Clone() }) }
+
+    fn Painter(self) FormatClip { cells.Read(self.cell, fn(data slideCanvasData) FormatClip { data.painter.Clone() }) }
+
+    fn SetPainter(self, value FormatClip) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.painter = value.Clone() }) }
+
+    fn PainterSticky(self) bool { cells.Read(self.cell, fn(data slideCanvasData) bool { data.painterSticky }) }
+
+    fn SetPainterSticky(self, value bool) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.painterSticky = value }) }
+
+    fn LiveInk(self) engine.InkElement { cells.Read(self.cell, fn(data slideCanvasData) engine.InkElement { data.liveInk.Clone() }) }
+
+    fn SetLiveInk(self, value engine.InkElement) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.liveInk = value.Clone() }) }
+
+    fn LiveStroke(self) engine.InkStroke { cells.Read(self.cell, fn(data slideCanvasData) engine.InkStroke { data.liveStroke.Clone() }) }
+
+    fn SetLiveStroke(self, value engine.InkStroke) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.liveStroke = value.Clone() }) }
+
+    fn FreePts(self) cells.List<f64> { cells.Read(self.cell, fn(data slideCanvasData) cells.List<f64> { data.freePts.Clone() }) }
+
+    fn SetFreePts(self, value cells.List<f64>) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.freePts = value.Clone() }) }
+
+    fn AdjustIndex(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.adjustIndex }) }
+
+    fn SetAdjustIndex(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.adjustIndex = value }) }
+
+    fn PointIndex(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.pointIndex }) }
+
+    fn SetPointIndex(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.pointIndex = value }) }
+
+    fn GuideOrig(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.guideOrig }) }
+
+    fn SetGuideOrig(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.guideOrig = value }) }
+
+    fn GuideIndex(self) i32 { cells.Read(self.cell, fn(data slideCanvasData) i32 { data.guideIndex }) }
+
+    fn SetGuideIndex(self, value i32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.guideIndex = value }) }
+
+    fn DragComment(self) engine.Comment { cells.Read(self.cell, fn(data slideCanvasData) engine.Comment { data.dragComment.Clone() }) }
+
+    fn SetDragComment(self, value engine.Comment) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.dragComment = value.Clone() }) }
+
+    fn HoverX(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.hoverX }) }
+
+    fn SetHoverX(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.hoverX = value }) }
+
+    fn HoverY(self) f64 { cells.Read(self.cell, fn(data slideCanvasData) f64 { data.hoverY }) }
+
+    fn SetHoverY(self, value f64) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.hoverY = value }) }
+
+    fn RescaleId(self) u32 { cells.Read(self.cell, fn(data slideCanvasData) u32 { data.rescaleId }) }
+
+    fn SetRescaleId(self, value u32) void { self.cell.Edit(fn(&data slideCanvasData) void capture(value) { data.rescaleId = value }) }
+
+    fn OnSelectionChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitSelectionChanged(self) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetSelectionChanged(self, id u64) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnEdited(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.editedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitEdited(self) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.editedEvent.Clone() }).Emit(true) }
+
+    fn ForgetEdited(self, id u64) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.editedEvent.Clone() }).Disconnect(id) }
+
+    fn OnContextRequested(self, $handler fn(f64, f64) void) u64 { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<slideCanvasContextRequested> { data.contextRequestedEvent.Clone() }).Connect(fn(value slideCanvasContextRequested) void capture($handler) { handler(value.x, value.y) }) }
+
+    fn EmitContextRequested(self, x f64, y f64) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<slideCanvasContextRequested> { data.contextRequestedEvent.Clone() }).Emit(slideCanvasContextRequested { x = x y = y }) }
+
+    fn ForgetContextRequested(self, id u64) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<slideCanvasContextRequested> { data.contextRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnZoomChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.zoomChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitZoomChanged(self) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.zoomChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetZoomChanged(self, id u64) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.zoomChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnEditingChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.editingChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitEditingChanged(self) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.editingChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetEditingChanged(self, id u64) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.editingChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnPageRequested(self, $handler fn(i32) void) u64 { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<i32> { data.pageRequestedEvent.Clone() }).Connect($handler) }
+
+    fn EmitPageRequested(self, delta i32) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<i32> { data.pageRequestedEvent.Clone() }).Emit(delta) }
+
+    fn ForgetPageRequested(self, id u64) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<i32> { data.pageRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnDoubleClickedEmpty(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.doubleClickedEmptyEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitDoubleClickedEmpty(self) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.doubleClickedEmptyEvent.Clone() }).Emit(true) }
+
+    fn ForgetDoubleClickedEmpty(self, id u64) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.doubleClickedEmptyEvent.Clone() }).Disconnect(id) }
+
+    fn OnCommentClicked(self, $handler fn(engine.Comment) void) u64 { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<engine.Comment> { data.commentClickedEvent.Clone() }).Connect($handler) }
+
+    fn EmitCommentClicked(self, c engine.Comment) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<engine.Comment> { data.commentClickedEvent.Clone() }).Emit(c) }
+
+    fn ForgetCommentClicked(self, id u64) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<engine.Comment> { data.commentClickedEvent.Clone() }).Disconnect(id) }
+
+    fn OnToolChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.toolChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitToolChanged(self) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.toolChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetToolChanged(self, id u64) void { cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.toolChangedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.selectionChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.editedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<slideCanvasContextRequested> { data.contextRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.zoomChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.editingChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<i32> { data.pageRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.doubleClickedEmptyEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<engine.Comment> { data.commentClickedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideCanvasData) cells.Signal<bool> { data.toolChangedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Pres(self) engine.Presentation {
+        return self.Doc().Pres() if !self.Doc().IsNull() else engine.NoPresentation()
+    }
+
+    fn ApplyTool(self, t CanvasTool) void {
+        var t2 = t
+        if self.Tool() == t2 && t2 != CanvasTool.Select {
+            t2 = CanvasTool.Select
+        }
+        self.FinishFreeform(false)
+        self.SetTool(t2)
+        self.SetLiveInk(engine.NoInkElement())
+        self.SetLiveStroke(engine.NoInkStroke())
+        if t2 != CanvasTool.Select {
+            self.CommitEdit()
+            self.ClearSelection()
+        }
+        self.Base.SetCursorFromName("default" if t2 == CanvasTool.Select else "crosshair")
+        self.EmitToolChanged()
+        self.Base.QueueDraw()
+    }
+
+    fn AdjustHandles(self) cells.List<engine.AdjustHandle> {
+        if self.Selection().Size() != 1 return cells.Handles<engine.AdjustHandle>()
+        const s = self.Selection().At(0).AsShapeElement()
+        if s.IsNull() || s.Base.Locked() || !engine.GeometryUsesPreset(s) || s.Shape() == engine.ShapeKind.Rect return cells.Handles<engine.AdjustHandle>()
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        self.GeometryOf(s.Base, &x, &y, &w, &h)
+        return engine.PresetGeometryHandles(s.PresetName(), x, y, w, h, engine.GeometryAdjustOf(s))
+    }
+
+    fn HandleToSlide(self, e engine.Element, px f64, py f64, &sx f64, &sy f64) void {
+        var px2 = px
+        var py2 = py
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        self.GeometryOf(e, &x, &y, &w, &h)
+        const cx = x + w / 2.0
+        const cy = y + h / 2.0
+        if e.FlipH() {
+            px2 = 2.0 * cx - px2
+        }
+        if e.FlipV() {
+            py2 = 2.0 * cy - py2
+        }
+        self.RotatePoint(e, px2, py2, &sx, &sy)
+    }
+
+    fn HitAdjust(self, wx f64, wy f64) i32 {
+        if self.Selection().Size() != 1 || !self.Editor().IsNull() return -1
+        const list = self.AdjustHandles()
+        for i in range(0, list.Size(), 1) {
+            var sx = 0.0
+            var sy = 0.0
+            var a = 0.0
+            var b = 0.0
+            self.HandleToSlide(self.Selection().At(0), list.At(i).Px(), list.At(i).Py(), &sx, &sy)
+            self.ToWidget(sx, sy, &a, &b)
+            if numeric.Abs(a - wx) <= SlideCanvasHandle() && numeric.Abs(b - wy) <= SlideCanvasHandle() return i
+        }
+        return -1
+    }
+
+    fn Unrotate(self, e engine.Element, sx f64, sy f64, &lx f64, &ly f64) void {
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        self.GeometryOf(e, &x, &y, &w, &h)
+        const cx = x + w / 2.0
+        const cy = y + h / 2.0
+        const a = -e.Rotation() * numeric.Pi() / 180.0
+        const dx = sx - cx
+        const dy = sy - cy
+        lx = cx + dx * numeric.Cos(a) - dy * numeric.Sin(a)
+        ly = cy + dx * numeric.Sin(a) + dy * numeric.Cos(a)
+        if e.FlipH() {
+            lx = 2.0 * cx - lx
+        }
+        if e.FlipV() {
+            ly = 2.0 * cy - ly
+        }
+    }
+
+    fn SolveAdjust(self, s engine.ShapeElement, gd String, min f64, max f64, polar bool, useX bool, targetX f64, targetY f64) f64 {
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        self.GeometryOf(s.Base, &x, &y, &w, &h)
+        const adj = engine.GeometryAdjustOf(s)
+        var best = values.ValueOr<f64>(adj.Get(gd), values.Gap()) if adj.Has(gd) else (min + max) / 2.0
+        var bestD = numeric.MaxReal()
+        const steps = 96
+        var lo = min
+        var hi = max
+        for round in range(0, 3, 1) {
+            const step = (hi - lo) / f64.From(steps)
+            if step <= 0.0 break
+            for i in range(0, steps + 1, 1) {
+                const v = lo + step * f64.From(i)
+                adj.Set(strings.Copy(gd), v)
+                const hs = engine.PresetGeometryHandles(s.PresetName(), x, y, w, h, adj)
+                for hh in hs.Items() {
+                    if !cells.IsText(hh.GdR(), gd) && !cells.IsText(hh.GdAng(), gd) if hh.Polar() else !cells.IsText(hh.GdX(), gd) && !cells.IsText(hh.GdY(), gd) continue
+                    var d = 0.0
+                    if polar {
+                        d = numeric.Hypot(hh.Px() - targetX, hh.Py() - targetY)
+                    } else {
+                        d = numeric.Abs(hh.Px() - targetX) if useX else numeric.Abs(hh.Py() - targetY)
+                    }
+                    if d < bestD {
+                        bestD = d
+                        best = v
+                    }
+                }
+            }
+            lo = numeric.Max(min, best - step * 2.0)
+            hi = numeric.Min(max, best + step * 2.0)
+        }
+        return best
+    }
+
+    fn DragAdjust(self, sx f64, sy f64) void {
+        const s = self.Selection().At(0).AsShapeElement()
+        if s.IsNull() return
+        const list = self.AdjustHandles()
+        if self.AdjustIndex() < 0 || self.AdjustIndex() >= list.Size() return
+        const hd = list.At(self.AdjustIndex())
+        var lx = 0.0
+        var ly = 0.0
+        self.Unrotate(s.Base, sx, sy, &lx, &ly)
+        if hd.Polar() {
+            if !hd.GdAng().IsNone() {
+                s.AdjustValues().Set(cells.OrEmpty(hd.GdAng()), self.SolveAdjust(s, cells.OrEmpty(hd.GdAng()), hd.MinAng(), hd.MaxAng(), true, false, lx, ly))
+            }
+            if !hd.GdR().IsNone() {
+                s.AdjustValues().Set(cells.OrEmpty(hd.GdR()), self.SolveAdjust(s, cells.OrEmpty(hd.GdR()), hd.MinR(), hd.MaxR(), true, false, lx, ly))
+            }
+        } else {
+            if !hd.GdX().IsNone() {
+                s.AdjustValues().Set(cells.OrEmpty(hd.GdX()), self.SolveAdjust(s, cells.OrEmpty(hd.GdX()), hd.MinX(), hd.MaxX(), false, true, lx, ly))
+            }
+            if !hd.GdY().IsNone() {
+                s.AdjustValues().Set(cells.OrEmpty(hd.GdY()), self.SolveAdjust(s, cells.OrEmpty(hd.GdY()), hd.MinY(), hd.MaxY(), false, false, lx, ly))
+            }
+        }
+        if s.Shape() == engine.ShapeKind.RoundRect && s.AdjustValues().Has("adj") {
+            s.SetCorner(values.ValueOr<f64>(s.AdjustValues().Get("adj"), values.Gap()) / 100000.0)
+            discard s.AdjustValues().Unset("adj")
+        }
+    }
+
+    fn DrawAdjustHandles(self, cr sit.Canvas) void {
+        if self.Selection().Size() != 1 || !self.Editor().IsNull() || self.Tool() != CanvasTool.Select || self.PointsMode() return
+        for hd in self.AdjustHandles().Items() {
+            var sx = 0.0
+            var sy = 0.0
+            var a = 0.0
+            var b = 0.0
+            self.HandleToSlide(self.Selection().At(0), hd.Px(), hd.Py(), &sx, &sy)
+            self.ToWidget(sx, sy, &a, &b)
+            cr.NewPath()
+            cr.MoveTo(a, b - 6.0)
+            cr.LineTo(a + 6.0, b)
+            cr.LineTo(a, b + 6.0)
+            cr.LineTo(a - 6.0, b)
+            cr.ClosePath()
+            cr.SetSourceRgb(1.0, 0.8, 0.1)
+            cr.FillPreserve()
+            cr.SetSourceRgba(0.0, 0.0, 0.0, 0.6)
+            cr.SetLineWidth(1.0)
+            cr.Stroke()
+        }
+    }
+
+    fn PointRefs(self, s engine.ShapeElement) cells.List<PointRef> {
+        const list = cells.Handles<PointRef>()
+        for i in range(0, s.Path().Size(), 1) {
+            const c = s.Path().At(i)
+            if c.Op() == 90 continue
+            const n = c.Pts().Size() / 2
+            for k in range(0, n, 1) {
+                list.Add(NewPointRef(i, k, k < n - 1))
+            }
+        }
+        return list
+    }
+
+    fn PointSlide(self, s engine.ShapeElement, r PointRef, &sx f64, &sy f64) void {
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        self.GeometryOf(s.Base, &x, &y, &w, &h)
+        const c = s.Path().At(r.Cmd())
+        self.HandleToSlide(s.Base, x + c.Pts().At(r.Idx() * 2) * w, y + c.Pts().At(r.Idx() * 2 + 1) * h, &sx, &sy)
+    }
+
+    fn HitPoint(self, wx f64, wy f64) i32 {
+        if !self.PointsMode() || self.Selection().Size() != 1 return -1
+        const s = self.Selection().At(0).AsShapeElement()
+        if s.IsNull() || s.Shape() != engine.ShapeKind.Custom return -1
+        const refs = self.PointRefs(s)
+        for i in range(refs.Size() - 1, 0 - 1, -1) {
+            var sx = 0.0
+            var sy = 0.0
+            var a = 0.0
+            var b = 0.0
+            self.PointSlide(s, refs.At(i), &sx, &sy)
+            self.ToWidget(sx, sy, &a, &b)
+            if numeric.Abs(a - wx) <= SlideCanvasHandle() && numeric.Abs(b - wy) <= SlideCanvasHandle() return i
+        }
+        return -1
+    }
+
+    fn DragPoint(self, sx f64, sy f64) void {
+        const s = self.Selection().At(0).AsShapeElement()
+        if s.IsNull() return
+        const refs = self.PointRefs(s)
+        if self.PointIndex() < 0 || self.PointIndex() >= refs.Size() return
+        const r = refs.At(self.PointIndex())
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        self.GeometryOf(s.Base, &x, &y, &w, &h)
+        var lx = 0.0
+        var ly = 0.0
+        self.Unrotate(s.Base, sx, sy, &lx, &ly)
+        const nx = (lx - x) / w if w > 0.0 else 0.0
+        const ny = (ly - y) / h if h > 0.0 else 0.0
+        const c = s.Path().At(r.Cmd())
+        const dx = nx - c.Pts().At(r.Idx() * 2)
+        const dy = ny - c.Pts().At(r.Idx() * 2 + 1)
+        const pts = c.Pts().Copy()
+        pts.Set(r.Idx() * 2, nx)
+        pts.Set(r.Idx() * 2 + 1, ny)
+        if !r.Control() {
+            if c.Op() == 67 && pts.Size() >= 6 {
+                pts.Set(2, pts.At(2) + dx)
+                pts.Set(3, pts.At(3) + dy)
+            }
+            if r.Cmd() + 1 < s.Path().Size() && s.Path().At(r.Cmd() + 1).Op() == 67 {
+                const np = s.Path().At(r.Cmd() + 1).Pts().Copy()
+                np.Set(0, np.At(0) + dx)
+                np.Set(1, np.At(1) + dy)
+                s.Path().Set(r.Cmd() + 1, engine.NewPathCommand(67, np))
+            }
+        }
+        s.Path().Set(r.Cmd(), engine.NewPathCommand(c.Op(), pts))
+    }
+
+    fn NormalizeCustom(self, s engine.ShapeElement) void {
+        var x1 = numeric.MaxReal()
+        var y1 = numeric.MaxReal()
+        var x2 = -numeric.MaxReal()
+        var y2 = -numeric.MaxReal()
+        for c in s.Path().Items() {
+            var i = 0
+            while i + 1 < c.Pts().Size() {
+                x1 = numeric.Min(x1, c.Pts().At(i))
+                y1 = numeric.Min(y1, c.Pts().At(i + 1))
+                x2 = numeric.Max(x2, c.Pts().At(i))
+                y2 = numeric.Max(y2, c.Pts().At(i + 1))
+                i += 2
+            }
+        }
+        if x1 > x2 return
+        if x1 >= -1e-6 && y1 >= -1e-6 && x2 <= 1.0 + 1e-6 && y2 <= 1.0 + 1e-6 && x2 - x1 > 0.999 && y2 - y1 > 0.999 return
+        const rw = numeric.Max(x2 - x1, 1e-4)
+        const rh = numeric.Max(y2 - y1, 1e-4)
+        const nx = s.Base.X() + x1 * s.Base.W()
+        const ny = s.Base.Y() + y1 * s.Base.H()
+        const nw = rw * s.Base.W()
+        const nh = rh * s.Base.H()
+        for k in range(0, s.Path().Size(), 1) {
+            const c2 = s.Path().At(k)
+            const pts = c2.Pts().Copy()
+            var i = 0
+            while i + 1 < pts.Size() {
+                pts.Set(i, (pts.At(i) - x1) / rw)
+                pts.Set(i + 1, (pts.At(i + 1) - y1) / rh)
+                i += 2
+            }
+            s.Path().Set(k, engine.NewPathCommand(c2.Op(), pts))
+        }
+        s.Base.SetGeometry(nx, ny, numeric.Max(nw, 1.0), numeric.Max(nh, 1.0))
+    }
+
+    fn DeletePoint(self, index i32) void {
+        const s = self.Selection().At(0).AsShapeElement() if self.Selection().Size() == 1 else engine.NoShapeElement()
+        if s.IsNull() return
+        const refs = self.PointRefs(s)
+        if index < 0 || index >= refs.Size() || refs.At(index).Control() return
+        var vertices = 0
+        for r in refs.Items() {
+            if !r.Control() {
+                vertices += 1
+            }
+        }
+        if vertices <= 2 return
+        self.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Delete Point"), "")
+        const cmd = refs.At(index).Cmd()
+        if s.Path().At(cmd).Op() == 77 {
+            if cmd + 1 < s.Path().Size() && s.Path().At(cmd + 1).Op() != 90 {
+                const nx = s.Path().At(cmd + 1)
+                s.Path().Set(cmd + 1, engine.NewPathCommand(77, cells.RealsOf([nx.Pts().At(nx.Pts().Size() - 2), nx.Pts().At(nx.Pts().Size() - 1)])))
+            }
+        }
+        discard s.Path().RemoveAt(cmd)
+        self.NormalizeCustom(s)
+        self.Doc().Touch()
+        self.EmitEdited()
+        self.Base.QueueDraw()
+    }
+
+    fn AddPointNear(self, sx f64, sy f64) void {
+        const s = self.Selection().At(0).AsShapeElement() if self.Selection().Size() == 1 else engine.NoShapeElement()
+        if s.IsNull() || s.Shape() != engine.ShapeKind.Custom return
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        self.GeometryOf(s.Base, &x, &y, &w, &h)
+        var lx = 0.0
+        var ly = 0.0
+        self.Unrotate(s.Base, sx, sy, &lx, &ly)
+        const nx = (lx - x) / numeric.Max(w, 1.0)
+        const ny = (ly - y) / numeric.Max(h, 1.0)
+        var best = -1
+        var bestD = numeric.MaxReal()
+        var px = 0.0
+        var py = 0.0
+        for i in range(0, s.Path().Size(), 1) {
+            const c = s.Path().At(i)
+            if c.Op() == 77 || c.Op() == 90 || c.Pts().Size() < 2 {
+                if c.Pts().Size() >= 2 {
+                    px = c.Pts().At(c.Pts().Size() - 2)
+                    py = c.Pts().At(c.Pts().Size() - 1)
+                }
+                continue
+            }
+            const ex = c.Pts().At(c.Pts().Size() - 2)
+            const ey = c.Pts().At(c.Pts().Size() - 1)
+            const mx = (px + ex) / 2.0
+            const my = (py + ey) / 2.0
+            const d = numeric.Hypot(mx - nx, my - ny)
+            if d < bestD {
+                bestD = d
+                best = i
+            }
+            px = ex
+            py = ey
+        }
+        if best < 0 return
+        self.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Add Point"), "")
+        const cmd = s.Path().At(best)
+        var sx0 = 0.0
+        var sy0 = 0.0
+        for i in range(best - 1, 0 - 1, -1) {
+            if s.Path().At(i).Pts().Size() >= 2 {
+                sx0 = s.Path().At(i).Pts().At(s.Path().At(i).Pts().Size() - 2)
+                sy0 = s.Path().At(i).Pts().At(s.Path().At(i).Pts().Size() - 1)
+                break
+            }
+        }
+        if cmd.Op() == 67 {
+            const p = cmd.Pts().Copy()
+            const ax = (sx0 + p.At(0)) / 2.0
+            const ay = (sy0 + p.At(1)) / 2.0
+            const bx = (p.At(0) + p.At(2)) / 2.0
+            const by = (p.At(1) + p.At(3)) / 2.0
+            const cx = (p.At(2) + p.At(4)) / 2.0
+            const cy = (p.At(3) + p.At(5)) / 2.0
+            const dx = (ax + bx) / 2.0
+            const dy = (ay + by) / 2.0
+            const ex = (bx + cx) / 2.0
+            const ey = (by + cy) / 2.0
+            const mx = (dx + ex) / 2.0
+            const my = (dy + ey) / 2.0
+            s.Path().Set(best, engine.NewPathCommand(67, cells.RealsOf([ax, ay, dx, dy, mx, my])))
+            s.Path().Insert(best + 1, engine.NewPathCommand(67, cells.RealsOf([ex, ey, cx, cy, p.At(4), p.At(5)])))
+        } else {
+            const ex = cmd.Pts().At(cmd.Pts().Size() - 2)
+            const ey = cmd.Pts().At(cmd.Pts().Size() - 1)
+            s.Path().Insert(best, engine.NewPathCommand(76, cells.RealsOf([(sx0 + ex) / 2.0, (sy0 + ey) / 2.0])))
+        }
+        self.Doc().Touch()
+        self.EmitEdited()
+        self.Base.QueueDraw()
+    }
+
+    fn DrawPoints(self, cr sit.Canvas, acc sit.Rgba) void {
+        if !self.PointsMode() || self.Selection().Size() != 1 return
+        const s = self.Selection().At(0).AsShapeElement()
+        if s.IsNull() || s.Shape() != engine.ShapeKind.Custom return
+        const refs = self.PointRefs(s)
+        var lastx = 0.0
+        var lasty = 0.0
+        for i in range(0, refs.Size(), 1) {
+            var sx = 0.0
+            var sy = 0.0
+            var a = 0.0
+            var b = 0.0
+            self.PointSlide(s, refs.At(i), &sx, &sy)
+            self.ToWidget(sx, sy, &a, &b)
+            if refs.At(i).Control() {
+                cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 0.6)
+                cr.SetLineWidth(1.0)
+                const c = s.Path().At(refs.At(i).Cmd())
+                const n = c.Pts().Size() / 2
+                var vx = 0.0
+                var vy = 0.0
+                var va = 0.0
+                var vb = 0.0
+                if refs.At(i).Idx() == 0 {
+                    va = lastx
+                    vb = lasty
+                } else {
+                    self.PointSlide(s, NewPointRef(refs.At(i).Cmd(), n - 1, false), &vx, &vy)
+                    self.ToWidget(vx, vy, &va, &vb)
+                }
+                cr.MoveTo(va, vb)
+                cr.LineTo(a, b)
+                cr.Stroke()
+                cr.Arc(a, b, 3.5, 0.0, 2.0 * numeric.Pi())
+                cr.SetSourceRgb(1.0, 1.0, 1.0)
+                cr.FillPreserve()
+                cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 1.0)
+                cr.Stroke()
+            } else {
+                cr.Rectangle(a - 4.0, b - 4.0, 8.0, 8.0)
+                cr.SetSourceRgba(0.0, 0.0, 0.0, 0.85)
+                cr.FillPreserve()
+                cr.SetSourceRgb(1.0, 1.0, 1.0)
+                cr.SetLineWidth(1.0)
+                cr.Stroke()
+                lastx = a
+                lasty = b
+            }
+        }
+    }
+
+    fn BeginToolDrag(self, sx f64, sy f64) void {
+        const subject = self.Tool()
+        if subject == CanvasTool.InkPen || subject == CanvasTool.InkHighlighter {
+            self.SetLiveStroke(engine.NewInkStroke())
+            self.LiveStroke().SetColor("#fff176" if self.Tool() == CanvasTool.InkHighlighter else self.InkColor())
+            self.LiveStroke().SetWidth(numeric.Max(self.InkWidth() * 4.0, 12.0) if self.Tool() == CanvasTool.InkHighlighter else self.InkWidth())
+            self.LiveStroke().SetHighlighter(self.Tool() == CanvasTool.InkHighlighter)
+            self.LiveStroke().Pts().Add(sx)
+            self.LiveStroke().Pts().Add(sy)
+            self.SetMode(DragMode.Ink)
+        }
+        if subject == CanvasTool.InkEraser {
+            self.EraseInkAt(sx, sy)
+            self.SetMode(DragMode.Ink)
+        }
+        if subject == CanvasTool.Scribble || subject == CanvasTool.MotionPath {
+            self.FreePts().Clear()
+            self.FreePts().Add(sx)
+            self.FreePts().Add(sy)
+            self.SetMode(DragMode.Scribble)
+        }
+        if subject == CanvasTool.Freeform {
+            if self.FreePts().Size() == 0 {
+                self.FreePts().Add(sx)
+                self.FreePts().Add(sy)
+            }
+            self.FreePts().Add(sx)
+            self.FreePts().Add(sy)
+            self.SetMode(DragMode.Scribble)
+        }
+        if subject != CanvasTool.InkPen && subject != CanvasTool.InkHighlighter && subject != CanvasTool.InkEraser && subject != CanvasTool.Scribble && subject != CanvasTool.MotionPath && subject != CanvasTool.Freeform {
+            self.SetMode(DragMode.None)
+        }
+    }
+
+    fn UpdateToolDrag(self, sx f64, sy f64) void {
+        const subject = self.Mode()
+        match subject {
+            Ink: {
+                if self.Tool() == CanvasTool.InkEraser {
+                    self.EraseInkAt(sx, sy)
+                } else {
+                    if !self.LiveStroke().IsNull() {
+                        const lx = self.LiveStroke().Pts().At(self.LiveStroke().Pts().Size() - 2)
+                        const ly = self.LiveStroke().Pts().At(self.LiveStroke().Pts().Size() - 1)
+                        if numeric.Hypot(sx - lx, sy - ly) * self.Scale() >= 1.5 {
+                            self.LiveStroke().Pts().Add(sx)
+                            self.LiveStroke().Pts().Add(sy)
+                        }
+                    }
+                }
+            }
+            Scribble: {
+                const px = self.FreePts().At(self.FreePts().Size() - 2)
+                const py = self.FreePts().At(self.FreePts().Size() - 1)
+                if numeric.Hypot(sx - px, sy - py) * self.Scale() >= 2.0 {
+                    self.FreePts().Add(sx)
+                    self.FreePts().Add(sy)
+                }
+            }
+            _: {
+            }
+        }
+        self.Base.QueueDraw()
+    }
+
+    fn EndToolDrag(self) void {
+        if self.Mode() == DragMode.Ink && !self.LiveStroke().IsNull() && self.LiveStroke().Pts().Size() >= 4 {
+            const stroke = self.LiveStroke()
+            self.SetLiveStroke(engine.NoInkStroke())
+            var target = self.LiveInk()
+            const fresh = target.IsNull() || !self.Elements().Contains(target.Base)
+            self.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Ink"), "")
+            if fresh {
+                target = engine.NewInkElement()
+                target.Base.SetName(i18n.TrIn("singularity-slides", "Ink"))
+                self.Pres().AssignIds(target.Base)
+                self.Elements().Add(target.Base.Clone())
+                self.SetLiveInk(target.Clone())
+            }
+            target.Strokes().Add(stroke.Clone())
+            target.Fit()
+            self.Doc().Touch()
+            self.EmitEdited()
+        } else {
+            if self.Mode() == DragMode.Scribble && self.Tool() == CanvasTool.Scribble {
+                self.FinishScribble()
+            } else {
+                if self.Mode() == DragMode.Scribble && self.Tool() == CanvasTool.MotionPath {
+                    self.FinishMotionPath()
+                }
+            }
+        }
+        self.SetLiveStroke(engine.NoInkStroke())
+        self.SetMode(DragMode.None)
+        self.Base.QueueDraw()
+    }
+
+    fn EraseInkAt(self, sx f64, sy f64) void {
+        const list = self.Elements()
+        for i in range(list.Size() - 1, 0 - 1, -1) {
+            const ink = list.At(i).AsInkElement()
+            if ink.IsNull() continue
+            for k in range(ink.Strokes().Size() - 1, 0 - 1, -1) {
+                const st = ink.Strokes().At(k)
+                var hitStroke = false
+                var j = 0
+                while j + 1 < st.Pts().Size() {
+                    if numeric.Hypot(st.Pts().At(j) - sx, st.Pts().At(j + 1) - sy) <= st.Width() / 2.0 + 6.0 / self.Scale() {
+                        hitStroke = true
+                        break
+                    }
+                    j += 2
+                }
+                if !hitStroke continue
+                self.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Erase Ink"), "erase-ink")
+                discard ink.Strokes().RemoveAt(k)
+                if ink.Strokes().Size() == 0 {
+                    discard list.RemoveAt(i)
+                } else {
+                    ink.Fit()
+                }
+                self.Doc().Touch()
+                self.EmitEdited()
+                break
+            }
+        }
+    }
+
+    fn FinishScribble(self) void {
+        if self.FreePts().Size() < 6 return
+        const poly = engine.ShapeOpsSimplifyStroke(self.FreePts(), 1.5 / self.Scale())
+        const curve = engine.ShapeOpsSmooth(poly)
+        const ops = cells.Handles<engine.PathOp>()
+        for c in curve.Items() {
+            ops.Add(engine.NewPathOp(c.Op(), c.Pts()))
+        }
+        const fx = self.FreePts().At(0)
+        const fy = self.FreePts().At(1)
+        const lx = self.FreePts().At(self.FreePts().Size() - 2)
+        const ly = self.FreePts().At(self.FreePts().Size() - 1)
+        const closed = numeric.Hypot(fx - lx, fy - ly) * self.Scale() < 12.0
+        if closed {
+            ops.Add(engine.NewPathOp(90, cells.Reals()))
+        }
+        const style = engine.FactoryShape(self.Pres(), engine.ShapeKind.Rect, 0.0, 0.0, 10.0, 10.0)
+        if !closed {
+            style.SetFill(engine.NewFillNone())
+        }
+        if style.Base.Line().Color() == "" {
+            style.Base.Line().SetColor("accent1")
+            style.Base.Line().SetWidth(2.0)
+        }
+        const s = engine.ShapeOpsFromOps(ops, style)
+        self.FreePts().Clear()
+        if s.IsNull() return
+        s.Base.SetName(i18n.TrIn("singularity-slides", "Freeform"))
+        self.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Scribble"), "")
+        self.Pres().AssignIds(s.Base)
+        self.Elements().Add(s.Base.Clone())
+        self.Doc().Touch()
+        self.Select(s.Base, false)
+        self.EmitEdited()
+    }
+
+    fn FinishFreeform(self, closed bool) void {
+        if self.Tool() != CanvasTool.Freeform || self.FreePts().Size() < 6 {
+            self.FreePts().Clear()
+            return
+        }
+        const ops = cells.Handles<engine.PathOp>()
+        var i = 0
+        while i + 1 < self.FreePts().Size() {
+            if i > 0 && numeric.Hypot(self.FreePts().At(i) - self.FreePts().At(i - 2), self.FreePts().At(i + 1) - self.FreePts().At(i - 1)) < 0.5 {
+                i += 2
+                continue
+            }
+            ops.Add(engine.NewPathOp(77 if i == 0 else 76, cells.RealsOf([self.FreePts().At(i), self.FreePts().At(i + 1)])))
+            i += 2
+        }
+        if closed {
+            ops.Add(engine.NewPathOp(90, cells.Reals()))
+        }
+        const style = engine.FactoryShape(self.Pres(), engine.ShapeKind.Rect, 0.0, 0.0, 10.0, 10.0)
+        if !closed {
+            style.SetFill(engine.NewFillNone())
+        }
+        if style.Base.Line().Color() == "" {
+            style.Base.Line().SetColor("accent1")
+            style.Base.Line().SetWidth(2.0)
+        }
+        const s = engine.ShapeOpsFromOps(ops, style)
+        self.FreePts().Clear()
+        if s.IsNull() return
+        s.Base.SetName(i18n.TrIn("singularity-slides", "Freeform"))
+        self.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Freeform"), "")
+        self.Pres().AssignIds(s.Base)
+        self.Elements().Add(s.Base.Clone())
+        self.Doc().Touch()
+        self.SetTool(CanvasTool.Select)
+        self.EmitToolChanged()
+        self.Select(s.Base, false)
+        self.EmitEdited()
+    }
+
+    fn FinishMotionPath(self) void {
+        var target = self.PathAnimation()
+        if self.FreePts().Size() < 4 || self.Slide().IsNull() {
+            self.FreePts().Clear()
+            return
+        }
+        var e = engine.NoElement()
+        if !target.IsNull() {
+            e = self.Slide().Find(target.Target())
+        } else {
+            if self.Selection().Size() == 1 {
+                e = self.Selection().At(0)
+            }
+        }
+        if e.IsNull() {
+            self.FreePts().Clear()
+            return
+        }
+        const poly = engine.ShapeOpsSimplifyStroke(self.FreePts(), 2.0 / self.Scale())
+        const ox0 = self.FreePts().At(0)
+        const oy0 = self.FreePts().At(1)
+        const path = cells.Handles<engine.PathCommand>()
+        for c in engine.ShapeOpsSmooth(poly).Items() {
+            const pts = values.RealsFilled(c.Pts().Size(), 0.0)
+            var i = 0
+            while i + 1 < c.Pts().Size() {
+                pts.Set(i, (c.Pts().At(i) - ox0) / self.Pres().Width())
+                pts.Set(i + 1, (c.Pts().At(i + 1) - oy0) / self.Pres().Height())
+                i += 2
+            }
+            path.Add(engine.NewPathCommand(c.Op(), pts))
+        }
+        self.FreePts().Clear()
+        self.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Custom Motion Path"), "")
+        if target.IsNull() {
+            target = engine.NewAnimation(e.IdValue())
+            target.SetAnimClass(engine.AnimClass.Path)
+            target.SetEffect(engine.AnimEffect.MotionPath)
+            target.SetDuration(2.0)
+            self.Slide().Animations().Add(target.Clone())
+        }
+        target.Path().Clear()
+        target.Path().AddAll(path)
+        target.SetPathPreset(engine.MotionPreset.Custom)
+        self.SetPathAnimation(target.Clone())
+        self.Doc().Touch()
+        self.SetTool(CanvasTool.Select)
+        self.EmitToolChanged()
+        self.EmitEdited()
+    }
+
+    fn DrawToolOverlay(self, cr sit.Canvas, acc sit.Rgba) void {
+        cr.Save()
+        cr.Translate(self.Ox(), self.Oy())
+        cr.Scale(self.Scale(), self.Scale())
+        if !self.LiveStroke().IsNull() {
+            engine.RendererStrokeInk(cr, engine.NoRenderContext(), self.LiveStroke())
+        }
+        if self.FreePts().Size() >= 2 {
+            cr.MoveTo(self.FreePts().At(0), self.FreePts().At(1))
+            var i = 2
+            while i + 1 < self.FreePts().Size() {
+                cr.LineTo(self.FreePts().At(i), self.FreePts().At(i + 1))
+                i += 2
+            }
+            if self.Tool() == CanvasTool.Freeform && self.HoverX() >= 0.0 {
+                cr.LineTo(self.HoverX(), self.HoverY())
+            }
+            cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 0.9)
+            cr.SetLineWidth(2.0 / self.Scale())
+            cr.Stroke()
+        }
+        if !self.Slide().IsNull() && !self.PathAnimation().IsNull() {
+            const e = self.Slide().Find(self.PathAnimation().Target())
+            if !e.IsNull() && self.PathAnimation().Path().Size() > 0 {
+                const bx = e.X() + e.W() / 2.0
+                const by = e.Y() + e.H() / 2.0
+                const pts = engine.PathSamplerFlatten(self.PathAnimation().Path())
+                cr.MoveTo(bx + pts.At(0) * self.Pres().Width(), by + pts.At(1) * self.Pres().Height())
+                var i = 2
+                while i + 1 < pts.Size() {
+                    cr.LineTo(bx + pts.At(i) * self.Pres().Width(), by + pts.At(i + 1) * self.Pres().Height())
+                    i += 2
+                }
+                const dash = cells.RealsOf([6.0 / self.Scale(), 4.0 / self.Scale()])
+                drawing.SetDash(cr, dash, 0.0)
+                cr.SetSourceRgba(0.2, 0.2, 0.2, 0.8)
+                cr.SetLineWidth(1.5 / self.Scale())
+                cr.Stroke()
+                cr.SetSolid()
+                cr.Arc(bx + pts.At(0) * self.Pres().Width(), by + pts.At(1) * self.Pres().Height(), 5.0 / self.Scale(), 0.0, 2.0 * numeric.Pi())
+                cr.SetSourceRgb(0.2, 0.7, 0.3)
+                cr.Fill()
+                cr.Arc(bx + pts.At(pts.Size() - 2) * self.Pres().Width(), by + pts.At(pts.Size() - 1) * self.Pres().Height(), 5.0 / self.Scale(), 0.0, 2.0 * numeric.Pi())
+                cr.SetSourceRgb(0.85, 0.2, 0.2)
+                cr.Fill()
+            }
+        }
+        cr.Restore()
+        if self.Pres().ShowGrid() {
+            cr.Save()
+            cr.SetSourceRgba(0.5, 0.5, 0.5, 0.35)
+            cr.SetLineWidth(1.0)
+            const g = numeric.Max(self.Pres().GridSpacing(), 2.0)
+            var gx = g
+            while gx < self.Pres().Width() {
+                var a = 0.0
+                var b = 0.0
+                self.ToWidget(gx, 0.0, &a, &b)
+                cr.MoveTo(numeric.Round(a) + 0.5, self.Oy())
+                cr.LineTo(numeric.Round(a) + 0.5, self.Oy() + self.Pres().Height() * self.Scale())
+                gx += g
+            }
+            var gy = g
+            while gy < self.Pres().Height() {
+                var a = 0.0
+                var b = 0.0
+                self.ToWidget(0.0, gy, &a, &b)
+                cr.MoveTo(self.Ox(), numeric.Round(b) + 0.5)
+                cr.LineTo(self.Ox() + self.Pres().Width() * self.Scale(), numeric.Round(b) + 0.5)
+                gy += g
+            }
+            const dots = cells.RealsOf([1.0, 3.0])
+            drawing.SetDash(cr, dots, 0.0)
+            cr.Stroke()
+            cr.Restore()
+        }
+        if self.Pres().ShowGuides() {
+            cr.Save()
+            cr.SetSourceRgba(0.95, 0.55, 0.1, 0.9)
+            cr.SetLineWidth(1.0)
+            const dash = cells.RealsOf([5.0, 3.0])
+            drawing.SetDash(cr, dash, 0.0)
+            for gx in self.Pres().GuidesX().Items() {
+                var a = 0.0
+                var b = 0.0
+                self.ToWidget(gx, 0.0, &a, &b)
+                cr.MoveTo(numeric.Round(a) + 0.5, self.Oy() - 12.0)
+                cr.LineTo(numeric.Round(a) + 0.5, self.Oy() + self.Pres().Height() * self.Scale() + 12.0)
+            }
+            for gy in self.Pres().GuidesY().Items() {
+                var a = 0.0
+                var b = 0.0
+                self.ToWidget(0.0, gy, &a, &b)
+                cr.MoveTo(self.Ox() - 12.0, numeric.Round(b) + 0.5)
+                cr.LineTo(self.Ox() + self.Pres().Width() * self.Scale() + 12.0, numeric.Round(b) + 0.5)
+            }
+            cr.Stroke()
+            cr.Restore()
+        }
+        if self.Pres().ShowRuler() {
+            self.DrawRulers(cr, acc)
+        }
+        if self.ShowComments() && !self.Slide().IsNull() {
+            var n = 0
+            for c in self.Slide().Comments().Items() {
+                n += 1
+                var a = 0.0
+                var b = 0.0
+                self.ToWidget(c.X(), c.Y(), &a, &b)
+                engine.GeometryRoundRect(cr, a, b, 24.0, 20.0, 5.0)
+                const active = c.Same(self.ActiveComment())
+                cr.SetSourceRgba(acc.Red if active else 1.0, acc.Green if active else 0.85, acc.Blue if active else 0.2, 0.95)
+                cr.FillPreserve()
+                cr.SetSourceRgba(0.0, 0.0, 0.0, 0.45)
+                cr.SetLineWidth(1.0)
+                cr.Stroke()
+                const l = drawing.WidgetTextLayout(self.Base, c.Initials() if c.Initials() != "" else format.I32(n))
+                var lw = 0
+                var lh = 0
+                const size = l.PixelSize()
+                lw = size.Width
+                lh = size.Height
+                cr.SetSourceRgb(1.0 if active else 0.1, 1.0 if active else 0.1, 1.0 if active else 0.1)
+                cr.MoveTo(a + f64.From(24 - lw) / 2.0, b + f64.From(20 - lh) / 2.0)
+                l.Show(cr)
+            }
+        }
+    }
+
+    fn DrawRulers(self, cr sit.Canvas, acc sit.Rgba) void {
+        const cm = 72.0 / 2.54
+        cr.Save()
+        const fg = self.Base.GetColor()
+        cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.08)
+        cr.Rectangle(self.Ox(), self.Oy() - 22.0, self.Pres().Width() * self.Scale(), 18.0)
+        cr.Rectangle(self.Ox() - 22.0, self.Oy(), 18.0, self.Pres().Height() * self.Scale())
+        cr.Fill()
+        cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.6)
+        cr.SetLineWidth(1.0)
+        const centerX = self.Pres().Width() / 2.0
+        const centerY = self.Pres().Height() / 2.0
+        for i in range(-60, 60 + 1, 1) {
+            const sx = centerX + f64.From(i) * cm / 2.0
+            if sx < 0.0 || sx > self.Pres().Width() continue
+            var a = 0.0
+            var b = 0.0
+            self.ToWidget(sx, 0.0, &a, &b)
+            const len = 8.0 if i % 2 == 0 else 4.0
+            cr.MoveTo(numeric.Round(a) + 0.5, self.Oy() - 4.0)
+            cr.LineTo(numeric.Round(a) + 0.5, self.Oy() - 4.0 - len)
+            if i % 2 == 0 && i != 0 && self.Scale() * cm > 18.0 {
+                const l = drawing.WidgetTextLayout(self.Base, format.I32(values.AbsI32(i) / 2))
+                l.SetFont(drawing.ParseFontSpec("Inter 7"))
+                cr.MoveTo(a + 2.0, self.Oy() - 22.0)
+                l.Show(cr)
+            }
+        }
+        for i in range(-60, 60 + 1, 1) {
+            const sy = centerY + f64.From(i) * cm / 2.0
+            if sy < 0.0 || sy > self.Pres().Height() continue
+            var a = 0.0
+            var b = 0.0
+            self.ToWidget(0.0, sy, &a, &b)
+            const len = 8.0 if i % 2 == 0 else 4.0
+            cr.MoveTo(self.Ox() - 4.0, numeric.Round(b) + 0.5)
+            cr.LineTo(self.Ox() - 4.0 - len, numeric.Round(b) + 0.5)
+        }
+        cr.Stroke()
+        if self.Selection().Size() == 1 {
+            const e = self.Selection().At(0)
+            var a = 0.0
+            var b = 0.0
+            var c = 0.0
+            var d = 0.0
+            self.ToWidget(e.X(), e.Y(), &a, &b)
+            self.ToWidget(e.X() + e.W(), e.Y() + e.H(), &c, &d)
+            cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 0.35)
+            cr.Rectangle(a, self.Oy() - 22.0, c - a, 18.0)
+            cr.Rectangle(self.Ox() - 22.0, b, 18.0, d - b)
+            cr.Fill()
+        }
+        cr.Restore()
+    }
+
+    fn HitGuide(self, wx f64, wy f64, &vertical bool) i32 {
+        vertical = true
+        if !self.Pres().ShowGuides() return -1
+        var i = 0
+        while i < self.Pres().GuidesX().Size() {
+            var a = 0.0
+            var b = 0.0
+            self.ToWidget(self.Pres().GuidesX().At(i), 0.0, &a, &b)
+            if numeric.Abs(a - wx) <= 4.0 return i
+            i += 1
+        }
+        vertical = false
+        var i2 = 0
+        while i2 < self.Pres().GuidesY().Size() {
+            var a = 0.0
+            var b = 0.0
+            self.ToWidget(0.0, self.Pres().GuidesY().At(i2), &a, &b)
+            if numeric.Abs(b - wy) <= 4.0 return i2
+            i2 += 1
+        }
+        return -1
+    }
+
+    fn HitComment(self, wx f64, wy f64) engine.Comment {
+        if !self.ShowComments() || self.Slide().IsNull() return engine.NoComment()
+        for i in range(self.Slide().Comments().Size() - 1, 0 - 1, -1) {
+            const c = self.Slide().Comments().At(i)
+            var a = 0.0
+            var b = 0.0
+            self.ToWidget(c.X(), c.Y(), &a, &b)
+            if wx >= a && wx <= a + 24.0 && wy >= b && wy <= b + 20.0 return c.Clone()
+        }
+        return engine.NoComment()
+    }
+
+    fn ApplyPainter(self, target engine.Element) void {
+        if self.Painter().IsNull() return
+        self.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Format Painter"), "")
+        self.Painter().Apply(target)
+        self.Doc().Touch()
+        if !self.PainterSticky() {
+            self.SetPainter(NoFormatClip())
+            self.SetTool(CanvasTool.Select)
+            self.EmitToolChanged()
+        }
+        self.EmitEdited()
+        self.Base.QueueDraw()
+    }
+
+    fn SnapGrid(self, v f64) f64 {
+        if self.Pres().IsNull() || !self.Pres().SnapToGrid() return v
+        const g = numeric.Max(self.Pres().GridSpacing(), 1.0)
+        return numeric.Round(v / g) * g
+    }
+
+    fn Elements(self) cells.List<engine.Element> {
+        if !self.Slide().IsNull() return self.Slide().Elements()
+        if !self.Layout().IsNull() return self.Layout().Elements()
+        if !self.Master().IsNull() return self.Master().Elements()
+        return cells.Handles<engine.Element>()
+    }
+
+    fn Context(self) engine.RenderContext {
+        if !self.Slide().IsNull() return engine.NewRenderContext(self.Pres(), self.Slide(), self.Pres().LayoutFor(self.Slide()), self.Pres().MasterFor(self.Slide()))
+        const found = self.Master()
+        const m = found.Clone() if !found.IsNull() else self.Pres().Master()
+        return engine.NewRenderContext(self.Pres(), engine.NoSlide(), self.Layout(), m)
+    }
+
+    fn ShowSlide(self, s engine.Slide) void {
+        self.CommitEdit()
+        self.SetCropMode(false)
+        self.SetSlide(s.Clone())
+        self.SetLayout(engine.NoLayout())
+        self.SetMaster(engine.NoMaster())
+        self.ClearSelection()
+        self.Base.QueueResize()
+        self.Base.QueueDraw()
+    }
+
+    fn ShowMaster(self, m engine.Master, l engine.Layout) void {
+        self.CommitEdit()
+        self.SetCropMode(false)
+        self.SetSlide(engine.NoSlide())
+        self.SetMaster(m.Clone())
+        self.SetLayout(l.Clone())
+        self.ClearSelection()
+        self.Base.QueueDraw()
+    }
+
+    fn ClearSelection(self) void {
+        if self.Selection().Size() == 0 && self.CellR1() < 0 return
+        self.Selection().Clear()
+        self.SetCellR1(-1)
+        self.SetCropMode(false)
+        self.EmitSelectionChanged()
+        self.Base.QueueDraw()
+    }
+
+    fn Select(self, e engine.Element, add bool) void {
+        if !add {
+            self.Selection().Clear()
+        }
+        if !e.IsNull() {
+            if add && self.Selection().Contains(e) {
+                discard self.Selection().Remove(e)
+            } else {
+                if !self.Selection().Contains(e) {
+                    self.Selection().Add(e.Clone())
+                }
+            }
+        }
+        self.SetCellR1(-1)
+        self.SetCropMode(false)
+        self.EmitSelectionChanged()
+        self.Base.QueueDraw()
+    }
+
+    fn SelectAll(self) void {
+        self.Selection().Clear()
+        self.Selection().AddAll(self.Elements())
+        self.EmitSelectionChanged()
+        self.Base.QueueDraw()
+    }
+
+    fn ReselectByIds(self, ids cells.List<i32>) void {
+        self.Selection().Clear()
+        for id in ids.Items() {
+            for e in self.Elements().Items() {
+                if e.IdValue() == id {
+                    self.Selection().Add(e.Clone())
+                }
+            }
+        }
+        self.EmitSelectionChanged()
+        self.Base.QueueDraw()
+    }
+
+    fn SelectedIds(self) cells.List<i32> {
+        var ids = cells.Ints()
+        for e in self.Selection().Items() {
+            ids.Add(e.IdValue())
+        }
+        return ids.Copy()
+    }
+
+    fn ZoomTo(self, z f64) void {
+        self.SetZoom(numeric.Clamp(z, 0.1, 8.0))
+        self.Base.QueueResize()
+        self.EmitZoomChanged()
+    }
+
+    fn ZoomFit(self) void {
+        self.SetZoom(0.0)
+        self.Base.QueueResize()
+        self.EmitZoomChanged()
+    }
+
+    fn GetRequestMode(self) sit.SizeRequestMode {
+        return sit.SizeRequestMode.ConstantSize
+    }
+
+    fn Measure(self, orientation sit.Orientation, forSize i32, &minimum i32, &natural i32, &minimumBaseline i32, &naturalBaseline i32) void {
+        minimumBaseline = -1
+        naturalBaseline = -1
+        if self.Pres().IsNull() || self.Zoom() <= 0.0 {
+            minimum = 120
+            natural = 400
+            return
+        }
+        const size = self.Pres().Width() if orientation == sit.Orientation.Horizontal else self.Pres().Height()
+        minimum = values.IntOfF64(size * self.Zoom() + SlideCanvasMargin() * 2.0)
+        natural = (minimum + 0)
+    }
+
+    fn measured(self, orientation sit.Orientation, forSize i32) sit.CustomMeasure {
+        var minimum = 0
+        var natural = 0
+        var minimumBaseline = 0
+        var naturalBaseline = 0
+        self.Measure(orientation, forSize, &minimum, &natural, &minimumBaseline, &naturalBaseline)
+        sit.CustomMeasure { Minimum = minimum Natural = natural MinimumBaseline = minimumBaseline NaturalBaseline = naturalBaseline }
+    }
+
+    fn SizeAllocate(self, width i32, height i32, baseline i32) void {
+        self.LayoutGeometry(width, height)
+        if !self.Editor().IsNull() {
+            self.PlaceEditor()
+        }
+    }
+
+    fn LayoutGeometry(self, width i32, height i32) void {
+        if self.Pres().IsNull() return
+        const old = self.Scale()
+        if self.Zoom() <= 0.0 {
+            self.SetScale(numeric.Min((f64.From(width) - SlideCanvasMargin() * 2.0) / self.Pres().Width(), (f64.From(height) - SlideCanvasMargin() * 2.0) / self.Pres().Height()))
+            if self.Scale() <= 0.01 {
+                self.SetScale(0.01)
+            }
+        } else {
+            self.SetScale(self.Zoom())
+        }
+        self.SetOx(numeric.Floor((f64.From(width) - self.Pres().Width() * self.Scale()) / 2.0))
+        self.SetOy(numeric.Floor((f64.From(height) - self.Pres().Height() * self.Scale()) / 2.0))
+        if old != self.Scale() {
+            if !self.Editor().IsNull() {
+                self.RestartEdit()
+            }
+            self.EmitZoomChanged()
+        }
+    }
+
+    fn ToSlide(self, wx f64, wy f64, &sx f64, &sy f64) void {
+        sx = (wx - self.Ox()) / self.Scale()
+        sy = (wy - self.Oy()) / self.Scale()
+    }
+
+    fn ToWidget(self, sx f64, sy f64, &wx f64, &wy f64) void {
+        wx = self.Ox() + sx * self.Scale()
+        wy = self.Oy() + sy * self.Scale()
+    }
+
+    fn Snapshot(self, snap sit.Snapshot) void {
+        const w = self.Base.GetWidth()
+        const h = self.Base.GetHeight()
+        if self.Pres().IsNull() return
+        self.LayoutGeometry(w, h)
+        const owner = self.Clone()
+        snap.AppendCairo(0.0, 0.0, f64.From(w), f64.From(h), fn(cr sit.Canvas) void capture($owner) { owner.paint(cr) })
+        if !self.Editor().IsNull() {
+            sit.SnapshotChild(snap, self.Editor().base())
+        }
+    }
+
+    fn paint(self, cr sit.Canvas) void {
+        const sw = self.Pres().Width() * self.Scale()
+        const sh = self.Pres().Height() * self.Scale()
+        cr.Save()
+        for i in range(3, 1 - 1, -1) {
+            cr.SetSourceRgba(0.0, 0.0, 0.0, 0.06)
+            engine.GeometryRoundRect(cr, self.Ox() - f64.From(i), self.Oy() - f64.From(i) + 2.0, sw + f64.From(i * 2), sh + f64.From(i * 2), f64.From(2 + i))
+            cr.Fill()
+        }
+        cr.Translate(self.Ox(), self.Oy())
+        cr.Scale(self.Scale(), self.Scale())
+        if !self.Slide().IsNull() {
+            self.Renderer().DrawSlide(cr, self.Pres(), self.Slide())
+        } else {
+            if !self.Master().IsNull() {
+                self.Renderer().DrawMasterView(cr, self.Pres(), self.Master(), self.Layout())
+            }
+        }
+        cr.Restore()
+        self.DrawOverlay(cr)
+    }
+
+    fn ElementFrame(self, cr sit.Canvas, e engine.Element) void {
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        self.GeometryOf(e, &x, &y, &w, &h)
+        cr.Save()
+        cr.Translate(self.Ox(), self.Oy())
+        cr.Scale(self.Scale(), self.Scale())
+        if e.Rotation() != 0.0 {
+            cr.Translate(x + w / 2.0, y + h / 2.0)
+            cr.Rotate(e.Rotation() * numeric.Pi() / 180.0)
+            cr.Translate(-(x + w / 2.0), -(y + h / 2.0))
+        }
+    }
+
+    fn GeometryOf(self, e engine.Element, &x f64, &y f64, &w f64, &h f64) void {
+        if !self.Slide().IsNull() {
+            self.Pres().EffectiveGeometry(self.Slide(), self.Pres().LayoutFor(self.Slide()), self.Pres().MasterFor(self.Slide()), e, &x, &y, &w, &h)
+        } else {
+            const found = self.Master()
+            self.Pres().EffectiveGeometry(engine.NoSlide(), self.Layout(), found.Clone() if !found.IsNull() else self.Pres().Master(), e, &x, &y, &w, &h)
+        }
+    }
+
+    fn HandlePoints(self, e engine.Element, &hx cells.List<f64>, &hy cells.List<f64>) void {
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        self.GeometryOf(e, &x, &y, &w, &h)
+        hx = values.RealsFilled(9, 0.0)
+        hy = values.RealsFilled(9, 0.0)
+        var i = 0
+        for j in range(-1, 1 + 1, 1) {
+            for k in range(-1, 1 + 1, 1) {
+                if j == 0 && k == 0 continue
+                const lx = x + w / 2.0 + f64.From(k) * w / 2.0
+                const ly = y + h / 2.0 + f64.From(j) * h / 2.0
+                var result f64 = 0.0
+                var result2 f64 = 0.0
+                self.RotatePoint(e, lx, ly, &result, &result2)
+                hx.Set(i, result)
+                hy.Set(i, result2)
+                i += 1
+            }
+        }
+        var rx = 0.0
+        var ry = 0.0
+        self.RotatePoint(e, x + w / 2.0, y - 24.0 / self.Scale(), &rx, &ry)
+        hx.Set(8, rx)
+        hy.Set(8, ry)
+    }
+
+    fn RotatePoint(self, e engine.Element, px f64, py f64, &rx f64, &ry f64) void {
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        self.GeometryOf(e, &x, &y, &w, &h)
+        const cx = x + w / 2.0
+        const cy = y + h / 2.0
+        const a = e.Rotation() * numeric.Pi() / 180.0
+        const dx = px - cx
+        const dy = py - cy
+        rx = cx + dx * numeric.Cos(a) - dy * numeric.Sin(a)
+        ry = cy + dx * numeric.Sin(a) + dy * numeric.Cos(a)
+    }
+
+    fn LineEnds(self, s engine.ShapeElement, &x1 f64, &y1 f64, &x2 f64, &y2 f64) void {
+        x1 = s.Base.X() + s.Base.W() if s.Base.FlipH() else s.Base.X()
+        y1 = s.Base.Y() + s.Base.H() if s.Base.FlipV() else s.Base.Y()
+        x2 = s.Base.X() if s.Base.FlipH() else s.Base.X() + s.Base.W()
+        y2 = s.Base.Y() if s.Base.FlipV() else s.Base.Y() + s.Base.H()
+    }
+
+    fn IsLine(self, e engine.Element) bool {
+        const s = e.AsShapeElement()
+        return !s.IsNull() && s.Shape() == engine.ShapeKind.Line
+    }
+
+    fn DrawHandle(self, cr sit.Canvas, sx f64, sy f64, acc sit.Rgba, round bool) void {
+        var wx = 0.0
+        var wy = 0.0
+        self.ToWidget(sx, sy, &wx, &wy)
+        cr.NewPath()
+        if round {
+            cr.Arc(wx, wy, SlideCanvasHandle() / 2.0 + 1.0, 0.0, 2.0 * numeric.Pi())
+        } else {
+            engine.GeometryRoundRect(cr, wx - SlideCanvasHandle() / 2.0, wy - SlideCanvasHandle() / 2.0, SlideCanvasHandle(), SlideCanvasHandle(), 2.0)
+        }
+        cr.SetSourceRgb(1.0, 1.0, 1.0)
+        cr.FillPreserve()
+        cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 1.0)
+        cr.SetLineWidth(1.5)
+        cr.Stroke()
+    }
+
+    fn DrawOverlay(self, cr sit.Canvas) void {
+        const acc = SlideCanvasAccent()
+        self.DrawToolOverlay(cr, acc)
+        self.DrawPoints(cr, acc)
+        self.DrawAdjustHandles(cr)
+        cr.Save()
+        if !self.Hover().IsNull() && !self.Selection().Contains(self.Hover()) && self.Editor().IsNull() && self.Mode() == DragMode.None {
+            self.ElementFrame(cr, self.Hover())
+            var x = 0.0
+            var y = 0.0
+            var w = 0.0
+            var h = 0.0
+            self.GeometryOf(self.Hover(), &x, &y, &w, &h)
+            cr.Rectangle(x, y, w, h)
+            cr.Restore()
+            cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 0.5)
+            cr.SetLineWidth(1.0)
+            cr.Stroke()
+            cr.Save()
+        }
+        if self.CropMode() && self.Selection().Size() == 1 && self.Selection().At(0).IsImageElement() {
+            self.DrawCrop(cr, self.Selection().At(0).AsImageElement(), acc)
+            cr.Restore()
+            return
+        }
+        for e in self.Selection().Items() {
+            var x = 0.0
+            var y = 0.0
+            var w = 0.0
+            var h = 0.0
+            self.GeometryOf(e, &x, &y, &w, &h)
+            if self.IsLine(e) {
+                var x1 = 0.0
+                var y1 = 0.0
+                var x2 = 0.0
+                var y2 = 0.0
+                self.LineEnds(e.AsShapeElement(), &x1, &y1, &x2, &y2)
+                self.DrawHandle(cr, x1, y1, acc, true)
+                self.DrawHandle(cr, x2, y2, acc, true)
+                continue
+            }
+            self.ElementFrame(cr, e)
+            cr.Rectangle(x, y, w, h)
+            cr.Restore()
+            cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 1.0)
+            cr.SetLineWidth(1.5)
+            if e.Locked() {
+                const dash = cells.RealsOf([4.0, 3.0])
+                drawing.SetDash(cr, dash, 0.0)
+            }
+            cr.Stroke()
+            cr.SetSolid()
+            cr.Save()
+            if self.Selection().Size() == 1 && self.Editor().IsNull() && !e.Locked() && !self.PointsMode() {
+                var hx = cells.NullList<f64>()
+                var hy = cells.NullList<f64>()
+                self.HandlePoints(e, &hx, &hy)
+                var tx = 0.0
+                var ty = 0.0
+                self.RotatePoint(e, x + w / 2.0, y, &tx, &ty)
+                var w1x = 0.0
+                var w1y = 0.0
+                var w2x = 0.0
+                var w2y = 0.0
+                self.ToWidget(tx, ty, &w1x, &w1y)
+                self.ToWidget(hx.At(8), hy.At(8), &w2x, &w2y)
+                cr.MoveTo(w1x, w1y)
+                cr.LineTo(w2x, w2y)
+                cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 1.0)
+                cr.SetLineWidth(1.0)
+                cr.Stroke()
+                for i in range(0, 8, 1) {
+                    self.DrawHandle(cr, hx.At(i), hy.At(i), acc, false)
+                }
+                self.DrawHandle(cr, hx.At(8), hy.At(8), acc, true)
+            }
+            const t = e.AsTableElement()
+            if !t.IsNull() && self.CellR1() >= 0 && self.Selection().Size() == 1 {
+                const r1 = numeric.MinInt(self.CellR1(), self.CellR2())
+                const r2 = numeric.MaxInt(self.CellR1(), self.CellR2())
+                const c1 = numeric.MinInt(self.CellC1(), self.CellC2())
+                const c2 = numeric.MaxInt(self.CellC1(), self.CellC2())
+                const cx1 = t.ColX(c1)
+                const cy1 = t.RowY(r1)
+                const cx2 = t.ColX(c2 + 1)
+                const cy2 = t.RowY(r2 + 1)
+                var a = 0.0
+                var b = 0.0
+                var c = 0.0
+                var d = 0.0
+                self.ToWidget(cx1, cy1, &a, &b)
+                self.ToWidget(cx2, cy2, &c, &d)
+                cr.Rectangle(a, b, c - a, d - b)
+                cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 0.18)
+                cr.FillPreserve()
+                cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 1.0)
+                cr.SetLineWidth(2.0)
+                cr.Stroke()
+            }
+        }
+        cr.Restore()
+        if self.ShowBadges() && !self.Slide().IsNull() {
+            self.DrawBadges(cr, acc)
+        }
+        if self.Mode() == DragMode.Rubber && self.DragStarted() {
+            var a = 0.0
+            var b = 0.0
+            self.ToWidget(self.PressX(), self.PressY(), &a, &b)
+            var c = 0.0
+            var d = 0.0
+            self.ToWidget(self.RubberX2(), self.RubberY2(), &c, &d)
+            cr.Rectangle(numeric.Min(a, c), numeric.Min(b, d), numeric.Abs(c - a), numeric.Abs(d - b))
+            cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 0.12)
+            cr.FillPreserve()
+            cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 0.8)
+            cr.SetLineWidth(1.0)
+            cr.Stroke()
+        }
+        if self.DragStarted() && (self.Mode() == DragMode.Move || self.Mode() == DragMode.Resize) {
+            cr.SetSourceRgba(0.95, 0.2, 0.55, 0.95)
+            cr.SetLineWidth(1.0)
+            for gx in self.Vguides().Items() {
+                var a = 0.0
+                var b = 0.0
+                self.ToWidget(gx, 0.0, &a, &b)
+                cr.MoveTo(numeric.Round(a) + 0.5, self.Oy())
+                cr.LineTo(numeric.Round(a) + 0.5, self.Oy() + self.Pres().Height() * self.Scale())
+            }
+            for gy in self.Hguides().Items() {
+                var a = 0.0
+                var b = 0.0
+                self.ToWidget(0.0, gy, &a, &b)
+                cr.MoveTo(self.Ox(), numeric.Round(b) + 0.5)
+                cr.LineTo(self.Ox() + self.Pres().Width() * self.Scale(), numeric.Round(b) + 0.5)
+            }
+            cr.Stroke()
+            var i = 0
+            while i + 3 < self.SpacingMarks().Size() {
+                var a = 0.0
+                var b = 0.0
+                var c = 0.0
+                var d = 0.0
+                self.ToWidget(self.SpacingMarks().At(i), self.SpacingMarks().At(i + 1), &a, &b)
+                self.ToWidget(self.SpacingMarks().At(i + 2), self.SpacingMarks().At(i + 3), &c, &d)
+                cr.MoveTo(a, b)
+                cr.LineTo(c, d)
+                cr.Stroke()
+                if b == d {
+                    cr.MoveTo(a, b - 4.0)
+                    cr.LineTo(a, b + 4.0)
+                    cr.MoveTo(c, d - 4.0)
+                    cr.LineTo(c, d + 4.0)
+                } else {
+                    cr.MoveTo(a - 4.0, b)
+                    cr.LineTo(a + 4.0, b)
+                    cr.MoveTo(c - 4.0, d)
+                    cr.LineTo(c + 4.0, d)
+                }
+                cr.Stroke()
+                i += 4
+            }
+        }
+    }
+
+    fn DrawBadges(self, cr sit.Canvas, acc sit.Rgba) void {
+        var n = 0
+        const seen = cells.IntMap<String>(fn(value String) String { strings.Copy(value) })
+        for i in range(0, self.Slide().Animations().Size(), 1) {
+            const a = self.Slide().Animations().At(i)
+            if a.Trigger() == engine.AnimTrigger.OnClick || i == 0 {
+                n += 1
+            }
+            const label = cells.OrEmpty(seen.Get(a.Target())) + "," + format.I32(n) if seen.Has(a.Target()) else format.I32(n)
+            seen.Set(a.Target(), strings.Copy(label))
+        }
+        for key in seen.Keys().Items() {
+            const entry = seen.At(key)
+            const e = self.Slide().Find(key)
+            if e.IsNull() continue
+            var x = 0.0
+            var y = 0.0
+            var w = 0.0
+            var h = 0.0
+            self.GeometryOf(e, &x, &y, &w, &h)
+            var wx = 0.0
+            var wy = 0.0
+            self.ToWidget(x, y, &wx, &wy)
+            const layout = drawing.WidgetTextLayout(self.Base, entry)
+            var lw = 0
+            var lh = 0
+            const size = layout.PixelSize()
+            lw = size.Width
+            lh = size.Height
+            const bw = numeric.Max(f64.From(lw + 10), 20.0)
+            const bh = 20.0
+            engine.GeometryRoundRect(cr, wx - bw - 4.0, wy, bw, bh, 10.0)
+            cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 0.95)
+            cr.Fill()
+            cr.SetSourceRgb(1.0, 1.0, 1.0)
+            cr.MoveTo(wx - bw - 4.0 + (bw - f64.From(lw)) / 2.0, wy + (bh - f64.From(lh)) / 2.0)
+            layout.Show(cr)
+        }
+    }
+
+    fn CropFullRect(self, img engine.ImageElement, &fx f64, &fy f64, &fw f64, &fh f64) void {
+        const vw = 1.0 - img.CropLeft() - img.CropRight()
+        const vh = 1.0 - img.CropTop() - img.CropBottom()
+        fw = img.Base.W() / numeric.Max(vw, 0.01)
+        fh = img.Base.H() / numeric.Max(vh, 0.01)
+        fx = img.Base.X() - img.CropLeft() * fw
+        fy = img.Base.Y() - img.CropTop() * fh
+    }
+
+    fn DrawCrop(self, cr sit.Canvas, img engine.ImageElement, acc sit.Rgba) void {
+        var fx = 0.0
+        var fy = 0.0
+        var fw = 0.0
+        var fh = 0.0
+        self.CropFullRect(img, &fx, &fy, &fw, &fh)
+        const surf = engine.ImageCacheFiltered(img)
+        cr.Save()
+        cr.Translate(self.Ox(), self.Oy())
+        cr.Scale(self.Scale(), self.Scale())
+        if !surf.IsNull() {
+            cr.Save()
+            cr.Rectangle(fx, fy, fw, fh)
+            cr.Clip()
+            cr.Translate(fx, fy)
+            cr.Scale(fw / f64.From(surf.Width()), fh / f64.From(surf.Height()))
+            cr.SetSourceSurface(surf.Surface(), 0.0, 0.0)
+            cr.PaintWithAlpha(0.35)
+            cr.Restore()
+        }
+        cr.Restore()
+        var a = 0.0
+        var b = 0.0
+        var c = 0.0
+        var d = 0.0
+        self.ToWidget(fx, fy, &a, &b)
+        self.ToWidget(fx + fw, fy + fh, &c, &d)
+        cr.Rectangle(a, b, c - a, d - b)
+        cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 0.6)
+        cr.SetLineWidth(1.0)
+        const dash = cells.RealsOf([4.0, 4.0])
+        drawing.SetDash(cr, dash, 0.0)
+        cr.Stroke()
+        cr.SetSolid()
+        self.ToWidget(img.Base.X(), img.Base.Y(), &a, &b)
+        self.ToWidget(img.Base.X() + img.Base.W(), img.Base.Y() + img.Base.H(), &c, &d)
+        cr.Rectangle(a, b, c - a, d - b)
+        cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, 1.0)
+        cr.SetLineWidth(2.0)
+        cr.Stroke()
+        const xs = cells.RealsOf([a, (a + c) / 2.0, c])
+        const ys = cells.RealsOf([b, (b + d) / 2.0, d])
+        cr.SetLineWidth(4.0)
+        for i in range(0, 3, 1) {
+            for j in range(0, 3, 1) {
+                if i == 1 && j == 1 continue
+                const px = xs.At(i)
+                const py = ys.At(j)
+                const lx = 10.0 if i == 0 else f64.From(-10 if i == 2 else 8)
+                const ly = 10.0 if j == 0 else f64.From(-10 if j == 2 else 8)
+                cr.SetSourceRgb(0.1, 0.1, 0.1)
+                if i != 1 {
+                    cr.MoveTo(px, py - f64.From(8 if j == 1 else 0))
+                    cr.LineTo(px, py + (8.0 if j == 1 else ly))
+                }
+                if j != 1 {
+                    cr.MoveTo(px - f64.From(8 if i == 1 else 0), py)
+                    cr.LineTo(px + (8.0 if i == 1 else lx), py)
+                }
+                cr.Stroke()
+            }
+        }
+    }
+
+    fn Hit(self, sx f64, sy f64) engine.Element {
+        const list = self.Elements()
+        const tol = 4.0 / self.Scale()
+        for i in range(list.Size() - 1, 0 - 1, -1) {
+            const e = list.At(i)
+            if self.IsLine(e) {
+                var x1 = 0.0
+                var y1 = 0.0
+                var x2 = 0.0
+                var y2 = 0.0
+                self.LineEnds(e.AsShapeElement(), &x1, &y1, &x2, &y2)
+                if SlideCanvasDistanceToSegment(sx, sy, x1, y1, x2, y2) <= numeric.Max(tol * 1.5, e.Line().Width()) return e.Clone()
+                continue
+            }
+            var x = 0.0
+            var y = 0.0
+            var w = 0.0
+            var h = 0.0
+            self.GeometryOf(e, &x, &y, &w, &h)
+            var lx = sx
+            var ly = sy
+            if e.Rotation() != 0.0 {
+                const a = -e.Rotation() * numeric.Pi() / 180.0
+                const cx = x + w / 2.0
+                const cy = y + h / 2.0
+                const dx = sx - cx
+                const dy = sy - cy
+                lx = cx + dx * numeric.Cos(a) - dy * numeric.Sin(a)
+                ly = cy + dx * numeric.Sin(a) + dy * numeric.Cos(a)
+            }
+            if lx >= x - tol && lx <= x + w + tol && ly >= y - tol && ly <= y + h + tol return e.Clone()
+        }
+        return engine.NoElement()
+    }
+
+    fn HitHandle(self, wx f64, wy f64) i32 {
+        if self.Selection().Size() != 1 || !self.Editor().IsNull() return -1
+        const e = self.Selection().At(0)
+        if e.Locked() return -1
+        if self.IsLine(e) {
+            var x1 = 0.0
+            var y1 = 0.0
+            var x2 = 0.0
+            var y2 = 0.0
+            self.LineEnds(e.AsShapeElement(), &x1, &y1, &x2, &y2)
+            var a = 0.0
+            var b = 0.0
+            self.ToWidget(x1, y1, &a, &b)
+            if numeric.Abs(a - wx) <= SlideCanvasHandle() && numeric.Abs(b - wy) <= SlideCanvasHandle() return 10
+            self.ToWidget(x2, y2, &a, &b)
+            if numeric.Abs(a - wx) <= SlideCanvasHandle() && numeric.Abs(b - wy) <= SlideCanvasHandle() return 11
+            return -1
+        }
+        var hx = cells.NullList<f64>()
+        var hy = cells.NullList<f64>()
+        self.HandlePoints(e, &hx, &hy)
+        for i in range(8, 0 - 1, -1) {
+            var a = 0.0
+            var b = 0.0
+            self.ToWidget(hx.At(i), hy.At(i), &a, &b)
+            if numeric.Abs(a - wx) <= SlideCanvasHandle() && numeric.Abs(b - wy) <= SlideCanvasHandle() return i
+        }
+        return -1
+    }
+
+    fn HitCropHandle(self, wx f64, wy f64) i32 {
+        const img = self.Selection().At(0)
+        const xs = cells.RealsOf([img.X(), img.X() + img.W() / 2.0, img.X() + img.W()])
+        const ys = cells.RealsOf([img.Y(), img.Y() + img.H() / 2.0, img.Y() + img.H()])
+        var idx = 0
+        for j in range(0, 3, 1) {
+            for i in range(0, 3, 1) {
+                if i == 1 && j == 1 continue
+                var a = 0.0
+                var b = 0.0
+                self.ToWidget(xs.At(i), ys.At(j), &a, &b)
+                if numeric.Abs(a - wx) <= SlideCanvasHandle() + 4.0 && numeric.Abs(b - wy) <= SlideCanvasHandle() + 4.0 return idx
+                idx += 1
+            }
+        }
+        return -1
+    }
+
+    fn HitTableLine(self, t engine.TableElement, sx f64, sy f64, &isCol bool) i32 {
+        isCol = true
+        const tol = 4.0 / self.Scale()
+        if sy >= t.Base.Y() && sy <= t.Base.Y() + t.Base.H() {
+            var c = 1
+            while c <= t.Cols() {
+                if numeric.Abs(sx - t.ColX(c)) <= tol return c
+                c += 1
+            }
+        }
+        isCol = false
+        if sx >= t.Base.X() && sx <= t.Base.X() + t.Base.W() {
+            var r = 1
+            while r <= t.Rows() {
+                if numeric.Abs(sy - t.RowY(r)) <= tol return r
+                r += 1
+            }
+        }
+        return -1
+    }
+
+    fn OnMotion(self, x f64, y f64) void {
+        if self.Pres().IsNull() || self.Mode() != DragMode.None return
+        var sx = 0.0
+        var sy = 0.0
+        self.ToSlide(x, y, &sx, &sy)
+        if self.Tool() != CanvasTool.Select {
+            self.SetHoverX(sx)
+            self.SetHoverY(sy)
+            if self.Tool() == CanvasTool.Freeform && self.FreePts().Size() > 0 {
+                self.Base.QueueDraw()
+            }
+            self.Base.SetCursorFromName("copy" if self.Tool() == CanvasTool.Painter else "crosshair")
+            return
+        }
+        if self.HitAdjust(x, y) >= 0 || self.HitPoint(x, y) >= 0 {
+            self.Base.SetCursorFromName("pointer")
+            return
+        }
+        var gv = false
+        if self.HitGuide(x, y, &gv) >= 0 {
+            self.Base.SetCursorFromName("col-resize" if gv else "row-resize")
+            return
+        }
+        const hnd = self.HitHandle(x, y)
+        var cursor = "default"
+        if self.Tool() != CanvasTool.Select {
+            if self.Tool() != CanvasTool.Painter {
+                self.BeginToolDrag(sx, sy)
+            }
+            return
+        }
+        const cm = self.HitComment(x, y)
+        if !cm.IsNull() {
+            self.SetDragComment(cm.Clone())
+            self.SetGuideOrig(cm.X())
+            self.SetMode(DragMode.Comment)
+            return
+        }
+        const pnt = self.HitPoint(x, y)
+        if pnt >= 0 {
+            self.SetPointIndex(pnt)
+            self.SetMode(DragMode.Point)
+            self.SnapshotSelection()
+            return
+        }
+        const adj = self.HitAdjust(x, y)
+        if adj >= 0 {
+            self.SetAdjustIndex(adj)
+            self.SetMode(DragMode.Adjust)
+            self.SnapshotSelection()
+            return
+        }
+        var gvert = false
+        const gi = self.HitGuide(x, y, &gvert)
+        if gi >= 0 {
+            self.SetGuideIndex(gi if gvert else -gi - 1)
+            self.SetMode(DragMode.Guide)
+            return
+        }
+        if self.CropMode() && self.Selection().Size() == 1 {
+            const ch = self.HitCropHandle(x, y)
+            cursor = "crosshair" if ch >= 0 else "move"
+        } else {
+            if hnd == 8 {
+                cursor = "grab"
+            } else {
+                if hnd >= 10 {
+                    cursor = "crosshair"
+                } else {
+                    if hnd >= 0 {
+                        const d = SlideCanvasHandleDirs(hnd)
+                        if d.At(0) == 0 {
+                            cursor = "ns-resize"
+                        } else {
+                            if d.At(1) == 0 {
+                                cursor = "ew-resize"
+                            } else {
+                                cursor = "nwse-resize" if d.At(0) == d.At(1) else "nesw-resize"
+                            }
+                        }
+                    } else {
+                        const e = self.Hit(sx, sy)
+                        const t = self.Selection().At(0).AsTableElement() if self.Selection().Size() == 1 else engine.NoTableElement()
+                        var colValue = false
+                        if !t.IsNull() && self.HitTableLine(t, sx, sy, &colValue) >= 0 {
+                            cursor = "col-resize" if colValue else "row-resize"
+                        } else {
+                            if !e.IsNull() && self.Selection().Contains(e) && !e.TextBody().IsNull() {
+                                cursor = "move"
+                            } else {
+                                if !e.IsNull() {
+                                    cursor = "pointer"
+                                }
+                            }
+                        }
+                        if !e.Same(self.Hover()) {
+                            self.SetHover(e.Clone())
+                            self.Base.QueueDraw()
+                        }
+                    }
+                }
+            }
+        }
+        self.Base.SetCursorFromName(cursor)
+    }
+
+    fn OnPressed(self, g sit.GestureClick, n i32, x f64, y f64) void {
+        if self.Pres().IsNull() return
+        discard self.Base.GrabFocus()
+        var sx = 0.0
+        var sy = 0.0
+        self.ToSlide(x, y, &sx, &sy)
+        const button = g.GetCurrentButton()
+        const stateValue = g.GetCurrentEventState()
+        const shift = (stateValue & sit.ModifierTypeShiftMask()) != 0
+        const ctrl = (stateValue & sit.ModifierTypeControlMask()) != 0
+        if !self.Editor().IsNull() {
+            self.CommitEdit()
+        }
+        if self.Tool() == CanvasTool.Freeform && button == 1 {
+            if n == 2 {
+                const closed = self.FreePts().Size() >= 6 && numeric.Hypot(self.FreePts().At(0) - sx, self.FreePts().At(1) - sy) * self.Scale() < 12.0
+                self.FinishFreeform(closed)
+            }
+            return
+        }
+        if self.Tool() == CanvasTool.Painter && button == 1 {
+            const pe = self.Hit(sx, sy)
+            if !pe.IsNull() {
+                self.ApplyPainter(pe)
+            }
+            return
+        }
+        if self.Tool() != CanvasTool.Select return
+        const cm = self.HitComment(x, y)
+        if !cm.IsNull() && button == 1 {
+            self.SetActiveComment(cm.Clone())
+            self.EmitCommentClicked(cm)
+            self.Base.QueueDraw()
+            return
+        }
+        if self.PointsMode() && button == 3 {
+            const pi = self.HitPoint(x, y)
+            if pi >= 0 {
+                self.DeletePoint(pi)
+                return
+            }
+        }
+        if self.PointsMode() && n == 2 && button == 1 && self.Selection().Size() == 1 {
+            self.AddPointNear(sx, sy)
+            return
+        }
+        if button == 3 {
+            const e = self.Hit(sx, sy)
+            if !e.IsNull() && !self.Selection().Contains(e) {
+                self.Select(e, false)
+            }
+            if e.IsNull() && self.Selection().Size() > 0 {
+                self.ClearSelection()
+            }
+            self.EmitContextRequested(x, y)
+            return
+        }
+        if button != 1 return
+        if self.CropMode() {
+            if self.Selection().Size() == 1 && self.HitCropHandle(x, y) < 0 {
+                const img = self.Selection().At(0).AsImageElement()
+                var fx = 0.0
+                var fy = 0.0
+                var fw = 0.0
+                var fh = 0.0
+                self.CropFullRect(img, &fx, &fy, &fw, &fh)
+                if sx < fx || sx > fx + fw || sy < fy || sy > fy + fh {
+                    self.SetCropMode(false)
+                    self.Base.QueueDraw()
+                }
+            }
+            return
+        }
+        const e = self.Hit(sx, sy)
+        if n == 2 && !e.IsNull() {
+            self.ActivateElement(e, sx, sy, x, y)
+            return
+        }
+        if n == 2 && e.IsNull() && !self.Slide().IsNull() {
+            self.EmitDoubleClickedEmpty()
+            return
+        }
+        if self.HitHandle(x, y) >= 0 return
+        const t = e.AsTableElement()
+        if !t.IsNull() && self.Selection().Contains(t.Base) && self.Selection().Size() == 1 {
+            var r = 0
+            var c = 0
+            discard t.CellAt(sx, sy, &r, &c)
+            var colValue = false
+            if self.HitTableLine(t, sx, sy, &colValue) < 0 && r >= 0 {
+                if shift && self.CellR1() >= 0 {
+                    self.SetCellR2(r)
+                    self.SetCellC2(c)
+                } else {
+                    self.SetCellR2(r)
+                    self.SetCellR1(self.CellR2())
+                    self.SetCellC2(c)
+                    self.SetCellC1(self.CellC2())
+                }
+                self.EmitSelectionChanged()
+                self.Base.QueueDraw()
+                return
+            }
+        }
+        if e.IsNull() {
+            if !shift && !ctrl {
+                self.ClearSelection()
+            }
+            return
+        }
+        if shift || ctrl {
+            if !self.DragCopy() {
+                self.Select(e, true)
+            }
+        } else {
+            if !self.Selection().Contains(e) {
+                self.Select(e, false)
+            }
+        }
+    }
+
+    fn ActivateElement(self, e engine.Element, sx f64, sy f64, wx f64, wy f64) void {
+        const win0 = SlidesWindowOf(self.Base.GetRoot())
+        if e.IsEquationElement() {
+            self.Select(e, false)
+            if !win0.IsNull() {
+                const win02 = win0.Clone()
+                const e2 = e.Clone()
+                fibers.Start(fn() void capture($win02, $e2) {
+                    win02.EditEquation(e2.AsEquationElement())
+                })
+            }
+            return
+        }
+        if e.IsDiagramElement() || e.IsMediaElement() || e.IsZoomElement() || e.IsForeignElement() || e.IsInkElement() {
+            self.Select(e, false)
+            if !win0.IsNull() {
+                win0.ShowFormatPanel()
+            }
+            return
+        }
+        if e.IsImageElement() {
+            self.Select(e, false)
+            self.SetCropMode(true)
+            self.Base.QueueDraw()
+            return
+        }
+        if e.IsChartElement() {
+            self.Select(e, false)
+            const win = SlidesWindowOf(self.Base.GetRoot())
+            if !win.IsNull() {
+                win.EditChartData(e.AsChartElement())
+            }
+            return
+        }
+        if e.IsGroupElement() {
+            const g = e.AsGroupElement()
+            for i in range(g.Children().Size() - 1, 0 - 1, -1) {
+                if g.Children().At(i).Contains(sx, sy, 0.0) && !g.Children().At(i).TextBody().IsNull() {
+                    self.Select(e, false)
+                    return
+                }
+            }
+            return
+        }
+        const t = e.AsTableElement()
+        if !t.IsNull() {
+            var r = 0
+            var c = 0
+            if t.CellAt(sx, sy, &r, &c) {
+                self.Select(e, false)
+                self.BeginEdit(e, r, c, values.IntOfF64(wx), values.IntOfF64(wy))
+            }
+            return
+        }
+        const s = e.AsShapeElement()
+        if !s.IsNull() && s.Shape() != engine.ShapeKind.Line {
+            self.Select(e, false)
+            self.BeginEdit(e, -1, -1, values.IntOfF64(wx), values.IntOfF64(wy))
+        }
+    }
+
+    fn OnDragBegin(self, x f64, y f64) void {
+        if self.Pres().IsNull() || !self.Editor().IsNull() {
+            self.SetMode(DragMode.None)
+            return
+        }
+        var sx = 0.0
+        var sy = 0.0
+        self.ToSlide(x, y, &sx, &sy)
+        self.SetPressX(sx)
+        self.SetPressY(sy)
+        self.SetLastX(sx)
+        self.SetLastY(sy)
+        self.SetDragStarted(false)
+        self.SetDragCopy((self.DragGesture().GetCurrentEventState() & sit.ModifierTypeAltMask()) != 0)
+        self.Vguides().Clear()
+        self.Hguides().Clear()
+        self.SpacingMarks().Clear()
+        if self.CropMode() && self.Selection().Size() == 1 {
+            const ch = self.HitCropHandle(x, y)
+            if ch >= 0 {
+                const map = cells.IntsOf([0, 1, 2, 3, 5, 6, 7, 8])
+                const idx = map.At(ch)
+                self.SetHandleX(idx % 3 - 1)
+                self.SetHandleY(idx / 3 - 1)
+                self.SetMode(DragMode.Crop)
+            } else {
+                self.SetMode(DragMode.CropPan)
+            }
+            self.SnapshotSelection()
+            return
+        }
+        const hnd = self.HitHandle(x, y)
+        if hnd == 8 {
+            self.SetMode(DragMode.Rotate)
+            self.SnapshotSelection()
+            return
+        }
+        if hnd == 10 || hnd == 11 {
+            self.SetMode(DragMode.LineStart if hnd == 10 else DragMode.LineEnd)
+            self.SnapshotSelection()
+            return
+        }
+        if hnd >= 0 {
+            const d = SlideCanvasHandleDirs(hnd)
+            self.SetHandleX(d.At(0))
+            self.SetHandleY(d.At(1))
+            self.SetMode(DragMode.Resize)
+            self.SnapshotSelection()
+            return
+        }
+        const t = self.Selection().At(0).AsTableElement() if self.Selection().Size() == 1 else engine.NoTableElement()
+        if !t.IsNull() {
+            var colValue = false
+            const line = self.HitTableLine(t, sx, sy, &colValue)
+            if line >= 0 {
+                self.SetMode(DragMode.TableCol if colValue else DragMode.TableRow)
+                self.SetTableLine(line)
+                self.SetTableOrig(t.ColWidths().At(line - 1) if colValue else t.RowHeights().At(line - 1))
+                self.SetTableNext(t.ColWidths().At(line) if colValue && line < t.Cols() else (t.RowHeights().At(line) if !colValue && line < t.Rows() else 0.0))
+                self.SnapshotSelection()
+                return
+            }
+            if self.CellR1() >= 0 {
+                var r = 0
+                var c = 0
+                if t.CellAt(sx, sy, &r, &c) {
+                    self.SetMode(DragMode.None)
+                    return
+                }
+            }
+        }
+        const e = self.Hit(sx, sy)
+        if !e.IsNull() {
+            const adding = (self.DragGesture().GetCurrentEventState() & (sit.ModifierTypeShiftMask() | sit.ModifierTypeControlMask())) != 0
+            if !self.Selection().Contains(e) {
+                if adding {
+                    self.SetMode(DragMode.None)
+                    return
+                }
+                self.Select(e, false)
+            }
+            self.SetMode(DragMode.Move)
+            for s in self.Selection().Items() {
+                if s.Locked() {
+                    self.SetMode(DragMode.None)
+                }
+            }
+            self.SnapshotSelection()
+        } else {
+            self.SetMode(DragMode.Rubber)
+            self.SetRubberX2(sx)
+            self.SetRubberY2(sy)
+        }
+    }
+
+    fn SnapshotSelection(self) void {
+        self.DragOrig().Clear()
+        for e in self.Selection().Items() {
+            self.DragOrig().Add(NewSnapshot0(e))
+        }
+    }
+
+    fn StartChange(self) void {
+        if self.DragStarted() return
+        self.SetDragStarted(true)
+        if self.Mode() == DragMode.Rubber return
+        var label Option<String> = .None
+        const subject = self.Mode()
+        if subject == DragMode.Move {
+            label = .Some(i18n.TrIn("singularity-slides", "Duplicate")) if self.DragCopy() else .Some(i18n.TrIn("singularity-slides", "Move"))
+        }
+        if subject == DragMode.Adjust {
+            label = .Some(i18n.TrIn("singularity-slides", "Adjust Shape"))
+        }
+        if subject == DragMode.Point {
+            label = .Some(i18n.TrIn("singularity-slides", "Edit Points"))
+        }
+        if subject == DragMode.Guide {
+            label = .Some(i18n.TrIn("singularity-slides", "Move Guide"))
+        }
+        if subject == DragMode.Comment {
+            label = .Some(i18n.TrIn("singularity-slides", "Move Comment"))
+        }
+        if subject == DragMode.Resize {
+            label = .Some(i18n.TrIn("singularity-slides", "Resize"))
+        }
+        if subject == DragMode.Rotate {
+            label = .Some(i18n.TrIn("singularity-slides", "Rotate"))
+        }
+        if subject == DragMode.Crop || subject == DragMode.CropPan {
+            label = .Some(i18n.TrIn("singularity-slides", "Crop"))
+        }
+        if subject != DragMode.Move && subject != DragMode.Adjust && subject != DragMode.Point && subject != DragMode.Guide && subject != DragMode.Comment && subject != DragMode.Resize && subject != DragMode.Rotate && subject != DragMode.Crop && subject != DragMode.CropPan {
+            label = .Some(i18n.TrIn("singularity-slides", "Change"))
+        }
+        for o in self.DragOrig().Items() {
+            o.Element().SetX(o.X())
+            o.Element().SetY(o.Y())
+            o.Element().SetW(o.W())
+            o.Element().SetH(o.H())
+        }
+        self.Doc().Checkpoint(cells.OrEmpty(label), "")
+        if self.DragCopy() && self.Mode() == DragMode.Move {
+            const copies = cells.Handles<engine.Element>()
+            const list = self.Elements()
+            for o2 in self.DragOrig().Items() {
+                const c = o2.Element().Duplicate()
+                self.Pres().AssignIds(c)
+                c.SetPlaceholder(engine.PlaceholderKind.None)
+                list.Add(c.Clone())
+                copies.Add(c.Clone())
+            }
+            self.Selection().Clear()
+            self.Selection().AddAll(copies)
+            self.SnapshotSelection()
+        }
+        for e in self.Selection().Items() {
+            e.SetInheritGeometry(false)
+        }
+    }
+
+    fn OnDragUpdate(self, dx f64, dy f64) void {
+        if self.Mode() == DragMode.None || self.Pres().IsNull() return
+        const sx = self.PressX() + dx / self.Scale()
+        const sy = self.PressY() + dy / self.Scale()
+        if self.Mode() == DragMode.Ink || self.Mode() == DragMode.Scribble {
+            self.UpdateToolDrag(sx, sy)
+            return
+        }
+        if !self.DragStarted() && numeric.Abs(dx) < 3.0 && numeric.Abs(dy) < 3.0 return
+        self.StartChange()
+        const stateValue = self.DragGesture().GetCurrentEventState()
+        const shift = (stateValue & sit.ModifierTypeShiftMask()) != 0
+        const nosnap = (stateValue & sit.ModifierTypeControlMask()) != 0 || !self.Snap()
+        self.Vguides().Clear()
+        self.Hguides().Clear()
+        self.SpacingMarks().Clear()
+        const subject = self.Mode()
+        if subject == DragMode.Rubber {
+            self.SetRubberX2(sx)
+            self.SetRubberY2(sy)
+        }
+        if subject == DragMode.Move {
+            self.DragMove(sx - self.PressX(), sy - self.PressY(), shift, nosnap)
+        }
+        if subject == DragMode.Resize {
+            self.DragResize(sx, sy, shift, nosnap)
+        }
+        if subject == DragMode.Rotate {
+            self.DragRotate(sx, sy, shift)
+        }
+        if subject == DragMode.LineStart || subject == DragMode.LineEnd {
+            self.DragLine(sx, sy, shift, nosnap)
+        }
+        if subject == DragMode.Crop {
+            self.DragCrop(sx - self.PressX(), sy - self.PressY())
+        }
+        if subject == DragMode.CropPan {
+            self.DragCropPan(sx - self.PressX(), sy - self.PressY())
+        }
+        if subject == DragMode.TableCol || subject == DragMode.TableRow {
+            self.DragTable(sx - self.PressX() if self.Mode() == DragMode.TableCol else sy - self.PressY())
+        }
+        if subject == DragMode.Adjust {
+            self.DragAdjust(sx, sy)
+        }
+        if subject == DragMode.Point {
+            self.DragPoint(sx, sy)
+        }
+        if subject == DragMode.Guide {
+            if self.GuideIndex() >= 0 && self.GuideIndex() < self.Pres().GuidesX().Size() {
+                self.Pres().GuidesX().Set(self.GuideIndex(), numeric.Clamp(self.SnapGrid(sx), 0.0, self.Pres().Width()))
+            } else {
+                if self.GuideIndex() < 0 && -self.GuideIndex() - 1 < self.Pres().GuidesY().Size() {
+                    self.Pres().GuidesY().Set(-self.GuideIndex() - 1, numeric.Clamp(self.SnapGrid(sy), 0.0, self.Pres().Height()))
+                }
+            }
+        }
+        if subject == DragMode.Comment {
+            if !self.DragComment().IsNull() {
+                self.DragComment().SetX(sx)
+                self.DragComment().SetY(sy)
+            }
+        }
+        self.Base.QueueDraw()
+        if self.Mode() != DragMode.Rubber {
+            self.EmitEdited()
+        }
+    }
+
+    fn OnDragEnd(self, dx f64, dy f64) void {
+        if self.Mode() == DragMode.Ink || self.Mode() == DragMode.Scribble {
+            self.EndToolDrag()
+            return
+        }
+        if self.Mode() == DragMode.Point && self.DragStarted() && self.Selection().Size() == 1 {
+            self.NormalizeCustom(self.Selection().At(0).AsShapeElement())
+        }
+        if self.Mode() == DragMode.Guide && self.DragStarted() {
+            if self.GuideIndex() >= 0 && self.GuideIndex() < self.Pres().GuidesX().Size() && (self.Pres().GuidesX().At(self.GuideIndex()) <= 1.0 || self.Pres().GuidesX().At(self.GuideIndex()) >= self.Pres().Width() - 1.0) {
+                discard self.Pres().GuidesX().RemoveAt(self.GuideIndex())
+            } else {
+                if self.GuideIndex() < 0 && -self.GuideIndex() - 1 < self.Pres().GuidesY().Size() {
+                    const gy = self.Pres().GuidesY().At(-self.GuideIndex() - 1)
+                    if gy <= 1.0 || gy >= self.Pres().Height() - 1.0 {
+                        discard self.Pres().GuidesY().RemoveAt(-self.GuideIndex() - 1)
+                    }
+                }
+            }
+        }
+        if self.Mode() == DragMode.Rubber && self.DragStarted() {
+            const x1 = numeric.Min(self.PressX(), self.RubberX2())
+            const x2 = numeric.Max(self.PressX(), self.RubberX2())
+            const y1 = numeric.Min(self.PressY(), self.RubberY2())
+            const y2 = numeric.Max(self.PressY(), self.RubberY2())
+            const stateValue = self.DragGesture().GetCurrentEventState()
+            if (stateValue & (sit.ModifierTypeShiftMask() | sit.ModifierTypeControlMask())) == 0 {
+                self.Selection().Clear()
+            }
+            for e in self.Elements().Items() {
+                var bx = 0.0
+                var by = 0.0
+                var bw = 0.0
+                var bh = 0.0
+                e.Bounds(&bx, &by, &bw, &bh)
+                if bx >= x1 && by >= y1 && bx + bw <= x2 && by + bh <= y2 && !self.Selection().Contains(e) {
+                    self.Selection().Add(e.Clone())
+                }
+            }
+            self.EmitSelectionChanged()
+        } else {
+            if self.DragStarted() && self.Mode() != DragMode.None {
+                for e in self.Selection().Items() {
+                    self.FitTextBox(e)
+                }
+                self.Doc().Touch()
+            }
+        }
+        self.SetMode(DragMode.None)
+        self.SetDragStarted(false)
+        self.Vguides().Clear()
+        self.Hguides().Clear()
+        self.SpacingMarks().Clear()
+        self.Base.QueueDraw()
+        self.EmitEdited()
+    }
+
+    fn SnapTargets(self, &xs cells.List<f64>, &ys cells.List<f64>) void {
+        xs = cells.Reals()
+        ys = cells.Reals()
+        xs.Add(0.0)
+        xs.Add(self.Pres().Width() / 2.0)
+        xs.Add(self.Pres().Width())
+        ys.Add(0.0)
+        ys.Add(self.Pres().Height() / 2.0)
+        ys.Add(self.Pres().Height())
+        if self.Pres().ShowGuides() {
+            xs.AddAll(self.Pres().GuidesX())
+            ys.AddAll(self.Pres().GuidesY())
+        }
+        for e in self.Elements().Items() {
+            if self.Selection().Contains(e) continue
+            var bx = 0.0
+            var by = 0.0
+            var bw = 0.0
+            var bh = 0.0
+            e.Bounds(&bx, &by, &bw, &bh)
+            xs.Add(bx)
+            xs.Add(bx + bw / 2.0)
+            xs.Add(bx + bw)
+            ys.Add(by)
+            ys.Add(by + bh / 2.0)
+            ys.Add(by + bh)
+        }
+    }
+
+    fn BestSnap(self, edges cells.List<f64>, targets cells.List<f64>, guides cells.List<f64>) f64 {
+        const thr = 6.0 / self.Scale()
+        var best = numeric.MaxReal()
+        for e in edges.Items() {
+            for t in targets.Items() {
+                const d = t - e
+                if numeric.Abs(d) < numeric.Abs(best) && numeric.Abs(d) <= thr {
+                    best = d
+                }
+            }
+        }
+        if best == numeric.MaxReal() return 0.0
+        for e2 in edges.Items() {
+            for t in targets.Items() {
+                if numeric.Abs(t - (e2 + best)) < 0.01 && !guides.Contains(t) {
+                    guides.Add(t)
+                }
+            }
+        }
+        return best
+    }
+
+    fn SelectionBoundsFrom(self, list cells.List<Snapshot0>, &x1 f64, &y1 f64, &x2 f64, &y2 f64) void {
+        x1 = numeric.MaxReal()
+        y1 = numeric.MaxReal()
+        x2 = -numeric.MaxReal()
+        y2 = -numeric.MaxReal()
+        for o in list.Items() {
+            var bx = 0.0
+            var by = 0.0
+            var bw = 0.0
+            var bh = 0.0
+            o.Copy().Bounds(&bx, &by, &bw, &bh)
+            x1 = numeric.Min(x1, bx)
+            y1 = numeric.Min(y1, by)
+            x2 = numeric.Max(x2, bx + bw)
+            y2 = numeric.Max(y2, by + bh)
+        }
+    }
+
+    fn DragMove(self, dx f64, dy f64, shift bool, nosnap bool) void {
+        var dx2 = dx
+        var dy2 = dy
+        if shift {
+            if numeric.Abs(dx2) > numeric.Abs(dy2) {
+                dy2 = 0.0
+            } else {
+                dx2 = 0.0
+            }
+        }
+        var x1 = 0.0
+        var y1 = 0.0
+        var x2 = 0.0
+        var y2 = 0.0
+        self.SelectionBoundsFrom(self.DragOrig(), &x1, &y1, &x2, &y2)
+        if !nosnap {
+            var xs = cells.NullList<f64>()
+            var ys = cells.NullList<f64>()
+            self.SnapTargets(&xs, &ys)
+            const w = x2 - x1
+            const h = y2 - y1
+            const ex = cells.RealsOf([x1 + dx2, x1 + dx2 + w / 2.0, x1 + dx2 + w])
+            const ey = cells.RealsOf([y1 + dy2, y1 + dy2 + h / 2.0, y1 + dy2 + h])
+            var sdx = self.BestSnap(ex, xs, self.Vguides())
+            var sdy = self.BestSnap(ey, ys, self.Hguides())
+            if sdx == 0.0 {
+                sdx = self.EqualSpacing(x1 + dx2, y1 + dy2, w, h, true)
+            }
+            if sdy == 0.0 {
+                sdy = self.EqualSpacing(x1 + dx2, y1 + dy2, w, h, false)
+            }
+            if !shift || dx2 != 0.0 {
+                dx2 += sdx
+            }
+            if !shift || dy2 != 0.0 {
+                dy2 += sdy
+            }
+            if self.Pres().SnapToGrid() && sdx == 0.0 {
+                dx2 = self.SnapGrid(x1 + dx2) - x1
+            }
+            if self.Pres().SnapToGrid() && sdy == 0.0 {
+                dy2 = self.SnapGrid(y1 + dy2) - y1
+            }
+        }
+        for o in self.DragOrig().Items() {
+            if !o.Element().IsGroupElement() {
+                o.Element().MoveBy(dx2 - (o.Element().X() - o.X()), dy2 - (o.Element().Y() - o.Y()))
+                continue
+            }
+            o.Element().SetX(o.X())
+            o.Element().SetY(o.Y())
+            if o.Element().IsGroupElement() {
+                const g = o.Element().AsGroupElement()
+                const orig = o.Copy().AsGroupElement()
+                var i = 0
+                while i < g.Children().Size() && i < orig.Children().Size() {
+                    self.RestoreGroupChild(g.Children().At(i), orig.Children().At(i))
+                    i += 1
+                }
+            }
+            o.Element().MoveBy(dx2, dy2)
+        }
+    }
+
+    fn RestoreGroupChild(self, e engine.Element, orig engine.Element) void {
+        e.SetX(orig.X())
+        e.SetY(orig.Y())
+        e.SetW(orig.W())
+        e.SetH(orig.H())
+        const g = e.AsGroupElement()
+        const og = orig.AsGroupElement()
+        if !g.IsNull() && !og.IsNull() {
+            var i = 0
+            while i < g.Children().Size() && i < og.Children().Size() {
+                self.RestoreGroupChild(g.Children().At(i), og.Children().At(i))
+                i += 1
+            }
+        }
+        const t = e.AsTableElement()
+        const ot = orig.AsTableElement()
+        if !t.IsNull() && !ot.IsNull() {
+            var i = 0
+            while i < t.ColWidths().Size() && i < ot.ColWidths().Size() {
+                t.ColWidths().Set(i, ot.ColWidths().At(i))
+                i += 1
+            }
+            var i2 = 0
+            while i2 < t.RowHeights().Size() && i2 < ot.RowHeights().Size() {
+                t.RowHeights().Set(i2, ot.RowHeights().At(i2))
+                i2 += 1
+            }
+        }
+    }
+
+    fn EqualSpacing(self, x f64, y f64, w f64, h f64, horizontal bool) f64 {
+        const thr = 6.0 / self.Scale()
+        var before = engine.NoElement()
+        var after = engine.NoElement()
+        var gapB = numeric.MaxReal()
+        var gapA = numeric.MaxReal()
+        for e in self.Elements().Items() {
+            if self.Selection().Contains(e) continue
+            var bx = 0.0
+            var by = 0.0
+            var bw = 0.0
+            var bh = 0.0
+            e.Bounds(&bx, &by, &bw, &bh)
+            const overlap = by < y + h && by + bh > y if horizontal else bx < x + w && bx + bw > x
+            if !overlap continue
+            if horizontal {
+                if bx + bw <= x + thr && x - (bx + bw) < gapB {
+                    gapB = x - (bx + bw)
+                    before = e.Clone()
+                }
+                if bx >= x + w - thr && bx - (x + w) < gapA {
+                    gapA = bx - (x + w)
+                    after = e.Clone()
+                }
+            } else {
+                if by + bh <= y + thr && y - (by + bh) < gapB {
+                    gapB = y - (by + bh)
+                    before = e.Clone()
+                }
+                if by >= y + h - thr && by - (y + h) < gapA {
+                    gapA = by - (y + h)
+                    after = e.Clone()
+                }
+            }
+        }
+        if before.IsNull() || after.IsNull() return 0.0
+        const delta = (gapA - gapB) / 2.0
+        if numeric.Abs(delta) > thr return 0.0
+        var bx = 0.0
+        var by = 0.0
+        var bw = 0.0
+        var bh = 0.0
+        var ax = 0.0
+        var ay = 0.0
+        var aw = 0.0
+        var ah = 0.0
+        before.Bounds(&bx, &by, &bw, &bh)
+        after.Bounds(&ax, &ay, &aw, &ah)
+        const gap = (gapA + gapB) / 2.0
+        if horizontal {
+            const my = y + h / 2.0
+            const nx = x + delta
+            self.SpacingMarks().Add(bx + bw)
+            self.SpacingMarks().Add(my)
+            self.SpacingMarks().Add(nx)
+            self.SpacingMarks().Add(my)
+            self.SpacingMarks().Add(nx + w)
+            self.SpacingMarks().Add(my)
+            self.SpacingMarks().Add(nx + w + gap)
+            self.SpacingMarks().Add(my)
+        } else {
+            const mx = x + w / 2.0
+            const ny = y + delta
+            self.SpacingMarks().Add(mx)
+            self.SpacingMarks().Add(by + bh)
+            self.SpacingMarks().Add(mx)
+            self.SpacingMarks().Add(ny)
+            self.SpacingMarks().Add(mx)
+            self.SpacingMarks().Add(ny + h)
+            self.SpacingMarks().Add(mx)
+            self.SpacingMarks().Add(ny + h + gap)
+        }
+        return delta
+    }
+
+    fn DragResize(self, sx f64, sy f64, shift bool, nosnap bool) void {
+        if self.DragOrig().Size() == 0 return
+        const o = self.DragOrig().At(0)
+        const e = o.Element()
+        const a = o.Rotation() * numeric.Pi() / 180.0
+        const cx = o.X() + o.W() / 2.0
+        const cy = o.Y() + o.H() / 2.0
+        const ax = cx - f64.From(self.HandleX()) * o.W() / 2.0 * numeric.Cos(a) + f64.From(self.HandleY()) * o.H() / 2.0 * numeric.Sin(a)
+        const ay = cy - f64.From(self.HandleX()) * o.W() / 2.0 * numeric.Sin(a) - f64.From(self.HandleY()) * o.H() / 2.0 * numeric.Cos(a)
+        const vx = sx - ax
+        const vy = sy - ay
+        const lx = vx * numeric.Cos(-a) - vy * numeric.Sin(-a)
+        const ly = vx * numeric.Sin(-a) + vy * numeric.Cos(-a)
+        var nw = lx * f64.From(self.HandleX()) if self.HandleX() != 0 else o.W()
+        var nh = ly * f64.From(self.HandleY()) if self.HandleY() != 0 else o.H()
+        const keep = shift || e.IsImageElement() && self.HandleX() != 0 && self.HandleY() != 0 || e.IsGroupElement() && self.HandleX() != 0 && self.HandleY() != 0
+        if keep && o.W() > 0.0 && o.H() > 0.0 {
+            const ratio = o.W() / o.H()
+            if self.HandleX() == 0 {
+                nw = nh * ratio
+            } else {
+                if self.HandleY() == 0 {
+                    nh = nw / ratio
+                } else {
+                    if nw / ratio > nh {
+                        nh = nw / ratio
+                    } else {
+                        nw = nh * ratio
+                    }
+                }
+            }
+        }
+        nw = numeric.Max(nw, 4.0)
+        nh = numeric.Max(nh, 4.0)
+        if !nosnap && o.Rotation() == 0.0 {
+            var xs = cells.NullList<f64>()
+            var ys = cells.NullList<f64>()
+            self.SnapTargets(&xs, &ys)
+            if self.HandleX() != 0 {
+                const edge = ax + nw if self.HandleX() > 0 else ax - nw
+                const d = self.BestSnap(cells.RealsOf([edge]), xs, self.Vguides())
+                nw += d * f64.From(self.HandleX())
+            }
+            if self.HandleY() != 0 {
+                const edge = ay + nh if self.HandleY() > 0 else ay - nh
+                const d = self.BestSnap(cells.RealsOf([edge]), ys, self.Hguides())
+                nh += d * f64.From(self.HandleY())
+            }
+        }
+        const hx = f64.From(self.HandleX()) * nw / 2.0
+        const hy = f64.From(self.HandleY()) * nh / 2.0
+        const ncx = ax + (hx * numeric.Cos(a) - hy * numeric.Sin(a))
+        const ncy = ay + (hx * numeric.Sin(a) + hy * numeric.Cos(a))
+        if e.IsGroupElement() || e.IsTableElement() {
+            self.RestoreGroupChild(e, o.Copy())
+            e.ScaleInto(ncx - nw / 2.0, ncy - nh / 2.0, nw, nh)
+        } else {
+            e.SetGeometry(ncx - nw / 2.0, ncy - nh / 2.0, nw, nh)
+        }
+        self.FitTextBox(e)
+    }
+
+    fn FitTextBox(self, e engine.Element) void {
+        const s = e.AsShapeElement()
+        if s.IsNull() || s.Text().IsNull() || s.Text().Autofit() != engine.AutoFit.Resize return
+        const ctx = self.Context()
+        const h = self.Renderer().TextHeight(ctx, s.Base, s.Text(), s.Base.W())
+        if numeric.Abs(h - s.Base.H()) > 0.5 {
+            s.Base.SetH(h)
+        }
+    }
+
+    fn DragRotate(self, sx f64, sy f64, shift bool) void {
+        for o in self.DragOrig().Items() {
+            const cx = o.X() + o.W() / 2.0
+            const cy = o.Y() + o.H() / 2.0
+            var ang = numeric.Atan2(sy - cy, sx - cx) * 180.0 / numeric.Pi() + 90.0
+            if shift {
+                ang = numeric.Round(ang / 15.0) * 15.0
+            } else {
+                if self.Snap() {
+                    for k in cells.RealsOf([0.0, 90.0, 180.0, 270.0, 360.0, -90.0]).Items() {
+                        if numeric.Abs(ang - k) < 3.0 {
+                            ang = k
+                        }
+                    }
+                }
+            }
+            ang = numeric.Mod(ang + 360.0, 360.0)
+            o.Element().SetRotation(numeric.Round(ang * 10.0) / 10.0)
+        }
+    }
+
+    fn DragLine(self, sx f64, sy f64, shift bool, nosnap bool) void {
+        var sx2 = sx
+        var sy2 = sy
+        const s = self.DragOrig().At(0).Element().AsShapeElement()
+        const o = self.DragOrig().At(0).Copy().AsShapeElement()
+        var x1 = 0.0
+        var y1 = 0.0
+        var x2 = 0.0
+        var y2 = 0.0
+        self.LineEnds(o, &x1, &y1, &x2, &y2)
+        const fx = x2 if self.Mode() == DragMode.LineStart else x1
+        const fy = y2 if self.Mode() == DragMode.LineStart else y1
+        if shift {
+            var ang = numeric.Atan2(sy2 - fy, sx2 - fx)
+            const len = numeric.Sqrt((sx2 - fx) * (sx2 - fx) + (sy2 - fy) * (sy2 - fy))
+            ang = numeric.Round(ang / (numeric.Pi() / 4.0)) * (numeric.Pi() / 4.0)
+            sx2 = fx + numeric.Cos(ang) * len
+            sy2 = fy + numeric.Sin(ang) * len
+        } else {
+            if !nosnap {
+                var xs = cells.NullList<f64>()
+                var ys = cells.NullList<f64>()
+                self.SnapTargets(&xs, &ys)
+                sx2 = sx2 + self.BestSnap(cells.RealsOf([sx2]), xs, self.Vguides())
+                sy2 = sy2 + self.BestSnap(cells.RealsOf([sy2]), ys, self.Hguides())
+            }
+        }
+        const ax = sx2 if self.Mode() == DragMode.LineStart else fx
+        const ay = sy2 if self.Mode() == DragMode.LineStart else fy
+        const bx = fx if self.Mode() == DragMode.LineStart else sx2
+        const by = fy if self.Mode() == DragMode.LineStart else sy2
+        s.Base.SetFlipH(bx < ax)
+        s.Base.SetFlipV(by < ay)
+        s.Base.SetGeometry(numeric.Min(ax, bx), numeric.Min(ay, by), numeric.Abs(bx - ax), numeric.Abs(by - ay))
+    }
+
+    fn DragCrop(self, dx f64, dy f64) void {
+        const img = self.DragOrig().At(0).Element().AsImageElement()
+        const o = self.DragOrig().At(0).Copy().AsImageElement()
+        const fw = o.Base.W() / numeric.Max(1.0 - o.CropLeft() - o.CropRight(), 0.01)
+        const fh = o.Base.H() / numeric.Max(1.0 - o.CropTop() - o.CropBottom(), 0.01)
+        img.SetCropLeft(o.CropLeft())
+        img.SetCropRight(o.CropRight())
+        img.SetCropTop(o.CropTop())
+        img.SetCropBottom(o.CropBottom())
+        img.Base.SetGeometry(o.Base.X(), o.Base.Y(), o.Base.W(), o.Base.H())
+        if self.HandleX() < 0 {
+            const d = numeric.Clamp(dx, -o.CropLeft() * fw, o.Base.W() - 8.0)
+            img.SetCropLeft(o.CropLeft() + d / fw)
+            img.Base.SetX(o.Base.X() + d)
+            img.Base.SetW(o.Base.W() - d)
+        } else {
+            if self.HandleX() > 0 {
+                const d = numeric.Clamp(dx, -(o.Base.W() - 8.0), o.CropRight() * fw)
+                img.SetCropRight(o.CropRight() - d / fw)
+                img.Base.SetW(o.Base.W() + d)
+            }
+        }
+        if self.HandleY() < 0 {
+            const d = numeric.Clamp(dy, -o.CropTop() * fh, o.Base.H() - 8.0)
+            img.SetCropTop(o.CropTop() + d / fh)
+            img.Base.SetY(o.Base.Y() + d)
+            img.Base.SetH(o.Base.H() - d)
+        } else {
+            if self.HandleY() > 0 {
+                const d = numeric.Clamp(dy, -(o.Base.H() - 8.0), o.CropBottom() * fh)
+                img.SetCropBottom(o.CropBottom() - d / fh)
+                img.Base.SetH(o.Base.H() + d)
+            }
+        }
+    }
+
+    fn DragCropPan(self, dx f64, dy f64) void {
+        const img = self.DragOrig().At(0).Element().AsImageElement()
+        const o = self.DragOrig().At(0).Copy().AsImageElement()
+        const fw = o.Base.W() / numeric.Max(1.0 - o.CropLeft() - o.CropRight(), 0.01)
+        const fh = o.Base.H() / numeric.Max(1.0 - o.CropTop() - o.CropBottom(), 0.01)
+        const ddx = numeric.Clamp(-dx / fw, -o.CropLeft(), o.CropRight())
+        const ddy = numeric.Clamp(-dy / fh, -o.CropTop(), o.CropBottom())
+        img.SetCropLeft(o.CropLeft() + ddx)
+        img.SetCropRight(o.CropRight() - ddx)
+        img.SetCropTop(o.CropTop() + ddy)
+        img.SetCropBottom(o.CropBottom() - ddy)
+    }
+
+    fn DragTable(self, d f64) void {
+        const t = self.DragOrig().At(0).Element().AsTableElement()
+        const i = self.TableLine() - 1
+        if self.Mode() == DragMode.TableCol {
+            var nw = numeric.Max(self.TableOrig() + d, 12.0)
+            if self.TableLine() < t.Cols() {
+                const total = self.TableOrig() + self.TableNext()
+                nw = numeric.Min(nw, total - 12.0)
+                t.ColWidths().Set(i, nw)
+                t.ColWidths().Set(i + 1, total - nw)
+            } else {
+                t.ColWidths().Set(i, nw)
+            }
+        } else {
+            const nh = numeric.Max(self.TableOrig() + d, 12.0)
+            t.RowHeights().Set(i, nh)
+        }
+        t.SyncSize()
+    }
+
+    fn Nudge(self, dx f64, dy f64) void {
+        if self.Selection().Size() == 0 return
+        self.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Move"), "nudge")
+        for e in self.Selection().Items() {
+            if e.Locked() continue
+            e.SetInheritGeometry(false)
+            e.MoveBy(dx, dy)
+        }
+        self.Doc().Touch()
+        self.Base.QueueDraw()
+        self.EmitEdited()
+    }
+
+    fn OnKey(self, keyval u32, keycode u32, stateValue u32) bool {
+        if self.Pres().IsNull() || !self.Editor().IsNull() return false
+        const shift = (stateValue & sit.ModifierTypeShiftMask()) != 0
+        const ctrl = (stateValue & sit.ModifierTypeControlMask()) != 0
+        const step = 10.0 if shift else 1.0
+        if keyval == sit.KeyLeft() {
+            if self.Selection().Size() == 0 {
+                self.EmitPageRequested(-1)
+                return true
+            }
+            self.Nudge(-step, 0.0)
+            return true
+        }
+        if keyval == sit.KeyRight() {
+            if self.Selection().Size() == 0 {
+                self.EmitPageRequested(1)
+                return true
+            }
+            self.Nudge(step, 0.0)
+            return true
+        }
+        if keyval == sit.KeyUp() {
+            if self.Selection().Size() == 0 {
+                self.EmitPageRequested(-1)
+                return true
+            }
+            self.Nudge(0.0, -step)
+            return true
+        }
+        if keyval == sit.KeyDown() {
+            if self.Selection().Size() == 0 {
+                self.EmitPageRequested(1)
+                return true
+            }
+            self.Nudge(0.0, step)
+            return true
+        }
+        if keyval == sit.KeyPage_Up() {
+            self.EmitPageRequested(-1)
+            return true
+        }
+        if keyval == sit.KeyPage_Down() {
+            self.EmitPageRequested(1)
+            return true
+        }
+        if keyval == sit.KeyDelete() || keyval == sit.KeyBackSpace() {
+            if self.Selection().Size() == 0 return false
+            discard sit.WidgetActivateAction(self.Base, "win.delete")
+            return true
+        }
+        if keyval == sit.KeyEscape() {
+            if self.Tool() == CanvasTool.Freeform && self.FreePts().Size() >= 6 {
+                self.FinishFreeform(false)
+                return true
+            }
+            if self.Tool() != CanvasTool.Select {
+                self.ApplyTool(CanvasTool.Select)
+                return true
+            }
+            if self.PointsMode() {
+                self.SetPointsMode(false)
+                self.Base.QueueDraw()
+                return true
+            }
+            if self.CropMode() {
+                self.SetCropMode(false)
+                self.Base.QueueDraw()
+                return true
+            }
+            if self.Selection().Size() > 0 {
+                self.ClearSelection()
+                return true
+            }
+            return false
+        }
+        if keyval == sit.KeyTab() || keyval == sit.KeyISO_Left_Tab() {
+            const list = self.Elements()
+            if list.Size() == 0 return true
+            var idx = list.IndexOf(self.Selection().At(0)) if self.Selection().Size() > 0 else -1
+            idx = (list.Size() - 1 if idx <= 0 else idx - 1) if shift || keyval == sit.KeyISO_Left_Tab() else (idx + 1) % list.Size()
+            self.Select(list.At(idx), false)
+            return true
+        }
+        if keyval == sit.KeyReturn() || keyval == sit.KeyKP_Enter() || keyval == sit.KeyF2() {
+            if self.Tool() == CanvasTool.Freeform {
+                self.FinishFreeform(true)
+                return true
+            }
+            if self.CropMode() {
+                self.SetCropMode(false)
+                self.Base.QueueDraw()
+                return true
+            }
+            if self.Selection().Size() == 1 {
+                const e = self.Selection().At(0)
+                if e.IsImageElement() {
+                    self.SetCropMode(true)
+                    self.Base.QueueDraw()
+                } else {
+                    if e.IsTableElement() {
+                        self.BeginEdit(e, numeric.MaxInt(self.CellR1(), 0), numeric.MaxInt(self.CellC1(), 0), -1, -1)
+                    } else {
+                        if e.IsChartElement() {
+                            const win = SlidesWindowOf(self.Base.GetRoot())
+                            if !win.IsNull() {
+                                win.EditChartData(e.AsChartElement())
+                            }
+                        } else {
+                            if !self.IsLine(e) && e.IsShapeElement() {
+                                self.BeginEdit(e, -1, -1, -1, -1)
+                            }
+                        }
+                    }
+                }
+                return true
+            }
+            return false
+        }
+        if ctrl || (stateValue & sit.ModifierTypeAltMask()) != 0 return false
+        const ch = sit.KeyvalToUnicode(keyval)
+        if ch >= 32 && self.Selection().Size() == 1 && self.Selection().At(0).IsShapeElement() && !self.IsLine(self.Selection().At(0)) {
+            self.SetEditSelectAll(false)
+            self.BeginEdit(self.Selection().At(0), -1, -1, -1, -1)
+            if !self.Editor().IsNull() {
+                self.Editor().base().GetBuffer().SetText("", -1)
+                self.Editor().base().GetBuffer().InsertAtCursor(cells.CharText(ch), -1)
+            }
+            return true
+        }
+        return false
+    }
+
+    fn EditorRect(self, &x f64, &y f64, &w f64, &h f64) void {
+        x = 0.0
+        y = 0.0
+        w = 0.0
+        h = 0.0
+        if self.Editor().IsNull() return
+        const e = self.Editor().Element()
+        var ex = 0.0
+        var ey = 0.0
+        var ew = 0.0
+        var eh = 0.0
+        self.GeometryOf(e, &ex, &ey, &ew, &eh)
+        const t = e.AsTableElement()
+        if !t.IsNull() {
+            const r = self.Editor().CellRow()
+            const c = self.Editor().CellCol()
+            const cell = t.Cells().At(r).At(c)
+            var cw = 0.0
+            var ch = 0.0
+            var k = c
+            while k < c + cell.ColSpan() && k < t.Cols() {
+                cw = cw + t.ColWidths().At(k)
+                k += 1
+            }
+            var k2 = r
+            while k2 < r + cell.RowSpan() && k2 < t.Rows() {
+                ch = ch + t.RowHeights().At(k2)
+                k2 += 1
+            }
+            x = ex + (t.ColX(c) - t.Base.X())
+            y = ey + (t.RowY(r) - t.Base.Y())
+            w = cw
+            h = ch
+            return
+        }
+        const s = e.AsShapeElement()
+        if !s.IsNull() {
+            engine.GeometryTextRect(s, ex, ey, ew, eh, &x, &y, &w, &h)
+            return
+        }
+        x = ex
+        y = ey
+        w = ew
+        h = eh
+    }
+
+    fn PlaceEditor(self) void {
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        self.EditorRect(&x, &y, &w, &h)
+        const body = self.Editor().Source()
+        const ix = x + body.InsetLeft()
+        const iy = y + body.InsetTop()
+        const iw = numeric.Max(w - body.InsetLeft() - body.InsetRight(), 4.0)
+        const ih = h - body.InsetTop() - body.InsetBottom()
+        const pw = values.IntOfF64(numeric.Ceil(iw * self.Scale()))
+        var minH = 0
+        var natH = 0
+        var mb = 0
+        var nb = 0
+        const found = self.Editor().base().Measure(sit.Orientation.Vertical, pw)
+        minH = found.Minimum
+        natH = found.Natural
+        mb = found.MinimumBaseline
+        nb = found.NaturalBaseline
+        const th = f64.From(natH) / self.Scale()
+        const ctx = self.Context()
+        const anchor = self.Editor().Element().AsTableElement().Cells().At(self.Editor().CellRow()).At(self.Editor().CellCol()).Anchor() if self.Editor().CellRow() >= 0 else self.Pres().EffectiveAnchor(ctx.Slide(), ctx.Layout(), ctx.Master(), self.Editor().Element(), body)
+        var top = iy
+        if anchor == engine.TextAnchor.Middle {
+            top = iy + (ih - th) / 2.0
+        } else {
+            if anchor == engine.TextAnchor.Bottom {
+                top = iy + ih - th
+            }
+        }
+        var wx = 0.0
+        var wy = 0.0
+        self.ToWidget(ix, top, &wx, &wy)
+        const height = numeric.MaxInt(natH, values.IntOfF64(12.0 * self.Scale()))
+        self.Editor().base().SizeAllocate(values.IntOfF64(numeric.Round(wx)), values.IntOfF64(numeric.Round(wy)), pw, height, -1)
+    }
+
+    fn IsEditing(self) bool {
+        return !self.Editor().IsNull()
+    }
+
+    fn BeginEdit(self, e engine.Element, row i32, colValue i32, clickX i32, clickY i32) void {
+        self.CommitEdit()
+        const ctx = self.Context()
+        var body = engine.NoTextBody()
+        var color = self.Renderer().DefaultTextColor(ctx, e)
+        var bold = false
+        const t = e.AsTableElement()
+        if !t.IsNull() {
+            if row < 0 || colValue < 0 || row >= t.Rows() || colValue >= t.Cols() return
+            if t.Cells().At(row).At(colValue).Covered() return
+            body = t.Cells().At(row).At(colValue).Text()
+            const fill = ctx.Theme().Resolve(self.Renderer().TableCellFill(t, row, colValue))
+            color = engine.RendererContrastFor(ctx, fill) if fill.A > 0.3 else ""
+            bold = self.Renderer().TableCellBold(t, row, colValue)
+            self.SetCellR2(row)
+            self.SetCellR1(self.CellR2())
+            self.SetCellC2(colValue)
+            self.SetCellC1(self.CellC2())
+        } else {
+            const s = e.AsShapeElement()
+            if s.IsNull() || s.Shape() == engine.ShapeKind.Line return
+            if s.Text().IsNull() {
+                discard s.EnsureText()
+                s.Text().SetAnchorSet(true)
+            }
+            body = s.Text()
+        }
+        self.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Typing"), "")
+        if self.EditorInstance().IsNull() {
+            self.SetEditorInstance(NewTextEditor())
+            const owner = self.Clone()
+            discard self.EditorInstance().OnContentChanged(fn() void capture($owner) { discard owner.OnEditorChanged() })
+            const ek = sit.NewEventControllerKey()
+            ek.SetPropagationPhase(sit.PropagationPhase.Capture)
+            const owner2 = self.Clone()
+            discard ek.OnKeyPressed(fn(value1 u32, value2 u32, value3 u32) bool capture($owner2) { owner2.OnEditorKey(value1, value2, value3) })
+            self.EditorInstance().base().AddController(ek)
+        }
+        self.EditorInstance().Configure(ctx, e, body, self.Scale(), color, bold)
+        self.SetEditor(self.EditorInstance())
+        self.Editor().SetCellRow(row)
+        self.Editor().SetCellCol(colValue)
+        self.Renderer().SetHiddenTextId(e.IdValue())
+        self.Renderer().SetHiddenCellRow(row)
+        self.Renderer().SetHiddenCellCol(colValue)
+        self.Editor().base().SetParent(self.Base)
+        self.SetEditClickX(clickX)
+        self.SetEditClickY(clickY)
+        self.Base.QueueAllocate()
+        self.Base.QueueDraw()
+        discard self.Editor().base().GrabFocus()
+        const owner = self.Clone()
+        discard sit.AddIdle(200, fn() bool capture($owner) {
+            if owner.Editor().IsNull() return false
+            if owner.EditClickX() >= 0 {
+                const lx = f64.From(owner.EditClickX())
+                const ly = f64.From(owner.EditClickY())
+                const editor = owner.Editor().base()
+                match owner.Base.ComputePoint(editor, lx, ly) {
+                    Some(place): {
+                        const found = editor.WindowToBufferCoords(sit.TextWindowType.Text, values.IntOfF64(place[0]), values.IntOfF64(place[1]))
+                        const at = sit.TextViewIterAtLocation(editor, found.BufferX, found.BufferY) else { sit.TextBufferEndIter(editor.GetBuffer()) }
+                        sit.TextBufferPlaceCursor(editor.GetBuffer(), at)
+                    }
+                    None: {}
+                }
+            } else {
+                if owner.EditCursor() >= 0 {
+                    var p = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+                    p = sit.TextBufferIterAtOffset(owner.Editor().base().GetBuffer(), owner.EditCursor())
+                    sit.TextBufferPlaceCursor(owner.Editor().base().GetBuffer(), p)
+                } else {
+                    if owner.EditSelectAll() {
+                        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+                        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+                        a = sit.TextBufferIterAtOffset(owner.Editor().base().GetBuffer(), 0)
+                        b = sit.TextBufferIterAtOffset(owner.Editor().base().GetBuffer(), -1)
+                        sit.TextBufferSelectRange(owner.Editor().base().GetBuffer(), a, b)
+                    } else {
+                        var end = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+                        end = sit.TextBufferIterAtOffset(owner.Editor().base().GetBuffer(), -1)
+                        sit.TextBufferPlaceCursor(owner.Editor().base().GetBuffer(), end)
+                    }
+                }
+            }
+            owner.SetEditSelectAll(true)
+            owner.SetEditCursor(-1)
+            return false
+        })
+        self.EmitEditingChanged()
+    }
+
+    fn OnEditorChanged(self) void {
+        if self.Editor().IsNull() return
+        const s = self.Editor().Element().AsShapeElement()
+        if !s.IsNull() && !s.Text().IsNull() && s.Text().Autofit() == engine.AutoFit.Resize {
+            const body = self.Editor().ToBody()
+            const h = self.Renderer().TextHeight(self.Context(), s.Base, body, s.Base.W())
+            if numeric.Abs(h - s.Base.H()) > 0.5 {
+                s.Base.SetH(h)
+                s.Base.SetInheritGeometry(false)
+                self.Base.QueueDraw()
+            }
+        }
+        const t = self.Editor().Element().AsTableElement()
+        if !t.IsNull() {
+            const body = self.Editor().ToBody()
+            const need = self.Renderer().TextHeight(self.Context(), t.Base, body, t.ColWidths().At(self.Editor().CellCol()))
+            if need > t.RowHeights().At(self.Editor().CellRow()) {
+                t.RowHeights().Set(self.Editor().CellRow(), numeric.Ceil(need))
+                t.SyncSize()
+                self.Base.QueueDraw()
+            }
+        }
+        self.Base.QueueAllocate()
+        self.EmitEdited()
+    }
+
+    fn OnEditorKey(self, keyval u32, keycode u32, stateValue u32) bool {
+        if self.Editor().IsNull() return false
+        const shift = (stateValue & sit.ModifierTypeShiftMask()) != 0
+        if keyval == sit.KeyEscape() {
+            const e = self.Editor().Element()
+            self.CommitEdit()
+            self.Select(e, false)
+            discard self.Base.GrabFocus()
+            return true
+        }
+        if keyval == sit.KeyTab() || keyval == sit.KeyISO_Left_Tab() {
+            const t = self.Editor().Element().AsTableElement()
+            if !t.IsNull() {
+                var r = self.Editor().CellRow()
+                var c = self.Editor().CellCol()
+                const back = shift || keyval == sit.KeyISO_Left_Tab()
+                self.CommitEdit()
+                while true {
+                    if back {
+                        c -= 1
+                        if c < 0 {
+                            c = t.Cols() - 1
+                            r -= 1
+                        }
+                    } else {
+                        c += 1
+                        if c >= t.Cols() {
+                            c = 0
+                            r += 1
+                        }
+                    }
+                    if !(r >= 0 && r < t.Rows() && t.Cells().At(r).At(c).Covered()) break
+                }
+                if r >= t.Rows() {
+                    self.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Insert Row"), "")
+                    t.InsertRow(t.Rows(), true)
+                    self.Doc().Touch()
+                    self.EmitEdited()
+                }
+                if r < 0 {
+                    r = 0
+                }
+                self.BeginEdit(t.Base, r, c, -1, -1)
+                return true
+            }
+            self.Editor().ApplyParagraph(engine.NewParagraphEdit(fn(p engine.Paragraph) void capture(shift, keyval) {
+                p.SetLevel(numeric.ClampInt(p.Level() + (-1 if shift || keyval == sit.KeyISO_Left_Tab() else 1), 0, 8))
+            }))
+            return true
+        }
+        return false
+    }
+
+    fn RestartEdit(self) void {
+        if self.Editor().IsNull() || self.RescaleId() != 0 return
+        const owner = self.Clone()
+        self.SetRescaleId(sit.AddIdle(200, fn() bool capture($owner) {
+            owner.SetRescaleId(0)
+            if !owner.Editor().IsNull() {
+                owner.Editor().Rescale(owner.Scale())
+                owner.Base.QueueAllocate()
+            }
+            return false
+        }))
+    }
+
+    fn CommitEdit(self) void {
+        if self.Editor().IsNull() return
+        const ed = self.Editor()
+        self.SetEditor(NoTextEditor())
+        const body = ed.ToBody()
+        const changed = !SlideCanvasSameText(body, ed.Source())
+        const t = ed.Element().AsTableElement()
+        if !t.IsNull() {
+            if changed {
+                t.Cells().At(ed.CellRow()).At(ed.CellCol()).SetText(body.Clone())
+            }
+        } else {
+            const s = ed.Element().AsShapeElement()
+            if !s.IsNull() && changed {
+                s.SetText(body.Clone())
+            }
+            if !s.IsNull() && !s.Text().IsNull() && s.Text().Autofit() == engine.AutoFit.Resize {
+                self.FitTextBox(s.Base)
+            }
+        }
+        if !t.IsNull() {
+            self.Renderer().FitTableRows(self.Context(), t)
+        }
+        self.Renderer().SetHiddenTextId(-1)
+        self.Renderer().SetHiddenCellRow(-1)
+        ed.base().Unparent()
+        if changed {
+            self.Doc().Touch()
+        } else {
+            self.Doc().DropCheckpoint()
+        }
+        self.Base.QueueDraw()
+        self.EmitEdited()
+        self.EmitEditingChanged()
+    }
+
+    fn Dispose(self) void {
+        if !self.Editor().IsNull() {
+            self.Editor().base().Unparent()
+            self.SetEditor(NoTextEditor())
+        }
+        self.SetEditorInstance(NoTextEditor())
+    }
+}
+
+fn NoSlideCanvas() SlideCanvas { SlideCanvas { Base = sit.NoWidget() cell = cells.NullCell<slideCanvasData>() } }
+
+fn slideCanvasFields() slideCanvasData {
+
+    slideCanvasData {
+        doc = engine.NoDocument()
+        slide = engine.NoSlide()
+        layout = engine.NoLayout()
+        master = engine.NoMaster()
+        selection = cells.Handles<engine.Element>()
+        renderer = engine.NewRenderer()
+        zoom = 0.0
+        scale = 1.0
+        ox = 0.0
+        oy = 0.0
+        snap = true
+        showBadges = false
+        editor = NoTextEditor()
+        editorInstance = NoTextEditor()
+        editSelectAll = true
+        editCursor = -1
+        cropMode = false
+        cellR1 = -1
+        cellC1 = -1
+        cellR2 = -1
+        cellC2 = -1
+        mode = DragMode.None
+        handleX = 0
+        handleY = 0
+        pressX = 0.0
+        pressY = 0.0
+        lastX = 0.0
+        lastY = 0.0
+        dragStarted = false
+        dragCopy = false
+        dragOrig = cells.Handles<Snapshot0>()
+        rubberX2 = 0.0
+        rubberY2 = 0.0
+        vguides = cells.Reals()
+        hguides = cells.Reals()
+        spacingMarks = cells.Reals()
+        hover = engine.NoElement()
+        tableLine = -1
+        tableOrig = 0.0
+        tableNext = 0.0
+        dragGesture = .None
+        editClickX = -1
+        editClickY = -1
+        tool = CanvasTool.Select
+        inkColor = "#d32f2f"
+        inkWidth = 3.0
+        pointsMode = false
+        showComments = false
+        activeComment = engine.NoComment()
+        pathAnimation = engine.NoAnimation()
+        painter = NoFormatClip()
+        painterSticky = false
+        liveInk = engine.NoInkElement()
+        liveStroke = engine.NoInkStroke()
+        freePts = cells.Reals()
+        adjustIndex = -1
+        pointIndex = -1
+        guideOrig = 0.0
+        guideIndex = -1
+        dragComment = engine.NoComment()
+        hoverX = -1.0
+        hoverY = -1.0
+        rescaleId = 0
+        selectionChangedEvent = cells.NewSignal<bool>()
+        editedEvent = cells.NewSignal<bool>()
+        contextRequestedEvent = cells.NewSignal<slideCanvasContextRequested>()
+        zoomChangedEvent = cells.NewSignal<bool>()
+        editingChangedEvent = cells.NewSignal<bool>()
+        pageRequestedEvent = cells.NewSignal<i32>()
+        doubleClickedEmptyEvent = cells.NewSignal<bool>()
+        commentClickedEvent = cells.NewSignal<engine.Comment>()
+        toolChangedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshSlideCanvas() SlideCanvas {
+    const custom = sit.NewCustomWidget("widget")
+    const made = SlideCanvas { Base = custom.AsWidget() cell = cells.NewCell(slideCanvasFields()) }
+    custom.SetRequestMode(made.GetRequestMode())
+    const measured = made.Clone()
+    custom.OnMeasure(fn(orientation sit.Orientation, forSize i32) sit.CustomMeasure capture($measured) { measured.measured(orientation, forSize) })
+    const placed = made.Clone()
+    custom.OnAllocate(fn(width i32, height i32, baseline i32) void capture($placed) { placed.SizeAllocate(width, height, baseline) })
+    const drawn = made.Clone()
+    custom.OnDraw(fn(snap sit.Snapshot, width i32, height i32) void capture($drawn) { drawn.Snapshot(snap) })
+    const gone = made.Clone()
+    discard custom.OnDestroy(fn() void capture($gone) { gone.Dispose() })
+    made
+}
+
+fn NewSlideCanvas() SlideCanvas {
+    const made = freshSlideCanvas()
+    made.Base.SetFocusable(true)
+    made.Base.SetCanFocus(true)
+    made.Base.SetHexpand(true)
+    made.Base.SetVexpand(true)
+    made.Renderer().SetEditMode(true)
+    const click = sit.NewGestureClick()
+    click.SetButton(0)
+    const sender = click
+    const owner = made.Clone()
+    discard click.OnPressed(fn(part0 i32, part1 f64, part2 f64) void capture($owner, sender) {
+        owner.OnPressed(sender, part0, part1, part2)
+    })
+    made.Base.AddController(click)
+    made.SetDragGesture(sit.NewGestureDrag())
+    made.DragGesture().SetButton(1)
+    const owner2 = made.Clone()
+    discard made.DragGesture().OnDragBegin(fn(value1 f64, value2 f64) void capture($owner2) { discard owner2.OnDragBegin(value1, value2) })
+    const owner3 = made.Clone()
+    discard made.DragGesture().OnDragUpdate(fn(value1 f64, value2 f64) void capture($owner3) { discard owner3.OnDragUpdate(value1, value2) })
+    const owner4 = made.Clone()
+    discard made.DragGesture().OnDragEnd(fn(value1 f64, value2 f64) void capture($owner4) { discard owner4.OnDragEnd(value1, value2) })
+    made.Base.AddController(made.DragGesture())
+    const motion = sit.NewEventControllerMotion()
+    const owner5 = made.Clone()
+    discard motion.OnMotion(fn(value1 f64, value2 f64) void capture($owner5) { discard owner5.OnMotion(value1, value2) })
+    made.Base.AddController(motion)
+    const keys = sit.NewEventControllerKey()
+    const owner6 = made.Clone()
+    discard keys.OnKeyPressed(fn(value1 u32, value2 u32, value3 u32) bool capture($owner6) { owner6.OnKey(value1, value2, value3) })
+    made.Base.AddController(keys)
+    const scroll = sit.NewEventControllerScroll(sit.EventControllerScrollFlagsVertical())
+    const owner7 = made.Clone()
+    discard scroll.OnScroll(fn(dx f64, dy f64) bool capture(scroll, $owner7) {
+        const stateValue = scroll.GetCurrentEventState()
+        if (stateValue & sit.ModifierTypeControlMask()) == 0 return false
+        owner7.ZoomTo(owner7.Scale() * (1.1 if dy < 0.0 else 1.0 / 1.1))
+        return true
+    })
+    made.Base.AddController(scroll)
+    made
+}
+
+fn SlideCanvasMargin() f64 { 36.0 }
+
+fn SlideCanvasHandle() f64 { 8.0 }
+
+fn SlideCanvasAccent() sit.Rgba {
+    const c = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
+    const parsed = sit.ParseRgba(sinty.CurrentAccentHex())
+    match parsed {
+        Some(color): { c = color }
+        None: {}
+    }
+    discard parsed.IsSome()
+    return c
+}
+
+fn SlideCanvasHandleDirs(i i32) cells.List<i32> {
+    const dirs = values.GridOf<i32>(cells.IntsOf([-1, -1, 0, -1, 1, -1, -1, 0, 1, 0, -1, 1, 0, 1, 1, 1]), 2)
+    return cells.IntsOf([dirs.At(i, 0), dirs.At(i, 1)])
+}
+
+fn SlideCanvasDistanceToSegment(px f64, py f64, x1 f64, y1 f64, x2 f64, y2 f64) f64 {
+    const dx = x2 - x1
+    const dy = y2 - y1
+    const len = dx * dx + dy * dy
+    var t = ((px - x1) * dx + (py - y1) * dy) / len if len > 0.0 else 0.0
+    t = numeric.Clamp(t, 0.0, 1.0)
+    const cx = x1 + t * dx - px
+    const cy = y1 + t * dy - py
+    return numeric.Sqrt(cx * cx + cy * cy)
+}
+
+fn SlideCanvasSameText(a engine.TextBody, b engine.TextBody) bool {
+    if a.Paragraphs().Size() != b.Paragraphs().Size() return false
+    var i = 0
+    while i < a.Paragraphs().Size() {
+        const pa = a.Paragraphs().At(i)
+        const pb = b.Paragraphs().At(i)
+        if pa.Text() != pb.Text() || pa.Align() != pb.Align() || pa.Level() != pb.Level() || pa.Bullet() != pb.Bullet() return false
+        if pa.Runs().Size() != pb.Runs().Size() return false
+        var k = 0
+        while k < pa.Runs().Size() {
+            if !pa.Runs().At(k).SameFormat(pb.Runs().At(k)) || pa.Runs().At(k).Text() != pb.Runs().At(k).Text() || pa.Runs().At(k).Field() != pb.Runs().At(k).Field() return false
+            k += 1
+        }
+        i += 1
+    }
+    return true
+}

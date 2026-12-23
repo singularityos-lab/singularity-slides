@@ -221,10 +221,10 @@ struct foreignElementData {
 }
 
 struct ForeignElement implements cells.Handle<ForeignElement> {
-    base Element
+    Base Element
     cell cells.Cell<foreignElementData>
 
-    fn Clone(self) ForeignElement { ForeignElement { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) ForeignElement { ForeignElement { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other ForeignElement) bool { self.cell.Same(other.cell) }
 
@@ -274,7 +274,7 @@ struct ForeignElement implements cells.Handle<ForeignElement> {
 
     fn Duplicate(self) Element {
         const f = NewForeignElement()
-        self.base.CopyBase(f.base)
+        self.Base.CopyBase(f.Base)
         f.SetXml(self.Xml())
         f.SetLabel(self.Label())
         f.Rels().AddAll(self.Rels())
@@ -284,15 +284,15 @@ struct ForeignElement implements cells.Handle<ForeignElement> {
         f.SetOrigW(self.OrigW())
         f.SetOrigH(self.OrigH())
         f.SetOrigRot(self.OrigRot())
-        return f.base.Clone()
+        return f.Base.Clone()
     }
 
     fn Moved(self) bool {
-        return numeric.Abs(self.base.X() - self.OrigX()) > 0.01 || numeric.Abs(self.base.Y() - self.OrigY()) > 0.01 || numeric.Abs(self.base.W() - self.OrigW()) > 0.01 || numeric.Abs(self.base.H() - self.OrigH()) > 0.01 || numeric.Abs(self.base.Rotation() - self.OrigRot()) > 0.01
+        return numeric.Abs(self.Base.X() - self.OrigX()) > 0.01 || numeric.Abs(self.Base.Y() - self.OrigY()) > 0.01 || numeric.Abs(self.Base.W() - self.OrigW()) > 0.01 || numeric.Abs(self.Base.H() - self.OrigH()) > 0.01 || numeric.Abs(self.Base.Rotation() - self.OrigRot()) > 0.01
     }
 
     fn MoveBy(self, dx f64, dy f64) void {
-        self.base.ownMoveBy(dx, dy)
+        self.Base.ownMoveBy(dx, dy)
         if !self.Preview().IsNull() {
             self.Preview().MoveBy(dx, dy)
         }
@@ -300,19 +300,19 @@ struct ForeignElement implements cells.Handle<ForeignElement> {
 
     fn ScaleInto(self, nx f64, ny f64, nw f64, nh f64) void {
         if !self.Preview().IsNull() {
-            const sx = nw / self.base.W() if self.base.W() > 0.0 else 1.0
-            const sy = nh / self.base.H() if self.base.H() > 0.0 else 1.0
-            self.Preview().ScaleInto(nx + (self.Preview().X() - self.base.X()) * sx, ny + (self.Preview().Y() - self.base.Y()) * sy, self.Preview().W() * sx, self.Preview().H() * sy)
+            const sx = nw / self.Base.W() if self.Base.W() > 0.0 else 1.0
+            const sy = nh / self.Base.H() if self.Base.H() > 0.0 else 1.0
+            self.Preview().ScaleInto(nx + (self.Preview().X() - self.Base.X()) * sx, ny + (self.Preview().Y() - self.Base.Y()) * sy, self.Preview().W() * sx, self.Preview().H() * sy)
         }
-        self.base.SetGeometry(nx, ny, nw, nh)
+        self.Base.SetGeometry(nx, ny, nw, nh)
     }
 
     fn DisplayName(self) String {
-        return self.base.Name() if self.base.Name() != "" else (self.Label() if self.Label() != "" else i18n.TrIn("singularity-slides", "Embedded Object"))
+        return self.Base.Name() if self.Base.Name() != "" else (self.Label() if self.Label() != "" else i18n.TrIn("singularity-slides", "Embedded Object"))
     }
 }
 
-fn NoForeignElement() ForeignElement { ForeignElement { base = NoElement() cell = cells.NullCell<foreignElementData>() } }
+fn NoForeignElement() ForeignElement { ForeignElement { Base = NoElement() cell = cells.NullCell<foreignElementData>() } }
 
 fn foreignElementFields() foreignElementData {
 
@@ -331,7 +331,7 @@ fn foreignElementFields() foreignElementData {
 
 fn freshForeignElement() ForeignElement {
     const cell0 = cells.NewCell(foreignElementFields())
-    ForeignElement { base = Element { cell = cells.NewCell(elementFields()) sort = .ForeignElement(cell0.Clone()) } cell = cell0 }
+    ForeignElement { Base = Element { cell = cells.NewCell(elementFields()) sort = .ForeignElement(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewForeignElement() ForeignElement {
@@ -410,10 +410,10 @@ struct mediaElementData {
 }
 
 struct MediaElement implements cells.Handle<MediaElement> {
-    base Element
+    Base Element
     cell cells.Cell<mediaElementData>
 
-    fn Clone(self) MediaElement { MediaElement { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) MediaElement { MediaElement { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other MediaElement) bool { self.cell.Same(other.cell) }
 
@@ -507,7 +507,7 @@ struct MediaElement implements cells.Handle<MediaElement> {
 
     fn Duplicate(self) Element {
         const m = NewMediaElement()
-        self.base.CopyBase(m.base)
+        self.Base.CopyBase(m.Base)
         m.SetData(self.Data())
         m.SetMime(self.Mime())
         m.SetLink(self.Link())
@@ -530,7 +530,7 @@ struct MediaElement implements cells.Handle<MediaElement> {
         for b in self.Bookmarks().Items() {
             m.Bookmarks().Add(NewMediaBookmark(b.Name(), b.Time()))
         }
-        return m.base.Clone()
+        return m.Base.Clone()
     }
 
     fn PlayLength(self) f64 {
@@ -557,11 +557,11 @@ struct MediaElement implements cells.Handle<MediaElement> {
     }
 
     fn DisplayName(self) String {
-        return self.base.Name() if self.base.Name() != "" else (i18n.TrIn("singularity-slides", "Video") if self.IsVideo() else i18n.TrIn("singularity-slides", "Audio"))
+        return self.Base.Name() if self.Base.Name() != "" else (i18n.TrIn("singularity-slides", "Video") if self.IsVideo() else i18n.TrIn("singularity-slides", "Audio"))
     }
 }
 
-fn NoMediaElement() MediaElement { MediaElement { base = NoElement() cell = cells.NullCell<mediaElementData>() } }
+fn NoMediaElement() MediaElement { MediaElement { Base = NoElement() cell = cells.NullCell<mediaElementData>() } }
 
 fn mediaElementFields() mediaElementData {
 
@@ -591,7 +591,7 @@ fn mediaElementFields() mediaElementData {
 
 fn freshMediaElement() MediaElement {
     const cell0 = cells.NewCell(mediaElementFields())
-    MediaElement { base = Element { cell = cells.NewCell(elementFields()) sort = .MediaElement(cell0.Clone()) } cell = cell0 }
+    MediaElement { Base = Element { cell = cells.NewCell(elementFields()) sort = .MediaElement(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewMediaElement() MediaElement {
@@ -712,10 +712,10 @@ struct inkElementData {
 }
 
 struct InkElement implements cells.Handle<InkElement> {
-    base Element
+    Base Element
     cell cells.Cell<inkElementData>
 
-    fn Clone(self) InkElement { InkElement { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) InkElement { InkElement { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other InkElement) bool { self.cell.Same(other.cell) }
 
@@ -733,11 +733,11 @@ struct InkElement implements cells.Handle<InkElement> {
 
     fn Duplicate(self) Element {
         const i = NewInkElement()
-        self.base.CopyBase(i.base)
+        self.Base.CopyBase(i.Base)
         for s in self.Strokes().Items() {
             i.Strokes().Add(s.Duplicate())
         }
-        return i.base.Clone()
+        return i.Base.Clone()
     }
 
     fn Fit(self) void {
@@ -756,11 +756,11 @@ struct InkElement implements cells.Handle<InkElement> {
             }
         }
         if x1 > x2 return
-        self.base.SetGeometry(x1, y1, numeric.Max(x2 - x1, 1.0), numeric.Max(y2 - y1, 1.0))
+        self.Base.SetGeometry(x1, y1, numeric.Max(x2 - x1, 1.0), numeric.Max(y2 - y1, 1.0))
     }
 
     fn MoveBy(self, dx f64, dy f64) void {
-        self.base.ownMoveBy(dx, dy)
+        self.Base.ownMoveBy(dx, dy)
         for s in self.Strokes().Items() {
             var i = 0
             while i + 1 < s.Pts().Size() {
@@ -772,25 +772,25 @@ struct InkElement implements cells.Handle<InkElement> {
     }
 
     fn ScaleInto(self, nx f64, ny f64, nw f64, nh f64) void {
-        const sx = nw / self.base.W() if self.base.W() > 0.0 else 1.0
-        const sy = nh / self.base.H() if self.base.H() > 0.0 else 1.0
+        const sx = nw / self.Base.W() if self.Base.W() > 0.0 else 1.0
+        const sy = nh / self.Base.H() if self.Base.H() > 0.0 else 1.0
         for s in self.Strokes().Items() {
             var i = 0
             while i + 1 < s.Pts().Size() {
-                s.Pts().Set(i, nx + (s.Pts().At(i) - self.base.X()) * sx)
-                s.Pts().Set(i + 1, ny + (s.Pts().At(i + 1) - self.base.Y()) * sy)
+                s.Pts().Set(i, nx + (s.Pts().At(i) - self.Base.X()) * sx)
+                s.Pts().Set(i + 1, ny + (s.Pts().At(i + 1) - self.Base.Y()) * sy)
                 i += 2
             }
         }
-        self.base.SetGeometry(nx, ny, nw, nh)
+        self.Base.SetGeometry(nx, ny, nw, nh)
     }
 
     fn DisplayName(self) String {
-        return self.base.Name() if self.base.Name() != "" else i18n.TrIn("singularity-slides", "Ink")
+        return self.Base.Name() if self.Base.Name() != "" else i18n.TrIn("singularity-slides", "Ink")
     }
 }
 
-fn NoInkElement() InkElement { InkElement { base = NoElement() cell = cells.NullCell<inkElementData>() } }
+fn NoInkElement() InkElement { InkElement { Base = NoElement() cell = cells.NullCell<inkElementData>() } }
 
 fn inkElementFields() inkElementData {
 
@@ -801,7 +801,7 @@ fn inkElementFields() inkElementData {
 
 fn freshInkElement() InkElement {
     const cell0 = cells.NewCell(inkElementFields())
-    InkElement { base = Element { cell = cells.NewCell(elementFields()) sort = .InkElement(cell0.Clone()) } cell = cell0 }
+    InkElement { Base = Element { cell = cells.NewCell(elementFields()) sort = .InkElement(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewInkElement() InkElement {
@@ -822,10 +822,10 @@ struct zoomElementData {
 }
 
 struct ZoomElement implements cells.Handle<ZoomElement> {
-    base Element
+    Base Element
     cell cells.Cell<zoomElementData>
 
-    fn Clone(self) ZoomElement { ZoomElement { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) ZoomElement { ZoomElement { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other ZoomElement) bool { self.cell.Same(other.cell) }
 
@@ -875,7 +875,7 @@ struct ZoomElement implements cells.Handle<ZoomElement> {
 
     fn Duplicate(self) Element {
         const z = NewZoomElement()
-        self.base.CopyBase(z.base)
+        self.Base.CopyBase(z.Base)
         z.SetZoom(self.Zoom())
         z.SetTargetUid(self.TargetUid())
         z.SetSectionId(self.SectionId())
@@ -885,7 +885,7 @@ struct ZoomElement implements cells.Handle<ZoomElement> {
         z.SetImage(self.Image())
         z.SetImageMime(self.ImageMime())
         z.SetUseBackground(self.UseBackground())
-        return z.base.Clone()
+        return z.Base.Clone()
     }
 
     fn Target(self, p Presentation) Slide {
@@ -902,12 +902,12 @@ struct ZoomElement implements cells.Handle<ZoomElement> {
     }
 
     fn DisplayName(self) String {
-        if self.base.Name() != "" return self.base.Name()
+        if self.Base.Name() != "" return self.Base.Name()
         return i18n.TrIn("singularity-slides", "Slide Zoom") if self.Zoom() == ZoomKind.Slide else i18n.TrIn("singularity-slides", "Section Zoom")
     }
 }
 
-fn NoZoomElement() ZoomElement { ZoomElement { base = NoElement() cell = cells.NullCell<zoomElementData>() } }
+fn NoZoomElement() ZoomElement { ZoomElement { Base = NoElement() cell = cells.NullCell<zoomElementData>() } }
 
 fn zoomElementFields() zoomElementData {
 
@@ -926,7 +926,7 @@ fn zoomElementFields() zoomElementData {
 
 fn freshZoomElement() ZoomElement {
     const cell0 = cells.NewCell(zoomElementFields())
-    ZoomElement { base = Element { cell = cells.NewCell(elementFields()) sort = .ZoomElement(cell0.Clone()) } cell = cell0 }
+    ZoomElement { Base = Element { cell = cells.NewCell(elementFields()) sort = .ZoomElement(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewZoomElement() ZoomElement {
@@ -946,10 +946,10 @@ struct equationElementData {
 }
 
 struct EquationElement implements cells.Handle<EquationElement> {
-    base Element
+    Base Element
     cell cells.Cell<equationElementData>
 
-    fn Clone(self) EquationElement { EquationElement { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) EquationElement { EquationElement { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other EquationElement) bool { self.cell.Same(other.cell) }
 
@@ -995,7 +995,7 @@ struct EquationElement implements cells.Handle<EquationElement> {
 
     fn Duplicate(self) Element {
         const q = NewEquationElement()
-        self.base.CopyBase(q.base)
+        self.Base.CopyBase(q.Base)
         q.SetLatex(self.Latex())
         q.SetMathml(self.Mathml())
         q.SetImage(self.Image())
@@ -1004,15 +1004,15 @@ struct EquationElement implements cells.Handle<EquationElement> {
         q.SetOmml(self.Omml())
         q.SetOriginal(self.Original().Duplicate().AsForeignElement() if !self.Original().IsNull() else NoForeignElement())
         q.SetOriginalSig(self.OriginalSig())
-        return q.base.Clone()
+        return q.Base.Clone()
     }
 
     fn DisplayName(self) String {
-        return self.base.Name() if self.base.Name() != "" else i18n.TrIn("singularity-slides", "Equation")
+        return self.Base.Name() if self.Base.Name() != "" else i18n.TrIn("singularity-slides", "Equation")
     }
 }
 
-fn NoEquationElement() EquationElement { EquationElement { base = NoElement() cell = cells.NullCell<equationElementData>() } }
+fn NoEquationElement() EquationElement { EquationElement { Base = NoElement() cell = cells.NullCell<equationElementData>() } }
 
 fn equationElementFields() equationElementData {
 
@@ -1030,7 +1030,7 @@ fn equationElementFields() equationElementData {
 
 fn freshEquationElement() EquationElement {
     const cell0 = cells.NewCell(equationElementFields())
-    EquationElement { base = Element { cell = cells.NewCell(elementFields()) sort = .EquationElement(cell0.Clone()) } cell = cell0 }
+    EquationElement { Base = Element { cell = cells.NewCell(elementFields()) sort = .EquationElement(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewEquationElement() EquationElement {
@@ -1051,10 +1051,10 @@ struct model3DElementData {
 }
 
 struct Model3DElement implements cells.Handle<Model3DElement> {
-    base Element
+    Base Element
     cell cells.Cell<model3DElementData>
 
-    fn Clone(self) Model3DElement { Model3DElement { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) Model3DElement { Model3DElement { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other Model3DElement) bool { self.cell.Same(other.cell) }
 
@@ -1112,7 +1112,7 @@ struct Model3DElement implements cells.Handle<Model3DElement> {
 
     fn Duplicate(self) Element {
         const m = NewModel3DElement()
-        self.base.CopyBase(m.base)
+        self.Base.CopyBase(m.Base)
         m.SetData(self.Data())
         m.SetFormat(self.Format())
         m.SetRotX(self.RotX())
@@ -1122,15 +1122,15 @@ struct Model3DElement implements cells.Handle<Model3DElement> {
         m.SetPreview(self.Preview())
         m.SetOriginal(self.Original().Duplicate().AsForeignElement() if !self.Original().IsNull() else NoForeignElement())
         m.SetOriginalSig(self.OriginalSig())
-        return m.base.Clone()
+        return m.Base.Clone()
     }
 
     fn DisplayName(self) String {
-        return self.base.Name() if self.base.Name() != "" else i18n.TrIn("singularity-slides", "3D Model")
+        return self.Base.Name() if self.Base.Name() != "" else i18n.TrIn("singularity-slides", "3D Model")
     }
 }
 
-fn NoModel3DElement() Model3DElement { Model3DElement { base = NoElement() cell = cells.NullCell<model3DElementData>() } }
+fn NoModel3DElement() Model3DElement { Model3DElement { Base = NoElement() cell = cells.NullCell<model3DElementData>() } }
 
 fn model3DElementFields() model3DElementData {
 
@@ -1149,7 +1149,7 @@ fn model3DElementFields() model3DElementData {
 
 fn freshModel3DElement() Model3DElement {
     const cell0 = cells.NewCell(model3DElementFields())
-    Model3DElement { base = Element { cell = cells.NewCell(elementFields()) sort = .Model3DElement(cell0.Clone()) } cell = cell0 }
+    Model3DElement { Base = Element { cell = cells.NewCell(elementFields()) sort = .Model3DElement(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewModel3DElement() Model3DElement {

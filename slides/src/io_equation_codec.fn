@@ -43,7 +43,7 @@ fn NewEquationCodec() EquationCodec {
 }
 
 fn EquationCodecSignature(q EquationElement) String {
-    return q.Latex() + "|" + q.Mathml() + "|" + q.Color() + "|" + values.Fixed(q.base.X(), 2) + "|" + values.Fixed(q.base.Y(), 2) + "|" + values.Fixed(q.base.W(), 2) + "|" + values.Fixed(q.base.H(), 2) + "|" + values.Fixed(q.base.Rotation(), 2) + "|" + format.U32(q.Image().Hash() if !q.Image().IsNull() else 0)
+    return q.Latex() + "|" + q.Mathml() + "|" + q.Color() + "|" + values.Fixed(q.Base.X(), 2) + "|" + values.Fixed(q.Base.Y(), 2) + "|" + values.Fixed(q.Base.W(), 2) + "|" + values.Fixed(q.Base.H(), 2) + "|" + values.Fixed(q.Base.Rotation(), 2) + "|" + format.U32(q.Image().Hash() if !q.Image().IsNull() else 0)
 }
 
 fn EquationCodecOmmlFor(q EquationElement) String {
@@ -62,8 +62,8 @@ fn EquationCodecMathmlFromOmml(omml String) String {
 fn EquationCodecPngFor(q EquationElement) values.Octets {
     if q.ImageMime() == "image/png" return q.Image()
     const pb = ImageCacheDecode(q.Image())
-    const w = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(q.base.W() * 3.0)))
-    const h = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(q.base.H() * 3.0)))
+    const w = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(q.Base.W() * 3.0)))
+    const h = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(q.Base.H() * 3.0)))
     const surf = drawing.NewPicture(w, h)
     if !pb.IsNull() {
         const cr = surf.Canvas()

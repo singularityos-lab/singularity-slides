@@ -1,0 +1,1031 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sinty.xmldoc
+import std.format
+import std.text as strings
+
+@threadlocal
+var odpChecksKept i32 = 0
+
+fn odpChecks() i32 { odpChecksKept.With(fn(value i32) i32 { value }) }
+
+fn odpSetChecks(fresh i32) void {
+    odpChecksKept.Edit(fn(&value i32) void capture(fresh) { value = fresh })
+}
+
+fn odpCheck(ok bool, what String) void {
+    odpSetChecks(odpChecks() + 1)
+    if !ok {
+        panic("check failed: " + what)
+    }
+}
+
+fn odpNear(a f64, b f64, tol f64) bool {
+    return numeric.Abs(a - b) <= tol
+}
+
+fn odpReadBytes(data values.Octets) Result<Presentation, values.Fault> {
+    const got = NewZipReader(data) else fault { return .Err(fault) }
+    const got2 = NewOdpReader(got).Read() else fault { return .Err(fault) }
+    return .Ok(got2.Clone())
+}
+
+fn odpWritePres(p Presentation, withPrivate bool) Result<values.Octets, values.Fault> {
+    const w = NewOdpWriter(p)
+    w.SetIncludePrivate(withPrivate)
+    const got = w.Write() else fault { return .Err(fault) }
+    return .Ok(got.Clone())
+}
+
+fn odpThemeOf(p Presentation, s Slide) Theme {
+    return p.MasterFor(s).Theme()
+}
+
+fn odpCheckColor(ta Theme, a String, tb Theme, b String, what String) void {
+    const ca = ta.Resolve(a)
+    const cb = tb.Resolve(b)
+    const tol = 1.01 / 255.0
+    odpCheck(odpNear(ca.R, cb.R, tol) && odpNear(ca.G, cb.G, tol) && odpNear(ca.B, cb.B, tol) && odpNear(ca.A, cb.A, 0.011), what + " color " + a + " (" + ca.ToHex() + ") vs " + b + " (" + cb.ToHex() + ")")
+}
+
+fn odpCheckFill(ta Theme, a Fill, tb Theme, b Fill, what String) void {
+    odpCheck(a.Kind() == b.Kind(), what + (" fill kind " + format.I32(a.Kind().Value()) + " vs " + format.I32(b.Kind().Value())))
+    if a.Kind() == FillKind.Solid {
+        odpCheckColor(ta, a.Color(), tb, b.Color(), what + " fill")
+    }
+    if a.Kind() == FillKind.Gradient {
+        odpCheckColor(ta, a.Stops().At(0).Color(), tb, b.Stops().At(0).Color(), what + " gradient start")
+        odpCheckColor(ta, a.Stops().At(a.Stops().Size() - 1).Color(), tb, b.Stops().At(b.Stops().Size() - 1).Color(), what + " gradient end")
+        odpCheck(a.Radial() == b.Radial(), what + " radial")
+        if !a.Radial() {
+            odpCheck(odpNear(a.Angle(), b.Angle(), 0.05), what + (" gradient angle " + values.General(a.Angle(), 6) + " vs " + values.General(b.Angle(), 6)))
+        }
+    }
+    if a.Kind() == FillKind.Image {
+        odpCheck(!b.Image().IsNull() && a.Image().Compare(b.Image()) == 0, what + " image bytes")
+        odpCheck(a.Tile() == b.Tile(), what + " tile")
+    }
+}
+
+fn odpCheckLine(ta Theme, a Line, tb Theme, b Line, what String) void {
+    odpCheck(a.Visible() == b.Visible(), what + " line visible")
+    if !a.Visible() return
+    odpCheckColor(ta, a.Color(), tb, b.Color(), what + " line")
+    odpCheck(odpNear(a.Width(), b.Width(), 0.05), what + " line width")
+    odpCheck(a.Dash() == b.Dash(), what + " dash")
+    odpCheck(a.Head() == b.Head() && a.Tail() == b.Tail(), what + " arrows")
+}
+
+fn odpCheckBody(a TextBody, b TextBody, exact bool, what String) void {
+    odpCheck(a.PlainText() == b.PlainText(), what + (" text '" + a.PlainText() + "' vs '" + b.PlainText() + "'"))
+    if !exact return
+    odpCheck(a.Paragraphs().Size() == b.Paragraphs().Size(), what + " paragraph count")
+    var i = 0
+    while i < a.Paragraphs().Size() {
+        const pa = a.Paragraphs().At(i)
+        const pb = b.Paragraphs().At(i)
+        odpCheck(pa.Align() == pb.Align() && pa.Level() == pb.Level() && pa.Bullet() == pb.Bullet() && pa.BulletChar() == pb.BulletChar(), what + (" paragraph format " + format.I32(i)))
+        odpCheck(pa.NumberStyle() == pb.NumberStyle() && pa.NumberStart() == pb.NumberStart(), what + " numbering")
+        odpCheck(odpNear(pa.SpaceBefore(), pb.SpaceBefore(), 1e-9) && odpNear(pa.SpaceAfter(), pb.SpaceAfter(), 1e-9) && odpNear(pa.LineSpacing(), pb.LineSpacing(), 1e-9), what + " spacing")
+        odpCheck(pa.EndFormat().SameFormat(pb.EndFormat()) || pa.EndFormat().Field() == pb.EndFormat().Field(), what + " end format")
+        const ra = cells.Handles<TextRun>()
+        const rb = cells.Handles<TextRun>()
+        for r in pa.Runs().Items() {
+            if r.Text() != "" || r.Field() != "" {
+                ra.Add(r.Clone())
+            }
+        }
+        for r2 in pb.Runs().Items() {
+            if r2.Text() != "" || r2.Field() != "" {
+                rb.Add(r2.Clone())
+            }
+        }
+        odpCheck(ra.Size() == rb.Size(), what + (" run count " + format.I32(ra.Size()) + " vs " + format.I32(rb.Size()) + " in '" + pa.Text() + "'"))
+        for k in range(0, ra.Size(), 1) {
+            odpCheck(ra.At(k).Text() == rb.At(k).Text() || ra.At(k).Field() == "slidenum", what + " run text")
+            odpCheck(ra.At(k).Field() == rb.At(k).Field(), what + " run field")
+            const x = ra.At(k).Duplicate()
+            const y = rb.At(k).Duplicate()
+            x.SetField("")
+            y.SetField("")
+            odpCheck(x.SameFormat(y), what + (" run format '" + ra.At(k).Text() + "'"))
+        }
+        i += 1
+    }
+    odpCheck(odpNear(a.InsetLeft(), b.InsetLeft(), 0.05) && odpNear(a.InsetTop(), b.InsetTop(), 0.05) && odpNear(a.InsetRight(), b.InsetRight(), 0.05) && odpNear(a.InsetBottom(), b.InsetBottom(), 0.05), what + " insets")
+    odpCheck(a.Anchor() == b.Anchor() && a.AnchorSet() == b.AnchorSet() && a.Wrap() == b.Wrap() && a.Autofit() == b.Autofit(), what + " body props")
+}
+
+fn odpCheckElement(pa Presentation, ta Theme, a Element, pb Presentation, tb Theme, b Element, exact bool, what String) void {
+    odpCheck(a.Kind() == b.Kind(), what + (" kind " + format.I32(a.Kind().Value()) + " vs " + format.I32(b.Kind().Value())))
+    odpCheck(odpNear(a.X(), b.X(), 0.05) && odpNear(a.Y(), b.Y(), 0.05) && odpNear(a.W(), b.W(), 0.05) && odpNear(a.H(), b.H(), 0.05), what + (" geometry " + values.General(a.X(), 6) + "," + values.General(a.Y(), 6) + " " + values.General(a.W(), 6) + "x" + values.General(a.H(), 6) + " vs " + values.General(b.X(), 6) + "," + values.General(b.Y(), 6) + " " + values.General(b.W(), 6) + "x" + values.General(b.H(), 6)))
+    odpCheck(odpNear(a.Rotation(), b.Rotation(), 0.01), what + (" rotation " + values.General(a.Rotation(), 6) + " vs " + values.General(b.Rotation(), 6)))
+    odpCheck(a.FlipH() == b.FlipH() && a.FlipV() == b.FlipV(), what + " flips")
+    odpCheck(a.Name() == b.Name(), what + " name")
+    if exact {
+        odpCheck(a.IdValue() == b.IdValue(), what + " id")
+        odpCheck(a.Placeholder() == b.Placeholder() && a.PlaceholderIdx() == b.PlaceholderIdx() && a.InheritGeometry() == b.InheritGeometry(), what + " placeholder")
+        odpCheck(a.Description() == b.Description(), what + " description")
+        odpCheck(a.Shadow().Enabled() == b.Shadow().Enabled(), what + " shadow")
+        if a.Shadow().Enabled() {
+            odpCheckColor(ta, a.Shadow().Color(), tb, b.Shadow().Color(), what + " shadow")
+            odpCheck(odpNear(a.Shadow().Blur(), b.Shadow().Blur(), 1e-9) && odpNear(a.Shadow().Distance(), b.Shadow().Distance(), 1e-9) && odpNear(a.Shadow().Angle(), b.Shadow().Angle(), 1e-9) && odpNear(a.Shadow().Opacity(), b.Shadow().Opacity(), 1e-9), what + " shadow params")
+        }
+    }
+    if a.Kind() != ElementKind.Table && a.Kind() != ElementKind.Group && a.Kind() != ElementKind.Chart {
+        odpCheckLine(ta, a.Line(), tb, b.Line(), what)
+    }
+    const subject = a.Kind()
+    if subject == ElementKind.Shape {
+        const sa = a.AsShapeElement()
+        const sb = b.AsShapeElement()
+        if exact || sa.Base.Placeholder() == PlaceholderKind.None && !sa.TextBox() {
+            odpCheck(sa.Shape() == sb.Shape(), what + (" shape " + format.I32(sa.Shape().Value()) + " vs " + format.I32(sb.Shape().Value())))
+        }
+        if sa.Shape() != ShapeKind.Line && (exact || sa.Base.Placeholder() == PlaceholderKind.None) {
+            odpCheckFill(ta, sa.Fill(), tb, sb.Fill(), what)
+        }
+        if !sa.Text().IsNull() && !sa.Text().IsEmpty() {
+            odpCheck(!sb.Text().IsNull(), what + " has text")
+            odpCheckBody(sa.Text(), sb.Text(), exact, what)
+        }
+        if exact {
+            odpCheck(sa.TextBox() == sb.TextBox() && odpNear(sa.Corner(), sb.Corner(), 1e-9), what + " shape props")
+            odpCheck(sa.ListStyle().IsNull() == sb.ListStyle().IsNull(), what + " list style presence")
+            if !sa.ListStyle().IsNull() {
+                odpCheck(OdfStyleCode(sa.ListStyle()) == OdfStyleCode(sb.ListStyle()), what + " list style")
+            }
+            odpCheck(sa.Path().Size() == sb.Path().Size(), what + " path")
+        }
+    }
+    if subject == ElementKind.Image {
+        const ia = a.AsImageElement()
+        const ib = b.AsImageElement()
+        odpCheck(ia.Data().Compare(ib.Data()) == 0, what + " image data")
+        odpCheck(odpNear(ia.CropLeft(), ib.CropLeft(), 0.002) && odpNear(ia.CropTop(), ib.CropTop(), 0.002) && odpNear(ia.CropRight(), ib.CropRight(), 0.002) && odpNear(ia.CropBottom(), ib.CropBottom(), 0.002), what + " crop")
+        odpCheck(odpNear(ia.Brightness(), ib.Brightness(), 0.001) && odpNear(ia.Contrast(), ib.Contrast(), 0.001) && odpNear(ia.Opacity(), ib.Opacity(), 0.001), what + " image adjustments")
+        odpCheck((ia.Saturation() == 0.0) == (ib.Saturation() == 0.0), what + " greyscale")
+        if exact {
+            odpCheck(ia.Sepia() == ib.Sepia() && ia.Blur() == ib.Blur() && ia.Corner() == ib.Corner() && ia.Saturation() == ib.Saturation(), what + " private image filters")
+        }
+    }
+    if subject == ElementKind.Table {
+        const xa = a.AsTableElement()
+        const xb = b.AsTableElement()
+        odpCheck(xa.Rows() == xb.Rows() && xa.Cols() == xb.Cols(), what + " table size")
+        var c = 0
+        while c < xa.Cols() {
+            odpCheck(odpNear(xa.ColWidths().At(c), xb.ColWidths().At(c), 0.05), what + " column width")
+            c += 1
+        }
+        var r = 0
+        while r < xa.Rows() {
+            odpCheck(odpNear(xa.RowHeights().At(r), xb.RowHeights().At(r), 0.05), what + " row height")
+            var c2 = 0
+            while c2 < xa.Cols() {
+                const ca = xa.Cells().At(r).At(c2)
+                const cb = xb.Cells().At(r).At(c2)
+                odpCheck(ca.Covered() == cb.Covered() && ca.RowSpan() == cb.RowSpan() && ca.ColSpan() == cb.ColSpan(), what + (" cell span " + format.I32(r) + "," + format.I32(c2)))
+                if ca.Covered() {
+                    c2 += 1
+                    continue
+                }
+                odpCheck(ca.Text().PlainText() == cb.Text().PlainText(), what + " cell text")
+                odpCheck(ca.Anchor() == cb.Anchor(), what + " cell anchor")
+                const rr = NewRenderer()
+                odpCheckColor(ta, rr.TableCellFill(xa, r, c2), tb, rr.TableCellFill(xb, r, c2), what + " cell fill")
+                c2 += 1
+            }
+            r += 1
+        }
+        odpCheck(xa.FirstRow() == xb.FirstRow() && xa.BandedRows() == xb.BandedRows() && xa.FirstCol() == xb.FirstCol() && xa.LastRow() == xb.LastRow() && xa.BandedCols() == xb.BandedCols(), what + " table flags")
+        if exact {
+            odpCheck(xa.StyleColor() == xb.StyleColor(), what + " table style color")
+        }
+    }
+    if subject == ElementKind.Chart {
+        const ca = a.AsChartElement()
+        const cb = b.AsChartElement()
+        odpCheck(ca.Chart() == cb.Chart() && ca.Grouping() == cb.Grouping(), what + " chart kind")
+        odpCheck(ca.Title() == cb.Title() && ca.Legend() == cb.Legend() && ca.DataLabels() == cb.DataLabels() && ca.Smooth() == cb.Smooth(), what + " chart options")
+        odpCheck(ca.Categories().Size() == cb.Categories().Size(), what + " categories")
+        for i in range(0, ca.Categories().Size(), 1) {
+            odpCheck(ca.Categories().At(i) == cb.Categories().At(i), what + " category")
+        }
+        odpCheck(ca.Series().Size() == cb.Series().Size(), what + " series count")
+        var i = 0
+        while i < ca.Series().Size() {
+            odpCheck(ca.Series().At(i).Name() == cb.Series().At(i).Name(), what + " series name")
+            var k = 0
+            while k < ca.Series().At(i).Values().Size() {
+                odpCheck(odpNear(ca.Series().At(i).ValueAt(k), cb.Series().At(i).ValueAt(k), 1e-9), what + " value")
+                k += 1
+            }
+            if !ca.Chart().IsRadial() {
+                odpCheckColor(ta, ChartPainterSeriesColor(ca, i), tb, ChartPainterSeriesColor(cb, i), what + " series color")
+            }
+            i += 1
+        }
+        if exact {
+            odpCheck(ca.Gridlines() == cb.Gridlines() && ca.TextColor() == cb.TextColor(), what + " chart private")
+        }
+    }
+    if subject == ElementKind.Group {
+        const ga = a.AsGroupElement()
+        const gb = b.AsGroupElement()
+        odpCheck(ga.Children().Size() == gb.Children().Size(), what + " group size")
+        for i in range(0, ga.Children().Size(), 1) {
+            odpCheckElement(pa, ta, ga.Children().At(i), pb, tb, gb.Children().At(i), exact, what + ("/child" + format.I32(i)))
+        }
+    }
+}
+
+fn odpCheckSlide(pa Presentation, a Slide, pb Presentation, b Slide, exact bool, what String) void {
+    const ta = odpThemeOf(pa, a)
+    const tb = odpThemeOf(pb, b)
+    odpCheck(a.Elements().Size() == b.Elements().Size(), what + (" element count " + format.I32(a.Elements().Size()) + " vs " + format.I32(b.Elements().Size())))
+    for i in range(0, a.Elements().Size(), 1) {
+        odpCheckElement(pa, ta, a.Elements().At(i), pb, tb, b.Elements().At(i), exact, what + ("/e" + format.I32(i)))
+    }
+    odpCheck(a.Title() == b.Title(), what + " title")
+    odpCheck(a.Notes() == b.Notes(), what + " notes")
+    odpCheck(a.Hidden() == b.Hidden(), what + " hidden")
+    odpCheck(a.ShowMasterShapes() == b.ShowMasterShapes(), what + " master shapes")
+    const t1 = a.Transition()
+    const t2 = b.Transition()
+    odpCheck(t1.Kind() == t2.Kind(), what + (" transition kind " + format.I32(t1.Kind().Value()) + " vs " + format.I32(t2.Kind().Value())))
+    if t1.Kind() != TransitionKind.None {
+        odpCheck(odpNear(t1.Duration(), t2.Duration(), 0.001), what + " transition duration")
+    }
+    if t1.Kind().HasDirection() {
+        odpCheck(t1.Direction() == t2.Direction(), what + " transition direction")
+    }
+    odpCheck(odpNear(t1.AdvanceAfter(), t2.AdvanceAfter(), 0.001), what + " advance")
+    if t1.AdvanceAfter() >= 0.0 {
+        odpCheck(t1.OnClick() == t2.OnClick(), what + " on click")
+    }
+    odpCheck(a.Animations().Size() == b.Animations().Size(), what + (" animation count " + format.I32(a.Animations().Size()) + " vs " + format.I32(b.Animations().Size())))
+    var i = 0
+    while i < a.Animations().Size() {
+        const x = a.Animations().At(i)
+        const y = b.Animations().At(i)
+        odpCheck(x.AnimClass() == y.AnimClass() && x.Effect() == y.Effect(), what + (" anim effect " + format.I32(i)))
+        odpCheck(x.Trigger() == y.Trigger(), what + (" anim trigger " + format.I32(i) + ": " + format.I32(x.Trigger().Value()) + " vs " + format.I32(y.Trigger().Value())))
+        odpCheck(x.Effect() == AnimEffect.Appear || odpNear(x.Duration(), y.Duration(), 0.001), what + (" anim duration " + values.General(x.Duration(), 6) + " vs " + values.General(y.Duration(), 6)))
+        odpCheck(odpNear(x.Delay(), y.Delay(), 0.001), what + (" anim delay " + values.General(x.Delay(), 6) + " vs " + values.General(y.Delay(), 6)))
+        if x.Effect().HasDirection() {
+            odpCheck(x.Direction() == y.Direction(), what + " anim direction")
+        }
+        const ex = a.Find(x.Target())
+        const ey = b.Find(y.Target())
+        odpCheck(!ey.IsNull(), what + " anim target resolves")
+        odpCheck(a.Elements().IndexOf(ex) == b.Elements().IndexOf(ey), what + " anim target identity")
+        i += 1
+    }
+    if a.Background().IsNull() {
+        if exact {
+            odpCheck(b.Background().IsNull(), what + " background inherited")
+        }
+    } else {
+        odpCheck(!b.Background().IsNull(), what + " background present")
+        odpCheckFill(ta, a.Background(), tb, b.Background(), what + " background")
+    }
+    odpCheckFill(ta, pa.BackgroundFor(a), tb, pb.BackgroundFor(b), what + " effective background")
+}
+
+fn odpCompare(a Presentation, b Presentation, exact bool, what String) void {
+    odpCheck(a.Slides().Size() == b.Slides().Size(), what + " slide count")
+    odpCheck(odpNear(a.Width(), b.Width(), 0.05) && odpNear(a.Height(), b.Height(), 0.05), what + " slide size")
+    for i in range(0, a.Slides().Size(), 1) {
+        odpCheckSlide(a, a.Slides().At(i), b, b.Slides().At(i), exact, what + (" slide " + format.I32(i + 1)))
+    }
+    if !exact return
+    odpCheck(a.Masters().Size() == b.Masters().Size(), what + " master count")
+    var m = 0
+    while m < a.Masters().Size() {
+        const ma = a.Masters().At(m)
+        const mb = b.Masters().At(m)
+        odpCheck(ma.IdValue() == mb.IdValue() && ma.Name() == mb.Name(), what + " master id")
+        odpCheck(OdfThemeCode(ma.Theme()) == OdfThemeCode(mb.Theme()), what + " theme")
+        odpCheck(OdfFillCode(ma.Background()) == OdfFillCode(mb.Background()), what + " master background")
+        odpCheck(OdfStyleCode(ma.TitleStyle()) == OdfStyleCode(mb.TitleStyle()), what + " title style")
+        odpCheck(OdfStyleCode(ma.BodyStyle()) == OdfStyleCode(mb.BodyStyle()), what + " body style")
+        odpCheck(OdfStyleCode(ma.OtherStyle()) == OdfStyleCode(mb.OtherStyle()), what + " other style")
+        odpCheck(ma.Elements().Size() == mb.Elements().Size(), what + " master elements")
+        for i in range(0, ma.Elements().Size(), 1) {
+            odpCheckElement(a, ma.Theme(), ma.Elements().At(i), b, mb.Theme(), mb.Elements().At(i), true, what + (" master e" + format.I32(i)))
+        }
+        odpCheck(ma.Layouts().Size() == mb.Layouts().Size(), what + " layout count")
+        for l in range(0, ma.Layouts().Size(), 1) {
+            const la = ma.Layouts().At(l)
+            const lb = mb.Layouts().At(l)
+            odpCheck(la.IdValue() == lb.IdValue() && la.Name() == lb.Name() && la.Kind() == lb.Kind() && la.ShowMasterShapes() == lb.ShowMasterShapes(), what + " layout " + la.Name())
+            odpCheck(la.Background().IsNull() == lb.Background().IsNull(), what + " layout background")
+            odpCheck(la.Elements().Size() == lb.Elements().Size(), what + " layout elements " + la.Name())
+            for i in range(0, la.Elements().Size(), 1) {
+                odpCheckElement(a, ma.Theme(), la.Elements().At(i), b, mb.Theme(), lb.Elements().At(i), true, what + (" layout " + la.Name() + " e" + format.I32(i)))
+            }
+        }
+        m += 1
+    }
+    for i in range(0, a.Slides().Size(), 1) {
+        odpCheck(a.Slides().At(i).LayoutId() == b.Slides().At(i).LayoutId(), what + " layout id")
+    }
+    odpCheck(a.Loop() == b.Loop() && a.UseTimings() == b.UseTimings() && a.FooterText() == b.FooterText() && a.DateText() == b.DateText(), what + " show settings")
+    odpCheck(a.Properties().Title() == b.Properties().Title() && a.Properties().Author() == b.Properties().Author() && a.Properties().Created() == b.Properties().Created(), what + " properties")
+}
+
+fn odpMakePng(w i32, h i32, r f64, g f64, b f64) values.Octets {
+    const surf = drawing.NewPicture(w, h)
+    const cr = surf.Canvas()
+    cr.SetSourceRgb(r, g, b)
+    cr.Paint()
+    cr.SetSourceRgb(1.0 - r, 1.0 - g, 1.0 - b)
+    cr.Rectangle(0.0, 0.0, f64.From(w / 2), f64.From(h / 2))
+    cr.Fill()
+    return surf.Png()
+}
+
+fn odpSynthetic() Presentation {
+    const p = FactoryNewPresentation(ThemePresetFind("coral"), 960.0, 540.0)
+    p.SetLoop(true)
+    p.SetUseTimings(false)
+    p.SetFooterText("Footer & <text>")
+    p.SetDateText("28 September 2026")
+    p.Properties().SetTitle("Synthetic")
+    p.Properties().SetAuthor("Test Author")
+    p.Properties().SetCreated("2026-09-01T10:00:00Z")
+    p.Properties().SetModified("2026-09-02T10:00:00Z")
+    p.Master().Layouts().At(1).SetBackground(NewFillGradient("accent2", "accent3@0.5", 30.0, false))
+    const png = odpMakePng(40, 20, 0.2, 0.4, 0.8)
+    const s = p.Slides().At(0)
+    s.Elements().At(0).AsShapeElement().Text().SetPlain("Synthetic Title")
+    s.SetBackground(NewFillPicture(png, "image/png"))
+    s.Transition().SetKind(TransitionKind.FadeBlack)
+    s.Transition().SetDuration(1.25)
+    s.Transition().SetAdvanceAfter(3.5)
+    s.Transition().SetOnClick(false)
+    s.SetNotes("First line\nSecond line with  two spaces")
+    const s2 = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.TitleOnly), 1)
+    s2.Elements().At(0).AsShapeElement().Text().SetPlain("Shapes")
+    s2.SetBackground(NewFillGradient("#ff0000", "#0000ff@0.4", 45.0, true))
+    var k = 0
+    var i = 0
+    while i < ShapeKind.Custom.Value() {
+        if ShapeKindOf(i) == ShapeKind.Line {
+            i += 1
+            continue
+        }
+        const sh = FactoryShape(p, ShapeKindOf(i), f64.From(20 + k % 9 * 100), f64.From(130 + k / 9 * 110), 80.0, 60.0)
+        sh.SetFill(NewFillSolid("accent" + format.I32(k % 6 + 1) if k % 3 == 0 else ("#12ab34@0.5" if k % 3 == 1 else "accent1~0.4+0.6")))
+        sh.Base.Line().SetColor("dk1")
+        sh.Base.Line().SetWidth(1.5 + f64.From(k % 3))
+        sh.Base.Line().SetDash(DashKindOf(k % 5))
+        sh.Base.SetRotation(30.0 if k % 4 == 1 else (290.5 if k % 4 == 2 else 0.0))
+        sh.Base.SetFlipH(k % 5 == 3)
+        sh.Base.SetFlipV(k % 7 == 4)
+        sh.SetCorner(0.25)
+        sh.Base.Shadow().SetEnabled(k % 2 == 0)
+        sh.Base.Shadow().SetColor("#223344")
+        sh.Base.Shadow().SetBlur(6.0)
+        sh.Base.Shadow().SetDistance(5.0)
+        sh.Base.Shadow().SetAngle(45.0)
+        sh.Base.Shadow().SetOpacity(0.5)
+        sh.Text().SetPlain("S" + format.I32(k))
+        sh.Base.SetName("Shape " + format.I32(k))
+        sh.Base.SetDescription("Alt text " + format.I32(k))
+        s2.Elements().Add(sh.Base.Clone())
+        k += 1
+        i += 1
+    }
+    const custom = NewShapeElement(ShapeKind.Custom)
+    custom.Path().Add(NewPathCommand(77, cells.RealsOf([0.0, 0.0])))
+    custom.Path().Add(NewPathCommand(76, cells.RealsOf([1.0, 0.25])))
+    custom.Path().Add(NewPathCommand(67, cells.RealsOf([1.0, 1.0, 0.5, 1.0, 0.25, 0.75])))
+    custom.Path().Add(NewPathCommand(81, cells.RealsOf([0.0, 0.5, 0.0, 0.0])))
+    custom.Path().Add(NewPathCommand(90, cells.Reals()))
+    custom.SetFill(NewFillSolid("accent4"))
+    custom.Base.SetGeometry(700.0, 400.0, 120.0, 90.0)
+    p.AssignIds(custom.Base)
+    s2.Elements().Add(custom.Base.Clone())
+    const line = FactoryShape(p, ShapeKind.Line, 30.0, 480.0, 300.0, 40.0)
+    line.Base.SetFlipV(true)
+    line.Base.Line().SetHead(ArrowKind.Oval)
+    line.Base.Line().SetTail(ArrowKind.Triangle)
+    line.Base.Line().SetWidth(3.0)
+    line.Base.Line().SetColor("accent2")
+    s2.Elements().Add(line.Base.Clone())
+    const line2 = FactoryShape(p, ShapeKind.Line, 400.0, 480.0, 200.0, 0.0)
+    line2.Base.Line().SetTail(ArrowKind.Arrow)
+    line2.Base.Line().SetHead(ArrowKind.Diamond)
+    line2.Base.Line().SetDash(DashKind.DashDot)
+    s2.Elements().Add(line2.Base.Clone())
+    s2.Transition().SetKind(TransitionKind.Uncover)
+    s2.Transition().SetDirection(Direction.FromTop)
+    s2.Transition().SetDuration(0.9)
+    const s3 = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.TitleContent), 2)
+    s3.Elements().At(0).AsShapeElement().Text().SetPlain("Rich Text")
+    const body = s3.Elements().At(1).AsShapeElement()
+    body.Text().Paragraphs().Clear()
+    const p1 = NewParagraph("")
+    const r1 = NewTextRun("Bold ")
+    r1.SetBold(1)
+    r1.SetColor("accent2")
+    const r2 = NewTextRun("italic")
+    r2.SetItalic(1)
+    r2.SetSize(31.0)
+    r2.SetFont("Georgia")
+    const r3 = NewTextRun(" underlined strike")
+    r3.SetUnderline(1)
+    r3.SetStrike(1)
+    r3.SetHighlight("#ffff00")
+    const r4 = NewTextRun("x2")
+    r4.SetBaseline(1)
+    const r5 = NewTextRun("link")
+    r5.SetLink("https://example.org/a?b=1&c=2")
+    p1.Runs().Add(r1.Clone())
+    p1.Runs().Add(r2.Clone())
+    p1.Runs().Add(r3.Clone())
+    p1.Runs().Add(r4.Clone())
+    p1.Runs().Add(r5.Clone())
+    p1.SetAlign(TextAlign.Justify)
+    p1.SetSpaceBefore(12.0)
+    p1.SetSpaceAfter(6.0)
+    p1.SetLineSpacing(1.2)
+    body.Text().Paragraphs().Add(p1.Clone())
+    const p2 = NewParagraph("Numbered level one")
+    p2.SetBullet(BulletKind.Number)
+    p2.SetNumberStyle(NumberStyle.RomanUpper)
+    p2.SetNumberStart(3)
+    body.Text().Paragraphs().Add(p2.Clone())
+    const p3 = NewParagraph("  leading spaces\tand tab\nand break")
+    p3.SetLevel(2)
+    p3.SetBullet(BulletKind.Char)
+    p3.SetBulletChar("»")
+    p3.SetBulletColor("accent3")
+    body.Text().Paragraphs().Add(p3.Clone())
+    const p4 = NewParagraph("No bullet")
+    p4.SetBullet(BulletKind.None)
+    p4.SetAlign(TextAlign.Right)
+    p4.EndFormat().SetSize(40.0)
+    body.Text().Paragraphs().Add(p4.Clone())
+    const p5 = NewParagraph("")
+    p5.Runs().Add(FactoryFieldRun("slidenum", "‹#›"))
+    p5.Runs().Add(NewTextRun(" of deck "))
+    p5.Runs().Add(FactoryFieldRun("datetime", "today"))
+    body.Text().Paragraphs().Add(p5.Clone())
+    body.Text().SetAutofit(AutoFit.Shrink)
+    body.Text().SetAnchor(TextAnchor.Middle)
+    body.Text().SetAnchorSet(true)
+    body.SetListStyle(NewTextStyle())
+    body.ListStyle().Levels().At(0).SetSize(26.0)
+    body.ListStyle().Levels().At(0).SetColor("accent5")
+    const tb = FactoryTextBox(p, 600.0, 100.0, 300.0, "A text box that grows", 20.0)
+    tb.Text().SetInsetLeft(10.0)
+    tb.Text().SetWrap(false)
+    tb.Base.SetRotation(15.0)
+    s3.Elements().Add(tb.Base.Clone())
+    s3.SetHidden(true)
+    s3.Transition().SetKind(TransitionKind.Wipe)
+    s3.Transition().SetDirection(Direction.FromBottom)
+    s3.Transition().SetAdvanceAfter(2.0)
+    s3.Transition().SetOnClick(true)
+    const s4 = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.Blank), 3)
+    const img = NewImageElement(png, "image/png")
+    img.Base.SetGeometry(50.0, 50.0, 300.0, 150.0)
+    img.SetCropLeft(0.1)
+    img.SetCropTop(0.05)
+    img.SetCropRight(0.2)
+    img.SetCropBottom(0.15)
+    img.SetBrightness(0.2)
+    img.SetContrast(-0.3)
+    img.SetSaturation(0.0)
+    img.SetOpacity(0.8)
+    img.SetSepia(true)
+    img.SetBlur(2.0)
+    img.SetCorner(0.1)
+    img.Base.SetFlipH(true)
+    img.Base.Line().SetColor("#000000")
+    img.Base.Line().SetWidth(2.0)
+    img.Base.Shadow().SetEnabled(true)
+    p.AssignIds(img.Base)
+    s4.Elements().Add(img.Base.Clone())
+    const t = NewTableElement(4, 3, 360.0, 36.0)
+    t.Base.SetGeometry(420.0, 60.0, 360.0, 144.0)
+    t.Cells().At(0).At(0).Text().SetPlain("Merged header")
+    t.Merge(0, 0, 0, 1)
+    t.Cells().At(1).At(0).Text().SetPlain("Tall")
+    t.Merge(1, 0, 2, 0)
+    t.Cells().At(1).At(1).Text().SetPlain("x")
+    t.Cells().At(3).At(2).Text().SetPlain("Custom fill")
+    t.Cells().At(3).At(2).SetFill("#abcdef")
+    t.Cells().At(3).At(2).SetAnchor(TextAnchor.Bottom)
+    t.SetFirstCol(true)
+    t.SetStyleColor("accent3")
+    t.RowHeights().Set(3, 50.0)
+    t.SyncSize()
+    p.AssignIds(t.Base)
+    s4.Elements().Add(t.Base.Clone())
+    const a = FactoryShape(p, ShapeKind.Rect, 100.0, 300.0, 50.0, 50.0)
+    const b = FactoryShape(p, ShapeKind.Ellipse, 200.0, 320.0, 60.0, 60.0)
+    const g = NewGroupElement()
+    g.Children().Add(a.Base.Clone())
+    g.Children().Add(b.Base.Clone())
+    g.Fit()
+    g.Base.SetName("Group")
+    p.AssignIds(g.Base)
+    s4.Elements().Add(g.Base.Clone())
+    s4.Transition().SetKind(TransitionKind.Circle)
+    s4.Transition().SetDuration(2.0)
+    const s5 = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.Blank), 4)
+    const items = cells.NewList<ChartKind>(fn(value ChartKind) ChartKind { value }, fn(left ChartKind, right ChartKind) bool { left == right })
+    items.Add(ChartKind.Column)
+    items.Add(ChartKind.Bar)
+    items.Add(ChartKind.Line)
+    items.Add(ChartKind.Pie)
+    items.Add(ChartKind.Doughnut)
+    items.Add(ChartKind.Area)
+    items.Add(ChartKind.Scatter)
+    const kinds = items.Clone()
+    for i2 in range(0, kinds.Size(), 1) {
+        const ch = NewChartElement(kinds.At(i2))
+        ch.Base.SetGeometry(f64.From(20 + i2 % 4 * 230), f64.From(20 + i2 / 4 * 260), 220.0, 240.0)
+        ch.SampleData()
+        if kinds.At(i2) == ChartKind.Scatter {
+            ch.Categories().Clear()
+            for c in cells.TextsOf(["1", "2.5", "4", "7"]).Items() {
+                ch.Categories().Add(strings.Copy(c))
+            }
+        }
+        ch.SetTitle("Chart " + format.I32(i2))
+        ch.SetGrouping(ChartGroupingOf(i2 % 3))
+        if kinds.At(i2).IsRadial() || kinds.At(i2) == ChartKind.Scatter {
+            ch.SetGrouping(ChartGrouping.Clustered)
+        }
+        ch.SetLegend(LegendPositionOf(i2 % 5))
+        ch.SetDataLabels(i2 % 2 == 0)
+        ch.SetSmooth(kinds.At(i2) == ChartKind.Line)
+        if ch.Series().Size() > 1 {
+            ch.Series().At(1).SetColor("#336699")
+        }
+        ch.Series().At(0).Values().Set(1, 1234.5678)
+        p.AssignIds(ch.Base)
+        s5.Elements().Add(ch.Base.Clone())
+    }
+    s5.Transition().SetKind(TransitionKind.Push)
+    s5.Transition().SetDirection(Direction.FromLeft)
+    const s6 = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.Blank), 5)
+    const items2 = cells.NewList<AnimEffect>(fn(value AnimEffect) AnimEffect { value }, fn(left AnimEffect, right AnimEffect) bool { left == right })
+    items2.Add(AnimEffect.Appear)
+    items2.Add(AnimEffect.Fade)
+    items2.Add(AnimEffect.Fly)
+    items2.Add(AnimEffect.Zoom)
+    items2.Add(AnimEffect.Wipe)
+    items2.Add(AnimEffect.Float)
+    const entrance = items2.Clone()
+    var n = 0
+    const items3 = cells.NewList<AnimClass>(fn(value AnimClass) AnimClass { value }, fn(left AnimClass, right AnimClass) bool { left == right })
+    items3.Add(AnimClass.Entrance)
+    items3.Add(AnimClass.Exit)
+    for cls in items3.Items() {
+        for eff in entrance.Items() {
+            const sh = FactoryShape(p, ShapeKind.Rect, f64.From(20 + n % 8 * 110), f64.From(20 + n / 8 * 110), 90.0, 90.0)
+            s6.Elements().Add(sh.Base.Clone())
+            const an = NewAnimation(sh.Base.IdValue())
+            an.SetAnimClass(cls)
+            an.SetEffect(eff)
+            an.SetDirection(DirectionOf(n % 4))
+            an.SetTrigger(AnimTriggerOf(n % 3))
+            an.SetDuration(0.25 + f64.From(n) * 0.1)
+            an.SetDelay(0.0 if n % 2 == 0 else 0.3)
+            s6.Animations().Add(an.Clone())
+            n += 1
+        }
+    }
+    for eff in AnimEffectEmphasis().Items() {
+        const sh = FactoryShape(p, ShapeKind.Ellipse, f64.From(20 + n % 8 * 110), f64.From(20 + n / 8 * 110), 90.0, 90.0)
+        s6.Elements().Add(sh.Base.Clone())
+        const an = NewAnimation(sh.Base.IdValue())
+        an.SetAnimClass(AnimClass.Emphasis)
+        an.SetEffect(eff)
+        an.SetTrigger(AnimTrigger.AfterPrevious if n % 2 == 0 else AnimTrigger.WithPrevious)
+        an.SetDuration(1.0)
+        an.SetDelay(0.5)
+        s6.Animations().Add(an.Clone())
+        n += 1
+    }
+    s6.Transition().SetKind(TransitionKind.Split)
+    s6.SetShowMasterShapes(false)
+    const s7 = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.Title), 6)
+    s7.Elements().At(0).AsShapeElement().Text().SetPlain("Kinds")
+    s7.Transition().SetKind(TransitionKind.Zoom)
+    const s8 = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.Title), 7)
+    s8.Transition().SetKind(TransitionKind.Dissolve)
+    s8.SetName("Named slide")
+    const s9 = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.Title), 8)
+    s9.Transition().SetKind(TransitionKind.Cover)
+    s9.Transition().SetDirection(Direction.FromRight)
+    return p
+}
+
+fn odpTestTemplates() Result<bool, values.Fault> {
+    for t in TemplatesAll().Items() {
+        const p = TemplatesBuild(t.IdValue())
+        p.Properties().SetAuthor("A")
+        p.Properties().SetCreated("2026-01-01T00:00:00Z")
+        const got = odpWritePres(p, true) else fault { return .Err(fault) }
+        const got2 = odpReadBytes(got) else fault { return .Err(fault) }
+        const back = got2.Clone()
+        odpCompare(p, back, true, "template " + t.IdValue())
+        const got3 = odpWritePres(p, false) else fault { return .Err(fault) }
+        const got4 = odpReadBytes(got3) else fault { return .Err(fault) }
+        const std = got4.Clone()
+        odpCompare(p, std, false, "standard template " + t.IdValue())
+        const got5 = odpWritePres(back, true) else fault { return .Err(fault) }
+        const got6 = odpReadBytes(got5) else fault { return .Err(fault) }
+        const again = got6.Clone()
+        odpCompare(back, again, true, "second pass " + t.IdValue())
+        const dir = values.EnvironmentText("SLIDES_ODP_SAMPLES")
+        if !dir.IsNone() {
+            const got7 = odpWritePres(p, true) else fault { return .Err(fault) }
+            const done = values.WriteFile(values.JoinPath([cells.OrEmpty(dir), t.IdValue() + ".odp"]), got7) else fault { return .Err(fault) }
+            discard done
+        }
+    }
+    .Ok(true)
+}
+
+fn odpTestSynthetic() Result<bool, values.Fault> {
+    const p = odpSynthetic()
+    const got = odpWritePres(p, true) else fault { return .Err(fault) }
+    const data = got.Clone()
+    const got2 = odpReadBytes(data) else fault { return .Err(fault) }
+    const back = got2.Clone()
+    odpCompare(p, back, true, "synthetic")
+    const got3 = odpWritePres(p, false) else fault { return .Err(fault) }
+    const got4 = odpReadBytes(got3) else fault { return .Err(fault) }
+    const std = got4.Clone()
+    odpCompare(p, std, false, "standard synthetic")
+    const body = std.Slides().At(2).Elements().At(1).AsShapeElement()
+    odpCheck(body.Text().Paragraphs().At(1).Bullet() == BulletKind.Number && body.Text().Paragraphs().At(1).NumberStyle() == NumberStyle.RomanUpper && body.Text().Paragraphs().At(1).NumberStart() == 3, "standard numbering")
+    odpCheck(body.Text().Paragraphs().At(2).Bullet() == BulletKind.Char && body.Text().Paragraphs().At(2).BulletChar() == "»" && body.Text().Paragraphs().At(2).Level() == 2, "standard bullet level")
+    odpCheck(body.Text().Paragraphs().At(0).Runs().At(0).Bold() == 1 && body.Text().Paragraphs().At(0).Runs().At(1).Italic() == 1 && odpNear(body.Text().Paragraphs().At(0).Runs().At(1).Size(), 31.0, 0.01), "standard run format")
+    odpCheck(body.Text().Paragraphs().At(0).Runs().At(1).Font() == "Georgia", "standard font")
+    odpCheck(body.Text().Paragraphs().At(0).Align() == TextAlign.Justify && odpNear(body.Text().Paragraphs().At(0).LineSpacing(), 1.2, 0.001), "standard paragraph")
+    odpCheck(body.Text().Autofit() == AutoFit.Shrink && body.Text().Anchor() == TextAnchor.Middle, "standard body props")
+    var link = false
+    var field = false
+    for par in body.Text().Paragraphs().Items() {
+        for r in par.Runs().Items() {
+            if r.Link() == "https://example.org/a?b=1&c=2" {
+                link = true
+            }
+            if r.Field() == "slidenum" {
+                field = true
+            }
+        }
+    }
+    odpCheck(link && field, "standard link and field")
+    odpCheck(std.Loop() && !std.UseTimings() && std.FooterText() == p.FooterText(), "standard settings")
+    odpCheck(std.Properties().Title() == "Synthetic" && std.Properties().Author() == "Test Author", "standard metadata")
+    .Ok(true)
+}
+
+fn odpEntryName(d values.Octets, offset i32, &method i32, &next i32) String {
+    method = i32.From(d.At(offset + 8)) | (i32.From(d.At(offset + 9)) << 8)
+    const csize = ((i32.From(d.At(offset + 18)) | (i32.From(d.At(offset + 19)) << 8)) | (i32.From(d.At(offset + 20)) << 16)) | values.ShlI32(i32.From(d.At(offset + 21)), 24)
+    const nlen = i32.From(d.At(offset + 26)) | (i32.From(d.At(offset + 27)) << 8)
+    const elen = i32.From(d.At(offset + 28)) | (i32.From(d.At(offset + 29)) << 8)
+    const sb = cells.NewWriter()
+    for i in range(0, nlen, 1) {
+        sb.Append(values.ByteText(d.At(offset + 30 + i)))
+    }
+    next = offset + 30 + nlen + elen + csize
+    return sb.Text()
+}
+
+fn odpCollectHrefs(n xmldoc.Node, outList cells.List<String>) void {
+    var a = n.Properties()
+    while !a.IsNull() {
+        if a.Name() == "href" && !a.Children().IsNull() {
+            outList.Add(cells.OrEmpty(a.Children().Text()))
+        }
+        a = a.Next()
+    }
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() == xmldoc.ElementNode() {
+            odpCollectHrefs(c, outList)
+        }
+        c = c.Next()
+    }
+}
+
+fn odpTestStructure() Result<bool, values.Fault> {
+    const p = odpSynthetic()
+    const got = odpWritePres(p, true) else fault { return .Err(fault) }
+    const data = got.Clone()
+    var method = 0
+    var next = 0
+    odpCheck(odpEntryName(data, 0, &method, &next) == "mimetype" && method == 0, "mimetype first and stored")
+    const got2 = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got2.Clone()
+    const got3 = zip.ReadText("mimetype") else fault { return .Err(fault) }
+    odpCheck(cells.IsText(got3, OdfMime()), "mimetype content")
+    const got4 = zip.ReadText("META-INF/manifest.xml") else fault { return .Err(fault) }
+    const mtext = cells.CopyOption(got4)
+    const manifest = xmldoc.Parse(cells.OrEmpty(mtext), 0)
+    odpCheck(!manifest.IsNull(), "manifest parses")
+    const listed = cells.TextSet()
+    var n = manifest.Root().Children()
+    while !n.IsNull() {
+        if n.Kind() != xmldoc.ElementNode() {
+            n = n.Next()
+            continue
+        }
+        discard listed.Add(cells.OrEmpty(OdpReaderA(n, "manifest:full-path")))
+        odpCheck(!OdpReaderA(n, "manifest:media-type").IsNone(), "manifest media type")
+        n = n.Next()
+    }
+    for name in zip.Names().Keys().Items() {
+        if name == "mimetype" || name == "META-INF/manifest.xml" continue
+        odpCheck(listed.Has(name), "manifest lists " + name)
+        if strings.EndsWith(name, ".xml") {
+            const got5 = zip.ReadText(name) else fault { return .Err(fault) }
+            const text = cells.CopyOption(got5)
+            const doc = xmldoc.Parse(cells.OrEmpty(text), xmldoc.NoNet())
+            odpCheck(!doc.IsNull() && !doc.Root().IsNull(), name + " parses")
+            const hrefs = cells.Texts()
+            odpCollectHrefs(doc.Root(), hrefs)
+            for h in hrefs.Items() {
+                if strings.StartsWith(h, "http") continue
+                const path = cells.Substring(h, 2, -1) if strings.StartsWith(h, "./") else strings.Copy(h)
+                odpCheck(zip.Has(path) || zip.Has(path + "/content.xml"), "href target " + h)
+            }
+        }
+    }
+    for entry in listed.Keys().Items() {
+        if entry == "/" || strings.EndsWith(entry, "/") continue
+        odpCheck(zip.Has(entry), "listed part exists " + entry)
+    }
+    odpCheck(zip.Has("Pictures/image1.png") && zip.Has("Object 1/content.xml") && zip.Has("Object 7/content.xml"), "media and chart objects")
+    .Ok(true)
+}
+
+fn odpAddDir(zip ZipWriter, root String, rel String) Result<bool, values.Fault> {
+    const got = values.OpenFolder(values.JoinPath([strings.Copy(root), strings.Copy(rel)])) else fault { return .Err(fault) }
+    const dir = got.Clone()
+    var name Option<String> = .None
+    const names = cells.Texts()
+    while true {
+        name = dir.ReadName()
+        if !(!name.IsNone()) break
+        names.Add(cells.OrEmpty(name))
+    }
+    names.Sort(strings.Compare)
+    for n in names.Items() {
+        const r = strings.Copy(n) if rel == "" else rel + "/" + n
+        if r == "mimetype" continue
+        const full = values.JoinPath([strings.Copy(root), strings.Copy(r)])
+        if values.IsDirectory(full) {
+            const done = odpAddDir(zip, root, r) else fault { return .Err(fault) }
+            discard done
+            continue
+        }
+        var data = values.NoOctets()
+        const got2 = values.ReadFile(full) else fault { return .Err(fault) }
+        data = got2.Clone()
+        const done = zip.Add(r, data, true) else fault { return .Err(fault) }
+        discard done
+    }
+    .Ok(true)
+}
+
+fn odpZipFixture(name String) Result<values.Octets, values.Fault> {
+    const root = values.JoinPath(["..", "tests", "fixtures", strings.Copy(name)])
+    const zip = NewZipWriter()
+    var mt = values.NoOctets()
+    const got = values.ReadFile(values.JoinPath([strings.Copy(root), "mimetype"])) else fault { return .Err(fault) }
+    mt = got.Clone()
+    const done = zip.Add("mimetype", mt, false) else fault { return .Err(fault) }
+    discard done
+    const done2 = odpAddDir(zip, root, "") else fault { return .Err(fault) }
+    discard done2
+    return .Ok(zip.Finish())
+}
+
+fn odpTestImpressFixture() Result<bool, values.Fault> {
+    const got = odpZipFixture("odp-impress") else fault { return .Err(fault) }
+    const got2 = odpReadBytes(got) else fault { return .Err(fault) }
+    const p = got2.Clone()
+    odpCheck(odpNear(p.Width(), 28.0 * OdfPtPerCm(), 0.01) && odpNear(p.Height(), 15.75 * OdfPtPerCm(), 0.01), "fixture page size")
+    odpCheck(p.Masters().Size() == 2, "fixture masters " + format.I32(p.Masters().Size()))
+    odpCheck(p.Masters().At(0).Name() == "Blue Lines" && p.Masters().At(1).Name() == "Plain", "fixture master names")
+    const m0 = p.Masters().At(0)
+    odpCheck(!m0.FindPlaceholder(PlaceholderKind.Title).IsNull() && !m0.FindPlaceholder(PlaceholderKind.Body).IsNull(), "fixture master placeholders")
+    odpCheck(odpNear(m0.TitleStyle().Levels().At(0).Size(), 40.0, 0.01) && m0.TitleStyle().Levels().At(0).Color() == "#1f3864", "fixture master title style")
+    odpCheck(odpNear(m0.BodyStyle().Levels().At(0).Size(), 28.0, 0.01) && odpNear(m0.BodyStyle().Levels().At(1).Size(), 24.0, 0.01), "fixture outline levels")
+    odpCheck(m0.BodyStyle().Levels().At(1).Bullet() == BulletKind.Char && m0.BodyStyle().Levels().At(1).BulletChar() == "-", "fixture outline bullets")
+    odpCheck(m0.Background().Kind() == FillKind.Gradient, "fixture master gradient background")
+    var deco = false
+    for e in m0.Elements().Items() {
+        if e.Placeholder() == PlaceholderKind.None && e.Kind() == ElementKind.Shape {
+            deco = true
+        }
+    }
+    odpCheck(deco, "fixture master decoration")
+    odpCheck(p.Slides().Size() == 3, "fixture slide count")
+    const s1 = p.Slides().At(0)
+    odpCheck(s1.Title() == "Quarterly Results", "fixture title")
+    odpCheck(p.LayoutFor(s1).Same(p.Masters().At(0).Layouts().At(0)), "fixture slide 1 master")
+    odpCheck(p.LayoutFor(p.Slides().At(2)).Same(p.Masters().At(1).Layouts().At(0)), "fixture slide 3 master")
+    const sub = s1.Placeholder(PlaceholderKind.Subtitle)
+    odpCheck(!sub.IsNull() && sub.TextBody().PlainText() == "Prepared for the board", "fixture subtitle")
+    odpCheck(s1.Transition().Kind() == TransitionKind.Push && s1.Transition().Direction() == Direction.FromLeft && odpNear(s1.Transition().Duration(), 1.5, 0.001), "fixture transition")
+    const s2 = p.Slides().At(1)
+    const outline = s2.Placeholder(PlaceholderKind.Object).AsShapeElement()
+    odpCheck(!outline.IsNull() && outline.Text().Paragraphs().Size() == 3, "fixture outline paragraphs")
+    odpCheck(outline.Text().Paragraphs().At(1).Level() == 1 && outline.Text().Paragraphs().At(1).Text() == "Sub point with   spaces", "fixture nested list '" + outline.Text().Paragraphs().At(1).Text() + "'")
+    odpCheck(outline.Text().Paragraphs().At(0).Runs().Size() >= 2 && outline.Text().Paragraphs().At(0).Runs().At(1).Bold() == 1 && outline.Text().Paragraphs().At(0).Runs().At(1).Color() == "#c00000", "fixture span parent style")
+    var star = NoShapeElement()
+    for e2 in s2.Elements().Items() {
+        const sh = e2.AsShapeElement()
+        if !sh.IsNull() && sh.Shape() == ShapeKind.Star5 {
+            star = sh.Clone()
+        }
+    }
+    odpCheck(!star.IsNull() && star.Fill().Kind() == FillKind.Solid && star.Fill().Color() == "#ffc000", "fixture custom shape fill from parent style")
+    odpCheck(odpNear(star.Base.Rotation(), 30.0, 0.01), "fixture rotation " + values.General(star.Base.Rotation(), 6))
+    odpCheck(star.Base.Line().Visible() && odpNear(star.Base.Line().Width(), 0.1 * OdfPtPerCm(), 0.01), "fixture stroke")
+    odpCheck(star.Base.Shadow().Enabled(), "fixture shadow")
+    var group = NoGroupElement()
+    for e3 in s2.Elements().Items() {
+        if e3.IsGroupElement() {
+            group = e3.AsGroupElement()
+        }
+    }
+    odpCheck(!group.IsNull() && group.Children().Size() == 2 && group.Children().At(1).Kind() == ElementKind.Shape && group.Children().At(1).AsShapeElement().Shape() == ShapeKind.Ellipse, "fixture group")
+    odpCheck(s2.Notes() == "Mention the new office.\nThank the team.", "fixture notes")
+    odpCheck(s2.Animations().Size() == 2, "fixture animation count " + format.I32(s2.Animations().Size()))
+    odpCheck(s2.Animations().At(0).Effect() == AnimEffect.Fly && s2.Animations().At(0).Direction() == Direction.FromLeft && s2.Animations().At(0).Trigger() == AnimTrigger.OnClick && odpNear(s2.Animations().At(0).Duration(), 0.5, 0.001), "fixture fly-in")
+    odpCheck(s2.Animations().At(1).Effect() == AnimEffect.Fade && s2.Animations().At(1).Trigger() == AnimTrigger.AfterPrevious && odpNear(s2.Animations().At(1).Duration(), 1.0, 0.001) && odpNear(s2.Animations().At(1).Delay(), 0.25, 0.001), "fixture fade after previous")
+    odpCheck(s2.Find(s2.Animations().At(0).Target()).Same(star.Base), "fixture animation target")
+    const s3 = p.Slides().At(2)
+    var table = NoTableElement()
+    var chart = NoChartElement()
+    for e4 in s3.Elements().Items() {
+        if e4.IsTableElement() {
+            table = e4.AsTableElement()
+        }
+        if e4.IsChartElement() {
+            chart = e4.AsChartElement()
+        }
+    }
+    odpCheck(!table.IsNull() && table.Rows() == 3 && table.Cols() == 3, "fixture table size")
+    odpCheck(table.Cells().At(0).At(0).ColSpan() == 2 && table.Cells().At(0).At(1).Covered(), "fixture covered cell")
+    odpCheck(table.Cells().At(1).At(2).Text().PlainText() == "42" && table.Cells().At(0).At(0).Fill() == "#4472c4", "fixture table cells")
+    odpCheck(odpNear(table.ColWidths().At(0), 4.0 * OdfPtPerCm(), 0.01), "fixture column width")
+    odpCheck(!chart.IsNull() && chart.Chart() == ChartKind.Bar && chart.Grouping() == ChartGrouping.Stacked, "fixture chart kind")
+    odpCheck(chart.Categories().Size() == 3 && chart.Categories().At(2) == "Mar", "fixture chart categories")
+    odpCheck(chart.Series().Size() == 2 && chart.Series().At(1).Name() == "Costs" && odpNear(chart.Series().At(1).ValueAt(2), 7.5, 1e-9), "fixture chart series")
+    odpCheck(chart.Title() == "Revenue" && chart.Legend() == LegendPosition.Right, "fixture chart title and legend")
+    odpCheck(s3.Hidden(), "fixture hidden slide")
+    odpCheck(s3.Transition().Kind() == TransitionKind.Fade, "fixture fade transition")
+    odpCheck(p.Properties().Title() == "Board Meeting" && p.Properties().Author() == "Jane Doe", "fixture meta")
+    const ex = NewExporter(p)
+    for s in p.Slides().Items() {
+        discard ex.Render(s, 320)
+    }
+    const got3 = odpWritePres(p, true) else fault { return .Err(fault) }
+    const got4 = odpReadBytes(got3) else fault { return .Err(fault) }
+    const rewritten = got4.Clone()
+    odpCompare(p, rewritten, true, "fixture rewrite")
+    .Ok(true)
+}
+
+fn odpTestErrors() void {
+    var failed = false
+    var failure Option<values.Fault> = .None
+    while true {
+        const zip = NewZipWriter()
+        const done = zip.Add("mimetype", values.OctetsOfText(OdfMime()), false) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        const got = odpReadBytes(zip.Finish()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        break
+    }
+    match failure {
+        Some(e): {
+            failed = true
+        }
+        None: {}
+    }
+    odpCheck(failed, "missing content fails")
+    failed = false
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const zip = NewZipWriter()
+        const done = zip.Add("mimetype", values.OctetsOfText(OdfMime()), false) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        discard done
+        const done2 = zip.AddText("content.xml", "<not closed", true) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        discard done2
+        const got = odpReadBytes(zip.Finish()) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        break
+    }
+    match failure2 {
+        Some(e): {
+            failed = true
+        }
+        None: {}
+    }
+    odpCheck(failed, "malformed content fails")
+    var failure3 Option<values.Fault> = .None
+    while true {
+        const zip = NewZipWriter()
+        const done = zip.Add("mimetype", values.OctetsOfText(OdfMime()), false) else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        discard done
+        const done2 = zip.AddText("content.xml", "<?xml version=\"1.0\"?><office:document-content xmlns:office=\"" + OdfNsOffice() + "\" xmlns:draw=\"" + OdfNsDraw() + "\"><office:body><office:presentation><draw:page/></office:presentation></office:body></office:document-content>", true) else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        discard done2
+        const got = odpReadBytes(zip.Finish()) else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        const p = got.Clone()
+        odpCheck(p.Slides().Size() == 1 && p.Masters().Size() == 1, "minimal document without styles")
+        break
+    }
+    match failure3 {
+        Some(e): {
+            odpCheck(false, "minimal document: " + e.Message)
+        }
+        None: {}
+    }
+}
+
+fn odpTestUnits() void {
+    odpCheck(odpNear(OdfLength(.Some("2.54cm"), 0.0), 72.0, 1e-9) && odpNear(OdfLength(.Some("10mm"), 0.0), 72.0 / 2.54, 1e-9) && odpNear(OdfLength(.Some("1in"), 0.0), 72.0, 1e-9), "lengths")
+    odpCheck(odpNear(OdfLength(.Some("12pt"), 0.0), 12.0, 1e-9) && odpNear(OdfLength(.Some("16px"), 0.0), 12.0, 1e-9) && odpNear(OdfLength(.Some("1pc"), 0.0), 12.0, 1e-9), "more lengths")
+    odpCheck(odpNear(OdfSeconds(.Some("PT00H00M05.5S"), 0.0), 5.5, 1e-9) && odpNear(OdfSeconds(.Some("0.25s"), 0.0), 0.25, 1e-9) && odpNear(OdfSeconds(.Some("750ms"), 0.0), 0.75, 1e-9), "durations")
+    odpCheck(OdfCm(72.0) == "2.54cm", "cm output")
+    odpCheck(OdfCm(36.0) == "1.27cm" && OdfFixed(0.5, 2) == "0.5", "locale independent output")
+}
+
+test "odp units" {
+    odpTestUnits()
+}
+
+test "odp templates" {
+    match odpTestTemplates() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "odp synthetic" {
+    match odpTestSynthetic() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "odp structure" {
+    match odpTestStructure() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "odp impress fixture" {
+    match odpTestImpressFixture() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "odp errors" {
+    odpTestErrors()
+}

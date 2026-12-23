@@ -202,7 +202,7 @@ fn InkCodecParse(text String, ink InkElement) bool {
     }
     const bw = numeric.Max(x2 - x1, 0.001)
     const bh = numeric.Max(y2 - y1, 0.001)
-    const placed = ink.base.W() > 0.0 && ink.base.H() > 0.0
+    const placed = ink.Base.W() > 0.0 && ink.Base.H() > 0.0
     var sx = 1.0
     var sy = 1.0
     const ox = x1
@@ -214,8 +214,8 @@ fn InkCodecParse(text String, ink InkElement) bool {
         for s2 in raw.Items() {
             pad = numeric.Max(pad, s2.Width() / 2.0)
         }
-        const iw = numeric.Max(ink.base.W() - pad * 2.0, 0.5)
-        const ih = numeric.Max(ink.base.H() - pad * 2.0, 0.5)
+        const iw = numeric.Max(ink.Base.W() - pad * 2.0, 0.5)
+        const ih = numeric.Max(ink.Base.H() - pad * 2.0, 0.5)
         sx = iw / bw if bw > 0.01 else 1.0
         sy = ih / bh if bh > 0.01 else 1.0
         if bw <= 0.01 {
@@ -224,8 +224,8 @@ fn InkCodecParse(text String, ink InkElement) bool {
         if bh <= 0.01 {
             sy = sx
         }
-        tx = ink.base.X() + pad
-        ty = ink.base.Y() + pad
+        tx = ink.Base.X() + pad
+        ty = ink.Base.Y() + pad
     }
     for s2 in raw.Items() {
         var i = 0
@@ -367,7 +367,7 @@ fn InkCodecWrite(ink InkElement) String {
             if k > 0 {
                 sb.Append(", ")
             }
-            sb.Append(format.I32(values.IntOfF64(numeric.Round((s.Pts().At(k) - ink.base.X()) / InkCodecPtPerUnit()))) + " " + format.I32(values.IntOfF64(numeric.Round((s.Pts().At(k + 1) - ink.base.Y()) / InkCodecPtPerUnit()))))
+            sb.Append(format.I32(values.IntOfF64(numeric.Round((s.Pts().At(k) - ink.Base.X()) / InkCodecPtPerUnit()))) + " " + format.I32(values.IntOfF64(numeric.Round((s.Pts().At(k + 1) - ink.Base.Y()) / InkCodecPtPerUnit()))))
             k += 2
         }
         discard x.Start("inkml:trace").A("contextRef", "#ctx0").A("brushRef", "#br" + format.I32(i2)).Text(sb.Text()).End()

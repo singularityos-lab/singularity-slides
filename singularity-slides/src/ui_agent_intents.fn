@@ -1,0 +1,432 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.i18n
+import sinty.jsondoc
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit.gio
+import slides as engine
+import std.format
+import std.text as strings
+
+struct slidesIntentsData {
+    made bool
+}
+
+struct SlidesIntents implements cells.Handle<SlidesIntents> {
+    cell cells.Cell<slidesIntentsData>
+
+    fn Clone(self) SlidesIntents { SlidesIntents { cell = self.cell.Clone() } }
+
+    fn Same(self, other SlidesIntents) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSlidesIntents() SlidesIntents { SlidesIntents { cell = cells.NullCell<slidesIntentsData>() } }
+
+fn slidesIntentsFields() slidesIntentsData {
+
+    slidesIntentsData {
+        made = true
+    }
+}
+
+fn freshSlidesIntents() SlidesIntents {
+
+    SlidesIntents { cell = cells.NewCell(slidesIntentsFields()) }
+}
+
+fn NewSlidesIntents() SlidesIntents {
+    const made = freshSlidesIntents()
+    made
+}
+
+@threadlocal
+var slidesIntentsLayoutsKept cells.List<String> = cells.TextsOf(["title", "title_content", "section", "two_content", "comparison", "title_only", "blank", "content_caption", "picture_caption", "quote", "big_number"])
+
+fn SlidesIntentsLayouts() cells.List<String> { slidesIntentsLayoutsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn SlidesIntentsText(args jsondoc.Object, key String) String {
+    return args.GetStringMember(key) if args.HasMember(key) else ""
+}
+
+fn SlidesIntentsWindow(app SlidesApp) SlidesWindow {
+    var found = NoSlidesWindow()
+    const active = SlidesWindowOf(app.base().Native.GetActiveWindow())
+    if !active.IsNull() && !active.Doc().IsNull() {
+        found = active.Clone()
+    }
+    if found.IsNull() {
+        const found2 = app.base().Native.GetWindows()
+        const each = windowsIn($found2)
+        for w in each.Items() {
+            const sw = SlidesWindowOf(.Some(w))
+            if !sw.IsNull() && !sw.Doc().IsNull() {
+                found = sw.Clone()
+                break
+            }
+        }
+    }
+    if found.IsNull() {
+        discard app.ShowWindow()
+        found = SlidesWindowOf(app.base().Native.GetActiveWindow())
+        if found.IsNull() {
+            const found2 = app.base().Native.GetWindows()
+            const each = windowsIn($found2)
+            for w in each.Items() {
+                found = SlidesWindowOf(.Some(w))
+                if !found.IsNull() break
+            }
+        }
+        if found.IsNull() {
+            found = NewSlidesWindow(app)
+        }
+        if found.Doc().IsNull() {
+            found.NewPresentation()
+        }
+    }
+    found.base().Present()
+    return found
+}
+
+fn SlidesIntentsSlideIndex(w SlidesWindow, args jsondoc.Object) Result<i32, values.Fault> {
+    const n = w.Doc().Pres().Slides().Size()
+    const i = values.IntOfI64(args.GetIntMember("slide")) - 1 if args.HasMember("slide") else w.Doc().CurrentSlide()
+    if i < 0 || i >= n {
+        return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "slide must be between 1 and " + format.I32(n)))
+    }
+    return .Ok(i)
+}
+
+fn SlidesIntentsLayoutName(p engine.Presentation, s engine.Slide) String {
+    const l = p.LayoutFor(s)
+    if l.IsNull() || l.Kind().Value() >= SlidesIntentsLayouts().Size() return "custom"
+    return SlidesIntentsLayouts().At(l.Kind().Value())
+}
+
+fn SlidesIntentsLayoutNamed(p engine.Presentation, name String) Result<engine.Layout, values.Fault> {
+    if name == "" return .Ok(engine.NoLayout())
+    for i in range(0, SlidesIntentsLayouts().Size(), 1) {
+        if SlidesIntentsLayouts().At(i) == name {
+            const l = p.Master().LayoutOfKind(engine.LayoutKindOf(i))
+            if l.IsNull() {
+                return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "this theme has no " + name + " layout"))
+            }
+            return .Ok(l.Clone())
+        }
+    }
+    return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "unknown layout " + name + ", use one of " + cells.Join(", ", SlidesIntentsLayouts())))
+}
+
+fn SlidesIntentsSetBullets(s engine.Slide, bullets jsondoc.Array) Result<bool, values.Fault> {
+    const b = engine.DeckOutlineBodyOf(s)
+    if b.IsNull() || b.TextBody().IsNull() {
+        return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", "this slide layout has no body for bullets"))
+    }
+    const body = b.TextBody()
+    body.Paragraphs().Clear()
+    for node in bullets.GetElements().Items() {
+        var line Option<String> = .None
+        var level = 0
+        if node.GetNodeType() == jsondoc.NodeType.Object {
+            const o = node.GetObject()
+            line = .Some(o.GetStringMember("text")) if o.HasMember("text") else .Some("")
+            level = values.IntOfI64(o.GetIntMember("level")) if o.HasMember("level") else 0
+        } else {
+            line = node.GetString()
+        }
+        const para = engine.NewParagraph(cells.OrEmpty(line))
+        para.SetLevel(numeric.ClampInt(level, 0, 8))
+        body.Paragraphs().Add(para.Clone())
+    }
+    if body.Paragraphs().Size() == 0 {
+        body.Paragraphs().Add(engine.NewParagraph(""))
+    }
+    .Ok(true)
+}
+
+fn SlidesIntentsSetTitle(s engine.Slide, title String) Result<bool, values.Fault> {
+    const t = s.Placeholder(engine.PlaceholderKind.Title)
+    if t.IsNull() || t.TextBody().IsNull() {
+        return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", "this slide layout has no title"))
+    }
+    t.TextBody().SetPlain(title)
+    .Ok(true)
+}
+
+fn SlidesIntentsFill(s engine.Slide, args jsondoc.Object) Result<bool, values.Fault> {
+    if args.HasMember("title") {
+        const done = SlidesIntentsSetTitle(s, SlidesIntentsText(args, "title")) else fault { return .Err(fault) }
+        discard done
+    }
+    if args.HasMember("bullets") {
+        const done = SlidesIntentsSetBullets(s, args.GetArrayMember("bullets")) else fault { return .Err(fault) }
+        discard done
+    }
+    if args.HasMember("subtitle") {
+        const sub = s.Placeholder(engine.PlaceholderKind.Subtitle)
+        if sub.IsNull() || sub.TextBody().IsNull() {
+            return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", "this slide layout has no subtitle"))
+        }
+        sub.TextBody().SetPlain(SlidesIntentsText(args, "subtitle"))
+    }
+    if args.HasMember("notes") {
+        s.SetNotes(SlidesIntentsText(args, "notes"))
+    }
+    if args.HasMember("hidden") {
+        s.SetHidden(args.GetBooleanMember("hidden"))
+    }
+    .Ok(true)
+}
+
+fn SlidesIntentsDescribe(p engine.Presentation, i i32) jsondoc.Node {
+    const s = p.Slides().At(i)
+    const o = jsondoc.NewObject()
+    o.SetIntMember("slide", i64.From(i + 1))
+    o.SetStringMember("layout", SlidesIntentsLayoutName(p, s))
+    o.SetStringMember("title", s.Title())
+    const bullets = jsondoc.NewArray()
+    const b = engine.DeckOutlineBodyOf(s)
+    if !b.IsNull() && !b.TextBody().IsNull() {
+        for para in b.TextBody().Paragraphs().Items() {
+            const t = cells.Strip(values.Replaced(para.Text(), cells.CharText(11), " "))
+            if t == "" continue
+            const item = jsondoc.NewObject()
+            item.SetStringMember("text", t)
+            item.SetIntMember("level", i64.From(para.Level()))
+            bullets.AddObjectElement(item)
+        }
+    }
+    o.SetArrayMember("bullets", bullets)
+    var images = 0
+    var shapes = 0
+    for e in s.Elements().Items() {
+        if e.IsImageElement() {
+            images += 1
+        } else {
+            shapes += 1
+        }
+    }
+    o.SetIntMember("images", i64.From(images))
+    o.SetIntMember("other_elements", i64.From(shapes))
+    if s.Notes() != "" {
+        o.SetStringMember("notes", s.Notes())
+    }
+    if s.Hidden() {
+        o.SetBooleanMember("hidden", true)
+    }
+    const node = jsondoc.ObjectNode(o)
+    return node
+}
+
+fn SlidesIntentsOutline(w SlidesWindow) jsondoc.Node {
+    const p = w.Doc().Pres()
+    const list = jsondoc.NewArray()
+    var i = 0
+    while i < p.Slides().Size() {
+        list.AddElement(SlidesIntentsDescribe(p, i))
+        i += 1
+    }
+    const o = jsondoc.NewObject()
+    o.SetStringMember("file", cells.Or(w.Doc().Path(), ""))
+    o.SetIntMember("current_slide", i64.From(w.Doc().CurrentSlide() + 1))
+    o.SetStringMember("theme", p.Master().Theme().Name())
+    o.SetArrayMember("slides", list)
+    const node = jsondoc.ObjectNode(o)
+    return node
+}
+
+fn SlidesIntentsAddImage(w SlidesWindow, path String) Result<bool, values.Fault> {
+    var data = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    data = got.Clone()
+    var uncertain = false
+    const found = gio.ContentTypeGetMimeType(platform.GuessContentType(path, data))
+    const mime = strings.Copy(found) if !false else "image/png"
+    if !strings.StartsWith(mime, "image/") {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", path + " is not an image"))
+    }
+    const bytes = data.Copy()
+    var pw = 0
+    var ph = 0
+    if !engine.ImageCacheSizeOf(bytes, &pw, &ph) || pw <= 0 {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", path + " cannot be decoded as an image"))
+    }
+    w.InsertImage(bytes, mime, values.BaseName(path))
+    .Ok(true)
+}
+
+fn SlidesIntentsInstall(app SlidesApp) void {
+    const agent = app.Host()
+    const app2 = app.Clone()
+    appcore.AddIntent(agent, "slides_outline", "Read the presentation: every slide with layout, title, bullets, images and speaker notes.", "{\"type\":\"object\",\"properties\":{}}", sinty.IntentRisk.Read, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app2) {
+        .Ok(SlidesIntentsOutline(SlidesIntentsWindow(app2)))
+    })
+    const app3 = app.Clone()
+    appcore.AddIntent(agent, "slides_add", "Add a slide with a layout, a title, bullets (strings or {text, level}), a subtitle, speaker notes and an optional image file, after the current slide or at a 1-based position.", "{\"type\":\"object\",\"properties\":{\"layout\":{\"type\":\"string\",\"enum\":[\"title\",\"title_content\",\"section\",\"two_content\",\"comparison\",\"title_only\",\"blank\",\"content_caption\",\"picture_caption\",\"quote\",\"big_number\"]},\"title\":{\"type\":\"string\"},\"subtitle\":{\"type\":\"string\"},\"bullets\":{\"type\":\"array\"},\"notes\":{\"type\":\"string\"},\"image\":{\"type\":\"string\"},\"position\":{\"type\":\"integer\"}}}", sinty.IntentRisk.Undoable, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app3) {
+        const w = SlidesIntentsWindow(app3)
+        const p = w.Doc().Pres()
+        const got = SlidesIntentsLayoutNamed(p, SlidesIntentsText(args, "layout")) else fault { return .Err(fault) }
+        const layout = values.NewVar<engine.Layout>(got.Clone(), fn(value engine.Layout) engine.Layout { value.Clone() })
+        if layout.Get().IsNull() {
+            const found = p.Master().LayoutOfKind(engine.LayoutKind.TitleContent)
+            layout.Set(found.Clone() if !found.IsNull() else p.Master().Layouts().At(0))
+        }
+        const at = values.NewIntVar(values.IntOfI64(args.GetIntMember("position")) - 1 if args.HasMember("position") else w.Doc().CurrentSlide() + 1)
+        at.Set(numeric.ClampInt(at.Get(), 0, p.Slides().Size()))
+        const problem = values.NewVar<values.Fault>(values.NoFault(), fn(value values.Fault) values.Fault { value.Clone() })
+        const p2 = p.Clone()
+        const layout2 = layout.Clone()
+        const at2 = at.Clone()
+        const args2 = args.Clone()
+        const problem2 = problem.Clone()
+        w.AgentEdit(i18n.TrIn("singularity-slides", "New Slide"), engine.NewEditFunc(fn() void capture($p2, $layout2, $at2, $args2, $problem2) {
+            const s = engine.FactoryAddSlide(p2, layout2.Get(), at2.Get())
+            var failure Option<values.Fault> = .None
+            while true {
+                const done = SlidesIntentsFill(s, args2) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                break
+            }
+            match failure {
+                Some(e): {
+                    problem2.Set(e.Clone())
+                }
+                None: {}
+            }
+        }))
+        w.GoToSlide(at.Get())
+        if !problem.Get().IsNull() {
+            return .Err(problem.Get())
+        }
+        if SlidesIntentsText(args, "image") != "" {
+            const done = SlidesIntentsAddImage(w, SlidesIntentsText(args, "image")) else fault { return .Err(fault) }
+            discard done
+        }
+        return .Ok(SlidesIntentsDescribe(p, at.Get()))
+    })
+    const app4 = app.Clone()
+    appcore.AddIntent(agent, "slides_update", "Change a slide (1-based): title, bullets, subtitle, notes, hidden, layout, add an image file, move it to a new position or delete it.", "{\"type\":\"object\",\"properties\":{\"slide\":{\"type\":\"integer\"},\"layout\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"subtitle\":{\"type\":\"string\"},\"bullets\":{\"type\":\"array\"},\"notes\":{\"type\":\"string\"},\"hidden\":{\"type\":\"boolean\"},\"image\":{\"type\":\"string\"},\"move_to\":{\"type\":\"integer\"},\"delete\":{\"type\":\"boolean\"}},\"required\":[\"slide\"]}", sinty.IntentRisk.Undoable, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app4) {
+        const w = SlidesIntentsWindow(app4)
+        const p = w.Doc().Pres()
+        const got = SlidesIntentsSlideIndex(w, args) else fault { return .Err(fault) }
+        const i = got
+        if args.HasMember("delete") && args.GetBooleanMember("delete") {
+            if p.Slides().Size() == 1 {
+                return .Err(values.NewFault("GLib.IOError.FAILED", "a presentation keeps at least one slide"))
+            }
+            const p2 = p.Clone()
+            w.AgentEdit(i18n.TrIn("singularity-slides", "Delete Slide"), engine.NewEditFunc(fn() void capture($p2, i) {
+                discard p2.Slides().RemoveAt(i)
+            }))
+            w.GoToSlide(numeric.MinInt(i, p.Slides().Size() - 1))
+            return .Ok(SlidesIntentsOutline(w))
+        }
+        const got2 = SlidesIntentsLayoutNamed(p, SlidesIntentsText(args, "layout")) else fault { return .Err(fault) }
+        const layout = got2.Clone()
+        const problem = values.NewVar<values.Fault>(values.NoFault(), fn(value values.Fault) values.Fault { value.Clone() })
+        const target = values.NewIntVar(i)
+        const p2 = p.Clone()
+        const layout2 = layout.Clone()
+        const args2 = args.Clone()
+        const problem2 = problem.Clone()
+        const target2 = target.Clone()
+        w.AgentEdit(i18n.TrIn("singularity-slides", "Edit Slide"), engine.NewEditFunc(fn() void capture($p2, i, $layout2, $args2, $problem2, $target2) {
+            const s = p2.Slides().At(i)
+            if !layout2.IsNull() {
+                engine.FactoryApplyLayout(p2, s, layout2)
+            }
+            var failure Option<values.Fault> = .None
+            while true {
+                const done = SlidesIntentsFill(s, args2) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                break
+            }
+            match failure {
+                Some(e): {
+                    problem2.Set(e.Clone())
+                }
+                None: {}
+            }
+            if args2.HasMember("move_to") {
+                target2.Set(numeric.ClampInt(values.IntOfI64(args2.GetIntMember("move_to")) - 1, 0, p2.Slides().Size() - 1))
+                if target2.Get() != i {
+                    discard p2.Slides().RemoveAt(i)
+                    p2.Slides().Insert(target2.Get(), s.Clone())
+                }
+            }
+        }))
+        w.GoToSlide(target.Get())
+        if !problem.Get().IsNull() {
+            return .Err(problem.Get())
+        }
+        if SlidesIntentsText(args, "image") != "" {
+            const done = SlidesIntentsAddImage(w, SlidesIntentsText(args, "image")) else fault { return .Err(fault) }
+            discard done
+        }
+        return .Ok(SlidesIntentsDescribe(p, target.Get()))
+    })
+    const app5 = app.Clone()
+    appcore.AddIntent(agent, "slides_theme", "Apply a theme to the whole presentation. Without a theme, list the available ones.", "{\"type\":\"object\",\"properties\":{\"theme\":{\"type\":\"string\"}}}", sinty.IntentRisk.Undoable, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app5) {
+        const w = SlidesIntentsWindow(app5)
+        const id = SlidesIntentsText(args, "theme")
+        const themes = jsondoc.NewArray()
+        var chosen = engine.NoThemePreset()
+        for t in engine.ThemePresetAll().Items() {
+            const o = jsondoc.NewObject()
+            o.SetStringMember("id", t.IdValue())
+            o.SetStringMember("name", t.Name())
+            themes.AddObjectElement(o)
+            if id != "" && (strings.Equal(t.IdValue(), id) || strings.Equal(values.Down(t.Name()), values.Down(id))) {
+                chosen = t.Clone()
+            }
+        }
+        const result = jsondoc.NewObject()
+        if id != "" {
+            if chosen.IsNull() {
+                return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "no theme " + id + "; call slides_theme without a theme to list them"))
+            }
+            w.ApplyTheme(chosen)
+            result.SetStringMember("applied", chosen.IdValue())
+        }
+        result.SetStringMember("current", w.Doc().Pres().Master().Theme().Name())
+        result.SetArrayMember("themes", themes)
+        const node = jsondoc.ObjectNode(result)
+        return .Ok(node)
+    })
+    const app6 = app.Clone()
+    appcore.AddIntent(agent, "slides_present", "Start the slideshow from a slide (1-based, default the first).", "{\"type\":\"object\",\"properties\":{\"slide\":{\"type\":\"integer\"}}}", sinty.IntentRisk.Undoable, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app6) {
+        const w = SlidesIntentsWindow(app6)
+        const from = values.IntOfI64(args.GetIntMember("slide")) - 1 if args.HasMember("slide") else 0
+        w.StartShow(numeric.ClampInt(from, 0, w.Doc().Pres().Slides().Size() - 1), false, false, "", false, false)
+        const o = jsondoc.NewObject()
+        o.SetBooleanMember("presenting", true)
+        o.SetIntMember("slide", i64.From(numeric.ClampInt(from, 0, w.Doc().Pres().Slides().Size() - 1) + 1))
+        const node = jsondoc.ObjectNode(o)
+        return .Ok(node)
+    })
+    const app7 = app.Clone()
+    appcore.AddIntent(agent, "slides_save", "Save the presentation as .pptx or .odp, to its file, a given path, or the Documents folder.", "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}", sinty.IntentRisk.Irreversible, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app7) {
+        const w = SlidesIntentsWindow(app7)
+        const got = w.SaveQuietly(SlidesIntentsText(args, "path")) else fault { return .Err(fault) }
+        const saved = strings.Copy(got)
+        const o = jsondoc.NewObject()
+        o.SetStringMember("file", saved)
+        o.SetBooleanMember("verified", values.FileExists(saved))
+        const node = jsondoc.ObjectNode(o)
+        return .Ok(node)
+    })
+}

@@ -990,8 +990,8 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
     }
 
     fn EnhancedPath(self, s ShapeElement, &viewbox String) String {
-        const vw = numeric.Max(numeric.Round(s.base.W() * 100.0), 1.0)
-        const vh = numeric.Max(numeric.Round(s.base.H() * 100.0), 1.0)
+        const vw = numeric.Max(numeric.Round(s.Base.W() * 100.0), 1.0)
+        const vh = numeric.Max(numeric.Round(s.Base.H() * 100.0), 1.0)
         viewbox = "0 0 " + OdfFixed(vw, 0) + " " + OdfFixed(vh, 0)
         const surf = drawing.NewPicture(1, 1)
         const cr = surf.Canvas()
@@ -1069,11 +1069,11 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
             Group: {
                 const g = e.AsGroupElement()
                 discard x.Start("draw:g")
-                if g.base.Name() != "" {
-                    discard x.A("draw:name", g.base.Name())
+                if g.Base.Name() != "" {
+                    discard x.A("draw:name", g.Base.Name())
                 }
-                self.WriteId(x, g.base, c)
-                self.PrivateAttrs(x, g.base, c)
+                self.WriteId(x, g.Base, c)
+                self.PrivateAttrs(x, g.Base, c)
                 for child in g.Children().Items() {
                     self.WriteElement(x, child, c)
                 }
@@ -1097,11 +1097,11 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
             Diagram: {
                 const d = e.AsDiagramElement()
                 discard x.Start("draw:g")
-                if d.base.Name() != "" {
-                    discard x.A("draw:name", d.base.Name())
+                if d.Base.Name() != "" {
+                    discard x.A("draw:name", d.Base.Name())
                 }
-                self.WriteId(x, d.base, c)
-                self.PrivateAttrs(x, d.base, c)
+                self.WriteId(x, d.Base, c)
+                self.PrivateAttrs(x, d.Base, c)
                 if self.IncludePrivate() {
                     discard x.A("sgs:diagram", OdfDiagramCode(d))
                 }
@@ -1120,12 +1120,12 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
     }
 
     fn WriteModel(self, x XmlOut, m Model3DElement, c OdpWriterCtx) void {
-        const found = MeshPainterPng(m, numeric.MaxInt(values.IntOfF64(m.base.W() * 2.0), 16), numeric.MaxInt(values.IntOfF64(m.base.H() * 2.0), 16))
+        const found = MeshPainterPng(m, numeric.MaxInt(values.IntOfF64(m.Base.W() * 2.0), 16), numeric.MaxInt(values.IntOfF64(m.Base.H() * 2.0), 16))
         const png = found.Clone() if !found.IsNull() else m.Preview()
         discard x.Start("draw:frame")
-        self.CommonAttrs(x, m.base, c)
-        self.Geometry(x, m.base)
-        self.PrivateAttrs(x, m.base, c)
+        self.CommonAttrs(x, m.Base, c)
+        self.Geometry(x, m.Base)
+        self.PrivateAttrs(x, m.Base, c)
         if self.IncludePrivate() {
             const href = self.MediaHref(m.Data(), "model/obj" if m.Format() == "obj" else "model/gltf-binary", m.Format()) if !m.Data().IsNull() else ""
             discard x.A("sgs:model3d", OdfEnc(href) + "|" + m.Format() + "|" + OdfDbl(m.RotX()) + "|" + OdfDbl(m.RotY()) + "|" + OdfDbl(m.RotZ()) + "|" + OdfDbl(m.Zoom()))
@@ -1133,7 +1133,7 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
         if !png.IsNull() {
             discard x.Start("draw:image").A("xlink:href", self.ImageHref(png, "image/png")).A("xlink:type", "simple").A("xlink:show", "embed").A("xlink:actuate", "onLoad").End()
         }
-        self.Description(x, m.base)
+        self.Description(x, m.Base)
         discard x.End()
     }
 
@@ -1158,9 +1158,9 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
     fn WriteMedia(self, x XmlOut, m MediaElement, c OdpWriterCtx) void {
         const st = c.Styles().Add("graphic", "gr", "<style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/>", "")
         discard x.Start("draw:frame").A("draw:style-name", st)
-        self.CommonAttrs(x, m.base, c)
-        self.Geometry(x, m.base)
-        self.PrivateAttrs(x, m.base, c)
+        self.CommonAttrs(x, m.Base, c)
+        self.Geometry(x, m.Base)
+        self.PrivateAttrs(x, m.Base, c)
         if self.IncludePrivate() {
             discard x.A("sgs:media", OdfMediaCode(m))
         }
@@ -1174,17 +1174,17 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
         const found = m.Poster()
         const poster = found.Clone() if !found.IsNull() else MediaArtPosterPng(m)
         discard x.Start("draw:image").A("xlink:href", self.ImageHref(poster, m.PosterMime() if !m.Poster().IsNull() else "image/png")).A("xlink:type", "simple").A("xlink:show", "embed").A("xlink:actuate", "onLoad").End()
-        self.Description(x, m.base)
+        self.Description(x, m.Base)
         discard x.End()
     }
 
     fn WriteInk(self, x XmlOut, ink InkElement, c OdpWriterCtx) void {
         discard x.Start("draw:g")
-        if ink.base.Name() != "" {
-            discard x.A("draw:name", ink.base.Name())
+        if ink.Base.Name() != "" {
+            discard x.A("draw:name", ink.Base.Name())
         }
-        self.WriteId(x, ink.base, c)
-        self.PrivateAttrs(x, ink.base, c)
+        self.WriteId(x, ink.Base, c)
+        self.PrivateAttrs(x, ink.Base, c)
         if self.IncludePrivate() {
             discard x.A("sgs:ink", OdfInkCode(ink))
         }
@@ -1224,14 +1224,14 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
         const target = z.Target(self.Pres())
         var img = z.Image()
         if img.IsNull() && !target.IsNull() {
-            img = self.PngOf(self.Renderer().Thumbnail(self.Pres(), target, values.IntOfF64(numeric.Ceil(numeric.Max(z.base.W(), 64.0) * 2.0))))
+            img = self.PngOf(self.Renderer().Thumbnail(self.Pres(), target, values.IntOfF64(numeric.Ceil(numeric.Max(z.Base.W(), 64.0) * 2.0))))
         }
         if img.IsNull() return
         const st = c.Styles().Add("graphic", "gr", "<style:graphic-properties draw:stroke=\"solid\" svg:stroke-color=\"#bfbfbf\" svg:stroke-width=\"0.02cm\" draw:fill=\"none\"/>", "")
         discard x.Start("draw:frame").A("draw:style-name", st)
-        self.CommonAttrs(x, z.base, c)
-        self.Geometry(x, z.base)
-        self.PrivateAttrs(x, z.base, c)
+        self.CommonAttrs(x, z.Base, c)
+        self.Geometry(x, z.Base)
+        self.PrivateAttrs(x, z.Base, c)
         if self.IncludePrivate() {
             discard x.A("sgs:zoom", format.I32(z.Zoom().Value()) + "|" + format.I32(z.TargetUid()) + "|" + OdfEnc(z.SectionId()) + "|" + ("1" if z.ReturnToZoom() else "0") + "|" + ("1" if z.ZoomTransition() else "0") + "|" + OdfDbl(z.TransitionDuration()) + "|" + ("1" if !z.Image().IsNull() else "0"))
         }
@@ -1248,9 +1248,9 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
             mml = EquationCodecMathmlFromOmml(q.Omml())
         }
         discard x.Start("draw:frame")
-        self.CommonAttrs(x, q.base, c)
-        self.Geometry(x, q.base)
-        self.PrivateAttrs(x, q.base, c)
+        self.CommonAttrs(x, q.Base, c)
+        self.Geometry(x, q.Base)
+        self.PrivateAttrs(x, q.Base, c)
         if self.IncludePrivate() {
             discard x.A("sgs:equation", OdfEnc(q.Latex()) + "|" + OdfEnc(q.Color()))
         }
@@ -1263,80 +1263,80 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
         if !q.Image().IsNull() {
             discard x.Start("draw:image").A("xlink:href", self.ImageHref(EquationCodecPngFor(q), "image/png")).A("xlink:type", "simple").A("xlink:show", "embed").A("xlink:actuate", "onLoad").End()
         }
-        self.Description(x, q.base)
+        self.Description(x, q.Base)
         discard x.End()
     }
 
     fn WriteShape(self, x XmlOut, s ShapeElement, c OdpWriterCtx) void {
-        const defaultColor = self.Renderer().DefaultTextColor(c.Rctx(), s.base) if s.base.Placeholder() == PlaceholderKind.None else ""
-        if s.Shape() == ShapeKind.Line && s.base.Placeholder() == PlaceholderKind.None && !s.TextBox() {
-            const st = self.GraphicStyle(c, s.base, NoFill(), NoTextBody(), "")
-            const x1 = s.base.X() + s.base.W() if s.base.FlipH() else s.base.X()
-            const y1 = s.base.Y() + s.base.H() if s.base.FlipV() else s.base.Y()
-            const x2 = s.base.X() if s.base.FlipH() else s.base.X() + s.base.W()
-            const y2 = s.base.Y() if s.base.FlipV() else s.base.Y() + s.base.H()
+        const defaultColor = self.Renderer().DefaultTextColor(c.Rctx(), s.Base) if s.Base.Placeholder() == PlaceholderKind.None else ""
+        if s.Shape() == ShapeKind.Line && s.Base.Placeholder() == PlaceholderKind.None && !s.TextBox() {
+            const st = self.GraphicStyle(c, s.Base, NoFill(), NoTextBody(), "")
+            const x1 = s.Base.X() + s.Base.W() if s.Base.FlipH() else s.Base.X()
+            const y1 = s.Base.Y() + s.Base.H() if s.Base.FlipV() else s.Base.Y()
+            const x2 = s.Base.X() if s.Base.FlipH() else s.Base.X() + s.Base.W()
+            const y2 = s.Base.Y() if s.Base.FlipV() else s.Base.Y() + s.Base.H()
             discard x.Start("draw:line").A("draw:style-name", st)
-            self.CommonAttrs(x, s.base, c)
+            self.CommonAttrs(x, s.Base, c)
             discard x.A("svg:x1", OdfCm(x1)).A("svg:y1", OdfCm(y1)).A("svg:x2", OdfCm(x2)).A("svg:y2", OdfCm(y2))
-            self.PrivateAttrs(x, s.base, c)
+            self.PrivateAttrs(x, s.Base, c)
             self.ShapePrivate(x, s)
-            self.Description(x, s.base)
+            self.Description(x, s.Base)
             if !s.Text().IsNull() && !s.Text().IsEmpty() {
-                self.WriteBody(x, c, s.base, s.Text(), defaultColor, false)
+                self.WriteBody(x, c, s.Base, s.Text(), defaultColor, false)
             }
             discard x.End()
             return
         }
-        const frame = s.base.Placeholder() != PlaceholderKind.None || s.TextBox()
+        const frame = s.Base.Placeholder() != PlaceholderKind.None || s.TextBox()
         if frame {
             var st Option<String> = .None
             const at = NewOdpAttrs()
             self.FillAttrs(at, s.Fill(), c.Theme())
-            self.StrokeAttrs(at, s.base.Line(), c.Theme())
-            self.ShadowAttrs(at, s.base.Shadow(), c.Theme())
+            self.StrokeAttrs(at, s.Base.Line(), c.Theme())
+            self.ShadowAttrs(at, s.Base.Shadow(), c.Theme())
             const found = s.Text()
             const body = found.Clone() if !found.IsNull() else NewTextBody()
-            self.BodyAttrs(at, c, s.base, body)
+            self.BodyAttrs(at, c, s.Base, body)
             const inner = "<style:graphic-properties" + at.Str() + "/>"
-            const parent = self.PlaceholderParent(c, s.base)
+            const parent = self.PlaceholderParent(c, s.Base)
             discard x.Start("draw:frame")
-            if s.base.Placeholder() != PlaceholderKind.None && parent != "" {
+            if s.Base.Placeholder() != PlaceholderKind.None && parent != "" {
                 st = .Some(c.Styles().Add("presentation", "pr", inner, parent))
                 discard x.A("presentation:style-name", cells.OrEmpty(st))
             } else {
                 st = .Some(c.Styles().Add("graphic", "gr", inner, ""))
                 discard x.A("draw:style-name", cells.OrEmpty(st))
             }
-            if s.base.Placeholder() != PlaceholderKind.None {
-                discard x.A("presentation:class", OdfClassOf(s.base.Placeholder()))
+            if s.Base.Placeholder() != PlaceholderKind.None {
+                discard x.A("presentation:class", OdfClassOf(s.Base.Placeholder()))
                 if s.Text().IsNull() || s.Text().IsEmpty() {
                     discard x.A("presentation:placeholder", "true")
                 }
                 discard x.A("presentation:user-transformed", "true")
             }
-            self.CommonAttrs(x, s.base, c)
-            self.Geometry(x, s.base)
-            self.PrivateAttrs(x, s.base, c)
+            self.CommonAttrs(x, s.Base, c)
+            self.Geometry(x, s.Base)
+            self.PrivateAttrs(x, s.Base, c)
             self.ShapePrivate(x, s)
             discard x.Start("draw:text-box")
             if !s.Text().IsNull() {
-                self.WriteBody(x, c, s.base, s.Text(), defaultColor, false)
+                self.WriteBody(x, c, s.Base, s.Text(), defaultColor, false)
             }
             discard x.End()
-            self.Description(x, s.base)
+            self.Description(x, s.Base)
             discard x.End()
             return
         }
         const found = s.Text()
-        const st = self.GraphicStyle(c, s.base, s.Fill(), found.Clone() if !found.IsNull() else NewTextBody(), "")
+        const st = self.GraphicStyle(c, s.Base, s.Fill(), found.Clone() if !found.IsNull() else NewTextBody(), "")
         discard x.Start("draw:custom-shape").A("draw:style-name", st)
-        self.CommonAttrs(x, s.base, c)
-        self.Geometry(x, s.base)
-        self.PrivateAttrs(x, s.base, c)
+        self.CommonAttrs(x, s.Base, c)
+        self.Geometry(x, s.Base)
+        self.PrivateAttrs(x, s.Base, c)
         self.ShapePrivate(x, s)
-        self.Description(x, s.base)
+        self.Description(x, s.Base)
         if !s.Text().IsNull() {
-            self.WriteBody(x, c, s.base, s.Text(), defaultColor, false)
+            self.WriteBody(x, c, s.Base, s.Text(), defaultColor, false)
         }
         var vb Option<String> = .None
         var path Option<String> = .None
@@ -1384,10 +1384,10 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
         if s.Shape() == ShapeKind.RoundRect {
             discard x.A("draw:modifiers", OdfFixed(s.Corner() * 21600.0, 0))
         }
-        if s.base.FlipH() {
+        if s.Base.FlipH() {
             discard x.A("draw:mirror-horizontal", "true")
         }
-        if s.base.FlipV() {
+        if s.Base.FlipV() {
             discard x.A("draw:mirror-vertical", "true")
         }
         discard x.A("draw:enhanced-path", cells.OrEmpty(path))
@@ -1424,8 +1424,8 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
     fn WriteImage(self, x XmlOut, img ImageElement, c OdpWriterCtx) void {
         const at = NewOdpAttrs()
         discard at.A("draw:fill", "none")
-        self.StrokeAttrs(at, img.base.Line(), c.Theme())
-        self.ShadowAttrs(at, img.base.Shadow(), c.Theme())
+        self.StrokeAttrs(at, img.Base.Line(), c.Theme())
+        self.ShadowAttrs(at, img.Base.Shadow(), c.Theme())
         if img.Brightness() != 0.0 {
             discard at.A("draw:luminance", OdfPct(img.Brightness()))
         }
@@ -1438,8 +1438,8 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
         if img.Opacity() < 1.0 {
             discard at.A("draw:image-opacity", OdfPct(img.Opacity()))
         }
-        if img.base.FlipH() || img.base.FlipV() {
-            discard at.A("style:mirror", "horizontal vertical" if img.base.FlipH() && img.base.FlipV() else ("horizontal" if img.base.FlipH() else "vertical"))
+        if img.Base.FlipH() || img.Base.FlipV() {
+            discard at.A("style:mirror", "horizontal vertical" if img.Base.FlipH() && img.Base.FlipV() else ("horizontal" if img.Base.FlipH() else "vertical"))
         }
         var pw = img.PixelWidth()
         var ph = img.PixelHeight()
@@ -1454,12 +1454,12 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
         const inner = "<style:graphic-properties" + at.Str() + "/>"
         const st = c.Styles().Add("graphic", "gr", inner, "")
         discard x.Start("draw:frame").A("draw:style-name", st)
-        if img.base.Placeholder() != PlaceholderKind.None {
+        if img.Base.Placeholder() != PlaceholderKind.None {
             discard x.A("presentation:class", "graphic").A("presentation:user-transformed", "true")
         }
-        self.CommonAttrs(x, img.base, c)
-        self.Geometry(x, img.base)
-        self.PrivateAttrs(x, img.base, c)
+        self.CommonAttrs(x, img.Base, c)
+        self.Geometry(x, img.Base)
+        self.PrivateAttrs(x, img.Base, c)
         if self.IncludePrivate() {
             discard x.A("sgs:image", OdfDbl(img.CropLeft()) + "|" + OdfDbl(img.CropTop()) + "|" + OdfDbl(img.CropRight()) + "|" + OdfDbl(img.CropBottom()) + "|" + OdfDbl(img.Brightness()) + "|" + OdfDbl(img.Contrast()) + "|" + OdfDbl(img.Saturation()) + "|" + ("1" if img.Sepia() else "0") + "|" + OdfDbl(img.Opacity()) + "|" + OdfDbl(img.Blur()) + "|" + OdfDbl(img.Corner()) + "|" + format.I32(img.PixelWidth()) + "|" + format.I32(img.PixelHeight()))
         }
@@ -1467,18 +1467,18 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
         discard x.Start("draw:image").A("xlink:href", href).A("xlink:type", "simple").A("xlink:show", "embed").A("xlink:actuate", "onLoad").A("draw:mime-type", img.Mime())
         discard x.Start("text:p").End()
         discard x.End()
-        self.Description(x, img.base)
+        self.Description(x, img.Base)
         discard x.End()
     }
 
     fn WriteTable(self, x XmlOut, t TableElement, c OdpWriterCtx) void {
         discard x.Start("draw:frame")
-        if t.base.Placeholder() != PlaceholderKind.None {
+        if t.Base.Placeholder() != PlaceholderKind.None {
             discard x.A("presentation:class", "table")
         }
-        self.CommonAttrs(x, t.base, c)
-        self.Geometry(x, t.base)
-        self.PrivateAttrs(x, t.base, c)
+        self.CommonAttrs(x, t.Base, c)
+        self.Geometry(x, t.Base)
+        self.PrivateAttrs(x, t.Base, c)
         if self.IncludePrivate() {
             discard x.A("sgs:table", ("1" if t.FirstRow() else "0") + "|" + ("1" if t.FirstCol() else "0") + "|" + ("1" if t.LastRow() else "0") + "|" + ("1" if t.BandedRows() else "0") + "|" + ("1" if t.BandedCols() else "0") + "|" + OdfEnc(t.StyleColor()))
             discard x.A("sgs:border", OdfLineCode(t.Border()))
@@ -1533,7 +1533,7 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
                     discard x.A("sgs:body", OdfBodyCode(cell.Text()))
                 }
                 const colHex = RendererContrastFor(c.Rctx(), fc) if fc.A > 0.3 else ""
-                self.WriteBody(x, c, t.base, cell.Text(), colHex, self.Renderer().TableCellBold(t, r, colValue2))
+                self.WriteBody(x, c, t.Base, cell.Text(), colHex, self.Renderer().TableCellBold(t, r, colValue2))
                 discard x.End()
                 colValue2 += 1
             }
@@ -1663,7 +1663,7 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
         }
         discard x.End()
         discard x.Start("office:body").Start("office:chart")
-        discard x.Start("chart:chart").A("svg:width", OdfCm(ch.base.W())).A("svg:height", OdfCm(ch.base.H())).A("chart:class", self.ChartClass(ch.Chart())).A("chart:style-name", "ch1")
+        discard x.Start("chart:chart").A("svg:width", OdfCm(ch.Base.W())).A("svg:height", OdfCm(ch.Base.H())).A("chart:class", self.ChartClass(ch.Chart())).A("chart:style-name", "ch1")
         if self.IncludePrivate() {
             const colors = cells.NewWriter()
             var i2 = 0
@@ -1815,14 +1815,14 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
         self.ChartNames().Add(strings.Copy(name))
         self.ChartDocs().Add(self.ChartDocument(ch, c.Theme()))
         discard x.Start("draw:frame")
-        if ch.base.Placeholder() != PlaceholderKind.None {
+        if ch.Base.Placeholder() != PlaceholderKind.None {
             discard x.A("presentation:class", "chart")
         }
-        self.CommonAttrs(x, ch.base, c)
-        self.Geometry(x, ch.base)
-        self.PrivateAttrs(x, ch.base, c)
+        self.CommonAttrs(x, ch.Base, c)
+        self.Geometry(x, ch.Base)
+        self.PrivateAttrs(x, ch.Base, c)
         discard x.Start("draw:object").A("xlink:href", "./" + name).A("xlink:type", "simple").A("xlink:show", "embed").A("xlink:actuate", "onLoad").End()
-        self.Description(x, ch.base)
+        self.Description(x, ch.Base)
         discard x.End()
     }
 

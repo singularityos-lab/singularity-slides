@@ -791,10 +791,10 @@ struct diagramElementData {
 }
 
 struct DiagramElement implements cells.Handle<DiagramElement> {
-    base Element
+    Base Element
     cell cells.Cell<diagramElementData>
 
-    fn Clone(self) DiagramElement { DiagramElement { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) DiagramElement { DiagramElement { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other DiagramElement) bool { self.cell.Same(other.cell) }
 
@@ -840,7 +840,7 @@ struct DiagramElement implements cells.Handle<DiagramElement> {
 
     fn Duplicate(self) Element {
         const d = NewDiagramElement()
-        self.base.CopyBase(d.base)
+        self.Base.CopyBase(d.Base)
         d.SetLayout(self.Layout())
         d.SetColors(self.Colors())
         d.SetStyle(self.Style())
@@ -851,12 +851,12 @@ struct DiagramElement implements cells.Handle<DiagramElement> {
         d.SetOriginalSig(self.OriginalSig())
         d.SetDrawing(self.Drawing().Duplicate() if !self.Drawing().IsNull() else NoElement())
         d.SetLayoutId(self.LayoutId())
-        return d.base.Clone()
+        return d.Base.Clone()
     }
 
     fn Signature(self) String {
         const sb = cells.NewWriter()
-        sb.Append(format.I32(self.Layout().Value()) + "|" + format.I32(self.Colors().Value()) + "|" + format.I32(self.Style().Value()) + "|" + values.Fixed(self.base.X(), 2) + "|" + values.Fixed(self.base.Y(), 2) + "|" + values.Fixed(self.base.W(), 2) + "|" + values.Fixed(self.base.H(), 2) + "|" + values.Fixed(self.base.Rotation(), 2))
+        sb.Append(format.I32(self.Layout().Value()) + "|" + format.I32(self.Colors().Value()) + "|" + format.I32(self.Style().Value()) + "|" + values.Fixed(self.Base.X(), 2) + "|" + values.Fixed(self.Base.Y(), 2) + "|" + values.Fixed(self.Base.W(), 2) + "|" + values.Fixed(self.Base.H(), 2) + "|" + values.Fixed(self.Base.Rotation(), 2))
         for n in self.Nodes().Items() {
             DiagramElementSigNode(sb, n)
         }
@@ -873,7 +873,7 @@ struct DiagramElement implements cells.Handle<DiagramElement> {
 
     fn MoveBy(self, dx f64, dy f64) void {
         const was = self.Pristine()
-        self.base.ownMoveBy(dx, dy)
+        self.Base.ownMoveBy(dx, dy)
         if !self.Drawing().IsNull() {
             self.Drawing().MoveBy(dx, dy)
         }
@@ -884,11 +884,11 @@ struct DiagramElement implements cells.Handle<DiagramElement> {
 
     fn ScaleInto(self, nx f64, ny f64, nw f64, nh f64) void {
         if !self.Drawing().IsNull() {
-            const sx = nw / self.base.W() if self.base.W() > 0.0 else 1.0
-            const sy = nh / self.base.H() if self.base.H() > 0.0 else 1.0
-            self.Drawing().ScaleInto(nx + (self.Drawing().X() - self.base.X()) * sx, ny + (self.Drawing().Y() - self.base.Y()) * sy, self.Drawing().W() * sx, self.Drawing().H() * sy)
+            const sx = nw / self.Base.W() if self.Base.W() > 0.0 else 1.0
+            const sy = nh / self.Base.H() if self.Base.H() > 0.0 else 1.0
+            self.Drawing().ScaleInto(nx + (self.Drawing().X() - self.Base.X()) * sx, ny + (self.Drawing().Y() - self.Base.Y()) * sy, self.Drawing().W() * sx, self.Drawing().H() * sy)
         }
-        self.base.SetGeometry(nx, ny, nw, nh)
+        self.Base.SetGeometry(nx, ny, nw, nh)
         self.SetDrawing(NoElement())
     }
 
@@ -990,11 +990,11 @@ struct DiagramElement implements cells.Handle<DiagramElement> {
     }
 
     fn DisplayName(self) String {
-        return self.base.Name() if self.base.Name() != "" else i18n.Fill1(i18n.TrIn("singularity-slides", "SmartArt: %s"), self.Layout().Label())
+        return self.Base.Name() if self.Base.Name() != "" else i18n.Fill1(i18n.TrIn("singularity-slides", "SmartArt: %s"), self.Layout().Label())
     }
 }
 
-fn NoDiagramElement() DiagramElement { DiagramElement { base = NoElement() cell = cells.NullCell<diagramElementData>() } }
+fn NoDiagramElement() DiagramElement { DiagramElement { Base = NoElement() cell = cells.NullCell<diagramElementData>() } }
 
 fn diagramElementFields() diagramElementData {
 
@@ -1012,7 +1012,7 @@ fn diagramElementFields() diagramElementData {
 
 fn freshDiagramElement() DiagramElement {
     const cell0 = cells.NewCell(diagramElementFields())
-    DiagramElement { base = Element { cell = cells.NewCell(elementFields()) sort = .DiagramElement(cell0.Clone()) } cell = cell0 }
+    DiagramElement { Base = Element { cell = cells.NewCell(elementFields()) sort = .DiagramElement(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewDiagramElement() DiagramElement {
@@ -1204,17 +1204,17 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
             s.SetFill(NewFillSolid(c))
         }
         if self.D().Colors() == DiagramColors.Outline || self.D().Style() == DiagramStyle.Outlined {
-            s.base.Line().SetColor("accent1" if self.D().Colors() == DiagramColors.Outline else ColorSpecTint(c, 0.75, 0.0))
-            s.base.Line().SetWidth(1.5)
+            s.Base.Line().SetColor("accent1" if self.D().Colors() == DiagramColors.Outline else ColorSpecTint(c, 0.75, 0.0))
+            s.Base.Line().SetWidth(1.5)
         } else {
-            s.base.Line().SetColor("lt1")
-            s.base.Line().SetWidth(1.0)
+            s.Base.Line().SetColor("lt1")
+            s.Base.Line().SetWidth(1.0)
         }
         if self.D().Style() == DiagramStyle.Subtle || self.D().Style() == DiagramStyle.Intense {
-            s.base.Shadow().SetEnabled(true)
-            s.base.Shadow().SetBlur(6.0)
-            s.base.Shadow().SetDistance(2.0)
-            s.base.Shadow().SetOpacity(0.3)
+            s.Base.Shadow().SetEnabled(true)
+            s.Base.Shadow().SetBlur(6.0)
+            s.Base.Shadow().SetDistance(2.0)
+            s.Base.Shadow().SetOpacity(0.3)
         }
     }
 
@@ -1299,21 +1299,21 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
         if s.Shape() == ShapeKind.RoundRect {
             s.SetCorner(0.1)
         }
-        s.base.SetGeometry(self.X() + x, self.Y() + y, numeric.Max(w, 1.0), numeric.Max(h, 1.0))
+        s.Base.SetGeometry(self.X() + x, self.Y() + y, numeric.Max(w, 1.0), numeric.Max(h, 1.0))
         self.Style(s, index, count, level)
         s.SetText(text.Clone())
         self.SetTotal(self.Total() + 1)
-        s.base.SetIdValue(self.Total())
-        self.Result().Add(s.base.Clone())
+        s.Base.SetIdValue(self.Total())
+        self.Result().Add(s.Base.Clone())
         return s
     }
 
     fn Label(self, x f64, y f64, w f64, h f64, n DiagramNode, align TextAlign, color String) ShapeElement {
         const s = NewShapeElement(ShapeKind.Rect)
         s.SetTextBox(true)
-        s.base.SetGeometry(self.X() + x, self.Y() + y, numeric.Max(w, 1.0), numeric.Max(h, 1.0))
+        s.Base.SetGeometry(self.X() + x, self.Y() + y, numeric.Max(w, 1.0), numeric.Max(h, 1.0))
         s.SetFill(NewFillNone())
-        s.base.Line().SetColor("")
+        s.Base.Line().SetColor("")
         const b = self.BodyOf(n, 1, false, align)
         for p in b.Paragraphs().Items() {
             for r in p.Runs().Items() {
@@ -1322,8 +1322,8 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
         }
         s.SetText(b.Clone())
         self.SetTotal(self.Total() + 1)
-        s.base.SetIdValue(self.Total())
-        self.Result().Add(s.base.Clone())
+        s.Base.SetIdValue(self.Total())
+        self.Result().Add(s.Base.Clone())
         return s
     }
 
@@ -1331,26 +1331,26 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
         const s = NewShapeElement(ShapeKind.Line)
         const lx = numeric.Min(x1, x2)
         const ly = numeric.Min(y1, y2)
-        s.base.SetGeometry(self.X() + lx, self.Y() + ly, numeric.Abs(x2 - x1), numeric.Abs(y2 - y1))
-        s.base.SetFlipH(x2 < x1)
-        s.base.SetFlipV(y2 < y1)
+        s.Base.SetGeometry(self.X() + lx, self.Y() + ly, numeric.Abs(x2 - x1), numeric.Abs(y2 - y1))
+        s.Base.SetFlipH(x2 < x1)
+        s.Base.SetFlipV(y2 < y1)
         s.SetFill(NewFillNone())
-        s.base.Line().SetColor("accent1" if self.D().Colors() == DiagramColors.Outline else ColorSpecTint(color, 0.75, 0.0))
-        s.base.Line().SetWidth(1.5)
+        s.Base.Line().SetColor("accent1" if self.D().Colors() == DiagramColors.Outline else ColorSpecTint(color, 0.75, 0.0))
+        s.Base.Line().SetWidth(1.5)
         if arrow {
-            s.base.Line().SetTail(ArrowKind.Triangle)
+            s.Base.Line().SetTail(ArrowKind.Triangle)
         }
         self.SetTotal(self.Total() + 1)
-        s.base.SetIdValue(self.Total())
-        self.Result().Add(s.base.Clone())
+        s.Base.SetIdValue(self.Total())
+        self.Result().Add(s.Base.Clone())
     }
 
     fn Arrow(self, cx f64, cy f64, size f64, angleDeg f64, index i32, count i32) void {
         const s = self.Box(cx - size / 2.0, cy - size * 0.35, size, size * 0.7, "rightArrow", index, count, 1, NoTextBody())
         s.SetFill(NewFillSolid(ColorSpecTint(self.FillFor(index, count, 0), 0.6, 0.4)))
-        s.base.Line().SetColor("")
-        s.base.Shadow().SetEnabled(false)
-        s.base.SetRotation(angleDeg)
+        s.Base.Line().SetColor("")
+        s.Base.Shadow().SetEnabled(false)
+        s.Base.SetRotation(angleDeg)
     }
 
     fn Run(self) cells.List<Element> {
@@ -1516,8 +1516,8 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
                 const bh = unit * f64.From(node2.Children().Size()) * 0.7
                 const s = self.Box(0.0, y, self.W(), bh, "rect", i, n, 1, self.BulletsOf(node2, "dk1"))
                 s.SetFill(NewFillNone())
-                s.base.Line().SetColor("")
-                s.base.Shadow().SetEnabled(false)
+                s.Base.Line().SetColor("")
+                s.Base.Shadow().SetEnabled(false)
                 y += bh
             }
             y += gap
@@ -1532,7 +1532,7 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
             const x = f64.From(i) * (cw + gap)
             discard self.Box(x, 0.0, cw, self.H() * 0.25, "rect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, false, TextAlign.Center))
             const s = self.Box(x, self.H() * 0.25, cw, self.H() * 0.75, "rect", i, n, 1, self.BulletsOf(self.D().Nodes().At(i), "dk1"))
-            s.base.Shadow().SetEnabled(false)
+            s.Base.Shadow().SetEnabled(false)
         }
     }
 
@@ -1544,7 +1544,7 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
             const y = f64.From(i) * (rh + gap)
             const back = self.Box(self.W() * 0.1, y, self.W() * 0.9, rh, "rect", i, n, 1, self.BulletsOf(self.D().Nodes().At(i), "dk1"))
             back.Text().SetInsetLeft(self.W() * 0.3)
-            back.base.Shadow().SetEnabled(false)
+            back.Base.Shadow().SetEnabled(false)
             discard self.Box(0.0, y + rh * 0.15, self.W() * 0.35, rh * 0.7, "roundRect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, false, TextAlign.Center))
         }
     }
@@ -1560,9 +1560,9 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
             discard self.Box(x, y, bw, bh, "roundRect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, !accent, TextAlign.Center))
             if accent && self.D().Nodes().At(i).Children().Size() > 0 {
                 const s = self.Box(x + bw * 0.1, y + bh * 0.8, bw * 0.8, self.H() - y - bh * 0.8 - self.H() * 0.05, "rect", i, n, 1, self.BulletsOf(self.D().Nodes().At(i), "dk1"))
-                s.base.Shadow().SetEnabled(false)
-                discard self.Result().Remove(s.base)
-                self.Result().Insert(self.Result().Size() - 1, s.base.Clone())
+                s.Base.Shadow().SetEnabled(false)
+                discard self.Result().Remove(s.Base)
+                self.Result().Insert(self.Result().Size() - 1, s.Base.Clone())
             }
             if i < n - 1 {
                 self.Arrow(x + bw + aw * 0.8, y + bh / 2.0, aw, 0.0, i, n)
@@ -1584,8 +1584,8 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
     fn ContinuousArrow(self) void {
         const n = self.D().Nodes().Size()
         const back = self.Box(0.0, 0.0, self.W(), self.H(), "rightArrow", 0, n, 1, NoTextBody())
-        back.base.Shadow().SetEnabled(false)
-        back.base.Line().SetColor("")
+        back.Base.Shadow().SetEnabled(false)
+        back.Base.Line().SetColor("")
         const cw = self.W() * 0.85 / f64.From(n)
         const s = numeric.Min(cw * 0.85, self.H() * 0.45)
         for i in range(0, n, 1) {
@@ -1640,8 +1640,8 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
             const x = f64.From(i) * sw
             const y = self.H() - f64.From(i + 1) * sh - sh
             const s = self.Box(x, y + sh, sw, self.H() - y - sh, "rect", i, n, 1, NoTextBody())
-            s.base.Shadow().SetEnabled(false)
-            s.base.Line().SetColor("")
+            s.Base.Shadow().SetEnabled(false)
+            s.Base.Line().SetColor("")
             discard self.Box(x, y, sw, sh, "rect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
         }
     }
@@ -1693,7 +1693,7 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
             arc.AdjustValues().Set("adj2", 10799999.0)
             arc.AdjustValues().Set("adj3", 8000.0)
             arc.SetFill(NewFillSolid(ColorSpecTint("accent1", 0.4, 0.6)))
-            arc.base.Line().SetColor("")
+            arc.Base.Line().SetColor("")
         }
         for i in range(0, n, 1) {
             const a = -numeric.Pi() / 2.0 + 2.0 * numeric.Pi() * f64.From(i) / f64.From(n)
@@ -1753,7 +1753,7 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
         if cycleRing && n > 0 {
             const ring = self.Box(cx - r, cy - r, r * 2.0, r * 2.0, "donut", 0, n, 1, NoTextBody())
             ring.AdjustValues().Set("adj", 4000.0)
-            ring.base.Line().SetColor("")
+            ring.Base.Line().SetColor("")
         }
         discard self.Box(cx - cs / 2.0, cy - cs / 2.0, cs, cs, "ellipse", 0, n + 1, 0, self.BodyOf(center, 0, false, TextAlign.Center))
         for i in range(0, n, 1) {
@@ -1861,7 +1861,7 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
             const cy = self.H() / 2.0 + r2 * numeric.Sin(a)
             const c = self.Box(cx - r, cy - r, r * 2.0, r * 2.0, "ellipse", i, n, 0, NoTextBody())
             c.SetFill(NewFillSolid(ColorSpecWithAlpha(self.FillFor(i, n, 0), 0.5)))
-            c.base.Shadow().SetEnabled(false)
+            c.Base.Shadow().SetEnabled(false)
             const tx = self.W() / 2.0 + (r2 + r * 0.45) * numeric.Cos(a)
             const ty = self.H() / 2.0 + (r2 + r * 0.45) * numeric.Sin(a)
             discard self.Label(tx - r * 0.6, ty - r * 0.3, r * 1.2, r * 0.6, self.D().Nodes().At(i), TextAlign.Center, "dk1")
@@ -1903,7 +1903,7 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
         for i in range(0, n, 1) {
             const s2 = s * (1.0 - f64.From(i) / f64.From(n))
             const c = self.Box((s - s2) / 2.0, (self.H() - s2) / 2.0, s2, s2, "ellipse", i, n, 0, NoTextBody())
-            c.base.Shadow().SetEnabled(false)
+            c.Base.Shadow().SetEnabled(false)
             const ly = self.H() * (f64.From(i) + 0.5) / f64.From(n)
             self.Line(s / 2.0, (self.H() - s2) / 2.0 + s / f64.From(n) * 0.25, s * 1.1, ly, "dk1", false)
             discard self.Label(s * 1.12, ly - self.H() / f64.From(n) * 0.45, self.W() - s * 1.12, self.H() / f64.From(n) * 0.9, self.D().Nodes().At(i), TextAlign.Left, "dk1")
@@ -1956,7 +1956,7 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
             const bw = numeric.Max(topW, botW)
             const s = NewShapeElement(ShapeKind.Custom)
             const y = f64.From(i) * (bh + gap)
-            s.base.SetGeometry(self.X() + (pw - bw) / 2.0, self.Y() + y, bw, bh)
+            s.Base.SetGeometry(self.X() + (pw - bw) / 2.0, self.Y() + y, bw, bh)
             const l1 = (bw - topW) / 2.0 / bw
             const l2 = (bw - botW) / 2.0 / bw
             s.Path().Add(NewPathCommand(77, cells.RealsOf([l1, 0.0])))
@@ -1969,12 +1969,12 @@ struct DiagramEngine implements cells.Handle<DiagramEngine> {
                 s.SetText(self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
             }
             self.SetTotal(self.Total() + 1)
-            s.base.SetIdValue(self.Total())
-            self.Result().Add(s.base.Clone())
+            s.Base.SetIdValue(self.Total())
+            self.Result().Add(s.Base.Clone())
             if list {
                 const t = self.Box(pw * 0.45, y + bh * 0.1, self.W() - pw * 0.45, bh * 0.8, "roundRect", i, n, 1, self.BodyOf(self.D().Nodes().At(i), 1, true, TextAlign.Center))
                 t.SetFill(NewFillSolid("lt1"))
-                t.base.Line().SetColor("accent1")
+                t.Base.Line().SetColor("accent1")
             }
         }
     }
@@ -2028,9 +2028,9 @@ fn freshDiagramEngine() DiagramEngine {
 fn NewDiagramEngine(d DiagramElement) DiagramEngine {
     const made = freshDiagramEngine()
     made.SetD(d.Clone())
-    made.SetX(d.base.X())
-    made.SetY(d.base.Y())
-    made.SetW(numeric.Max(d.base.W(), 10.0))
-    made.SetH(numeric.Max(d.base.H(), 10.0))
+    made.SetX(d.Base.X())
+    made.SetY(d.Base.Y())
+    made.SetW(numeric.Max(d.Base.W(), 10.0))
+    made.SetH(numeric.Max(d.Base.H(), 10.0))
     made
 }

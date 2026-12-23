@@ -93,7 +93,7 @@ fn MediaProbeFill(m MediaElement) void {
             var width = 0
             var height = 0
             if ImageCacheSizeOf(poster, &width, &height) && width > 0 {
-                m.base.SetH(m.base.W() * f64.From(height) / f64.From(width))
+                m.Base.SetH(m.Base.W() * f64.From(height) / f64.From(width))
             }
         }
         None: {}

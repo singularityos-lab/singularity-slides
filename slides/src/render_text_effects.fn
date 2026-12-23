@@ -130,8 +130,8 @@ fn TextEffectsTextPath(cr sit.Canvas, tl TextLayout, ox f64, oy f64) void {
 fn TextEffectsDraw(r Renderer, cr sit.Canvas, ctx RenderContext, s ShapeElement, x f64, y f64, w f64, h f64, defaultColor String) void {
     const body = s.Text()
     const fx = s.Effects()
-    const tl = r.FitText(ctx, s.base, body, w, h, defaultColor)
-    const anchor = ctx.Pres().EffectiveAnchor(ctx.Slide(), ctx.Layout(), ctx.Master(), s.base, body)
+    const tl = r.FitText(ctx, s.Base, body, w, h, defaultColor)
+    const anchor = ctx.Pres().EffectiveAnchor(ctx.Slide(), ctx.Layout(), ctx.Master(), s.Base, body)
     const avail = h - body.InsetTop() - body.InsetBottom()
     const oy = values.NewRealVar(y + body.InsetTop())
     if anchor == TextAnchor.Middle {
@@ -146,7 +146,7 @@ fn TextEffectsDraw(r Renderer, cr sit.Canvas, ctx RenderContext, s ShapeElement,
     if fx.TextShadow() {
         const tl2 = tl.Clone()
         const oy2 = oy.Clone()
-        EffectsShadow(cr, "ts" + format.I32(s.base.IdValue()) + ":" + body.PlainText() + ":" + values.General(w, 6) + ":" + values.General(h, 6), x, y, w, h, NewRgba(0.0, 0.0, 0.0, 0.45), 4.0, 2.0, 2.5, NewPathFunc(fn(c sit.Canvas) void capture($tl2, ox, $oy2) {
+        EffectsShadow(cr, "ts" + format.I32(s.Base.IdValue()) + ":" + body.PlainText() + ":" + values.General(w, 6) + ":" + values.General(h, 6), x, y, w, h, NewRgba(0.0, 0.0, 0.0, 0.45), 4.0, 2.0, 2.5, NewPathFunc(fn(c sit.Canvas) void capture($tl2, ox, $oy2) {
             TextEffectsTextPath(c, tl2, ox, oy2.Get())
         }), false, 0.0)
     }
@@ -155,7 +155,7 @@ fn TextEffectsDraw(r Renderer, cr sit.Canvas, ctx RenderContext, s ShapeElement,
         gc.A = gc.A * 0.7
         const tl2 = tl.Clone()
         const oy2 = oy.Clone()
-        EffectsShadow(cr, "tg" + format.I32(s.base.IdValue()) + ":" + body.PlainText() + ":" + values.General(w, 6) + ":" + values.General(h, 6) + ":" + values.General(fx.TextGlowRadius(), 6), x, y, w, h, gc, fx.TextGlowRadius(), 0.0, 0.0, NewPathFunc(fn(c sit.Canvas) void capture($tl2, ox, $oy2) {
+        EffectsShadow(cr, "tg" + format.I32(s.Base.IdValue()) + ":" + body.PlainText() + ":" + values.General(w, 6) + ":" + values.General(h, 6) + ":" + values.General(fx.TextGlowRadius(), 6), x, y, w, h, gc, fx.TextGlowRadius(), 0.0, 0.0, NewPathFunc(fn(c sit.Canvas) void capture($tl2, ox, $oy2) {
             TextEffectsTextPath(c, tl2, ox, oy2.Get())
         }), true, fx.TextGlowRadius() * 2.0)
     }

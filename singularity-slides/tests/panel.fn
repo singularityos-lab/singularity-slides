@@ -1,0 +1,172 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import sit
+import slides as engine
+import texts
+
+fn pump() void {
+    for step in range(0, 200, 1) {
+        discard step
+        if !sit.Iterate(false) return
+    }
+}
+
+fn churn() void {
+    const junk = cells.Texts()
+    for i in range(0, 3000, 1) { junk.Add(values.RepeatText(values.UintOfI32(97 + i % 26), i % 40 + 1)) }
+}
+
+/// Finds the last visible label with a text below a widget; the first one can be the value in the header.
+fn findLabel(root sit.WidgetRef, wanted String) Option<sit.WidgetRef> {
+    var last Option<sit.WidgetRef> = .None
+    match root.AsLabel() {
+        Some(label): { if label.GetText() == wanted && root.GetMapped() { last = .Some(root) } }
+        None: {}
+    }
+    var child = root.GetFirstChild()
+    while true {
+        const each = child else { break }
+        const found = findLabel(each, wanted)
+        if found.IsSome() { last = found }
+        child = each.GetNextSibling()
+    }
+    last
+}
+
+/// The list row around a widget.
+fn rowAround(inner sit.WidgetRef) Option<sit.WidgetRef> {
+    var at Option<sit.WidgetRef> = .Some(inner)
+    while true {
+        const each = at else { break }
+        if each.GetCssName() == "row" return .Some(each)
+        at = each.GetParent()
+    }
+    .None
+}
+
+fn findChart(doc engine.Document, &index i32) engine.ChartElement {
+    index = -1
+    for i in range(0, doc.Pres().Slides().Size(), 1) {
+        for e in doc.Pres().Slides().At(i).Elements().Items() {
+            if e.IsChartElement() {
+                index = i
+                return e.AsChartElement()
+            }
+        }
+    }
+    return engine.NoChartElement()
+}
+
+fn selectChart(win SlidesWindow) engine.ChartElement {
+    var index = 0
+    const ch = findChart(win.Doc(), &index)
+    values.Assert(!ch.IsNull())
+    win.GoToSlide(index)
+    pump()
+    win.Canvas().Select(ch.Base, false)
+    pump()
+    return ch
+}
+
+fn choose(win SlidesWindow, title String, label String) void {
+    const named = findLabel(win.base().Window.AsWidget(), title) else { panic("no row " + title) }
+    const row = rowAround(named) else { panic("no list row " + title) }
+    churn()
+    const expander = sinty.ExpanderRowFrom(row)
+    expander.SetExpanded(true)
+    pump()
+    const wanted = findLabel(row, label) else { panic("no choice " + label) }
+    const picked = rowAround(wanted) else { panic("no choice row " + label) }
+    discard picked.Activate()
+    pump()
+    churn()
+}
+
+fn cycleKinds(win SlidesWindow) void {
+    const items = cells.NewList<engine.ChartKind>(fn(value engine.ChartKind) engine.ChartKind { value }, fn(left engine.ChartKind, right engine.ChartKind) bool { left == right })
+    items.Add(engine.ChartKind.Column)
+    items.Add(engine.ChartKind.Bar)
+    items.Add(engine.ChartKind.Line)
+    items.Add(engine.ChartKind.Area)
+    items.Add(engine.ChartKind.Pie)
+    items.Add(engine.ChartKind.Doughnut)
+    items.Add(engine.ChartKind.Scatter)
+    const kinds = items.Clone()
+    var ch = selectChart(win)
+    for round in range(0, 2, 1) {
+        for k in kinds.Items() {
+            choose(win, i18n.Tr("Type"), k.Label())
+            values.Assert(ch.Chart() == k)
+            if round == 1 {
+                win.Canvas().EmitSelectionChanged()
+                pump()
+            }
+            if round == 1 && !k.IsRadial() && k != engine.ChartKind.Scatter {
+                choose(win, i18n.Tr("Grouping"), i18n.Tr("Stacked"))
+                values.Assert(ch.Grouping() == engine.ChartGrouping.Stacked)
+                choose(win, i18n.Tr("Grouping"), i18n.Tr("Clustered"))
+            }
+            win.Canvas().EmitSelectionChanged()
+            pump()
+        }
+    }
+    choose(win, i18n.Tr("Legend"), i18n.Tr("Top"))
+    values.Assert(ch.Legend() == engine.LegendPosition.Top)
+    win.Run("undo")
+    pump()
+    ch = selectChart(win)
+    choose(win, i18n.Tr("Type"), engine.ChartKind.Pie.Label())
+    values.Assert(ch.Chart() == engine.ChartKind.Pie)
+    win.Run("undo")
+    pump()
+    win.Run("redo")
+    pump()
+    ch = selectChart(win)
+    values.Assert(ch.Chart() == engine.ChartKind.Pie)
+    for k in kinds.Items() {
+        choose(win, i18n.Tr("Type"), k.Label())
+        values.Assert(ch.Chart() == k)
+    }
+}
+
+fn roundTrip(win SlidesWindow, kind engine.FileKind, name String) void {
+    const data = engine.DocumentSerialize(win.Doc().Pres(), kind) else problem { panic(problem.Message) }
+    const read = engine.DocumentLoadBytes(data, name) else problem { panic(problem.Message) }
+    win.LoadDocument(engine.NewDocument(read))
+    pump()
+    cycleKinds(win)
+}
+
+fn checkWindow(host sinty.AppHost) void {
+    const app = NewSlidesApp(host)
+    const win = NewSlidesWindow(app)
+    win.base().Present()
+    for id in cells.TextsOf(["review", "status", "pitch"]).Items() {
+        win.LoadDocument(engine.NewDocument(engine.TemplatesBuild(id)))
+        pump()
+        cycleKinds(win)
+        roundTrip(win, engine.FileKind.Pptx, "round.pptx")
+        roundTrip(win, engine.FileKind.Odp, "round.odp")
+    }
+    win.base().Window.Destroy()
+}
+
+test "change the charts of a deck from the panel" {
+    const display = cells.OrEmpty(values.EnvironmentText("SLIDES_UI_TEST_DISPLAY"))
+    if display == "" {
+        values.Print("ui test skipped: set SLIDES_UI_TEST_DISPLAY to a private display\n")
+        return
+    }
+    const runtime = sinty.Start("dev.sinty.slides.test", "Slides")
+    const application = sinty.NewApplication("dev.sinty.slides.test", runtime.Emitter(), false, 1, 2)
+    var arguments = texts.NewList()
+    arguments.Append("singularity-slides")
+    discard sinty.RunApplication($application, arguments, fn(running sinty.Application) i32 {
+        checkWindow(sinty.AppHost { Application = sinty.ApplicationHandle(running) })
+        0
+    })
+}

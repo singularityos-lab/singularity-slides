@@ -1,0 +1,992 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import slides as engine
+import std.format
+import std.text as strings
+
+struct slidesSidebarMasterActivated {
+    m engine.Master
+    l engine.Layout
+}
+
+struct slidesSidebarContextRequested {
+    index i32
+    row sit.WidgetRef
+}
+
+struct slidesSidebarMoveRequested {
+    indices cells.List<i32>
+    to i32
+}
+
+struct sorterViewContextRequested {
+    index i32
+    cell sit.WidgetRef
+}
+
+struct sorterViewMoveRequested {
+    indices cells.List<i32>
+    to i32
+}
+
+struct thumbCacheData {
+    cache cells.Map<String, sit.Texture>
+    renderer engine.Renderer
+}
+
+struct ThumbCache implements cells.Handle<ThumbCache> {
+    cell cells.Cell<thumbCacheData>
+
+    fn Clone(self) ThumbCache { ThumbCache { cell = self.cell.Clone() } }
+
+    fn Same(self, other ThumbCache) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Cache(self) cells.Map<String, sit.Texture> { cells.Read(self.cell, fn(data thumbCacheData) cells.Map<String, sit.Texture> { data.cache.Clone() }) }
+
+    fn SetCache(self, value cells.Map<String, sit.Texture>) void { self.cell.Edit(fn(&data thumbCacheData) void capture(value) { data.cache = value.Clone() }) }
+
+    fn Renderer(self) engine.Renderer { cells.Read(self.cell, fn(data thumbCacheData) engine.Renderer { data.renderer.Clone() }) }
+
+    fn SetRenderer(self, value engine.Renderer) void { self.cell.Edit(fn(&data thumbCacheData) void capture(value) { data.renderer = value.Clone() }) }
+
+    fn Slide(self, p engine.Presentation, s engine.Slide, width i32) sit.Texture {
+        const k = ThumbCacheKey(s.Id(), width)
+        match self.Cache().Get(k) {
+            Some(found): { return found }
+            None: {}
+        }
+        const t = ThumbCacheTextureOf(self.Renderer().Thumbnail(p, s, width))
+        self.Cache().Set(strings.Copy(k), t)
+        return t
+    }
+
+    fn Layout(self, p engine.Presentation, m engine.Master, l engine.Layout, width i32) sit.Texture {
+        const k = ThumbCacheKey(if !l.IsNull() { l.Id() } else { m.Id() }, width)
+        match self.Cache().Get(k) {
+            Some(found): { return found }
+            None: {}
+        }
+        const height = values.IntOfF64(numeric.Round(f64.From(width) * p.Height() / p.Width()))
+        const surf = drawing.NewPicture(width, height)
+        const cr = surf.Canvas()
+        cr.Scale(f64.From(width) / p.Width(), f64.From(width) / p.Width())
+        const r = engine.NewRenderer()
+        r.SetEditMode(true)
+        r.DrawMasterView(cr, p, m, l)
+        const t = ThumbCacheTextureOf(surf)
+        self.Cache().Set(strings.Copy(k), t)
+        return t
+    }
+
+    fn Invalidate(self, id u64) void {
+        const dead = cells.Texts()
+        const prefix = format.U64(id) + ":"
+        for k in self.Cache().Keys().Items() {
+            if strings.StartsWith(k, prefix) {
+                dead.Add(strings.Copy(k))
+            }
+        }
+        for k2 in dead.Items() {
+            discard self.Cache().Unset(k2)
+        }
+    }
+
+    fn Clear(self) void {
+        self.Cache().Clear()
+    }
+}
+
+fn NoThumbCache() ThumbCache { ThumbCache { cell = cells.NullCell<thumbCacheData>() } }
+
+fn thumbCacheFields() thumbCacheData {
+
+    thumbCacheData {
+        cache = cells.TextMap<sit.Texture>(fn(value sit.Texture) sit.Texture { value })
+        renderer = engine.NewRenderer()
+    }
+}
+
+fn freshThumbCache() ThumbCache {
+
+    ThumbCache { cell = cells.NewCell(thumbCacheFields()) }
+}
+
+fn NewThumbCache() ThumbCache {
+    const made = freshThumbCache()
+    made
+}
+
+fn ThumbCacheKey(id u64, width i32) String {
+    return format.U64(id) + ":" + format.I32(width)
+}
+
+fn ThumbCacheTextureOf(surf drawing.Picture) sit.Texture {
+    const w = surf.Width()
+    const h = surf.Height()
+    const rows = surf.Rows()
+    const bytes = rows.Slice(0, surf.Width() * 4 * h)
+    return sit.NewMemoryTexture(w, h, .B8G8R8A8_PREMULTIPLIED, bytes.ToBytes(), values.UlongOfI32(surf.Width() * 4))
+}
+
+struct slideRowData {
+    index i32
+    picture Option<sit.Picture>
+    number Option<sit.Label>
+    hiddenIcon Option<sit.Image>
+    sectionButton Option<sit.Button>
+    sectionLabel Option<sit.Label>
+    sectionIcon Option<sit.Image>
+    presence Option<sit.Label>
+}
+
+struct SlideRow implements cells.Handle<SlideRow> {
+    native Option<sit.ListBoxRow>
+    cell cells.Cell<slideRowData>
+
+    fn Clone(self) SlideRow { SlideRow { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other SlideRow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.ListBoxRow { values.Must(self.native) }
+
+    fn Index(self) i32 { cells.Read(self.cell, fn(data slideRowData) i32 { data.index }) }
+
+    fn SetIndex(self, value i32) void { self.cell.Edit(fn(&data slideRowData) void capture(value) { data.index = value }) }
+
+    fn Picture(self) sit.Picture { cells.Read(self.cell, fn(data slideRowData) sit.Picture { values.Must(data.picture) }) }
+
+    fn SetPicture(self, value sit.Picture) void { self.cell.Edit(fn(&data slideRowData) void capture(value) { data.picture = .Some(value) }) }
+
+    fn Number(self) sit.Label { cells.Read(self.cell, fn(data slideRowData) sit.Label { values.Must(data.number) }) }
+
+    fn SetNumber(self, value sit.Label) void { self.cell.Edit(fn(&data slideRowData) void capture(value) { data.number = .Some(value) }) }
+
+    fn HiddenIcon(self) sit.Image { cells.Read(self.cell, fn(data slideRowData) sit.Image { values.Must(data.hiddenIcon) }) }
+
+    fn SetHiddenIcon(self, value sit.Image) void { self.cell.Edit(fn(&data slideRowData) void capture(value) { data.hiddenIcon = .Some(value) }) }
+
+    fn SectionButton(self) sit.Button { cells.Read(self.cell, fn(data slideRowData) sit.Button { values.Must(data.sectionButton) }) }
+
+    fn SetSectionButton(self, value sit.Button) void { self.cell.Edit(fn(&data slideRowData) void capture(value) { data.sectionButton = .Some(value) }) }
+
+    fn SectionLabel(self) sit.Label { cells.Read(self.cell, fn(data slideRowData) sit.Label { values.Must(data.sectionLabel) }) }
+
+    fn SetSectionLabel(self, value sit.Label) void { self.cell.Edit(fn(&data slideRowData) void capture(value) { data.sectionLabel = .Some(value) }) }
+
+    fn SectionIcon(self) sit.Image { cells.Read(self.cell, fn(data slideRowData) sit.Image { values.Must(data.sectionIcon) }) }
+
+    fn SetSectionIcon(self, value sit.Image) void { self.cell.Edit(fn(&data slideRowData) void capture(value) { data.sectionIcon = .Some(value) }) }
+
+    fn Presence(self) sit.Label { cells.Read(self.cell, fn(data slideRowData) sit.Label { values.Must(data.presence) }) }
+
+    fn SetPresence(self, value sit.Label) void { self.cell.Edit(fn(&data slideRowData) void capture(value) { data.presence = .Some(value) }) }
+}
+
+fn NoSlideRow() SlideRow { SlideRow { native = .None cell = cells.NullCell<slideRowData>() } }
+
+fn slideRowFields() slideRowData {
+
+    slideRowData {
+        index = 0
+        picture = .None
+        number = .None
+        hiddenIcon = .None
+        sectionButton = .None
+        sectionLabel = .None
+        sectionIcon = .None
+        presence = .None
+    }
+}
+
+fn freshSlideRow() SlideRow {
+    const base = sit.NewListBoxRow()
+    SlideRow { native = .Some(base) cell = cells.NewCell(slideRowFields()) }
+}
+
+fn NewSlideRow(index i32) SlideRow {
+    const made = freshSlideRow()
+    made.SetIndex(index)
+    made.base().AddCssClass("slides-thumb-row")
+    const outer = sit.NewBox(sit.Orientation.Vertical, 4)
+    made.SetSectionButton(sit.NewButton())
+    made.SectionButton().AddCssClass("flat")
+    made.SectionButton().SetHalign(sit.Align.Fill)
+    made.SetSectionLabel(sit.NewLabel(""))
+    made.SectionLabel().SetXalign(0)
+    made.SectionLabel().SetHexpand(true)
+    made.SectionLabel().SetEllipsize(sit.EllipsizeMode.End)
+    made.SectionLabel().AddCssClass("heading")
+    made.SetSectionIcon(sit.NewImageFromIconName("pan-down-symbolic"))
+    const sb = sit.NewBox(sit.Orientation.Horizontal, 6)
+    sb.Append(made.SectionIcon())
+    sb.Append(made.SectionLabel())
+    made.SectionButton().SetChild(sb)
+    made.SectionButton().SetVisible(false)
+    outer.Append(made.SectionButton())
+    const box = sit.NewBox(sit.Orientation.Horizontal, 8)
+    const side = sit.NewBox(sit.Orientation.Vertical, 4)
+    side.SetValign(sit.Align.Start)
+    made.SetNumber(sit.NewLabel(format.I32(index + 1)))
+    made.Number().AddCssClass("caption")
+    made.Number().AddCssClass("dim-label")
+    made.Number().AddCssClass("slides-thumb-number")
+    made.Number().SetXalign(1)
+    made.SetHiddenIcon(sit.NewImageFromIconName("view-conceal-symbolic"))
+    made.HiddenIcon().SetPixelSize(12)
+    made.HiddenIcon().AddCssClass("dim-label")
+    made.HiddenIcon().SetTooltipText(i18n.TrIn("singularity-slides", "Hidden during the slideshow"))
+    made.SetPresence(sit.NewLabel(""))
+    made.Presence().AddCssClass("caption")
+    made.Presence().SetUseMarkup(true)
+    made.Presence().SetVisible(false)
+    side.Append(made.Number())
+    side.Append(made.HiddenIcon())
+    side.Append(made.Presence())
+    box.Append(side)
+    made.SetPicture(sit.NewPicture())
+    made.Picture().AddCssClass("slides-thumb")
+    made.Picture().SetCanShrink(true)
+    made.Picture().SetContentFit(sit.ContentFit.Fill)
+    made.Picture().SetHalign(sit.Align.Start)
+    made.Picture().SetOverflow(sit.Overflow.Hidden)
+    box.Append(made.Picture())
+    outer.Append(box)
+    made.base().SetChild(outer)
+    made
+}
+
+struct slidesSidebarData {
+    list Option<sit.ListBox>
+    thumbs ThumbCache
+    pres engine.Presentation
+    syncing bool
+    masterMode bool
+    rows cells.List<SlideRow>
+    masterItems cells.List<engine.Layout>
+    masterOwner cells.List<engine.Master>
+    presence cells.Map<i32, String>
+    slideActivatedEvent cells.Signal<i32>
+    masterActivatedEvent cells.Signal<slidesSidebarMasterActivated>
+    contextRequestedEvent cells.Signal<slidesSidebarContextRequested>
+    moveRequestedEvent cells.Signal<slidesSidebarMoveRequested>
+    newSlideRequestedEvent cells.Signal<bool>
+    sectionToggledEvent cells.Signal<i32>
+}
+
+struct SlidesSidebar implements cells.Handle<SlidesSidebar> {
+    native Option<sinty.AppSidebar>
+    cell cells.Cell<slidesSidebarData>
+
+    fn Clone(self) SlidesSidebar { SlidesSidebar { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other SlidesSidebar) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppSidebar { values.Must(self.native) }
+
+    fn List(self) sit.ListBox { cells.Read(self.cell, fn(data slidesSidebarData) sit.ListBox { values.Must(data.list) }) }
+
+    fn SetList(self, value sit.ListBox) void { self.cell.Edit(fn(&data slidesSidebarData) void capture(value) { data.list = .Some(value) }) }
+
+    fn Thumbs(self) ThumbCache { cells.Read(self.cell, fn(data slidesSidebarData) ThumbCache { data.thumbs.Clone() }) }
+
+    fn SetThumbs(self, value ThumbCache) void { self.cell.Edit(fn(&data slidesSidebarData) void capture(value) { data.thumbs = value.Clone() }) }
+
+    fn Pres(self) engine.Presentation { cells.Read(self.cell, fn(data slidesSidebarData) engine.Presentation { data.pres.Clone() }) }
+
+    fn SetPres(self, value engine.Presentation) void { self.cell.Edit(fn(&data slidesSidebarData) void capture(value) { data.pres = value.Clone() }) }
+
+    fn Syncing(self) bool { cells.Read(self.cell, fn(data slidesSidebarData) bool { data.syncing }) }
+
+    fn SetSyncing(self, value bool) void { self.cell.Edit(fn(&data slidesSidebarData) void capture(value) { data.syncing = value }) }
+
+    fn Rows(self) cells.List<SlideRow> { cells.Read(self.cell, fn(data slidesSidebarData) cells.List<SlideRow> { data.rows.Clone() }) }
+
+    fn RowAt(self, index i32) SlideRow {
+        if index < 0 || index >= self.Rows().Size() return NoSlideRow()
+        self.Rows().At(index)
+    }
+
+    fn RowOf(self, row sit.ListBoxRow) SlideRow { self.RowAt(row.GetIndex()) }
+
+    fn MasterMode(self) bool { cells.Read(self.cell, fn(data slidesSidebarData) bool { data.masterMode }) }
+
+    fn SetMasterMode(self, value bool) void { self.cell.Edit(fn(&data slidesSidebarData) void capture(value) { data.masterMode = value }) }
+
+    fn MasterItems(self) cells.List<engine.Layout> { cells.Read(self.cell, fn(data slidesSidebarData) cells.List<engine.Layout> { data.masterItems.Clone() }) }
+
+    fn SetMasterItems(self, value cells.List<engine.Layout>) void { self.cell.Edit(fn(&data slidesSidebarData) void capture(value) { data.masterItems = value.Clone() }) }
+
+    fn MasterOwner(self) cells.List<engine.Master> { cells.Read(self.cell, fn(data slidesSidebarData) cells.List<engine.Master> { data.masterOwner.Clone() }) }
+
+    fn SetMasterOwner(self, value cells.List<engine.Master>) void { self.cell.Edit(fn(&data slidesSidebarData) void capture(value) { data.masterOwner = value.Clone() }) }
+
+    fn Presence(self) cells.Map<i32, String> { cells.Read(self.cell, fn(data slidesSidebarData) cells.Map<i32, String> { data.presence.Clone() }) }
+
+    fn SetPresence(self, value cells.Map<i32, String>) void { self.cell.Edit(fn(&data slidesSidebarData) void capture(value) { data.presence = value.Clone() }) }
+
+    fn OnSlideActivated(self, $handler fn(i32) void) u64 { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<i32> { data.slideActivatedEvent.Clone() }).Connect($handler) }
+
+    fn EmitSlideActivated(self, index i32) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<i32> { data.slideActivatedEvent.Clone() }).Emit(index) }
+
+    fn ForgetSlideActivated(self, id u64) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<i32> { data.slideActivatedEvent.Clone() }).Disconnect(id) }
+
+    fn OnMasterActivated(self, $handler fn(engine.Master, engine.Layout) void) u64 { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarMasterActivated> { data.masterActivatedEvent.Clone() }).Connect(fn(value slidesSidebarMasterActivated) void capture($handler) { handler(value.m, value.l) }) }
+
+    fn EmitMasterActivated(self, m engine.Master, l engine.Layout) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarMasterActivated> { data.masterActivatedEvent.Clone() }).Emit(slidesSidebarMasterActivated { m = m.Clone() l = l.Clone() }) }
+
+    fn ForgetMasterActivated(self, id u64) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarMasterActivated> { data.masterActivatedEvent.Clone() }).Disconnect(id) }
+
+    fn OnContextRequested(self, $handler fn(i32, sit.WidgetRef) void) u64 { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarContextRequested> { data.contextRequestedEvent.Clone() }).Connect(fn(value slidesSidebarContextRequested) void capture($handler) { handler(value.index, value.row) }) }
+
+    fn EmitContextRequested(self, index i32, row sit.WidgetRef) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarContextRequested> { data.contextRequestedEvent.Clone() }).Emit(slidesSidebarContextRequested { index = index row = row }) }
+
+    fn ForgetContextRequested(self, id u64) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarContextRequested> { data.contextRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnMoveRequested(self, $handler fn(cells.List<i32>, i32) void) u64 { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarMoveRequested> { data.moveRequestedEvent.Clone() }).Connect(fn(value slidesSidebarMoveRequested) void capture($handler) { handler(value.indices, value.to) }) }
+
+    fn EmitMoveRequested(self, indices cells.List<i32>, to i32) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarMoveRequested> { data.moveRequestedEvent.Clone() }).Emit(slidesSidebarMoveRequested { indices = indices.Clone() to = to }) }
+
+    fn ForgetMoveRequested(self, id u64) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarMoveRequested> { data.moveRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnNewSlideRequested(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<bool> { data.newSlideRequestedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitNewSlideRequested(self) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<bool> { data.newSlideRequestedEvent.Clone() }).Emit(true) }
+
+    fn ForgetNewSlideRequested(self, id u64) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<bool> { data.newSlideRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnSectionToggled(self, $handler fn(i32) void) u64 { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<i32> { data.sectionToggledEvent.Clone() }).Connect($handler) }
+
+    fn EmitSectionToggled(self, index i32) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<i32> { data.sectionToggledEvent.Clone() }).Emit(index) }
+
+    fn ForgetSectionToggled(self, id u64) void { cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<i32> { data.sectionToggledEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<i32> { data.slideActivatedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarMasterActivated> { data.masterActivatedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarContextRequested> { data.contextRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<slidesSidebarMoveRequested> { data.moveRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<bool> { data.newSlideRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slidesSidebarData) cells.Signal<i32> { data.sectionToggledEvent.Clone() }).Disconnect(id)
+    }
+
+    fn OnRowChosen(self, row SlideRow) void {
+        if self.MasterMode() {
+            const i = row.Index()
+            if i < 0 || i >= self.MasterItems().Size() return
+            const m = self.MasterOwner().At(i)
+            const l = self.MasterItems().At(i)
+            self.EmitMasterActivated(m, l)
+        } else {
+            self.EmitSlideActivated(row.Index())
+        }
+    }
+
+    fn SelectedIndices(self) cells.List<i32> {
+        var out = cells.Ints()
+        const found = self.List().GetSelectedRows()
+        const each = cells.NewList<sit.ListBoxRow>(fn(value sit.ListBoxRow) sit.ListBoxRow { value })
+        for at in range(0, found.Len()) {
+            const taken = found.At(at, fn(value sit.ListBoxRow) sit.ListBoxRow { value }) else { break }
+            each.Add(taken)
+        }
+        for r in each.Items() {
+            out.Add(self.RowOf(r).Index())
+        }
+        for i in range(0, out.Size(), 1) {
+            for j in range(i + 1, out.Size(), 1) {
+                if out.At(j) < out.At(i) {
+                    const t = out.At(i)
+                    out.Set(i, out.At(j))
+                    out.Set(j, t)
+                }
+            }
+        }
+        return out.Copy()
+    }
+
+    fn Clear(self) void {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.List().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.List().Remove(values.Must(child))
+        }
+        self.Rows().Clear()
+    }
+
+    fn Load(self, p engine.Presentation, current i32) void {
+        self.SetPres(p.Clone())
+        self.SetMasterMode(false)
+        self.SetSyncing(true)
+        self.Clear()
+        var collapsed = false
+        var i = 0
+        while i < p.Slides().Size() {
+            const row = NewSlideRow(i)
+            self.FillRow(row)
+            const mark = p.Slides().At(i).Section()
+            if !mark.IsNull() {
+                collapsed = mark.Collapsed()
+                const count = p.SectionEnd(i) - i
+                row.SectionButton().SetVisible(true)
+                row.SectionLabel().SetLabel(mark.Name() + " (" + format.I32(count) + ")")
+                row.SectionIcon().SetFromIconName("pan-end-symbolic" if mark.Collapsed() else "pan-down-symbolic")
+                row.SectionButton().SetTooltipText(i18n.TrIn("singularity-slides", "Expand Section") if mark.Collapsed() else i18n.TrIn("singularity-slides", "Collapse Section"))
+                const si = i
+                const owner = self.Clone()
+                discard row.SectionButton().OnClicked(fn() void capture($owner, si) {
+                    owner.EmitSectionToggled(si)
+                })
+            } else {
+                if collapsed {
+                    row.base().SetVisible(false)
+                }
+            }
+            self.AttachDnd(row)
+            const click = sit.NewGestureClick()
+            click.SetButton(3)
+            const idx = i
+            const row2 = row.Clone()
+            const owner = self.Clone()
+            discard click.OnPressed(fn(n i32, x f64, y f64) void capture($row2, $owner, idx) {
+                if !row2.base().IsSelected() {
+                    owner.List().UnselectAll()
+                    owner.List().SelectRow(row2.base())
+                }
+                owner.EmitContextRequested(idx, row2.base().AsWidget())
+            })
+            row.base().AddController(click)
+            self.Rows().Add(row.Clone())
+            self.List().Append(row.base())
+            i += 1
+        }
+        self.SelectIndex(current)
+        self.SetSyncing(false)
+    }
+
+    fn FillRow(self, row SlideRow) void {
+        const s = self.Pres().Slides().At(row.Index())
+        row.Picture().SetPaintable(self.Thumbs().Slide(self.Pres(), s, SlidesSidebarThumb() * numeric.MaxInt(1, self.base().Root.GetScaleFactor())))
+        row.Picture().SetSizeRequest(SlidesSidebarThumb(), values.IntOfF64(numeric.Round(f64.From(SlidesSidebarThumb()) * self.Pres().Height() / self.Pres().Width())))
+        row.Number().SetLabel(format.I32(row.Index() + 1))
+        row.HiddenIcon().SetVisible(s.Hidden())
+        if s.Hidden() {
+            row.base().AddCssClass("slides-thumb-hidden")
+        } else {
+            row.base().RemoveCssClass("slides-thumb-hidden")
+        }
+        if self.Presence().Has(s.Uid()) {
+            row.Presence().SetLabel(cells.OrEmpty(self.Presence().Get(s.Uid())))
+            row.Presence().SetVisible(true)
+        }
+        const title = s.Title()
+        row.base().SetTooltipText(i18n.Fill2(i18n.TrIn("singularity-slides", "Slide %d: %s"), format.I32(row.Index() + 1), title) if title != "" else i18n.Fill1(i18n.TrIn("singularity-slides", "Slide %d"), format.I32(row.Index() + 1)))
+    }
+
+    fn LoadMasters(self, p engine.Presentation, curMaster engine.Master, curLayout engine.Layout) void {
+        self.SetPres(p.Clone())
+        self.SetMasterMode(true)
+        self.SetSyncing(true)
+        self.Clear()
+        self.MasterItems().Clear()
+        self.MasterOwner().Clear()
+        var i = 0
+        for m in p.Masters().Items() {
+            const before = i
+            i += 1
+            const row = NewSlideRow(before)
+            row.Number().SetLabel("M")
+            row.HiddenIcon().SetVisible(false)
+            row.Picture().SetPaintable(self.Thumbs().Layout(p, m, engine.NoLayout(), SlidesSidebarThumb() * numeric.MaxInt(1, self.base().Root.GetScaleFactor())))
+            row.Picture().SetSizeRequest(SlidesSidebarThumb(), values.IntOfF64(numeric.Round(f64.From(SlidesSidebarThumb()) * p.Height() / p.Width())))
+            row.base().SetTooltipText(i18n.Fill1(i18n.TrIn("singularity-slides", "Master: %s"), m.Name()))
+            self.MasterItems().Add(engine.NoLayout())
+            self.MasterOwner().Add(m.Clone())
+            self.Rows().Add(row.Clone())
+            self.List().Append(row.base())
+            if m.Same(curMaster) && curLayout.IsNull() {
+                self.List().SelectRow(row.base())
+            }
+            for l in m.Layouts().Items() {
+                const before2 = i
+                i += 1
+                const lr = NewSlideRow(before2)
+                lr.Number().SetLabel("")
+                lr.HiddenIcon().SetVisible(false)
+                lr.Picture().SetPaintable(self.Thumbs().Layout(p, m, l, (SlidesSidebarThumb() - 24) * numeric.MaxInt(1, self.base().Root.GetScaleFactor())))
+                lr.Picture().SetSizeRequest(SlidesSidebarThumb() - 24, values.IntOfF64(numeric.Round(f64.From(SlidesSidebarThumb() - 24) * p.Height() / p.Width())))
+                lr.Picture().SetMarginStart(24)
+                lr.base().SetTooltipText(l.Name())
+                self.MasterItems().Add(l.Clone())
+                self.MasterOwner().Add(m.Clone())
+                self.Rows().Add(lr.Clone())
+                self.List().Append(lr.base())
+                if l.Same(curLayout) {
+                    self.List().SelectRow(lr.base())
+                }
+            }
+        }
+        self.SetSyncing(false)
+    }
+
+    fn SelectIndex(self, index i32) void {
+        self.SetSyncing(true)
+        self.List().UnselectAll()
+        const row = self.List().GetRowAtIndex(index)
+        if !row.IsNone() {
+            self.List().SelectRow(values.Must(row))
+            const owner = self.Clone()
+            discard sit.AddIdle(200, fn() bool capture($owner, index) {
+                const r = owner.List().GetRowAtIndex(index)
+                if !r.IsNone() {
+                    var bounds = sit.WidgetBounds { X = 0.0 Y = 0.0 Width = 0.0 Height = 0.0 }
+                    const found = values.Must(r).ComputeBounds(owner.List())
+                    match found {
+                        Some(place): {
+                            bounds = place
+                        }
+                        None: {}
+                    }
+                    if !found.IsNone() {
+                        const adj = values.Must(values.Must(values.Must(owner.List().GetParent()).GetParent()).AsScrolledWindow()).GetVadjustment()
+                        if bounds.Y < adj.GetValue() {
+                            adj.SetValue(bounds.Y - 8.0)
+                        } else {
+                            if bounds.Y + bounds.Height > adj.GetValue() + adj.GetPageSize() {
+                                adj.SetValue(bounds.Y + bounds.Height - adj.GetPageSize() + 8.0)
+                            }
+                        }
+                    }
+                }
+                return false
+            })
+        }
+        self.SetSyncing(false)
+    }
+
+    fn RefreshSlide(self, index i32) void {
+        if self.Pres().IsNull() || self.MasterMode() || index < 0 || index >= self.Pres().Slides().Size() return
+        self.Thumbs().Invalidate(self.Pres().Slides().At(index).Id())
+        const row = self.RowAt(index)
+        if !row.IsNull() {
+            self.FillRow(row)
+        }
+    }
+
+    fn RefreshAll(self) void {
+        self.Thumbs().Clear()
+        if self.Pres().IsNull() return
+        if self.MasterMode() return
+        var i = 0
+        while true {
+            const row = self.RowAt(i)
+            if row.IsNull() break
+            if row.Index() < self.Pres().Slides().Size() {
+                self.FillRow(row)
+            }
+            i += 1
+        }
+    }
+
+    fn AttachDnd(self, row SlideRow) void {
+        const src = sit.NewDragSource()
+        src.SetActions(sit.DragActionMove())
+        const row2 = row.Clone()
+        const owner = self.Clone()
+        discard src.OnPrepare(fn(x f64, y f64) Option<sit.ContentProvider> capture($row2, $owner) {
+            if !row2.base().IsSelected() {
+                owner.List().UnselectAll()
+                owner.List().SelectRow(row2.base())
+            }
+            const idx = owner.SelectedIndices()
+            const sb = cells.NewWriter()
+            for i in idx.Items() {
+                if sb.Len() > 0 {
+                    sb.Append(",")
+                }
+                sb.Append(format.I32(i))
+            }
+            return .Some(sit.NewContentProviderForValue(sit.ContentValueOfString(sb.Text())))
+        })
+        const row3 = row.Clone()
+        discard src.OnDragBegin(fn(drag sit.Drag) void capture($row3, src) {
+            const paint = sit.NewWidgetPaintable(row3.Picture())
+            src.SetIcon(.Some(paint), 20, 20)
+        })
+        row.base().AddController(src)
+        const drop = sit.NewDropTarget(sit.ContentTypeString(), sit.DragActionMove())
+        const row4 = row.Clone()
+        const owner2 = self.Clone()
+        discard drop.OnDrop(fn(valueValue sit.ContentValue, x f64, y f64) bool capture($row4, $owner2) {
+            var idx = cells.Ints()
+            for p in cells.Split(valueValue.Text, ",", 0).Items() {
+                if p != "" {
+                    idx.Add(numeric.ParseInt(p))
+                }
+            }
+            const to = row4.Index() + 1 if y > f64.From(row4.base().GetHeight() / 2) else row4.Index()
+            owner2.EmitMoveRequested(idx, to)
+            return true
+        })
+        row.base().AddController(drop)
+    }
+}
+
+fn NoSlidesSidebar() SlidesSidebar { SlidesSidebar { native = .None cell = cells.NullCell<slidesSidebarData>() } }
+
+fn slidesSidebarFields() slidesSidebarData {
+
+    slidesSidebarData {
+        list = .None
+        thumbs = NewThumbCache()
+        pres = engine.NoPresentation()
+        syncing = false
+        masterMode = false
+        rows = cells.Handles<SlideRow>()
+        masterItems = cells.Handles<engine.Layout>()
+        masterOwner = cells.Handles<engine.Master>()
+        presence = cells.IntMap<String>(fn(value String) String { strings.Copy(value) })
+        slideActivatedEvent = cells.NewSignal<i32>()
+        masterActivatedEvent = cells.NewSignal<slidesSidebarMasterActivated>()
+        contextRequestedEvent = cells.NewSignal<slidesSidebarContextRequested>()
+        moveRequestedEvent = cells.NewSignal<slidesSidebarMoveRequested>()
+        newSlideRequestedEvent = cells.NewSignal<bool>()
+        sectionToggledEvent = cells.NewSignal<i32>()
+    }
+}
+
+fn freshSlidesSidebar() SlidesSidebar {
+    const base = sinty.NewAppSidebar(200)
+    SlidesSidebar { native = .Some(base) cell = cells.NewCell(slidesSidebarFields()) }
+}
+
+fn NewSlidesSidebar() SlidesSidebar {
+    const made = freshSlidesSidebar()
+    made.base().Content.RemoveCssClass("navigation-sidebar")
+    made.SetList(sit.NewListBox())
+    made.List().SetSelectionMode(sit.SelectionMode.Multiple)
+    made.List().SetActivateOnSingleClick(false)
+    made.List().AddCssClass("navigation-sidebar")
+    const owner = made.Clone()
+    discard made.List().OnRowSelected(fn(row sit.ListBoxRow) void capture($owner) {
+        if owner.Syncing() || row.IsNull() return
+        owner.OnRowChosen(owner.RowOf(row))
+    })
+    const owner2 = made.Clone()
+    discard made.List().OnSelectedRowsChanged(fn() void capture($owner2) {
+        if owner2.Syncing() return
+        const rows = owner2.List().GetSelectedRows()
+        if rows.Len() == 1 {
+            const only = rows.At(0, fn(value sit.ListBoxRow) sit.ListBoxRow { value }) else { return }
+            owner2.OnRowChosen(owner2.RowOf(only))
+        }
+    })
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetVexpand(true)
+    scroll.SetChild(made.List())
+    made.base().Content.Append(scroll)
+    const owner3 = made.Clone()
+    const add = made.base().AddBubbleIcon("list-add-symbolic", i18n.TrIn("singularity-slides", "New Slide (Ctrl+M)"), fn() void capture($owner3) {
+        owner3.EmitNewSlideRequested()
+    })
+    add.SetVisible(true)
+    const keys = sit.NewEventControllerKey()
+    const owner4 = made.Clone()
+    discard keys.OnKeyPressed(fn(keyval u32, code u32, stateValue u32) bool capture($owner4) {
+        if owner4.MasterMode() return false
+        if keyval == sit.KeyDelete() || keyval == sit.KeyBackSpace() {
+            discard sit.WidgetActivateAction(owner4.base().Root, "win.delete-slide")
+            return true
+        }
+        if keyval == sit.KeyReturn() || keyval == sit.KeyKP_Enter() {
+            owner4.EmitNewSlideRequested()
+            return true
+        }
+        return false
+    })
+    made.List().AddController(keys)
+    made
+}
+
+fn SlidesSidebarThumb() i32 { 168 }
+
+struct sorterViewData {
+    flow Option<sit.FlowBox>
+    pres engine.Presentation
+    thumbs ThumbCache
+    thumbWidth i32
+    slideActivatedEvent cells.Signal<i32>
+    contextRequestedEvent cells.Signal<sorterViewContextRequested>
+    moveRequestedEvent cells.Signal<sorterViewMoveRequested>
+    selectionMovedEvent cells.Signal<i32>
+}
+
+struct SorterView implements cells.Handle<SorterView> {
+    native Option<sit.Box>
+    cell cells.Cell<sorterViewData>
+
+    fn Clone(self) SorterView { SorterView { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other SorterView) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Flow(self) sit.FlowBox { cells.Read(self.cell, fn(data sorterViewData) sit.FlowBox { values.Must(data.flow) }) }
+
+    fn SetFlow(self, value sit.FlowBox) void { self.cell.Edit(fn(&data sorterViewData) void capture(value) { data.flow = .Some(value) }) }
+
+    fn Pres(self) engine.Presentation { cells.Read(self.cell, fn(data sorterViewData) engine.Presentation { data.pres.Clone() }) }
+
+    fn SetPres(self, value engine.Presentation) void { self.cell.Edit(fn(&data sorterViewData) void capture(value) { data.pres = value.Clone() }) }
+
+    fn Thumbs(self) ThumbCache { cells.Read(self.cell, fn(data sorterViewData) ThumbCache { data.thumbs.Clone() }) }
+
+    fn SetThumbs(self, value ThumbCache) void { self.cell.Edit(fn(&data sorterViewData) void capture(value) { data.thumbs = value.Clone() }) }
+
+    fn ThumbWidth(self) i32 { cells.Read(self.cell, fn(data sorterViewData) i32 { data.thumbWidth }) }
+
+    fn SetThumbWidth(self, value i32) void { self.cell.Edit(fn(&data sorterViewData) void capture(value) { data.thumbWidth = value }) }
+
+    fn OnSlideActivated(self, $handler fn(i32) void) u64 { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<i32> { data.slideActivatedEvent.Clone() }).Connect($handler) }
+
+    fn EmitSlideActivated(self, index i32) void { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<i32> { data.slideActivatedEvent.Clone() }).Emit(index) }
+
+    fn ForgetSlideActivated(self, id u64) void { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<i32> { data.slideActivatedEvent.Clone() }).Disconnect(id) }
+
+    fn OnContextRequested(self, $handler fn(i32, sit.WidgetRef) void) u64 { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<sorterViewContextRequested> { data.contextRequestedEvent.Clone() }).Connect(fn(value sorterViewContextRequested) void capture($handler) { handler(value.index, value.cell) }) }
+
+    fn EmitContextRequested(self, index i32, cell sit.WidgetRef) void { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<sorterViewContextRequested> { data.contextRequestedEvent.Clone() }).Emit(sorterViewContextRequested { index = index cell = cell }) }
+
+    fn ForgetContextRequested(self, id u64) void { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<sorterViewContextRequested> { data.contextRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnMoveRequested(self, $handler fn(cells.List<i32>, i32) void) u64 { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<sorterViewMoveRequested> { data.moveRequestedEvent.Clone() }).Connect(fn(value sorterViewMoveRequested) void capture($handler) { handler(value.indices, value.to) }) }
+
+    fn EmitMoveRequested(self, indices cells.List<i32>, to i32) void { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<sorterViewMoveRequested> { data.moveRequestedEvent.Clone() }).Emit(sorterViewMoveRequested { indices = indices.Clone() to = to }) }
+
+    fn ForgetMoveRequested(self, id u64) void { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<sorterViewMoveRequested> { data.moveRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnSelectionMoved(self, $handler fn(i32) void) u64 { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<i32> { data.selectionMovedEvent.Clone() }).Connect($handler) }
+
+    fn EmitSelectionMoved(self, index i32) void { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<i32> { data.selectionMovedEvent.Clone() }).Emit(index) }
+
+    fn ForgetSelectionMoved(self, id u64) void { cells.Read(self.cell, fn(data sorterViewData) cells.Signal<i32> { data.selectionMovedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data sorterViewData) cells.Signal<i32> { data.slideActivatedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data sorterViewData) cells.Signal<sorterViewContextRequested> { data.contextRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data sorterViewData) cells.Signal<sorterViewMoveRequested> { data.moveRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data sorterViewData) cells.Signal<i32> { data.selectionMovedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn SelectedIndices(self) cells.List<i32> {
+        var out = cells.Ints()
+        const found = self.Flow().GetSelectedChildren()
+        const each = cells.NewList<sit.FlowBoxChild>(fn(value sit.FlowBoxChild) sit.FlowBoxChild { value })
+        for at in range(0, found.Len()) {
+            const taken = found.At(at, fn(value sit.FlowBoxChild) sit.FlowBoxChild { value }) else { break }
+            each.Add(taken)
+        }
+        for c in each.Items() {
+            out.Add(c.GetIndex())
+        }
+        for i in range(0, out.Size(), 1) {
+            for j in range(i + 1, out.Size(), 1) {
+                if out.At(j) < out.At(i) {
+                    const t = out.At(i)
+                    out.Set(i, out.At(j))
+                    out.Set(j, t)
+                }
+            }
+        }
+        return out.Copy()
+    }
+
+    fn Load(self, p engine.Presentation, current i32) void {
+        self.SetPres(p.Clone())
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Flow().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Flow().Remove(values.Must(child))
+        }
+        var i = 0
+        while i < p.Slides().Size() {
+            const s = p.Slides().At(i)
+            const cell = sit.NewFlowBoxChild()
+            cell.AddCssClass("slides-sorter-cell")
+            const box = sit.NewBox(sit.Orientation.Vertical, 6)
+            const pic = sit.NewPicture()
+            pic.AddCssClass("slides-thumb")
+            pic.SetPaintable(self.Thumbs().Slide(p, s, self.ThumbWidth() * numeric.MaxInt(1, self.base().GetScaleFactor())))
+            pic.SetCanShrink(true)
+            pic.SetContentFit(sit.ContentFit.Fill)
+            pic.SetSizeRequest(self.ThumbWidth(), values.IntOfF64(numeric.Round(f64.From(self.ThumbWidth()) * p.Height() / p.Width())))
+            pic.SetOverflow(sit.Overflow.Hidden)
+            box.Append(pic)
+            const caption = sit.NewBox(sit.Orientation.Horizontal, 6)
+            const num = sit.NewLabel(format.I32(i + 1))
+            num.AddCssClass("caption")
+            num.AddCssClass("heading")
+            caption.Append(num)
+            const title = s.Title()
+            const name = sit.NewLabel(strings.Copy(title) if title != "" else i18n.TrIn("singularity-slides", "Untitled"))
+            name.AddCssClass("caption")
+            name.AddCssClass("dim-label")
+            name.SetEllipsize(sit.EllipsizeMode.End)
+            name.SetMaxWidthChars(24)
+            name.SetHexpand(true)
+            name.SetXalign(0)
+            caption.Append(name)
+            if s.Hidden() {
+                const hid = sit.NewImageFromIconName("view-conceal-symbolic")
+                hid.SetPixelSize(12)
+                hid.SetTooltipText(i18n.TrIn("singularity-slides", "Hidden during the slideshow"))
+                caption.Append(hid)
+                pic.SetOpacity(0.45)
+            }
+            if s.Transition().Kind() != engine.TransitionKind.None {
+                const tr = sit.NewImageFromIconName("slides-transition-symbolic")
+                tr.SetPixelSize(12)
+                tr.SetTooltipText(s.Transition().Kind().Label())
+                caption.Append(tr)
+            }
+            box.Append(caption)
+            cell.SetChild(box)
+            const idx = i
+            const click = sit.NewGestureClick()
+            click.SetButton(3)
+            const owner = self.Clone()
+            discard click.OnPressed(fn(n i32, x f64, y f64) void capture(cell, $owner, idx) {
+                if !cell.IsSelected() {
+                    owner.Flow().UnselectAll()
+                    owner.Flow().SelectChild(cell)
+                }
+                owner.EmitContextRequested(idx, cell.AsWidget())
+            })
+            cell.AddController(click)
+            const src = sit.NewDragSource()
+            src.SetActions(sit.DragActionMove())
+            const owner2 = self.Clone()
+            discard src.OnPrepare(fn(x f64, y f64) Option<sit.ContentProvider> capture(cell, $owner2) {
+                if !cell.IsSelected() {
+                    owner2.Flow().UnselectAll()
+                    owner2.Flow().SelectChild(cell)
+                }
+                const sb = cells.NewWriter()
+                for k in owner2.SelectedIndices().Items() {
+                    if sb.Len() > 0 {
+                        sb.Append(",")
+                    }
+                    sb.Append(format.I32(k))
+                }
+                return .Some(sit.NewContentProviderForValue(sit.ContentValueOfString(sb.Text())))
+            })
+            discard src.OnDragBegin(fn(drag sit.Drag) void capture(src, pic) {
+                src.SetIcon(.Some(sit.NewWidgetPaintable(pic)), 20, 20)
+            })
+            cell.AddController(src)
+            const drop = sit.NewDropTarget(sit.ContentTypeString(), sit.DragActionMove())
+            const owner3 = self.Clone()
+            discard drop.OnDrop(fn(valueValue sit.ContentValue, x f64, y f64) bool capture(cell, idx, $owner3) {
+                var list = cells.Ints()
+                for part in cells.Split(valueValue.Text, ",", 0).Items() {
+                    if part != "" {
+                        list.Add(numeric.ParseInt(part))
+                    }
+                }
+                const to = idx + 1 if x > f64.From(cell.GetWidth() / 2) else idx
+                owner3.EmitMoveRequested(list, to)
+                return true
+            })
+            cell.AddController(drop)
+            self.Flow().Append(cell)
+            i += 1
+        }
+        const cur = self.Flow().GetChildAtIndex(current)
+        if !cur.IsNone() {
+            self.Flow().SelectChild(values.Must(cur))
+        }
+    }
+}
+
+fn NoSorterView() SorterView { SorterView { native = .None cell = cells.NullCell<sorterViewData>() } }
+
+fn sorterViewFields() sorterViewData {
+
+    sorterViewData {
+        flow = .None
+        pres = engine.NoPresentation()
+        thumbs = NoThumbCache()
+        thumbWidth = 220
+        slideActivatedEvent = cells.NewSignal<i32>()
+        contextRequestedEvent = cells.NewSignal<sorterViewContextRequested>()
+        moveRequestedEvent = cells.NewSignal<sorterViewMoveRequested>()
+        selectionMovedEvent = cells.NewSignal<i32>()
+    }
+}
+
+fn freshSorterView() SorterView {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    SorterView { native = .Some(base) cell = cells.NewCell(sorterViewFields()) }
+}
+
+fn NewSorterView(thumbs ThumbCache) SorterView {
+    const made = freshSorterView()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.SetThumbs(thumbs.Clone())
+    made.SetFlow(sit.NewFlowBox())
+    made.Flow().SetSelectionMode(sit.SelectionMode.Multiple)
+    made.Flow().SetHomogeneous(true)
+    made.Flow().SetRowSpacing(12)
+    made.Flow().SetColumnSpacing(12)
+    made.Flow().SetMaxChildrenPerLine(12)
+    made.Flow().SetValign(sit.Align.Start)
+    made.Flow().AddCssClass("slides-sorter")
+    made.Flow().SetActivateOnSingleClick(false)
+    const owner = made.Clone()
+    discard made.Flow().OnChildActivated(fn(child sit.FlowBoxChild) void capture($owner) {
+        owner.EmitSlideActivated(child.GetIndex())
+    })
+    const owner2 = made.Clone()
+    discard made.Flow().OnSelectedChildrenChanged(fn() void capture($owner2) {
+        const sel = owner2.Flow().GetSelectedChildren()
+        if sel.Len() == 1 {
+            const only = sel.At(0, fn(value sit.FlowBoxChild) sit.FlowBoxChild { value }) else { return }
+            owner2.EmitSelectionMoved(only.GetIndex())
+        }
+    })
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetVexpand(true)
+    scroll.SetHexpand(true)
+    scroll.SetChild(made.Flow())
+    made.base().Append(scroll)
+    made
+}

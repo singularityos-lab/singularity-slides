@@ -9,10 +9,10 @@ struct recordSinkData {
 }
 
 struct RecordSink implements cells.Handle<RecordSink> {
-    base PathSink
+    Base PathSink
     cell cells.Cell<recordSinkData>
 
-    fn Clone(self) RecordSink { RecordSink { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) RecordSink { RecordSink { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other RecordSink) bool { self.cell.Same(other.cell) }
 
@@ -41,7 +41,7 @@ struct RecordSink implements cells.Handle<RecordSink> {
     }
 }
 
-fn NoRecordSink() RecordSink { RecordSink { base = NoPathSink() cell = cells.NullCell<recordSinkData>() } }
+fn NoRecordSink() RecordSink { RecordSink { Base = NoPathSink() cell = cells.NullCell<recordSinkData>() } }
 
 fn recordSinkFields() recordSinkData {
 
@@ -52,7 +52,7 @@ fn recordSinkFields() recordSinkData {
 
 fn freshRecordSink() RecordSink {
     const cell0 = cells.NewCell(recordSinkFields())
-    RecordSink { base = PathSink { cell = cells.NewCell(pathSinkFields()) sort = .RecordSink(cell0.Clone()) } cell = cell0 }
+    RecordSink { Base = PathSink { cell = cells.NewCell(pathSinkFields()) sort = .RecordSink(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewRecordSink() RecordSink {
@@ -97,10 +97,10 @@ fn NewShapeOps() ShapeOps {
 
 fn ShapeOpsLocalOps(s ShapeElement) cells.List<PathOp> {
     const sink = NewRecordSink()
-    const x = s.base.X()
-    const y = s.base.Y()
-    const w = s.base.W()
-    const h = s.base.H()
+    const x = s.Base.X()
+    const y = s.Base.Y()
+    const w = s.Base.W()
+    const h = s.Base.H()
     if s.Shape() == ShapeKind.Custom {
         for c in s.Path().Items() {
             const pts = values.RealsFilled(c.Pts().Size(), 0.0)
@@ -121,7 +121,7 @@ fn ShapeOpsLocalOps(s ShapeElement) cells.List<PathOp> {
         }
     } else {
         if GeometryUsesPreset(s) {
-            discard PresetGeometryBuild(s.PresetName(), x, y, w, h, GeometryAdjustOf(s), sink.base)
+            discard PresetGeometryBuild(s.PresetName(), x, y, w, h, GeometryAdjustOf(s), sink.Base)
         } else {
             sink.MoveTo(x, y)
             sink.LineTo(x + w, y)
@@ -135,9 +135,9 @@ fn ShapeOpsLocalOps(s ShapeElement) cells.List<PathOp> {
 
 fn ShapeOpsSlideOps(s ShapeElement) cells.List<PathOp> {
     const ops = ShapeOpsLocalOps(s)
-    const cx = s.base.X() + s.base.W() / 2.0
-    const cy = s.base.Y() + s.base.H() / 2.0
-    const a = s.base.Rotation() * numeric.Pi() / 180.0
+    const cx = s.Base.X() + s.Base.W() / 2.0
+    const cy = s.Base.Y() + s.Base.H() / 2.0
+    const a = s.Base.Rotation() * numeric.Pi() / 180.0
     const ca = numeric.Cos(a)
     const sa = numeric.Sin(a)
     for op in ops.Items() {
@@ -145,10 +145,10 @@ fn ShapeOpsSlideOps(s ShapeElement) cells.List<PathOp> {
         while i + 1 < op.Pts().Size() {
             var px = op.Pts().At(i)
             var py = op.Pts().At(i + 1)
-            if s.base.FlipH() {
+            if s.Base.FlipH() {
                 px = 2.0 * cx - px
             }
-            if s.base.FlipV() {
+            if s.Base.FlipV() {
                 py = 2.0 * cy - py
             }
             const dx = px - cx
@@ -180,10 +180,10 @@ fn ShapeOpsFromOps(ops cells.List<PathOp>, style ShapeElement) ShapeElement {
     const w = numeric.Max(x2 - x1, 0.5)
     const h = numeric.Max(y2 - y1, 0.5)
     const s = NewShapeElement(ShapeKind.Custom)
-    s.base.SetGeometry(x1, y1, w, h)
+    s.Base.SetGeometry(x1, y1, w, h)
     s.SetFill(style.Fill().Duplicate())
-    s.base.SetLine(style.base.Line().Duplicate())
-    s.base.SetShadow(style.base.Shadow().Duplicate())
+    s.Base.SetLine(style.Base.Line().Duplicate())
+    s.Base.SetShadow(style.Base.Shadow().Duplicate())
     s.SetEffects(style.Effects().Duplicate())
     if !style.Text().IsNull() && !style.Text().IsEmpty() {
         s.SetText(style.Text().Duplicate())
@@ -206,27 +206,27 @@ fn ShapeOpsToFreeform(s ShapeElement) ShapeElement {
     const ops = ShapeOpsLocalOps(s)
     const r = ShapeOpsFromOps(ops, s)
     if r.IsNull() return NoShapeElement()
-    r.base.SetIdValue(s.base.IdValue())
-    r.base.SetName(s.base.Name())
-    r.base.SetDescription(s.base.Description())
-    r.base.SetGeometry(s.base.X(), s.base.Y(), s.base.W(), s.base.H())
+    r.Base.SetIdValue(s.Base.IdValue())
+    r.Base.SetName(s.Base.Name())
+    r.Base.SetDescription(s.Base.Description())
+    r.Base.SetGeometry(s.Base.X(), s.Base.Y(), s.Base.W(), s.Base.H())
     r.Path().Clear()
     for op in ops.Items() {
         const pts = values.RealsFilled(op.Pts().Size(), 0.0)
         var i = 0
         while i + 1 < op.Pts().Size() {
-            pts.Set(i, (op.Pts().At(i) - s.base.X()) / s.base.W() if s.base.W() > 0.0 else 0.0)
-            pts.Set(i + 1, (op.Pts().At(i + 1) - s.base.Y()) / s.base.H() if s.base.H() > 0.0 else 0.0)
+            pts.Set(i, (op.Pts().At(i) - s.Base.X()) / s.Base.W() if s.Base.W() > 0.0 else 0.0)
+            pts.Set(i + 1, (op.Pts().At(i + 1) - s.Base.Y()) / s.Base.H() if s.Base.H() > 0.0 else 0.0)
             i += 2
         }
         r.Path().Add(NewPathCommand(op.Op(), pts))
     }
-    r.base.SetRotation(s.base.Rotation())
-    r.base.SetFlipH(s.base.FlipH())
-    r.base.SetFlipV(s.base.FlipV())
+    r.Base.SetRotation(s.Base.Rotation())
+    r.Base.SetFlipH(s.Base.FlipH())
+    r.Base.SetFlipV(s.Base.FlipV())
     r.SetText(s.Text().Duplicate() if !s.Text().IsNull() else NoTextBody())
     r.SetListStyle(s.ListStyle().Duplicate() if !s.ListStyle().IsNull() else NoTextStyle())
-    r.base.SetClick(s.base.Click())
+    r.Base.SetClick(s.Base.Click())
     return r
 }
 

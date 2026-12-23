@@ -627,19 +627,19 @@ struct PptxReader implements cells.Handle<PptxReader> {
         }
         const nv = PptxReaderFindDesc(n, "cNvPr")
         if !nv.IsNull() {
-            f.base.SetIdValue(XmlInIntAttr(nv, "id", 0))
-            f.base.SetName(cells.Or(XmlInAttr(nv, "name"), ""))
-            f.base.SetDescription(cells.Or(XmlInAttr(nv, "descr"), ""))
+            f.Base.SetIdValue(XmlInIntAttr(nv, "id", 0))
+            f.Base.SetName(cells.Or(XmlInAttr(nv, "name"), ""))
+            f.Base.SetDescription(cells.Or(XmlInAttr(nv, "descr"), ""))
         }
         const x = PptxReaderFindDesc(n, "xfrm")
         if !x.IsNull() {
-            discard self.ParseXfrm(x, f.base, xf)
+            discard self.ParseXfrm(x, f.Base, xf)
         }
-        f.SetOrigX(f.base.X())
-        f.SetOrigY(f.base.Y())
-        f.SetOrigW(f.base.W())
-        f.SetOrigH(f.base.H())
-        f.SetOrigRot(f.base.Rotation())
+        f.SetOrigX(f.Base.X())
+        f.SetOrigY(f.Base.Y())
+        f.SetOrigW(f.Base.W())
+        f.SetOrigH(f.Base.H())
+        f.SetOrigRot(f.Base.Rotation())
         self.SetForeignCount(self.ForeignCount() + 1)
         return f
     }
@@ -1984,7 +1984,7 @@ struct PptxReader implements cells.Handle<PptxReader> {
             if subject == "nvGrpSpPr" || subject == "grpSpPr" || subject == "extLst" {
             }
             if subject != "sp" && subject != "cxnSp" && subject != "pic" && subject != "graphicFrame" && subject != "grpSp" && subject != "AlternateContent" && subject != "contentPart" && subject != "nvGrpSpPr" && subject != "grpSpPr" && subject != "extLst" {
-                e = self.MakeForeign(c, c.Name(), xf).base.Clone()
+                e = self.MakeForeign(c, c.Name(), xf).Base.Clone()
             }
             if !e.IsNull() {
                 list.Add(e.Clone())
@@ -2053,18 +2053,18 @@ struct PptxReader implements cells.Handle<PptxReader> {
                     const g = NewGroupElement()
                     g.Children().AddAll(list)
                     g.Fit()
-                    f.SetPreview(g.base.Clone())
+                    f.SetPreview(g.Base.Clone())
                 }
             }
-            if !f.Preview().IsNull() && f.base.W() <= 0.0 {
-                f.base.SetGeometry(f.Preview().X(), f.Preview().Y(), f.Preview().W(), f.Preview().H())
-                f.SetOrigX(f.base.X())
-                f.SetOrigY(f.base.Y())
-                f.SetOrigW(f.base.W())
-                f.SetOrigH(f.base.H())
+            if !f.Preview().IsNull() && f.Base.W() <= 0.0 {
+                f.Base.SetGeometry(f.Preview().X(), f.Preview().Y(), f.Preview().W(), f.Preview().H())
+                f.SetOrigX(f.Base.X())
+                f.SetOrigY(f.Base.Y())
+                f.SetOrigW(f.Base.W())
+                f.SetOrigH(f.Base.H())
             }
         }
-        return f.base.Clone()
+        return f.Base.Clone()
     }
 
     fn ParseTreeOne(self, c xmldoc.Node, list cells.List<Element>, xf Xform) void {
@@ -2092,8 +2092,8 @@ struct PptxReader implements cells.Handle<PptxReader> {
 
     fn ParseZoom(self, frame xmldoc.Node, fallback xmldoc.Node, xf Xform) Element {
         const z = NewZoomElement()
-        self.ParseNv(XmlInChild(frame, "nvGraphicFramePr"), z.base)
-        if !self.ParseXfrm(XmlInChild(frame, "xfrm"), z.base, xf) return NoElement()
+        self.ParseNv(XmlInChild(frame, "nvGraphicFramePr"), z.Base)
+        if !self.ParseXfrm(XmlInChild(frame, "xfrm"), z.Base, xf) return NoElement()
         var obj = PptxReaderFindDesc(frame, "sldZmObj")
         const sec = PptxReaderFindDesc(frame, "sectionZmObj")
         if obj.IsNull() {
@@ -2128,7 +2128,7 @@ struct PptxReader implements cells.Handle<PptxReader> {
                 }
             }
         }
-        return z.base.Clone()
+        return z.Base.Clone()
     }
 
     fn ParseEquation(self, ac xmldoc.Node, sp xmldoc.Node, fallback xmldoc.Node, xf Xform) Element {
@@ -2144,10 +2144,10 @@ struct PptxReader implements cells.Handle<PptxReader> {
             fpic = PptxReaderFindDesc(fallback, "pic")
         }
         const q = NewEquationElement()
-        q.base.SetGeometry(f.base.X(), f.base.Y(), f.base.W(), f.base.H())
-        q.base.SetIdValue(f.base.IdValue())
-        q.base.SetName(f.base.Name())
-        q.base.SetRotation(f.base.Rotation())
+        q.Base.SetGeometry(f.Base.X(), f.Base.Y(), f.Base.W(), f.Base.H())
+        q.Base.SetIdValue(f.Base.IdValue())
+        q.Base.SetName(f.Base.Name())
+        q.Base.SetRotation(f.Base.Rotation())
         if !ext.IsNull() {
             q.SetLatex(XmlInText(XmlInChild(ext, "latex")))
             q.SetMathml(XmlInText(XmlInChild(ext, "mathml")))
@@ -2159,8 +2159,8 @@ struct PptxReader implements cells.Handle<PptxReader> {
             if !img.IsNull() {
                 q.SetImage(img.Data())
                 q.SetImageMime(img.Mime())
-                if q.base.W() <= 0.0 {
-                    q.base.SetGeometry(img.base.X(), img.base.Y(), img.base.W(), img.base.H())
+                if q.Base.W() <= 0.0 {
+                    q.Base.SetGeometry(img.Base.X(), img.Base.Y(), img.Base.W(), img.Base.H())
                 }
             }
         }
@@ -2170,7 +2170,7 @@ struct PptxReader implements cells.Handle<PptxReader> {
         self.SetForeignCount(self.ForeignCount() - 1)
         q.SetOriginal(f.Clone())
         q.SetOriginalSig(EquationCodecSignature(q))
-        return q.base.Clone()
+        return q.Base.Clone()
     }
 
     fn ParseModel3d(self, ac xmldoc.Node, frame xmldoc.Node, fallback xmldoc.Node, xf Xform) Element {
@@ -2179,13 +2179,13 @@ struct PptxReader implements cells.Handle<PptxReader> {
         const target = self.RelTarget(PptxReaderRid(md, "embed"))
         const f = self.MakeForeign(ac, i18n.TrIn("singularity-slides", "3D Model"), xf)
         const m = NewModel3DElement()
-        m.base.SetGeometry(f.base.X(), f.base.Y(), f.base.W(), f.base.H())
-        m.base.SetIdValue(f.base.IdValue())
-        m.base.SetName(f.base.Name())
-        m.base.SetRotation(f.base.Rotation())
+        m.Base.SetGeometry(f.Base.X(), f.Base.Y(), f.Base.W(), f.Base.H())
+        m.Base.SetIdValue(f.Base.IdValue())
+        m.Base.SetName(f.Base.Name())
+        m.Base.SetRotation(f.Base.Rotation())
         const cnv = PptxReaderFindDesc(frame, "cNvPr")
         if !cnv.IsNull() {
-            m.base.SetDescription(cells.Or(XmlInAttr(cnv, "descr"), ""))
+            m.Base.SetDescription(cells.Or(XmlInAttr(cnv, "descr"), ""))
         }
         if !target.IsNone() {
             var failure Option<values.Fault> = .None
@@ -2224,15 +2224,15 @@ struct PptxReader implements cells.Handle<PptxReader> {
             const img = self.ParsePicture(fpic, xf).AsImageElement()
             if !img.IsNull() {
                 m.SetPreview(img.Data())
-                if m.base.W() <= 0.0 {
-                    m.base.SetGeometry(img.base.X(), img.base.Y(), img.base.W(), img.base.H())
+                if m.Base.W() <= 0.0 {
+                    m.Base.SetGeometry(img.Base.X(), img.Base.Y(), img.Base.W(), img.Base.H())
                 }
             }
         }
         self.SetForeignCount(self.ForeignCount() - 1)
         m.SetOriginal(f.Clone())
         m.SetOriginalSig(m.Signature())
-        return m.base.Clone()
+        return m.Base.Clone()
     }
 
     fn ParseContentPart(self, cp xmldoc.Node, xf Xform, fallback xmldoc.Node) Element {
@@ -2257,15 +2257,15 @@ struct PptxReader implements cells.Handle<PptxReader> {
         const ink = NewInkElement()
         const nv = XmlInChild(cp, "nvContentPartPr")
         const c = XmlInChild(nv, "cNvPr")
-        ink.base.SetIdValue(XmlInIntAttr(c, "id", 0))
-        ink.base.SetName(cells.Or(XmlInAttr(c, "name"), ""))
+        ink.Base.SetIdValue(XmlInIntAttr(c, "id", 0))
+        ink.Base.SetName(cells.Or(XmlInAttr(c, "name"), ""))
         const x = XmlInChild(cp, "xfrm")
-        if !self.ParseXfrm(x, ink.base, xf) && !fallback.IsNull() {
+        if !self.ParseXfrm(x, ink.Base, xf) && !fallback.IsNull() {
             const fx = PptxReaderFindDesc(fallback, "xfrm")
-            discard self.ParseXfrm(fx, ink.base, xf)
+            discard self.ParseXfrm(fx, ink.Base, xf)
         }
         if text.IsNone() || !InkCodecParse(cells.OrEmpty(text), ink) return NoElement()
-        return ink.base.Clone()
+        return ink.Base.Clone()
     }
 
     fn Geometry(self, sppr xmldoc.Node, s ShapeElement) void {
@@ -2388,9 +2388,9 @@ struct PptxReader implements cells.Handle<PptxReader> {
             const idx = XmlInIntAttr(lr, "idx", 0)
             const c = self.ColorChild(lr)
             if idx > 0 && c != "" {
-                s.base.Line().SetColor(strings.Copy(c))
+                s.Base.Line().SetColor(strings.Copy(c))
                 if !hasLnW {
-                    s.base.Line().SetWidth(self.LineWidths().At(idx - 1) if idx - 1 < self.LineWidths().Size() else 0.75)
+                    s.Base.Line().SetWidth(self.LineWidths().At(idx - 1) if idx - 1 < self.LineWidths().Size() else 0.75)
                 }
             }
         }
@@ -2417,13 +2417,13 @@ struct PptxReader implements cells.Handle<PptxReader> {
         const nv = XmlInChild(n, "nvCxnSpPr" if n.Name() == "cxnSp" else "nvSpPr")
         if self.Hidden(nv) return NoElement()
         const s = NewShapeElement(ShapeKind.Rect)
-        self.ParseNv(nv, s.base)
+        self.ParseNv(nv, s.Base)
         const cnv = XmlInChild(nv, "cNvSpPr")
         s.SetTextBox(PptxReaderBattr(cnv, "txBox", false))
         const sppr = XmlInChild(n, "spPr")
-        if !self.ParseXfrm(XmlInChild(sppr, "xfrm"), s.base, xf) {
-            if s.base.Placeholder() != PlaceholderKind.None {
-                s.base.SetInheritGeometry(true)
+        if !self.ParseXfrm(XmlInChild(sppr, "xfrm"), s.Base, xf) {
+            if s.Base.Placeholder() != PlaceholderKind.None {
+                s.Base.SetInheritGeometry(true)
             }
         }
         self.Geometry(sppr, s)
@@ -2438,15 +2438,15 @@ struct PptxReader implements cells.Handle<PptxReader> {
         var hasW = false
         const ln = XmlInChild(sppr, "ln")
         if !ln.IsNull() {
-            s.base.SetLine(self.ParseLine(ln, &lineFill))
+            s.Base.SetLine(self.ParseLine(ln, &lineFill))
             hasW = !XmlInAttr(ln, "w").IsNone()
             if !lineFill {
-                s.base.Line().SetColor("")
+                s.Base.Line().SetColor("")
             }
         } else {
-            s.base.Line().SetColor("")
+            s.Base.Line().SetColor("")
         }
-        self.ParseEffects(sppr, s.base)
+        self.ParseEffects(sppr, s.Base)
         const tx = XmlInChild(n, "txBody")
         if !tx.IsNull() {
             var ls = NoTextStyle()
@@ -2458,7 +2458,7 @@ struct PptxReader implements cells.Handle<PptxReader> {
         if !GeometryIsClosed(s) {
             s.SetFill(NewFillNone())
         }
-        return s.base.Clone()
+        return s.Base.Clone()
     }
 
     fn ParseMedia(self, n xmldoc.Node, nv xmldoc.Node, xf Xform) Element {
@@ -2539,26 +2539,26 @@ struct PptxReader implements cells.Handle<PptxReader> {
             m.SetPoster(outcome.Clone())
             m.SetPosterMime(cells.OrEmpty(pm))
         }
-        self.ParseNv(nv, m.base)
-        m.base.SetClick(NoClickAction())
+        self.ParseNv(nv, m.Base)
+        m.Base.SetClick(NoClickAction())
         const sppr = XmlInChild(n, "spPr")
-        discard self.ParseXfrm(XmlInChild(sppr, "xfrm"), m.base, xf)
+        discard self.ParseXfrm(XmlInChild(sppr, "xfrm"), m.Base, xf)
         const ln = XmlInChild(sppr, "ln")
         if !ln.IsNull() {
             var has = false
-            m.base.SetLine(self.ParseLine(ln, &has))
+            m.Base.SetLine(self.ParseLine(ln, &has))
             if !has {
-                m.base.Line().SetColor("")
+                m.Base.Line().SetColor("")
             }
         } else {
-            m.base.Line().SetColor("")
+            m.Base.Line().SetColor("")
         }
-        self.ParseEffects(sppr, m.base)
+        self.ParseEffects(sppr, m.Base)
         m.SetStart(MediaStart.OnClick)
-        if m.base.IdValue() > 0 {
-            self.MediaById().Set(m.base.IdValue(), m.Clone())
+        if m.Base.IdValue() > 0 {
+            self.MediaById().Set(m.Base.IdValue(), m.Clone())
         }
-        return m.base.Clone()
+        return m.Base.Clone()
     }
 
     fn ParseDiagram(self, frame xmldoc.Node, data xmldoc.Node, xf Xform) Element {
@@ -2586,7 +2586,7 @@ struct PptxReader implements cells.Handle<PptxReader> {
                 d.Original().Rels().Add(dr.Clone())
             }
         }
-        d.base.SetGeometry(d.Original().base.X(), d.Original().base.Y(), d.Original().base.W(), d.Original().base.H())
+        d.Base.SetGeometry(d.Original().Base.X(), d.Original().Base.Y(), d.Original().Base.W(), d.Original().Base.H())
         var layoutUid Option<String> = .None
         var cat Option<String> = .None
         if !lo.IsNone() {
@@ -2750,12 +2750,12 @@ struct PptxReader implements cells.Handle<PptxReader> {
                     const inner = NewXform()
                     inner.SetSx(xf.Sx())
                     inner.SetSy(xf.Sy())
-                    inner.SetTx(d.base.X())
-                    inner.SetTy(d.base.Y())
+                    inner.SetTx(d.Base.X())
+                    inner.SetTy(d.Base.Y())
                     self.ParseTree(XmlInChild(dd.Root(), "spTree"), g.Children(), inner)
-                    g.base.SetGeometry(d.base.X(), d.base.Y(), d.base.W(), d.base.H())
+                    g.Base.SetGeometry(d.Base.X(), d.Base.Y(), d.Base.W(), d.Base.H())
                     if g.Children().Size() > 0 {
-                        d.SetDrawing(g.base.Clone())
+                        d.SetDrawing(g.Base.Clone())
                     }
                 }
                 break
@@ -2770,7 +2770,7 @@ struct PptxReader implements cells.Handle<PptxReader> {
             self.SetRels(savedRels.Clone())
         }
         d.MarkPristine()
-        return d.base.Clone()
+        return d.Base.Clone()
     }
 
     fn DiagramNode(self, id String, pts cells.Map<String, xmldoc.Node>, children cells.Map<String, cells.List<String>>, depth i32) DiagramNode {
@@ -2815,8 +2815,8 @@ struct PptxReader implements cells.Handle<PptxReader> {
         }
         if !eqExt.IsNull() {
             const q = NewEquationElement()
-            self.ParseNv(nv, q.base)
-            discard self.ParseXfrm(XmlInFind(n, "spPr/xfrm"), q.base, xf)
+            self.ParseNv(nv, q.Base)
+            discard self.ParseXfrm(XmlInFind(n, "spPr/xfrm"), q.Base, xf)
             q.SetLatex(XmlInText(XmlInChild(eqExt, "latex")))
             q.SetMathml(XmlInText(XmlInChild(eqExt, "mathml")))
             q.SetColor(XmlInText(XmlInChild(eqExt, "color")))
@@ -2826,10 +2826,10 @@ struct PptxReader implements cells.Handle<PptxReader> {
             emime = .Some(strings.Copy(result))
             q.SetImage(outcome.Clone())
             q.SetImageMime(cells.OrEmpty(emime))
-            if q.base.Description() == q.Latex() {
-                q.base.SetDescription("")
+            if q.Base.Description() == q.Latex() {
+                q.Base.SetDescription("")
             }
-            return q.base.Clone()
+            return q.Base.Clone()
         }
         const bf = XmlInChild(n, "blipFill")
         const blip = XmlInChild(bf, "blip")
@@ -2840,7 +2840,7 @@ struct PptxReader implements cells.Handle<PptxReader> {
         const data = outcome.Clone()
         if data.IsNull() return NoElement()
         const img = NewImageElement(data, cells.OrEmpty(mime))
-        self.ParseNv(nv, img.base)
+        self.ParseNv(nv, img.Base)
         const src = XmlInChild(bf, "srcRect")
         if !src.IsNull() {
             img.SetCropLeft(XmlInDoubleAttr(src, "l", 0.0) / 100000.0)
@@ -2873,8 +2873,8 @@ struct PptxReader implements cells.Handle<PptxReader> {
             }
         }
         const sppr = XmlInChild(n, "spPr")
-        if !self.ParseXfrm(XmlInChild(sppr, "xfrm"), img.base, xf) && img.base.Placeholder() != PlaceholderKind.None {
-            img.base.SetInheritGeometry(true)
+        if !self.ParseXfrm(XmlInChild(sppr, "xfrm"), img.Base, xf) && img.Base.Placeholder() != PlaceholderKind.None {
+            img.Base.SetInheritGeometry(true)
         }
         const prst = XmlInChild(sppr, "prstGeom")
         if !prst.IsNull() && cells.IsText(XmlInAttr(prst, "prst"), "roundRect") {
@@ -2888,15 +2888,15 @@ struct PptxReader implements cells.Handle<PptxReader> {
         const ln = XmlInChild(sppr, "ln")
         if !ln.IsNull() {
             var has = false
-            img.base.SetLine(self.ParseLine(ln, &has))
+            img.Base.SetLine(self.ParseLine(ln, &has))
             if !has {
-                img.base.Line().SetColor("")
+                img.Base.Line().SetColor("")
             }
         } else {
-            img.base.Line().SetColor("")
+            img.Base.Line().SetColor("")
         }
-        self.ParseEffects(sppr, img.base)
-        return img.base.Clone()
+        self.ParseEffects(sppr, img.Base)
+        return img.Base.Clone()
     }
 
     fn ParseFrame(self, n xmldoc.Node, xf Xform) Element {
@@ -2908,13 +2908,13 @@ struct PptxReader implements cells.Handle<PptxReader> {
         if uri == OoxmlUriTable() {
             const tbl = XmlInChild(data, "tbl")
             if !tbl.IsNull() {
-                e = self.ParseTable(tbl, OoxmlPt(PptxReaderLattr(XmlInFind(n, "xfrm/ext"), "cy", 0))).base.Clone()
+                e = self.ParseTable(tbl, OoxmlPt(PptxReaderLattr(XmlInFind(n, "xfrm/ext"), "cy", 0))).Base.Clone()
             }
         } else {
             if uri == OoxmlUriChart() {
                 const target = self.RelTarget(PptxReaderRid(XmlInChild(data, "chart"), "id"))
                 if !target.IsNone() {
-                    e = self.ReadChart(cells.OrEmpty(target)).base.Clone()
+                    e = self.ReadChart(cells.OrEmpty(target)).Base.Clone()
                 }
                 if !e.IsNull() {
                     const ch = e.AsChartElement()
@@ -2936,12 +2936,12 @@ struct PptxReader implements cells.Handle<PptxReader> {
                 if !pic.IsNull() {
                     const prev = self.ParsePicture(pic, xf)
                     if !prev.IsNull() {
-                        prev.SetGeometry(f.base.X(), f.base.Y(), f.base.W(), f.base.H())
+                        prev.SetGeometry(f.Base.X(), f.Base.Y(), f.Base.W(), f.Base.H())
                         f.SetPreview(prev.Clone())
                     }
                 }
             }
-            return f.base.Clone()
+            return f.Base.Clone()
         }
         self.ParseNv(nv, e)
         if !self.ParseXfrm(XmlInChild(n, "xfrm"), e, xf) && e.Placeholder() != PlaceholderKind.None {
@@ -2953,8 +2953,8 @@ struct PptxReader implements cells.Handle<PptxReader> {
         }
         const t = e.AsTableElement()
         if !t.IsNull() {
-            const ox = t.base.X()
-            const oy = t.base.Y()
+            const ox = t.Base.X()
+            const oy = t.Base.Y()
             for i in range(0, t.ColWidths().Size(), 1) {
                 t.ColWidths().Set(i, t.ColWidths().At(i) * xf.Sx())
             }
@@ -2962,8 +2962,8 @@ struct PptxReader implements cells.Handle<PptxReader> {
                 t.RowHeights().Set(i, t.RowHeights().At(i) * xf.Sy())
             }
             t.SyncSize()
-            t.base.SetX(ox)
-            t.base.SetY(oy)
+            t.Base.SetX(ox)
+            t.Base.SetY(oy)
         }
         return e
     }
@@ -2995,18 +2995,18 @@ struct PptxReader implements cells.Handle<PptxReader> {
             const dg = XmlInChild(e, "diagram")
             if !cells.IsText(XmlInAttr(e, "uri"), OoxmlExtUri()) || dg.IsNull() continue
             const d = NewDiagramElement()
-            self.ParseNv(nv, d.base)
-            discard self.ParseXfrm(XmlInFind(n, "grpSpPr/xfrm"), d.base, xf)
+            self.ParseNv(nv, d.Base)
+            discard self.ParseXfrm(XmlInFind(n, "grpSpPr/xfrm"), d.Base, xf)
             d.SetLayout(DiagramLayoutFromOoxml(XmlInAttr(dg, "layout"), .None))
             d.SetColors(DiagramColorsOf(numeric.ClampInt(XmlInIntAttr(dg, "colors", 0), 0, 4)))
             d.SetStyle(DiagramStyleOf(numeric.ClampInt(XmlInIntAttr(dg, "style", 0), 0, 3)))
             for c in XmlInElements(dg, .Some("node")).Items() {
                 d.Nodes().Add(self.SgNode(c))
             }
-            return d.base.Clone()
+            return d.Base.Clone()
         }
         const g = NewGroupElement()
-        self.ParseNv(nv, g.base)
+        self.ParseNv(nv, g.Base)
         const x = XmlInFind(n, "grpSpPr/xfrm")
         const inner = NewXform()
         inner.SetSx(xf.Sx())
@@ -3014,7 +3014,7 @@ struct PptxReader implements cells.Handle<PptxReader> {
         inner.SetTx(xf.Tx())
         inner.SetTy(xf.Ty())
         if !x.IsNull() {
-            discard self.ParseXfrm(x, g.base, xf)
+            discard self.ParseXfrm(x, g.Base, xf)
             const ox = OoxmlPt(PptxReaderLattr(XmlInChild(x, "off"), "x", 0))
             const oy = OoxmlPt(PptxReaderLattr(XmlInChild(x, "off"), "y", 0))
             const ew = OoxmlPt(PptxReaderLattr(XmlInChild(x, "ext"), "cx", 0))
@@ -3036,7 +3036,7 @@ struct PptxReader implements cells.Handle<PptxReader> {
         if x.IsNull() {
             g.Fit()
         }
-        return g.base.Clone()
+        return g.Base.Clone()
     }
 
     fn ParseTable(self, tbl xmldoc.Node, frameH f64) TableElement {
@@ -3414,12 +3414,12 @@ struct PptxReader implements cells.Handle<PptxReader> {
         const ch = self.ReadEngineChart(cells.OrEmpty(target))
         if ch.IsNull() return NoElement()
         const nv = XmlInChild(frame, "nvGraphicFramePr")
-        self.ParseNv(nv, ch.base)
-        discard self.ParseXfrm(XmlInChild(frame, "xfrm"), ch.base, xf)
+        self.ParseNv(nv, ch.Base)
+        discard self.ParseXfrm(XmlInChild(frame, "xfrm"), ch.Base, xf)
         ch.SetOriginal(self.MakeForeign(ac, i18n.TrIn("singularity-slides", "Chart"), xf))
         self.SetForeignCount(self.ForeignCount() - 1)
         ch.MarkPristine()
-        return ch.base.Clone()
+        return ch.Base.Clone()
     }
 
     fn ReadNumbers(self, val xmldoc.Node, into cells.List<f64>) void {

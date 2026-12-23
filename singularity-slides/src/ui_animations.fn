@@ -1,0 +1,1484 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import slides as engine
+import std.format
+import std.text as strings
+
+struct pickedData {
+    run fn(i32, i32) void
+}
+
+struct Picked implements cells.Handle<Picked> {
+    cell cells.Cell<pickedData>
+
+    fn Clone(self) Picked { Picked { cell = self.cell.Clone() } }
+
+    fn Same(self, other Picked) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, section i32, index i32) void { self.cell.With(fn(data pickedData) void capture(section, index) { runPicked(data.run, section, index) }) }
+}
+
+fn NoPicked() Picked { Picked { cell = cells.NullCell<pickedData>() } }
+
+fn NewPicked($run fn(i32, i32) void) Picked { Picked { cell = cells.NewCell<pickedData>(pickedData { run = run }) } }
+
+fn runPicked(call fn(i32, i32) void, section i32, index i32) void { call(section, index) }
+
+struct soundApplyData {
+    run fn(String, values.Octets) void
+}
+
+struct SoundApply implements cells.Handle<SoundApply> {
+    cell cells.Cell<soundApplyData>
+
+    fn Clone(self) SoundApply { SoundApply { cell = self.cell.Clone() } }
+
+    fn Same(self, other SoundApply) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, name String, data values.Octets) void { self.cell.With(fn(kept soundApplyData) void capture(name, data) { runSoundApply(kept.run, name, data) }) }
+}
+
+fn NoSoundApply() SoundApply { SoundApply { cell = cells.NullCell<soundApplyData>() } }
+
+fn NewSoundApply($run fn(String, values.Octets) void) SoundApply { SoundApply { cell = cells.NewCell<soundApplyData>(soundApplyData { run = run }) } }
+
+fn runSoundApply(call fn(String, values.Octets) void, name String, data values.Octets) void { call(name, data) }
+
+struct animationPanelData {
+    win SlidesWindow
+    content Option<sit.Box>
+    syncing bool
+    timeline Option<sit.DrawingArea>
+    expandedIndex i32
+    animClip cells.List<engine.Animation>
+}
+
+struct AnimationPanel implements cells.Handle<AnimationPanel> {
+    native Option<sit.Box>
+    cell cells.Cell<animationPanelData>
+
+    fn Clone(self) AnimationPanel { AnimationPanel { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other AnimationPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data animationPanelData) SlidesWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data animationPanelData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Content(self) sit.Box { cells.Read(self.cell, fn(data animationPanelData) sit.Box { values.Must(data.content) }) }
+
+    fn SetContent(self, value sit.Box) void { self.cell.Edit(fn(&data animationPanelData) void capture(value) { data.content = .Some(value) }) }
+
+    fn Syncing(self) bool { cells.Read(self.cell, fn(data animationPanelData) bool { data.syncing }) }
+
+    fn SetSyncing(self, value bool) void { self.cell.Edit(fn(&data animationPanelData) void capture(value) { data.syncing = value }) }
+
+    fn Timeline(self) Option<sit.DrawingArea> { cells.Read(self.cell, fn(data animationPanelData) Option<sit.DrawingArea> { data.timeline }) }
+
+    fn SetTimeline(self, value Option<sit.DrawingArea>) void { self.cell.Edit(fn(&data animationPanelData) void capture(value) { data.timeline = value }) }
+
+    fn ExpandedIndex(self) i32 { cells.Read(self.cell, fn(data animationPanelData) i32 { data.expandedIndex }) }
+
+    fn SetExpandedIndex(self, value i32) void { self.cell.Edit(fn(&data animationPanelData) void capture(value) { data.expandedIndex = value }) }
+
+    fn AnimClip(self) cells.List<engine.Animation> { cells.Read(self.cell, fn(data animationPanelData) cells.List<engine.Animation> { data.animClip.Clone() }) }
+
+    fn SetAnimClip(self, value cells.List<engine.Animation>) void { self.cell.Edit(fn(&data animationPanelData) void capture(value) { data.animClip = value.Clone() }) }
+
+    fn Edit(self, label String, f engine.EditFunc, key String) void {
+        if self.Syncing() return
+        const doc = self.Win().Doc()
+        doc.Checkpoint(label, key)
+        f.Call()
+        doc.Touch()
+        self.Win().Canvas().Base.QueueDraw()
+        self.Win().ContentEdited()
+        if !self.Timeline().IsNone() {
+            values.Must(self.Timeline()).QueueDraw()
+        }
+    }
+
+    fn LaterRebuild(self) void {
+        const owner = self.Clone()
+        discard sit.AddIdle(200, fn() bool capture($owner) {
+            owner.Rebuild()
+            return false
+        })
+    }
+
+    fn Choice(self, title String, labels cells.List<String>, current i32, apply SpinApply) sinty.SelectionRow {
+        const row = sinty.NewSelectionRow(title, values.PlainTexts(labels), labels.At(current) if current >= 0 && current < labels.Size() else "")
+        const labels2 = labels.Clone()
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const apply3 = apply.Clone()
+        discard row.OnSelected(fn(item String) void capture($labels2, $owner, $title2, $apply3) {
+            for i in range(0, labels2.Size(), 1) {
+                if strings.Equal(labels2.At(i), item) {
+                    const v = i
+                    const apply2 = apply3.Clone()
+                    owner.Edit(title2, engine.NewEditFunc(fn() void capture(v, $apply2) {
+                        apply2.Call(f64.From(v))
+                    }), "")
+                    break
+                }
+            }
+        })
+        return row
+    }
+
+    fn Spin(self, title String, min f64, max f64, step f64, valueValue f64, digits i32, apply SpinApply, key String) sinty.SpinRow {
+        const row = sinty.NewSpinRow(title, "", min, max, step, valueValue)
+        row.Spin.SetDigits(values.UintOfI32(digits))
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const apply3 = apply.Clone()
+        const key2 = strings.Copy(key)
+        discard row.Spin.OnValueChanged(fn() void capture(row, $owner, $title2, $apply3, $key2) {
+            const v = row.Spin.GetValue()
+            const apply2 = apply3.Clone()
+            owner.Edit(title2, engine.NewEditFunc(fn() void capture(v, $apply2) {
+                apply2.Call(v)
+            }), key2)
+        })
+        return row
+    }
+
+    fn Toggle(self, title String, sub Option<String>, valueValue bool, apply SpinApply) sinty.SwitchRow {
+        const row = sinty.NewSwitchRow(title, cells.OrEmpty(sub), valueValue)
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const apply3 = apply.Clone()
+        discard row.Switch.OnNotify("active", fn() void capture(row, $owner, $title2, $apply3) {
+            const v = row.Switch.GetActive()
+            const apply2 = apply3.Clone()
+            owner.Edit(title2, engine.NewEditFunc(fn() void capture(v, $apply2) {
+                apply2.Call(1.0 if v else 0.0)
+            }), "")
+        })
+        return row
+    }
+
+    fn Rebuild(self) void {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Content().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Content().Remove(values.Must(child))
+        }
+        self.SetTimeline(.None)
+        const doc = self.Win().Doc()
+        const slide = self.Win().Canvas().Slide()
+        if doc.IsNull() || slide.IsNull() {
+            const sp = sinty.NewStatusPage("", "", "")
+            sp.SetIconName("x-office-presentation")
+            sp.SetTitle(i18n.TrIn("singularity-slides", "No Slide Selected"))
+            sp.SetDescription(i18n.TrIn("singularity-slides", "Animations belong to slides. Leave the master view to edit them."))
+            self.Content().Append(sp.Root)
+            return
+        }
+        self.SetSyncing(true)
+        self.BuildTransition(slide)
+        self.BuildObject(slide)
+        self.BuildOrder(slide)
+        self.SetSyncing(false)
+    }
+
+    fn BuildTransition(self, slide engine.Slide) void {
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Transition"), i18n.TrIn("singularity-slides", "How this slide appears"))
+        const preview = sit.NewButtonFromIconName("media-playback-start-symbolic")
+        preview.SetTooltipText(i18n.TrIn("singularity-slides", "Preview Transition"))
+        const owner = self.Clone()
+        discard preview.OnClicked(fn() void capture($owner) {
+            owner.Win().CanvasPreviewTransition()
+        })
+        g.AddHeaderSuffix(preview)
+        self.Content().Append(g.AsWidget())
+        const t = slide.Transition()
+        const sections = cells.TextsOf([i18n.TrIn("singularity-slides", "Subtle"), i18n.TrIn("singularity-slides", "Exciting"), i18n.TrIn("singularity-slides", "Dynamic Content")])
+        const kinds = cells.Handles<cells.List<engine.TransitionKind>>()
+        const labels = cells.Handles<cells.List<String>>()
+        const cs = values.NewIntVar(-1)
+        const ci = values.NewIntVar(-1)
+        for s in range(0, 3, 1) {
+            const list = cells.NewList<engine.TransitionKind>(fn(value engine.TransitionKind) engine.TransitionKind { value }, fn(left engine.TransitionKind, right engine.TransitionKind) bool { left == right })
+            const names = cells.Texts()
+            for k in engine.TransitionKindAll().Items() {
+                if engine.TransitionCatalogGroup(k) != AnimationPanelGroups().At(s) continue
+                if k == t.Kind() {
+                    cs.Set(s)
+                    ci.Set(list.Size())
+                }
+                list.Add(k)
+                names.Add(k.Label())
+            }
+            kinds.Add(list.Clone())
+            labels.Add(names.Clone())
+        }
+        const eff = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Effect"), t.Kind().Label())
+        const pick = sit.NewButtonFromIconName("view-grid-symbolic")
+        pick.SetValign(sit.Align.Center)
+        pick.SetTooltipText(i18n.TrIn("singularity-slides", "Choose a Transition"))
+        const sections2 = sections.Clone()
+        const labels2 = labels.Clone()
+        const cs2 = cs.Clone()
+        const ci2 = ci.Clone()
+        const kinds3 = kinds.Clone()
+        const owner3 = self.Clone()
+        discard pick.OnClicked(fn() void capture(pick, $sections2, $labels2, $cs2, $ci2, $kinds3, $owner3) {
+            const owner2 = owner3.Clone()
+            const kinds2 = kinds3.Clone()
+            AnimationPanelGallery(pick.AsWidget(), sections2, labels2, cs2.Get(), ci2.Get(), NewPicked(fn(s i32, i i32) void capture($owner2, $kinds2) {
+                owner2.SetTransition(kinds2.At(s).At(i))
+            }))
+        })
+        eff.AddSuffix(pick)
+        discard eff.OnActivated(fn() void capture(pick) {
+            pick.Click()
+        })
+        g.AddRow(eff.AsWidget())
+        if t.Kind() != engine.TransitionKind.None {
+            const o = engine.TransitionCatalogOptions(t.Kind())
+            if o == engine.TransitionOptions.Dir4 || o == engine.TransitionOptions.Dir8 {
+                const eo = engine.EffectOptions.Dir4 if o == engine.TransitionOptions.Dir4 else engine.EffectOptions.Dir8
+                const vals = engine.EffectCatalogOptionValues(eo)
+                var cur = 0
+                for i in range(0, vals.Size(), 1) {
+                    if vals.At(i) == t.Subtype() {
+                        cur = i
+                    }
+                }
+                const t2 = t.Clone()
+                const vals2 = vals.Clone()
+                g.AddRow(self.Choice(i18n.TrIn("singularity-slides", "Effect Options"), engine.EffectCatalogOptionLabels(eo), cur, NewSpinApply(fn(v f64) void capture($t2, $vals2) {
+                    t2.SetSubtype(vals2.At(values.IntOfF64(v)))
+                })).AsWidget())
+            } else {
+                const vl = engine.TransitionCatalogVariantLabels(o)
+                if vl.Size() > 0 {
+                    const t2 = t.Clone()
+                    g.AddRow(self.Choice(i18n.TrIn("singularity-slides", "Effect Options"), vl.Copy(), t.Variant(), NewSpinApply(fn(v f64) void capture($t2) {
+                        t2.SetVariant(values.IntOfF64(v))
+                    })).AsWidget())
+                }
+            }
+            const t2 = t.Clone()
+            g.AddRow(self.Spin(i18n.TrIn("singularity-slides", "Duration (seconds)"), 0.01, 59.0, 0.1, t.Duration(), 2, NewSpinApply(fn(v f64) void capture($t2) {
+                t2.SetDuration(v)
+            }), "tr-dur").AsWidget())
+        }
+        const t2 = t.Clone()
+        g.AddRow(self.SoundRow(t.Sound(), !t.SoundData().IsNull(), NewSoundApply(fn(name String, data values.Octets) void capture($t2) {
+            t2.SetSound(strings.Copy(name))
+            t2.SetSoundData(data.Clone())
+        })).AsWidget())
+        if !t.SoundData().IsNull() {
+            const t3 = t.Clone()
+            g.AddRow(self.Toggle(i18n.TrIn("singularity-slides", "Loop Until Next Sound"), .None, t.SoundLoop(), NewSpinApply(fn(v f64) void capture($t3) {
+                t3.SetSoundLoop(v > 0.0)
+            })).AsWidget())
+        }
+        const click = sinty.NewSwitchRow(i18n.TrIn("singularity-slides", "Advance on Click"), "", t.OnClick())
+        const owner4 = self.Clone()
+        const t4 = t.Clone()
+        discard click.Switch.OnNotify("active", fn() void capture(click, $owner4, $t4) {
+            const v = click.Switch.GetActive()
+            const t3 = t4.Clone()
+            owner4.Edit(i18n.TrIn("singularity-slides", "Advance"), engine.NewEditFunc(fn() void capture($t3, v) {
+                t3.SetOnClick(v)
+            }), "")
+        })
+        g.AddRow(click.AsWidget())
+        const auto = sinty.NewSwitchRow(i18n.TrIn("singularity-slides", "Advance Automatically"), i18n.TrIn("singularity-slides", "Also used by Rehearse Timings"), t.AdvanceAfter() >= 0.0)
+        const after = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "After (seconds)"), "", 0.0, 3600.0, 0.5, numeric.Max(t.AdvanceAfter(), 0.0))
+        after.Spin.SetDigits(1)
+        after.Row.SetVisible(t.AdvanceAfter() >= 0.0)
+        const owner5 = self.Clone()
+        const t6 = t.Clone()
+        discard auto.Switch.OnNotify("active", fn() void capture(auto, after, $owner5, $t6) {
+            const v = auto.Switch.GetActive()
+            after.Row.SetVisible(v)
+            const sec = after.Spin.GetValue()
+            const t5 = t6.Clone()
+            owner5.Edit(i18n.TrIn("singularity-slides", "Advance"), engine.NewEditFunc(fn() void capture($t5, v, sec) {
+                t5.SetAdvanceAfter(sec if v else -1.0)
+            }), "")
+        })
+        const owner6 = self.Clone()
+        const t8 = t.Clone()
+        discard after.Spin.OnValueChanged(fn() void capture(after, $owner6, $t8) {
+            const v = after.Spin.GetValue()
+            const t7 = t8.Clone()
+            owner6.Edit(i18n.TrIn("singularity-slides", "Advance"), engine.NewEditFunc(fn() void capture($t7, v) {
+                t7.SetAdvanceAfter(v)
+            }), "tr-after")
+        })
+        g.AddRow(auto.AsWidget())
+        g.AddRow(after.AsWidget())
+        const all = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Apply to All Slides"), "")
+        const allBtn = sit.NewButtonFromIconName("edit-copy-symbolic")
+        allBtn.SetValign(sit.Align.Center)
+        allBtn.SetTooltipText(i18n.TrIn("singularity-slides", "Apply to All Slides"))
+        allBtn.SetActionName("win.transition-all")
+        all.AddSuffix(allBtn)
+        g.AddRow(all.AsWidget())
+    }
+
+    fn SoundRow(self, current String, has bool, apply SoundApply) sinty.ActionRow {
+        const row = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Sound"), (strings.Copy(current) if current != "" else i18n.TrIn("singularity-slides", "Custom Sound")) if has else i18n.TrIn("singularity-slides", "No Sound"))
+        const choose = sit.NewButtonFromIconName("document-open-symbolic")
+        choose.SetValign(sit.Align.Center)
+        choose.SetTooltipText(i18n.TrIn("singularity-slides", "Choose a Sound"))
+        const apply4 = apply.Clone()
+        const owner2 = self.Clone()
+        discard choose.OnClicked(fn() void capture($apply4, $owner2) {
+            const owner = owner2.Clone()
+            const apply3 = apply4.Clone()
+            fibers.Start(fn() void capture($owner, $apply3) {
+                var name = ""
+                const data = owner.PickSound(&name)
+                if data.IsNull() return
+                const name2 = strings.Copy(name)
+                const data2 = data.Clone()
+                const apply2 = apply3.Clone()
+                owner.Edit(i18n.TrIn("singularity-slides", "Sound"), engine.NewEditFunc(fn() void capture($name2, $data2, $apply2) {
+                    apply2.Call(name2, data2)
+                }), "")
+                owner.LaterRebuild()
+            })
+        })
+        row.AddSuffix(choose)
+        if has {
+            const clear = sit.NewButtonFromIconName("edit-clear-symbolic")
+            clear.SetValign(sit.Align.Center)
+            clear.SetTooltipText(i18n.TrIn("singularity-slides", "Remove Sound"))
+            const owner3 = self.Clone()
+            const apply6 = apply.Clone()
+            discard clear.OnClicked(fn() void capture($owner3, $apply6) {
+                const apply5 = apply6.Clone()
+                owner3.Edit(i18n.TrIn("singularity-slides", "Sound"), engine.NewEditFunc(fn() void capture($apply5) {
+                    apply5.Call("", values.NoOctets())
+                }), "")
+                owner3.LaterRebuild()
+            })
+            row.AddSuffix(clear)
+        }
+        return row
+    }
+
+    fn PickSound(self, &name String) values.Octets {
+        name = ""
+        const dialog = sit.NewFileDialog()
+        dialog.SetTitle(i18n.TrIn("singularity-slides", "Choose a Sound"))
+        const filters = sinty.NewFileFilters()
+        const f = sit.NewFileFilter()
+        f.SetName(i18n.TrIn("singularity-slides", "Audio"))
+        f.AddMimeType("audio/*")
+        filters.Add(f)
+        filters.Apply(dialog)
+        var failure Option<values.Fault> = .None
+        while true {
+            const file = appcore.ChooseOpen(.Some(self.Win().base().Window), dialog) else fault {
+                failure = .Some(fault)
+                break
+            }
+            if file.IsNull() return values.NoOctets()
+            var data = values.NoOctets()
+            const got = values.ReadFile(cells.OrEmpty(file.GetPath())) else fault {
+                failure = .Some(fault)
+                break
+            }
+            data = got.Clone()
+            name = cells.OrEmpty(file.GetBasename())
+            return data.Copy()
+        }
+        match failure {
+            Some(e): {
+                return values.NoOctets()
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+
+    fn EffectLists(self, target engine.Element, &sections cells.List<String>, &labels cells.List<cells.List<String>>, &classes cells.List<engine.AnimClass>, &valuesValue cells.List<cells.List<i32>>) void {
+        sections = cells.TextsOf([i18n.TrIn("singularity-slides", "Entrance"), i18n.TrIn("singularity-slides", "Emphasis"), i18n.TrIn("singularity-slides", "Exit"), i18n.TrIn("singularity-slides", "Motion Paths"), i18n.TrIn("singularity-slides", "Media")])
+        labels = cells.Handles<cells.List<String>>()
+        classes = cells.NewList<engine.AnimClass>(fn(value engine.AnimClass) engine.AnimClass { value }, fn(left engine.AnimClass, right engine.AnimClass) bool { left == right })
+        valuesValue = cells.Handles<cells.List<i32>>()
+        const items = cells.NewList<engine.AnimClass>(fn(value engine.AnimClass) engine.AnimClass { value }, fn(left engine.AnimClass, right engine.AnimClass) bool { left == right })
+        items.Add(engine.AnimClass.Entrance)
+        items.Add(engine.AnimClass.Emphasis)
+        items.Add(engine.AnimClass.Exit)
+        items.Add(engine.AnimClass.Path)
+        items.Add(engine.AnimClass.Media)
+        const cls = items.Clone()
+        for s in range(0, 5, 1) {
+            const names = cells.Texts()
+            const vals = cells.Ints()
+            if cls.At(s) == engine.AnimClass.Entrance || cls.At(s) == engine.AnimClass.Exit {
+                for e in engine.AnimEffectEntrance().Items() {
+                    names.Add(e.Label(cls.At(s)))
+                    vals.Add(e.Value())
+                }
+            } else {
+                if cls.At(s) == engine.AnimClass.Emphasis {
+                    for e in engine.AnimEffectEmphasis().Items() {
+                        names.Add(e.Label(cls.At(s)))
+                        vals.Add(e.Value())
+                    }
+                } else {
+                    if cls.At(s) == engine.AnimClass.Path {
+                        for m in engine.MotionPresetAll().Items() {
+                            names.Add(m.Label())
+                            vals.Add(m.Value())
+                        }
+                    } else {
+                        if target.IsMediaElement() {
+                            const items2 = cells.NewList<engine.AnimEffect>(fn(value engine.AnimEffect) engine.AnimEffect { value }, fn(left engine.AnimEffect, right engine.AnimEffect) bool { left == right })
+                            items2.Add(engine.AnimEffect.MediaPlay)
+                            items2.Add(engine.AnimEffect.MediaPause)
+                            items2.Add(engine.AnimEffect.MediaStop)
+                            for e in items2.Items() {
+                                names.Add(e.Label(cls.At(s)))
+                                vals.Add(e.Value())
+                            }
+                        }
+                    }
+                }
+            }
+            labels.Add(names.Clone())
+            classes.Add(cls.At(s))
+            valuesValue.Add(vals.Clone())
+        }
+    }
+
+    fn ApplyPick(self, a engine.Animation, cls engine.AnimClass, valueValue i32) void {
+        a.SetAnimClass(cls)
+        if cls == engine.AnimClass.Path {
+            const mp = engine.MotionPresetOf(valueValue)
+            a.SetEffect(engine.AnimEffect.MotionPath)
+            a.SetPathPreset(mp)
+            a.Path().Clear()
+            if mp != engine.MotionPreset.Custom {
+                a.Path().AddAll(mp.Build(self.Win().Doc().Pres().Width() / self.Win().Doc().Pres().Height()))
+            }
+            if a.Duration() < 1.0 {
+                a.SetDuration(2.0)
+            }
+        } else {
+            a.ApplyEffect(engine.AnimEffectOf(valueValue))
+            if cls == engine.AnimClass.Media {
+                a.SetDuration(0.001)
+            }
+        }
+    }
+
+    fn BuildObject(self, slide engine.Slide) void {
+        const sel = self.Win().Canvas().Selection()
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Object Animation"), sel.At(0).DisplayName() if sel.Size() == 1 else (i18n.Fill1(i18n.TrIn("singularity-slides", "%d objects"), format.I32(sel.Size())) if sel.Size() > 1 else i18n.TrIn("singularity-slides", "Select an object on the slide to animate it")))
+        self.Content().Append(g.AsWidget())
+        if sel.Size() == 0 return
+        const addRow = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Add Animation"), i18n.TrIn("singularity-slides", "Entrance, emphasis, exit, motion path or media"))
+        const addBtn = sit.NewButtonFromIconName("list-add-symbolic")
+        addBtn.SetValign(sit.Align.Center)
+        addBtn.SetTooltipText(i18n.TrIn("singularity-slides", "Add Animation"))
+        const owner2 = self.Clone()
+        const sel2 = sel.Clone()
+        discard addBtn.OnClicked(fn() void capture($owner2, $sel2, addBtn) {
+            var sections = cells.NullList<String>()
+            var labels = cells.NullList<cells.List<String>>()
+            const classes = values.NewVar<cells.List<engine.AnimClass>>(cells.NullList<engine.AnimClass>(), fn(value cells.List<engine.AnimClass>) cells.List<engine.AnimClass> { value.Clone() })
+            const valuesValue = values.NewVar<cells.List<cells.List<i32>>>(cells.NullList<cells.List<i32>>(), fn(value cells.List<cells.List<i32>>) cells.List<cells.List<i32>> { value.Clone() })
+            var result cells.List<engine.AnimClass> = cells.NullList<engine.AnimClass>()
+            var result2 cells.List<cells.List<i32>> = cells.NullList<cells.List<i32>>()
+            owner2.EffectLists(sel2.At(0), &sections, &labels, &result, &result2)
+            classes.Set(result.Clone())
+            valuesValue.Set(result2.Clone())
+            const owner = owner2.Clone()
+            const classes2 = classes.Clone()
+            const valuesValue2 = valuesValue.Clone()
+            AnimationPanelGallery(addBtn.AsWidget(), sections, labels, -1, -1, NewPicked(fn(s i32, i i32) void capture($owner, $classes2, $valuesValue2) {
+                owner.AddAnimation(classes2.Get().At(s), valuesValue2.Get().At(s).At(i))
+            }))
+        })
+        addRow.AddSuffix(addBtn)
+        discard addRow.OnActivated(fn() void capture(addBtn) {
+            addBtn.Click()
+        })
+        g.AddRow(addRow.AsWidget())
+        const draw = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Draw Custom Path"), i18n.TrIn("singularity-slides", "Drag on the slide to draw the path"))
+        const drawBtn = sit.NewButtonFromIconName("slides-motion-path-symbolic")
+        drawBtn.SetValign(sit.Align.Center)
+        drawBtn.SetTooltipText(i18n.TrIn("singularity-slides", "Draw Custom Path"))
+        const owner3 = self.Clone()
+        discard drawBtn.OnClicked(fn() void capture($owner3) {
+            owner3.Win().Canvas().SetPathAnimation(engine.NoAnimation())
+            owner3.Win().Canvas().ApplyTool(CanvasTool.MotionPath)
+        })
+        draw.AddSuffix(drawBtn)
+        discard draw.OnActivated(fn() void capture(drawBtn) {
+            drawBtn.Click()
+        })
+        g.AddRow(draw.AsWidget())
+        if sel.Size() == 1 {
+            const painter = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Animation Painter"), i18n.TrIn("singularity-slides", "Copy these animations to other objects"))
+            const pb = sit.NewButtonFromIconName("edit-copy-symbolic")
+            pb.SetValign(sit.Align.Center)
+            pb.SetTooltipText(i18n.TrIn("singularity-slides", "Copy Animations"))
+            const owner4 = self.Clone()
+            const slide2 = slide.Clone()
+            const sel3 = sel.Clone()
+            discard pb.OnClicked(fn() void capture($owner4, $slide2, $sel3) {
+                owner4.CopyAnimations(slide2, sel3.At(0))
+            })
+            painter.AddSuffix(pb)
+            g.AddRow(painter.AsWidget())
+        }
+    }
+
+    fn SetTransition(self, k engine.TransitionKind) void {
+        const slide = self.Win().Canvas().Slide()
+        if self.Win().Doc().IsNull() || slide.IsNull() return
+        const t = slide.Transition()
+        const t2 = t.Clone()
+        self.Edit(i18n.TrIn("singularity-slides", "Transition"), engine.NewEditFunc(fn() void capture($t2, k) {
+            t2.SetKind(k)
+            const o = engine.TransitionCatalogOptions(k)
+            if o == engine.TransitionOptions.Dir8 || o == engine.TransitionOptions.Dir4 {
+                if t2.Subtype() == 0 {
+                    t2.SetSubtype(2)
+                }
+            }
+            t2.SetVariant(0)
+            if k == engine.TransitionKind.Morph && t2.Duration() < 1.0 {
+                t2.SetDuration(2.0)
+            }
+        }), "")
+        self.LaterRebuild()
+        self.Win().CanvasPreviewTransition()
+    }
+
+    fn FillTransitions(self, menu sinty.ContextMenu) void {
+        const slide = self.Win().Canvas().Slide()
+        if self.Win().Doc().IsNull() || slide.IsNull() return
+        const current = slide.Transition().Kind()
+        const sections = cells.TextsOf([i18n.TrIn("singularity-slides", "Subtle"), i18n.TrIn("singularity-slides", "Exciting"), i18n.TrIn("singularity-slides", "Dynamic Content")])
+        for s in range(0, 3, 1) {
+            const sub = menu.AddSubmenu(sections.At(s), "")
+            for k in engine.TransitionKindAll().Items() {
+                if engine.TransitionCatalogGroup(k) != AnimationPanelGroups().At(s) continue
+                const kk = k
+                const owner = self.Clone()
+                sub.AddStyledItem(k.Label(), "", cells.OrEmpty(.Some("checked") if k == current else .None), fn() void capture($owner, kk) {
+                    owner.SetTransition(kk)
+                })
+            }
+        }
+    }
+
+    fn FillTransitionOptions(self, menu sinty.ContextMenu) bool {
+        const slide = self.Win().Canvas().Slide()
+        if self.Win().Doc().IsNull() || slide.IsNull() return false
+        const t = slide.Transition()
+        if t.Kind() == engine.TransitionKind.None return false
+        const o = engine.TransitionCatalogOptions(t.Kind())
+        if o == engine.TransitionOptions.Dir4 || o == engine.TransitionOptions.Dir8 {
+            const eo = engine.EffectOptions.Dir4 if o == engine.TransitionOptions.Dir4 else engine.EffectOptions.Dir8
+            const vals = engine.EffectCatalogOptionValues(eo)
+            const names = engine.EffectCatalogOptionLabels(eo)
+            for i in range(0, vals.Size(), 1) {
+                const v = vals.At(i)
+                const owner = self.Clone()
+                const t3 = t.Clone()
+                menu.AddStyledItem(names.At(i), "", cells.OrEmpty(.Some("checked") if v == t.Subtype() else .None), fn() void capture($owner, $t3, v) {
+                    const t2 = t3.Clone()
+                    owner.Edit(i18n.TrIn("singularity-slides", "Effect Options"), engine.NewEditFunc(fn() void capture($t2, v) {
+                        t2.SetSubtype(v)
+                    }), "")
+                    owner.LaterRebuild()
+                    owner.Win().CanvasPreviewTransition()
+                })
+            }
+            return true
+        }
+        const vl = engine.TransitionCatalogVariantLabels(o)
+        for i in range(0, vl.Size(), 1) {
+            const v = i
+            const owner = self.Clone()
+            const t3 = t.Clone()
+            menu.AddStyledItem(vl.At(i), "", cells.OrEmpty(.Some("checked") if v == t.Variant() else .None), fn() void capture($owner, $t3, v) {
+                const t2 = t3.Clone()
+                owner.Edit(i18n.TrIn("singularity-slides", "Effect Options"), engine.NewEditFunc(fn() void capture($t2, v) {
+                    t2.SetVariant(v)
+                }), "")
+                owner.LaterRebuild()
+                owner.Win().CanvasPreviewTransition()
+            })
+        }
+        return vl.Size() > 0
+    }
+
+    fn SetTransitionDuration(self, seconds f64) void {
+        const slide = self.Win().Canvas().Slide()
+        if self.Win().Doc().IsNull() || slide.IsNull() return
+        const t = slide.Transition()
+        const t2 = t.Clone()
+        self.Edit(i18n.TrIn("singularity-slides", "Duration (seconds)"), engine.NewEditFunc(fn() void capture($t2, seconds) {
+            t2.SetDuration(seconds)
+        }), "")
+        self.LaterRebuild()
+    }
+
+    fn AddAnimation(self, cls engine.AnimClass, v i32) void {
+        const slide = self.Win().Canvas().Slide()
+        const sel = self.Win().Canvas().Selection()
+        if self.Win().Doc().IsNull() || slide.IsNull() || sel.Size() == 0 return
+        const targets = cells.Handles<engine.Element>()
+        targets.AddAll(sel)
+        const targets2 = targets.Clone()
+        const owner = self.Clone()
+        const slide2 = slide.Clone()
+        self.Edit(i18n.TrIn("singularity-slides", "Add Animation"), engine.NewEditFunc(fn() void capture($targets2, $owner, cls, v, $slide2) {
+            var first = true
+            for e in targets2.Items() {
+                const a = engine.NewAnimation(e.IdValue())
+                owner.ApplyPick(a, cls, v)
+                a.SetTrigger(engine.AnimTrigger.OnClick if first else engine.AnimTrigger.WithPrevious)
+                first = false
+                slide2.Animations().Add(a.Clone())
+            }
+        }), "")
+        self.SetExpandedIndex(slide.Animations().Size() - 1)
+        self.LaterRebuild()
+        self.Win().CanvasPreviewAnimations(slide.Animations().Size() - targets.Size())
+    }
+
+    fn FillAddAnimation(self, menu sinty.ContextMenu) void {
+        const sel = self.Win().Canvas().Selection()
+        if self.Win().Doc().IsNull() || self.Win().Canvas().Slide().IsNull() return
+        if sel.Size() == 0 {
+            menu.AddStyledItem(i18n.TrIn("singularity-slides", "Select an object on the slide to animate it"), "", "dim-label", fn() void {
+
+            })
+            return
+        }
+        var sections = cells.NullList<String>()
+        var labels = cells.NullList<cells.List<String>>()
+        var classes = cells.NullList<engine.AnimClass>()
+        var valuesValue = cells.NullList<cells.List<i32>>()
+        self.EffectLists(sel.At(0), &sections, &labels, &classes, &valuesValue)
+        for s in range(0, sections.Size(), 1) {
+            if labels.At(s).Size() == 0 continue
+            const sub = menu.AddSubmenu(sections.At(s), "")
+            var i = 0
+            while i < labels.At(s).Size() {
+                const cls = classes.At(s)
+                const v = valuesValue.At(s).At(i)
+                const owner = self.Clone()
+                sub.AddItem(labels.At(s).At(i), "", fn() void capture($owner, cls, v) {
+                    owner.AddAnimation(cls, v)
+                })
+                i += 1
+            }
+        }
+    }
+
+    fn DrawCustomPath(self) void {
+        if self.Win().Doc().IsNull() || self.Win().Canvas().Selection().Size() == 0 {
+            self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-slides", "Select an object on the slide to animate it")))
+            return
+        }
+        self.Win().Canvas().SetPathAnimation(engine.NoAnimation())
+        self.Win().Canvas().ApplyTool(CanvasTool.MotionPath)
+    }
+
+    fn PaintAnimations(self) void {
+        const slide = self.Win().Canvas().Slide()
+        const sel = self.Win().Canvas().Selection()
+        if self.Win().Doc().IsNull() || slide.IsNull() || sel.Size() != 1 {
+            self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-slides", "Select an object to copy its animations")))
+            return
+        }
+        self.CopyAnimations(slide, sel.At(0))
+    }
+
+    fn CopyAnimations(self, slide engine.Slide, src engine.Element) void {
+        self.AnimClip().Clear()
+        for a in slide.Animations().Items() {
+            if a.Target() == src.IdValue() {
+                self.AnimClip().Add(a.Duplicate())
+            }
+        }
+        if self.AnimClip().Size() == 0 {
+            self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-slides", "The object has no animations")))
+            return
+        }
+        self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-slides", "Select objects, then choose Paste Animations")))
+        const id = values.NewVar<u64>(0, fn(value u64) u64 { value })
+        const owner2 = self.Clone()
+        const src2 = src.Clone()
+        const id2 = id.Clone()
+        const slide3 = slide.Clone()
+        id.Set(self.Win().Canvas().OnSelectionChanged(fn() void capture($owner2, $src2, $id2, $slide3) {
+            const s = owner2.Win().Canvas().Selection()
+            if s.Size() == 0 || s.Contains(src2) return
+            owner2.Win().Canvas().DisconnectHandler(id2.Get())
+            const targets = cells.Handles<engine.Element>()
+            targets.AddAll(s)
+            const targets2 = targets.Clone()
+            const slide2 = slide3.Clone()
+            const owner = owner2.Clone()
+            owner2.Edit(i18n.TrIn("singularity-slides", "Animation Painter"), engine.NewEditFunc(fn() void capture($targets2, $slide2, $owner) {
+                for e in targets2.Items() {
+                    for k in range(slide2.Animations().Size() - 1, 0 - 1, -1) {
+                        if slide2.Animations().At(k).Target() == e.IdValue() {
+                            discard slide2.Animations().RemoveAt(k)
+                        }
+                    }
+                    for a2 in owner.AnimClip().Items() {
+                        const c = a2.Duplicate()
+                        c.SetTarget(e.IdValue())
+                        c.SetRaw("")
+                        slide2.Animations().Add(c.Clone())
+                    }
+                }
+            }), "")
+            owner2.LaterRebuild()
+        }))
+    }
+
+    fn BuildOrder(self, slide engine.Slide) void {
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Animation Pane"), cells.OrEmpty(.Some(i18n.TrIn("singularity-slides", "Animations play in this order while presenting")) if slide.Animations().Size() == 0 else .None))
+        const play = sit.NewButtonFromIconName("media-playback-start-symbolic")
+        play.SetTooltipText(i18n.TrIn("singularity-slides", "Play All"))
+        play.SetSensitive(slide.Animations().Size() > 0)
+        const owner = self.Clone()
+        discard play.OnClicked(fn() void capture($owner) {
+            owner.Win().CanvasPreviewAnimations(0)
+        })
+        g.AddHeaderSuffix(play)
+        self.Content().Append(g.AsWidget())
+        if slide.Animations().Size() == 0 {
+            const sp = sinty.NewWelcomePage("", "", "")
+            sp.SetSection(true)
+            sp.SetEmbedded(true)
+            sp.SetTitle(i18n.TrIn("singularity-slides", "No Animations"))
+            sp.SetSubtitle(i18n.TrIn("singularity-slides", "Select an object and add an entrance, emphasis, exit or motion path effect"))
+            const slide3 = slide.Clone()
+            const owner2 = self.Clone()
+            sp.AddAction("x-office-presentation", i18n.TrIn("singularity-slides", "Animate the Title"), i18n.TrIn("singularity-slides", "Fade the title in on click"), fn() void capture($slide3, $owner2) {
+                const title = values.NewVar<engine.Element>(slide3.Placeholder(engine.PlaceholderKind.Title), fn(value engine.Element) engine.Element { value.Clone() })
+                if title.Get().IsNull() {
+                    title.Set(slide3.Elements().At(0) if slide3.Elements().Size() > 0 else engine.NoElement())
+                }
+                if title.Get().IsNull() return
+                const slide2 = slide3.Clone()
+                const title2 = title.Clone()
+                owner2.Edit(i18n.TrIn("singularity-slides", "Add Animation"), engine.NewEditFunc(fn() void capture($slide2, $title2) {
+                    slide2.Animations().Add(engine.NewAnimation(title2.Get().IdValue()))
+                }), "")
+                owner2.LaterRebuild()
+            })
+            g.AddRow(sp.Root)
+            return
+        }
+        self.SetTimeline(.Some(sit.NewDrawingArea()))
+        values.Must(self.Timeline()).SetContentHeight(22 + slide.Animations().Size() * 16)
+        const owner2 = self.Clone()
+        const slide2 = slide.Clone()
+        values.Must(self.Timeline()).SetDrawFunc(fn(da sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($owner2, $slide2) {
+            owner2.DrawTimeline(cr, w, h, slide2)
+        })
+        values.Must(self.Timeline()).SetMarginTop(6)
+        values.Must(self.Timeline()).SetMarginBottom(6)
+        values.Must(self.Timeline()).SetMarginStart(10)
+        values.Must(self.Timeline()).SetMarginEnd(10)
+        values.Must(self.Timeline()).SetTooltipText(i18n.TrIn("singularity-slides", "Timeline: each bar shows when an effect starts and how long it lasts"))
+        g.AddRow(values.Must(self.Timeline()))
+        var click = 0
+        var lastTrigger = ""
+        var i = 0
+        while i < slide.Animations().Size() {
+            const a = slide.Animations().At(i)
+            const tkey = "t" + format.I32(a.TriggerShape()) + a.TriggerBookmark() if a.TriggerShape() >= 0 else ""
+            if tkey != "" && tkey != lastTrigger {
+                const te = slide.Find(a.TriggerShape())
+                const tn = te.DisplayName() if !te.IsNull() else i18n.TrIn("singularity-slides", "Missing Object")
+                const th = sit.NewLabel(i18n.Fill2(i18n.TrIn("singularity-slides", "Trigger: Bookmark %s of %s"), a.TriggerBookmark(), tn) if a.TriggerBookmark() != "" else i18n.Fill1(i18n.TrIn("singularity-slides", "Trigger: %s"), tn))
+                th.SetXalign(0)
+                th.AddCssClass("dim-label")
+                th.SetMarginStart(12)
+                th.SetMarginTop(6)
+                g.AddRow(th)
+            }
+            lastTrigger = strings.Copy(tkey)
+            if a.Trigger() == engine.AnimTrigger.OnClick && tkey == "" {
+                click += 1
+            }
+            g.AddRow(self.AnimRow(slide, a, i, click).AsWidget())
+            i += 1
+        }
+    }
+
+    fn AnimRow(self, slide engine.Slide, a engine.Animation, i i32, click i32) sinty.ExpanderRow {
+        const e = slide.Find(a.Target())
+        const ename = e.DisplayName() if !e.IsNull() else i18n.TrIn("singularity-slides", "Missing Object")
+        const row = sinty.NewExpanderRow(a.AnimClass().Label() + ": " + a.Label(), ename + ", " + a.Trigger().Label(), "")
+        const badge = sit.NewLabel(format.I32(click) if a.Trigger() == engine.AnimTrigger.OnClick && a.TriggerShape() < 0 else "")
+        badge.AddCssClass("slides-anim-index")
+        badge.SetValign(sit.Align.Center)
+        badge.SetWidthChars(2)
+        row.Action.AddPrefix(badge)
+        if i == self.ExpandedIndex() {
+            row.SetExpanded(true)
+        }
+        const idx = i
+        const owner = self.Clone()
+        discard row.OnExpandedChanged(fn() void capture(row, $owner, idx) {
+            if row.Expanded() {
+                owner.SetExpandedIndex(idx)
+            }
+        })
+        const eff = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Effect"), a.Label())
+        const pick = sit.NewButtonFromIconName("view-grid-symbolic")
+        pick.SetValign(sit.Align.Center)
+        pick.SetTooltipText(i18n.TrIn("singularity-slides", "Change Effect"))
+        const owner4 = self.Clone()
+        const e2 = e.Clone()
+        const a4 = a.Clone()
+        discard pick.OnClicked(fn() void capture($owner4, $e2, $a4, pick, idx) {
+            var sections = cells.NullList<String>()
+            var labels = cells.NullList<cells.List<String>>()
+            const classes = values.NewVar<cells.List<engine.AnimClass>>(cells.NullList<engine.AnimClass>(), fn(value cells.List<engine.AnimClass>) cells.List<engine.AnimClass> { value.Clone() })
+            const valuesValue = values.NewVar<cells.List<cells.List<i32>>>(cells.NullList<cells.List<i32>>(), fn(value cells.List<cells.List<i32>>) cells.List<cells.List<i32>> { value.Clone() })
+            var result cells.List<engine.AnimClass> = cells.NullList<engine.AnimClass>()
+            var result2 cells.List<cells.List<i32>> = cells.NullList<cells.List<i32>>()
+            owner4.EffectLists(e2, &sections, &labels, &result, &result2)
+            classes.Set(result.Clone())
+            valuesValue.Set(result2.Clone())
+            const cs = classes.Get().IndexOf(a4.AnimClass())
+            const cur = valuesValue.Get().At(cs).IndexOf(a4.PathPreset().Value() if a4.AnimClass() == engine.AnimClass.Path else a4.Effect().Value()) if cs >= 0 else -1
+            const classes2 = classes.Clone()
+            const valuesValue2 = valuesValue.Clone()
+            const owner3 = owner4.Clone()
+            const a3 = a4.Clone()
+            AnimationPanelGallery(pick.AsWidget(), sections, labels, cs, cur, NewPicked(fn(s i32, k i32) void capture($classes2, $valuesValue2, $owner3, $a3, idx) {
+                const cls = classes2.Get().At(s)
+                const v = valuesValue2.Get().At(s).At(k)
+                const owner2 = owner3.Clone()
+                const a2 = a3.Clone()
+                owner3.Edit(i18n.TrIn("singularity-slides", "Change Effect"), engine.NewEditFunc(fn() void capture($owner2, $a2, cls, v) {
+                    owner2.ApplyPick(a2, cls, v)
+                    a2.SetRaw("")
+                }), "")
+                owner3.LaterRebuild()
+                owner3.Win().CanvasPreviewAnimations(idx)
+            }))
+        })
+        eff.AddSuffix(pick)
+        row.AddRow(eff.AsWidget())
+        self.AddOptions(row, a, e)
+        const triggers = cells.TextsOf([engine.AnimTrigger.OnClick.Label(), engine.AnimTrigger.WithPrevious.Label(), engine.AnimTrigger.AfterPrevious.Label()])
+        const a5 = a.Clone()
+        const owner5 = self.Clone()
+        row.AddRow(self.Choice(i18n.TrIn("singularity-slides", "Start"), triggers.Copy(), a.Trigger().Value(), NewSpinApply(fn(v f64) void capture($a5, $owner5) {
+            a5.SetTrigger(engine.AnimTriggerOf(values.IntOfF64(v)))
+            owner5.LaterRebuild()
+        })).AsWidget())
+        if !a.Effect().IsMedia() && a.Effect() != engine.AnimEffect.Appear {
+            const a6 = a.Clone()
+            row.AddRow(self.Spin(i18n.TrIn("singularity-slides", "Duration (seconds)"), 0.01, 59.0, 0.1, a.Duration(), 2, NewSpinApply(fn(v f64) void capture($a6) {
+                a6.SetDuration(v)
+            }), "anim-dur-" + format.I32(i)).AsWidget())
+        }
+        const a6 = a.Clone()
+        row.AddRow(self.Spin(i18n.TrIn("singularity-slides", "Delay (seconds)"), 0.0, 60.0, 0.1, a.Delay(), 1, NewSpinApply(fn(v f64) void capture($a6) {
+            a6.SetDelay(v)
+        }), "anim-delay-" + format.I32(i)).AsWidget())
+        if !a.Effect().IsMedia() {
+            self.AddTiming(row, a, i)
+        }
+        self.AddTrigger(row, slide, a)
+        if a.AnimClass() != engine.AnimClass.Path && !a.Effect().IsMedia() {
+            self.AddEnhance(row, a, e)
+        }
+        const tools = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Reorder"), "")
+        const up = sit.NewButtonFromIconName("go-up-symbolic")
+        up.AddCssClass("flat")
+        up.SetTooltipText(i18n.TrIn("singularity-slides", "Move Earlier"))
+        up.SetSensitive(i > 0)
+        const owner6 = self.Clone()
+        const slide3 = slide.Clone()
+        discard up.OnClicked(fn() void capture($owner6, $slide3, idx) {
+            const slide2 = slide3.Clone()
+            owner6.Edit(i18n.TrIn("singularity-slides", "Reorder Animation"), engine.NewEditFunc(fn() void capture($slide2, idx) {
+                const x = slide2.Animations().RemoveAt(idx)
+                slide2.Animations().Insert(idx - 1, x.Clone())
+            }), "")
+            owner6.SetExpandedIndex(idx - 1)
+            owner6.LaterRebuild()
+        })
+        const down = sit.NewButtonFromIconName("go-down-symbolic")
+        down.AddCssClass("flat")
+        down.SetTooltipText(i18n.TrIn("singularity-slides", "Move Later"))
+        down.SetSensitive(i < slide.Animations().Size() - 1)
+        const owner7 = self.Clone()
+        const slide5 = slide.Clone()
+        discard down.OnClicked(fn() void capture($owner7, $slide5, idx) {
+            const slide4 = slide5.Clone()
+            owner7.Edit(i18n.TrIn("singularity-slides", "Reorder Animation"), engine.NewEditFunc(fn() void capture($slide4, idx) {
+                const x = slide4.Animations().RemoveAt(idx)
+                slide4.Animations().Insert(idx + 1, x.Clone())
+            }), "")
+            owner7.SetExpandedIndex(idx + 1)
+            owner7.LaterRebuild()
+        })
+        const playb = sit.NewButtonFromIconName("media-playback-start-symbolic")
+        playb.AddCssClass("flat")
+        playb.SetTooltipText(i18n.TrIn("singularity-slides", "Play From Here"))
+        const owner8 = self.Clone()
+        discard playb.OnClicked(fn() void capture($owner8, idx) {
+            owner8.Win().CanvasPreviewAnimations(idx)
+        })
+        const del = sit.NewButtonFromIconName("user-trash-symbolic")
+        del.AddCssClass("flat")
+        del.SetTooltipText(i18n.TrIn("singularity-slides", "Remove Animation"))
+        const owner9 = self.Clone()
+        const slide7 = slide.Clone()
+        discard del.OnClicked(fn() void capture($owner9, $slide7, idx) {
+            const slide6 = slide7.Clone()
+            owner9.Edit(i18n.TrIn("singularity-slides", "Remove Animation"), engine.NewEditFunc(fn() void capture($slide6, idx) {
+                discard slide6.Animations().RemoveAt(idx)
+            }), "")
+            owner9.SetExpandedIndex(-1)
+            owner9.LaterRebuild()
+        })
+        const box = sit.NewBox(sit.Orientation.Horizontal, 2)
+        box.SetValign(sit.Align.Center)
+        box.Append(playb)
+        box.Append(up)
+        box.Append(down)
+        box.Append(del)
+        tools.AddSuffix(box)
+        row.AddRow(tools.AsWidget())
+        const selClick = sit.NewGestureClick()
+        const slide8 = slide.Clone()
+        const a7 = a.Clone()
+        const owner10 = self.Clone()
+        discard selClick.OnPressed(fn(valueValue i32, valueValue2 f64, valueValue3 f64) void capture($slide8, $a7, $owner10) {
+            const el = slide8.Find(a7.Target())
+            if !el.IsNull() && slide8.Elements().Contains(el) {
+                owner10.Win().Canvas().Select(el, false)
+            }
+        })
+        badge.AddController(selClick)
+        return row
+    }
+
+    fn ColorLabels(self) cells.List<String> {
+        return cells.TextsOf([i18n.TrIn("singularity-slides", "Accent 1"), i18n.TrIn("singularity-slides", "Accent 2"), i18n.TrIn("singularity-slides", "Accent 3"), i18n.TrIn("singularity-slides", "Accent 4"), i18n.TrIn("singularity-slides", "Accent 5"), i18n.TrIn("singularity-slides", "Accent 6"), i18n.TrIn("singularity-slides", "Dark"), i18n.TrIn("singularity-slides", "Light"), i18n.TrIn("singularity-slides", "Red"), i18n.TrIn("singularity-slides", "Orange"), i18n.TrIn("singularity-slides", "Green"), i18n.TrIn("singularity-slides", "Blue")])
+    }
+
+    fn AddOptions(self, row sinty.ExpanderRow, a engine.Animation, e engine.Element) void {
+        if a.AnimClass() == engine.AnimClass.Path {
+            const names = values.TextsFilled(engine.MotionPresetAll().Size(), "")
+            var cur = 0
+            for k in range(0, names.Size(), 1) {
+                names.Set(k, engine.MotionPresetAll().At(k).Label())
+                if engine.MotionPresetAll().At(k) == a.PathPreset() {
+                    cur = k
+                }
+            }
+            const a2 = a.Clone()
+            const owner = self.Clone()
+            row.AddRow(self.Choice(i18n.TrIn("singularity-slides", "Path"), names.Copy(), cur, NewSpinApply(fn(v f64) void capture($a2, $owner) {
+                const mp = engine.MotionPresetAll().At(values.IntOfF64(v))
+                a2.SetPathPreset(mp)
+                if mp != engine.MotionPreset.Custom {
+                    a2.Path().Clear()
+                    a2.Path().AddAll(mp.Build(owner.Win().Doc().Pres().Width() / owner.Win().Doc().Pres().Height()))
+                }
+                a2.SetRaw("")
+            })).AsWidget())
+            const redraw = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Edit Path"), i18n.TrIn("singularity-slides", "Draw a new path on the slide"))
+            const rb = sit.NewButtonFromIconName("slides-motion-path-symbolic")
+            rb.SetValign(sit.Align.Center)
+            rb.SetTooltipText(i18n.TrIn("singularity-slides", "Draw Path"))
+            const owner2 = self.Clone()
+            const a3 = a.Clone()
+            discard rb.OnClicked(fn() void capture($owner2, $a3) {
+                owner2.Win().Canvas().SetPathAnimation(a3.Clone())
+                owner2.Win().Canvas().ApplyTool(CanvasTool.MotionPath)
+            })
+            redraw.AddSuffix(rb)
+            row.AddRow(redraw.AsWidget())
+            const rev = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Reverse Path Direction"), "")
+            const revb = sit.NewButtonFromIconName("object-flip-horizontal-symbolic")
+            revb.SetValign(sit.Align.Center)
+            revb.SetTooltipText(i18n.TrIn("singularity-slides", "Reverse Path Direction"))
+            const owner4 = self.Clone()
+            const a5 = a.Clone()
+            discard revb.OnClicked(fn() void capture($owner4, $a5) {
+                const owner3 = owner4.Clone()
+                const a4 = a5.Clone()
+                owner4.Edit(i18n.TrIn("singularity-slides", "Reverse Path Direction"), engine.NewEditFunc(fn() void capture($owner3, $a4) {
+                    owner3.ReversePath(a4)
+                }), "")
+                owner4.Win().CanvasPreviewAnimations(owner4.Win().Canvas().Slide().Animations().IndexOf(a5))
+            })
+            rev.AddSuffix(revb)
+            row.AddRow(rev.AsWidget())
+            const a6 = a.Clone()
+            row.AddRow(self.Toggle(i18n.TrIn("singularity-slides", "Orient Shape to Path"), .None, a.PathRotate(), NewSpinApply(fn(v f64) void capture($a6) {
+                a6.SetPathRotate(v > 0.0)
+            })).AsWidget())
+            return
+        }
+        const o = engine.EffectCatalogOptions(a.Effect())
+        const labels = engine.EffectCatalogOptionLabels(o)
+        if labels.Size() > 0 {
+            const vals = engine.EffectCatalogOptionValues(o)
+            var cur = 0
+            for k in range(0, vals.Size(), 1) {
+                if vals.At(k) == a.Subtype() {
+                    cur = k
+                }
+            }
+            const a2 = a.Clone()
+            const vals2 = vals.Clone()
+            row.AddRow(self.Choice(i18n.TrIn("singularity-slides", "Effect Options"), labels.Copy(), cur, NewSpinApply(fn(v f64) void capture($a2, $vals2) {
+                a2.SetSubtype(vals2.At(values.IntOfF64(v)))
+                a2.SetRaw("")
+            })).AsWidget())
+        }
+        match o {
+            Spin: {
+                const a2 = a.Clone()
+                row.AddRow(self.Spin(i18n.TrIn("singularity-slides", "Amount (degrees)"), -3600.0, 3600.0, 15.0, a.Amount(), 0, NewSpinApply(fn(v f64) void capture($a2) {
+                    a2.SetAmount(v)
+                    a2.SetRaw("")
+                }), "anim-amount").AsWidget())
+            }
+            Scale: {
+                const a2 = a.Clone()
+                row.AddRow(self.Spin(i18n.TrIn("singularity-slides", "Size (percent)"), 10.0, 1000.0, 10.0, a.Amount() * 100.0, 0, NewSpinApply(fn(v f64) void capture($a2) {
+                    a2.SetAmount(v / 100.0)
+                    a2.SetRaw("")
+                }), "anim-amount").AsWidget())
+            }
+            Alpha: {
+                const a2 = a.Clone()
+                row.AddRow(self.Spin(i18n.TrIn("singularity-slides", "Transparency (percent)"), 0.0, 100.0, 5.0, a.Amount() * 100.0, 0, NewSpinApply(fn(v f64) void capture($a2) {
+                    a2.SetAmount(v / 100.0)
+                    a2.SetRaw("")
+                }), "anim-amount").AsWidget())
+            }
+            Color: {
+                var ci = 0
+                for k in range(0, AnimationPanelColorKeys().Size(), 1) {
+                    if AnimationPanelColorKeys().At(k) == a.Color() {
+                        ci = k
+                    }
+                }
+                const a2 = a.Clone()
+                row.AddRow(self.Choice(i18n.TrIn("singularity-slides", "Color"), self.ColorLabels(), ci, NewSpinApply(fn(v f64) void capture($a2) {
+                    a2.SetColor(AnimationPanelColorKeys().At(values.IntOfF64(v)))
+                    a2.SetRaw("")
+                })).AsWidget())
+            }
+            _: {
+            }
+        }
+        if a.Effect().IsMedia() {
+            const m = e.AsMediaElement()
+            if !m.IsNull() && a.Effect() == engine.AnimEffect.MediaPlay {
+                const m2 = m.Clone()
+                row.AddRow(self.Toggle(i18n.TrIn("singularity-slides", "Play Across Slides"), .None, m.AcrossSlides(), NewSpinApply(fn(v f64) void capture($m2) {
+                    m2.SetAcrossSlides(v > 0.0)
+                })).AsWidget())
+                const m3 = m.Clone()
+                row.AddRow(self.Toggle(i18n.TrIn("singularity-slides", "Hide While Not Playing"), .None, m.HideWhenStopped(), NewSpinApply(fn(v f64) void capture($m3) {
+                    m3.SetHideWhenStopped(v > 0.0)
+                })).AsWidget())
+            }
+        }
+    }
+
+    fn ReversePath(self, a engine.Animation) void {
+        const pts = cells.Reals()
+        for c in a.Path().Items() {
+            var k = 0
+            while k + 1 < c.Pts().Size() {
+                pts.Add(c.Pts().At(k))
+                pts.Add(c.Pts().At(k + 1))
+                k += 2
+            }
+        }
+        if pts.Size() < 4 return
+        const ex = pts.At(pts.Size() - 2)
+        const ey = pts.At(pts.Size() - 1)
+        const rev = cells.Handles<engine.PathCommand>()
+        rev.Add(engine.NewPathCommand(77, cells.RealsOf([0.0, 0.0])))
+        for k in range(a.Path().Size() - 1, 1 - 1, -1) {
+            const c2 = a.Path().At(k)
+            const prev = a.Path().At(k - 1)
+            const px = prev.Pts().At(prev.Pts().Size() - 2) if prev.Pts().Size() >= 2 else 0.0
+            const py = prev.Pts().At(prev.Pts().Size() - 1) if prev.Pts().Size() >= 2 else 0.0
+            if c2.Op() == 67 && c2.Pts().Size() >= 6 {
+                rev.Add(engine.NewPathCommand(67, cells.RealsOf([c2.Pts().At(2) - ex, c2.Pts().At(3) - ey, c2.Pts().At(0) - ex, c2.Pts().At(1) - ey, px - ex, py - ey])))
+            } else {
+                if c2.Op() != 90 {
+                    rev.Add(engine.NewPathCommand(76, cells.RealsOf([px - ex, py - ey])))
+                }
+            }
+        }
+        a.Path().Clear()
+        a.Path().AddAll(rev)
+        a.SetPathPreset(engine.MotionPreset.Custom)
+        a.SetRaw("")
+    }
+
+    fn AddTiming(self, row sinty.ExpanderRow, a engine.Animation, i i32) void {
+        const reps = cells.TextsOf([i18n.TrIn("singularity-slides", "None"), "2", "3", "4", "5", "10", i18n.TrIn("singularity-slides", "Until Next Click"), i18n.TrIn("singularity-slides", "Until End of Slide")])
+        const rv = cells.RealsOf([1.0, 2.0, 3.0, 4.0, 5.0, 10.0, -1.0, -2.0])
+        var cur = 0
+        for k in range(0, rv.Size(), 1) {
+            if rv.At(k) == a.Repeat() {
+                cur = k
+            }
+        }
+        if a.Repeat() < 0.0 {
+            cur = 6
+        }
+        const a2 = a.Clone()
+        const rv2 = rv.Clone()
+        row.AddRow(self.Choice(i18n.TrIn("singularity-slides", "Repeat"), reps.Copy(), cur, NewSpinApply(fn(v f64) void capture($a2, $rv2) {
+            a2.SetRepeat(-1.0 if rv2.At(values.IntOfF64(v)) == -2.0 else rv2.At(values.IntOfF64(v)))
+            a2.SetRaw("")
+        })).AsWidget())
+        const a3 = a.Clone()
+        row.AddRow(self.Toggle(i18n.TrIn("singularity-slides", "Rewind When Done Playing"), .None, a.Rewind(), NewSpinApply(fn(v f64) void capture($a3) {
+            a3.SetRewind(v > 0.0)
+            a3.SetRaw("")
+        })).AsWidget())
+        const a4 = a.Clone()
+        row.AddRow(self.Toggle(i18n.TrIn("singularity-slides", "Auto-Reverse"), .None, a.AutoReverse(), NewSpinApply(fn(v f64) void capture($a4) {
+            a4.SetAutoReverse(v > 0.0)
+            a4.SetRaw("")
+        })).AsWidget())
+        const a5 = a.Clone()
+        row.AddRow(self.Toggle(i18n.TrIn("singularity-slides", "Smooth Start"), .None, a.Accel() > 0.0, NewSpinApply(fn(v f64) void capture($a5) {
+            a5.SetAccel(0.5 if v > 0.0 else 0.0)
+            a5.SetRaw("")
+        })).AsWidget())
+        const a6 = a.Clone()
+        row.AddRow(self.Toggle(i18n.TrIn("singularity-slides", "Smooth End"), .None, a.Decel() > 0.0, NewSpinApply(fn(v f64) void capture($a6) {
+            a6.SetDecel(0.5 if v > 0.0 else 0.0)
+            a6.SetRaw("")
+        })).AsWidget())
+    }
+
+    fn AddTrigger(self, row sinty.ExpanderRow, slide engine.Slide, a engine.Animation) void {
+        var names = cells.TextsOf([i18n.TrIn("singularity-slides", "As Part of Click Sequence")])
+        const ids = cells.Ints()
+        const marks = cells.Texts()
+        ids.Add(-1)
+        marks.Add("")
+        var cur = 0
+        for el in slide.Elements().Items() {
+            if el.IdValue() == a.Target() && !el.IsMediaElement() continue
+            names.Add(i18n.Fill1(i18n.TrIn("singularity-slides", "On Click of %s"), el.DisplayName()))
+            ids.Add(el.IdValue())
+            marks.Add("")
+            if a.TriggerShape() == el.IdValue() && a.TriggerBookmark() == "" {
+                cur = ids.Size() - 1
+            }
+            const m = el.AsMediaElement()
+            if !m.IsNull() {
+                for b in m.Bookmarks().Items() {
+                    names.Add(i18n.Fill1(i18n.TrIn("singularity-slides", "On Bookmark %s"), b.Name()))
+                    ids.Add(el.IdValue())
+                    marks.Add(b.Name())
+                    if a.TriggerShape() == el.IdValue() && a.TriggerBookmark() == b.Name() {
+                        cur = ids.Size() - 1
+                    }
+                }
+            }
+        }
+        const a2 = a.Clone()
+        const ids2 = ids.Clone()
+        const marks2 = marks.Clone()
+        const owner = self.Clone()
+        row.AddRow(self.Choice(i18n.TrIn("singularity-slides", "Trigger"), names.Copy(), cur, NewSpinApply(fn(v f64) void capture($a2, $ids2, $marks2, $owner) {
+            a2.SetTriggerShape(ids2.At(values.IntOfF64(v)))
+            a2.SetTriggerBookmark(marks2.At(values.IntOfF64(v)))
+            if a2.TriggerShape() >= 0 {
+                a2.SetTrigger(engine.AnimTrigger.OnClick)
+            }
+            a2.SetRaw("")
+            owner.LaterRebuild()
+        })).AsWidget())
+    }
+
+    fn AddEnhance(self, row sinty.ExpanderRow, a engine.Animation, e engine.Element) void {
+        const a2 = a.Clone()
+        row.AddRow(self.SoundRow(a.Sound(), !a.SoundData().IsNull(), NewSoundApply(fn(name String, data values.Octets) void capture($a2) {
+            a2.SetSound(strings.Copy(name))
+            a2.SetSoundData(data.Clone())
+            a2.SetRaw("")
+        })).AsWidget())
+        if a.AnimClass() != engine.AnimClass.Exit {
+            const afters = cells.TextsOf([engine.AfterEffect.None.Label(), engine.AfterEffect.Hide.Label(), engine.AfterEffect.HideOnClick.Label(), engine.AfterEffect.Dim.Label()])
+            const a3 = a.Clone()
+            const owner = self.Clone()
+            row.AddRow(self.Choice(i18n.TrIn("singularity-slides", "After Animation"), afters.Copy(), a.After().Value(), NewSpinApply(fn(v f64) void capture($a3, $owner) {
+                a3.SetAfter(engine.AfterEffectOf(values.IntOfF64(v)))
+                if a3.After() == engine.AfterEffect.Dim && a3.DimColor() == "" {
+                    a3.SetDimColor("#a0a0a0")
+                }
+                a3.SetRaw("")
+                owner.LaterRebuild()
+            })).AsWidget())
+            if a.After() == engine.AfterEffect.Dim {
+                const dims = cells.TextsOf([i18n.TrIn("singularity-slides", "Gray"), i18n.TrIn("singularity-slides", "Accent 1"), i18n.TrIn("singularity-slides", "Accent 2"), i18n.TrIn("singularity-slides", "Dark"), i18n.TrIn("singularity-slides", "Light")])
+                const dv = cells.TextsOf(["#a0a0a0", "accent1", "accent2", "dk1", "lt1"])
+                var dc = 0
+                for k in range(0, dv.Size(), 1) {
+                    if dv.At(k) == a.DimColor() {
+                        dc = k
+                    }
+                }
+                const a4 = a.Clone()
+                const dv2 = dv.Clone()
+                row.AddRow(self.Choice(i18n.TrIn("singularity-slides", "Dim Color"), dims.Copy(), dc, NewSpinApply(fn(v f64) void capture($a4, $dv2) {
+                    a4.SetDimColor(dv2.At(values.IntOfF64(v)))
+                    a4.SetRaw("")
+                })).AsWidget())
+            }
+        }
+        const s = e.AsShapeElement()
+        if s.IsNull() || s.Text().IsNull() || s.Text().IsEmpty() return
+        const units = cells.TextsOf([engine.TextUnit.All.Label(), engine.TextUnit.Word.Label(), engine.TextUnit.Letter.Label()])
+        const a3 = a.Clone()
+        const owner = self.Clone()
+        row.AddRow(self.Choice(i18n.TrIn("singularity-slides", "Animate Text"), units.Copy(), a.TextUnit().Value(), NewSpinApply(fn(v f64) void capture($a3, $owner) {
+            a3.SetTextUnit(engine.TextUnitOf(values.IntOfF64(v)))
+            a3.SetRaw("")
+            owner.LaterRebuild()
+        })).AsWidget())
+        if a.TextUnit() != engine.TextUnit.All {
+            const a4 = a.Clone()
+            row.AddRow(self.Spin(i18n.TrIn("singularity-slides", "Delay Between (percent)"), 0.0, 100.0, 5.0, a.UnitDelay() * 100.0, 0, NewSpinApply(fn(v f64) void capture($a4) {
+                a4.SetUnitDelay(v / 100.0)
+                a4.SetRaw("")
+            }), "anim-unit").AsWidget())
+        }
+        const builds = cells.TextsOf([engine.TextBuild.AsOne.Label(), engine.TextBuild.AllAtOnce.Label(), engine.TextBuild.ByParagraph.Label()])
+        const a4 = a.Clone()
+        const owner2 = self.Clone()
+        row.AddRow(self.Choice(i18n.TrIn("singularity-slides", "Group Text"), builds.Copy(), a.TextBuild().Value(), NewSpinApply(fn(v f64) void capture($a4, $owner2) {
+            a4.SetTextBuild(engine.TextBuildOf(values.IntOfF64(v)))
+            a4.SetRaw("")
+            owner2.LaterRebuild()
+        })).AsWidget())
+        if a.TextBuild() == engine.TextBuild.ByParagraph {
+            const a5 = a.Clone()
+            row.AddRow(self.Spin(i18n.TrIn("singularity-slides", "By Paragraph Level"), 1.0, 5.0, 1.0, f64.From(a.BuildLevel()), 0, NewSpinApply(fn(v f64) void capture($a5) {
+                a5.SetBuildLevel(values.IntOfF64(v))
+                a5.SetRaw("")
+            }), "anim-level").AsWidget())
+        }
+    }
+
+    fn DrawTimeline(self, cr sit.Canvas, w i32, h i32, slide engine.Slide) void {
+        const player = engine.NewPlayer(self.Win().Doc().Pres(), slide)
+        if player.Timed().Size() == 0 return
+        var total = 0.0
+        const offsets = values.RealsFilled(player.StepCount() + 1, 0.0)
+        var i = 0
+        while i < player.StepCount() {
+            offsets.Set(i, total)
+            total += numeric.Max(player.StepLength(i), 0.2) + 0.3
+            i += 1
+        }
+        if total <= 0.0 return
+        const acc = sit.ParseRgba(sinty.CurrentAccentHex()) else { sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 } }
+        const fg = self.base().GetColor()
+        const lw = f64.From(w - 4)
+        cr.SetLineWidth(1.0)
+        var i2 = 0
+        while i2 < player.StepCount() {
+            const x = 2.0 + offsets.At(i2) / total * lw
+            cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.25)
+            cr.MoveTo(numeric.Round(x) + 0.5, 0.0)
+            cr.LineTo(numeric.Round(x) + 0.5, f64.From(h))
+            cr.Stroke()
+            const layout = drawing.WidgetTextLayout(self.base(), format.I32(i2 + 1))
+            const fd = drawing.ParseFontSpec("Inter 7")
+            layout.SetFont(fd)
+            cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.6)
+            cr.MoveTo(x + 3.0, 0.0)
+            layout.Show(cr)
+            i2 += 1
+        }
+        var row = 0
+        for ta in player.Timed().Items() {
+            const x1 = 2.0 + (offsets.At(ta.Step()) + ta.Start()) / total * lw
+            const x2 = 2.0 + (offsets.At(ta.Step()) + ta.End()) / total * lw
+            const y = f64.From(14 + row * 16)
+            engine.GeometryRoundRect(cr, x1, y, numeric.Max(x2 - x1, 4.0), 10.0, 4.0)
+            const alpha = 0.55 if ta.Anim().AnimClass() == engine.AnimClass.Exit else (0.75 if ta.Anim().AnimClass() == engine.AnimClass.Emphasis else 1.0)
+            cr.SetSourceRgba(acc.Red, acc.Green, acc.Blue, alpha)
+            cr.Fill()
+            row += 1
+        }
+    }
+}
+
+fn NoAnimationPanel() AnimationPanel { AnimationPanel { native = .None cell = cells.NullCell<animationPanelData>() } }
+
+fn animationPanelFields() animationPanelData {
+
+    animationPanelData {
+        win = NoSlidesWindow()
+        content = .None
+        syncing = false
+        timeline = .None
+        expandedIndex = -1
+        animClip = cells.Handles<engine.Animation>()
+    }
+}
+
+fn freshAnimationPanel() AnimationPanel {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    AnimationPanel { native = .Some(base) cell = cells.NewCell(animationPanelFields()) }
+}
+
+fn NewAnimationPanel(win SlidesWindow) AnimationPanel {
+    const made = freshAnimationPanel()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.SetWin(win.Clone())
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetVexpand(true)
+    scroll.AddCssClass("slides-inspector-scroll")
+    scroll.SetMinContentWidth(330)
+    scroll.SetMaxContentWidth(330)
+    scroll.SetPropagateNaturalWidth(false)
+    made.base().SetHexpand(false)
+    made.SetContent(sit.NewBox(sit.Orientation.Vertical, 18))
+    made.Content().AddCssClass("slides-inspector")
+    scroll.SetChild(made.Content())
+    made.base().Append(scroll)
+    made
+}
+
+fn animationPanelGroupsKeptMade() cells.List<engine.TransitionGroup> {
+    const items = cells.NewList<engine.TransitionGroup>(fn(value engine.TransitionGroup) engine.TransitionGroup { value }, fn(left engine.TransitionGroup, right engine.TransitionGroup) bool { left == right })
+    items.Add(engine.TransitionGroup.Subtle)
+    items.Add(engine.TransitionGroup.Exciting)
+    items.Add(engine.TransitionGroup.Dynamic)
+    items.Clone()
+}
+
+@threadlocal
+var animationPanelGroupsKept cells.List<engine.TransitionGroup> = animationPanelGroupsKeptMade()
+
+fn AnimationPanelGroups() cells.List<engine.TransitionGroup> { animationPanelGroupsKept.With(fn(value cells.List<engine.TransitionGroup>) cells.List<engine.TransitionGroup> { value.Clone() }) }
+
+fn SetAnimationPanelGroups(fresh cells.List<engine.TransitionGroup>) void {
+    animationPanelGroupsKept.Edit(fn(&value cells.List<engine.TransitionGroup>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var animationPanelColorKeysKept cells.List<String> = cells.TextsOf(["accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "dk1", "lt1", "#ff0000", "#ffc000", "#00b050", "#0070c0"])
+
+fn AnimationPanelColorKeys() cells.List<String> { animationPanelColorKeysKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn SetAnimationPanelColorKeys(fresh cells.List<String>) void {
+    animationPanelColorKeysKept.Edit(fn(&value cells.List<String>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn AnimationPanelGallery(anchor sit.WidgetRef, sections cells.List<String>, labels cells.List<cells.List<String>>, curSection i32, curIndex i32, picked Picked) void {
+    const pop = sit.NewPopover()
+    pop.AddCssClass("slides-gallery-popover")
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetPropagateNaturalHeight(true)
+    scroll.SetMaxContentHeight(460)
+    scroll.SetMinContentWidth(340)
+    const box = sit.NewBox(sit.Orientation.Vertical, 10)
+    box.SetMarginBottom(8)
+    box.SetMarginTop(box.GetMarginBottom())
+    box.SetMarginEnd(box.GetMarginTop())
+    box.SetMarginStart(box.GetMarginEnd())
+    for s in range(0, sections.Size(), 1) {
+        if labels.At(s).Size() == 0 continue
+        const head = sit.NewLabel(sections.At(s))
+        head.SetXalign(0)
+        head.AddCssClass("heading")
+        box.Append(head)
+        const flow = sit.NewFlowBox()
+        flow.SetSelectionMode(sit.SelectionMode.None)
+        flow.SetMaxChildrenPerLine(3)
+        flow.SetMinChildrenPerLine(3)
+        flow.SetColumnSpacing(4)
+        flow.SetRowSpacing(4)
+        flow.SetHomogeneous(true)
+        var i = 0
+        while i < labels.At(s).Size() {
+            const b = sit.NewToggleButtonWithLabel(labels.At(s).At(i))
+            b.AddCssClass("flat")
+            b.SetActive(s == curSection && i == curIndex)
+            values.Must(values.Must(b.GetChild()).AsLabel()).SetEllipsize(sit.EllipsizeMode.End)
+            b.SetTooltipText(labels.At(s).At(i))
+            const ss = s
+            const ii = i
+            const picked2 = picked.Clone()
+            discard b.OnClicked(fn() void capture(pop, ss, ii, $picked2) {
+                pop.Popdown()
+                picked2.Call(ss, ii)
+            })
+            flow.Append(b)
+            i += 1
+        }
+        box.Append(flow)
+    }
+    scroll.SetChild(box)
+    pop.SetChild(scroll)
+    pop.SetParent(anchor)
+    discard pop.OnClosed(fn() void capture(pop) {
+        discard sit.AddIdle(200, fn() bool capture(pop) {
+            pop.Unparent()
+            return false
+        })
+    })
+    pop.Popup()
+}

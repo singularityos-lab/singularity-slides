@@ -1,0 +1,579 @@
+package main
+
+import gvariant
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.platform
+import sinty.values
+import sit
+import slides as engine
+import std.text as strings
+import texts
+
+struct weakSlidesApp {
+    native Option<sinty.Application>
+    cell cells.Weak<slidesAppData>
+
+    fn Clone(self) weakSlidesApp { weakSlidesApp { native = self.native cell = self.cell.Clone() } }
+
+    fn Get(self) SlidesApp { SlidesApp { native = self.native cell = self.cell.Get() } }
+}
+
+struct slidesAppData {
+    settings appcore.Settings
+    begun bool
+}
+
+struct SlidesApp implements cells.Handle<SlidesApp> {
+    native Option<sinty.Application>
+    cell cells.Cell<slidesAppData>
+
+    fn Clone(self) SlidesApp { SlidesApp { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other SlidesApp) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.Application { values.Must(self.native) }
+
+    /// The application as the shared host sees it.
+    fn Host(self) sinty.AppHost { sinty.AppHost { Application = sinty.ApplicationHandle(self.base()) } }
+
+    fn Weak(self) weakSlidesApp { weakSlidesApp { native = self.native cell = self.cell.Weak() } }
+
+    fn Settings(self) appcore.Settings { cells.Read(self.cell, fn(data slidesAppData) appcore.Settings { data.settings.Clone() }) }
+
+    fn SetSettings(self, value appcore.Settings) void { self.cell.Edit(fn(&data slidesAppData) void capture(value) { data.settings = value.Clone() }) }
+
+    fn Begun(self) bool { cells.Read(self.cell, fn(data slidesAppData) bool { data.begun }) }
+
+    fn SetBegun(self, value bool) void { self.cell.Edit(fn(&data slidesAppData) void capture(value) { data.begun = value }) }
+
+    /// Answers --new; a running application only runs the action.
+    fn CommandLine(self, arguments texts.List, directory String) Option<sinty.StartupRequest> {
+        const first = !self.Begun()
+        self.SetBegun(true)
+        const parsed = SlidesAppOptions().Parse(arguments) else { return sinty.CommandLineRequest(arguments, directory) }
+        if !parsed.Has("new") return sinty.CommandLineRequest(arguments, directory)
+        self.base().Native.ActivateAction("new", .None)
+        if !first return .None
+        sinty.CommandLineRequest(arguments, directory)
+    }
+
+    fn GetString(self, key String, fallback String) String {
+        if self.Settings().IsNull() return strings.Copy(fallback)
+        return self.Settings().GetString(key)
+    }
+
+    fn GetBool(self, key String, fallback bool) bool {
+        if self.Settings().IsNull() return fallback
+        return self.Settings().GetBoolean(key)
+    }
+
+    fn GetInt(self, key String, fallback i32) i32 {
+        if self.Settings().IsNull() return fallback
+        return self.Settings().GetInt(key)
+    }
+
+    fn Startup(self, host sinty.AppHost) void {
+        if sinty.SafeSettings("dev.sinty.slides").IsSome() { self.SetSettings(appcore.NewSettings("dev.sinty.slides")) }
+        var about = sinty.NewAboutInfo()
+        about.Description = i18n.TrIn("singularity-slides", "Create and present slideshows")
+        self.base().SetAbout($about)
+        host.AddIcons("singularity-slides/icons")
+        discard sinty.AddAppCss(SlidesAppCss())
+        SlidesIntentsInstall(self)
+        sinty.InstallSpellIntegration(self.base().Native)
+        ServeSlidesCollab(host)
+        const newAction = sit.NewSimpleAction("new", .None)
+        const owner = self.Clone()
+        const chosen = fn(parameter appcore.Variant) void capture($owner) {
+            const w = SlidesWindowOf(owner.base().Native.GetActiveWindow())
+            if !w.IsNull() && w.Doc().IsNull() {
+                w.NewPresentation()
+            } else {
+                const nw = NewSlidesWindow(owner)
+                nw.base().Present()
+                nw.NewPresentation()
+            }
+        }
+        discard newAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantSeen(value)) })
+        self.base().Native.AddAction(newAction)
+        const outlineAction = sit.NewSimpleAction("new-from-outline", .Some("s"))
+        const owner2 = self.Clone()
+        const chosen2 = fn(p appcore.Variant) void capture($owner2) {
+            var w = SlidesWindowOf(owner2.base().Native.GetActiveWindow())
+            if w.IsNull() {
+                w = NewSlidesWindow(owner2)
+                w.base().Present()
+            }
+            w.NewFromOutline(p.GetString())
+        }
+        discard outlineAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantSeen(value)) })
+        self.base().Native.AddAction(outlineAction)
+        const imagesAction = sit.NewSimpleAction("new-from-images", .Some("(sas)"))
+        const owner3 = self.Clone()
+        const chosen3 = fn(p appcore.Variant) void capture($owner3) {
+            const title = p.GetChildValue(0).GetString()
+            const uris = p.GetChildValue(1).GetStrv()
+            var w = SlidesWindowOf(owner3.base().Native.GetActiveWindow())
+            if w.IsNull() {
+                w = NewSlidesWindow(owner3)
+                w.base().Present()
+            }
+            w.NewFromImages(title, uris)
+        }
+        discard imagesAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen3) { chosen3(appcore.VariantSeen(value)) })
+        self.base().Native.AddAction(imagesAction)
+        const templateAction = sit.NewSimpleAction("new-from-template", .None)
+        const owner4 = self.Clone()
+        const chosen4 = fn(parameter appcore.Variant) void capture($owner4) {
+            var w = SlidesWindowOf(owner4.base().Native.GetActiveWindow())
+            if w.IsNull() {
+                w = NewSlidesWindow(owner4)
+                w.base().Present()
+            }
+            DialogsTemplates(w)
+        }
+        discard templateAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen4) { chosen4(appcore.VariantSeen(value)) })
+        self.base().Native.AddAction(templateAction)
+        const openAction = sit.NewSimpleAction("open", .None)
+        const owner5 = self.Clone()
+        const chosen5 = fn(parameter appcore.Variant) void capture($owner5) {
+            var w = SlidesWindowOf(owner5.base().Native.GetActiveWindow())
+            if w.IsNull() {
+                w = NewSlidesWindow(owner5)
+                w.base().Present()
+            }
+            owner5.ChooseFile(w)
+        }
+        discard openAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen5) { chosen5(appcore.VariantSeen(value)) })
+        self.base().Native.AddAction(openAction)
+        const openOnline = sit.NewSimpleAction("open-online", .None)
+        const owner8 = self.Clone()
+        const chosen6 = fn(parameter appcore.Variant) void capture($owner8) {
+            const w = values.NewVar<SlidesWindow>(SlidesWindowOf(owner8.base().Native.GetActiveWindow()), fn(value SlidesWindow) SlidesWindow { value.Clone() })
+            if w.Get().IsNull() {
+                w.Set(NewSlidesWindow(owner8))
+                w.Get().base().Present()
+            }
+            const w3 = w.Clone()
+            const owner7 = owner8.Clone()
+            fibers.Start(fn() void capture($w3, $owner7) {
+                const owner6 = owner7.Clone()
+                const w2 = w3.Clone()
+                CloudActionsOpen(w3.Get().base().Window, NewCloudFileFunc(fn(f platform.File) void capture($owner6, $w2) {
+                    owner6.OpenFile(f, w2.Get())
+                }))
+            })
+        }
+        discard openOnline.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen6) { chosen6(appcore.VariantSeen(value)) })
+        self.base().Native.AddAction(openOnline)
+        const quit = sit.NewSimpleAction("quit", .None)
+        const owner9 = self.Clone()
+        const chosen7 = fn(parameter appcore.Variant) void capture($owner9) {
+            for w in slidesWindows().Copy().Items() {
+                w.base().Window.Close()
+            }
+        }
+        discard quit.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen7) { chosen7(appcore.VariantSeen(value)) })
+        self.base().Native.AddAction(quit)
+        const settingsAction = sit.NewSimpleAction("settings", .None)
+        const chosen8 = fn(parameter appcore.Variant) void {
+            if !sinty.OpenAppSettings("dev.sinty.slides") { values.Warn("Failed to open settings") }
+        }
+        discard settingsAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen8) { chosen8(appcore.VariantSeen(value)) })
+        self.base().Native.AddAction(settingsAction)
+        self.BuildMenu()
+        const accels = values.GridOf<String>(cells.TextsOf(["app.quit", "<Control>q", "app.new", "<Control>n", "app.open", "<Control>o", "app.new-from-template", "<Control><Shift>n", "app.settings", "<Control>comma", "win.save", "<Control>s", "win.save-as", "<Control><Shift>s", "win.print", "<Control>p", "win.export-pdf", "<Control><Shift>e", "win.close-doc", "<Control>w", "win.close", "<Control><Shift>w", "win.undo", "<Control>z", "win.cut", "<Control>x", "win.copy", "<Control>c", "win.paste", "<Control>v", "win.paste-style", "<Control><Shift>v", "win.duplicate", "<Control>d", "win.select-all", "<Control>a", "win.find", "<Control>f", "win.replace", "<Control>h", "win.spelling", "F7", "win.new-slide", "<Control>m", "win.duplicate-slide", "<Control><Shift>d", "win.hide-slide", "<Control><Shift>h", "win.insert-text", "<Control><Shift>t", "win.insert-image", "<Control><Shift>i", "win.insert-equation", "<Alt>equal", "win.insert-link", "<Control>k", "win.bold", "<Control>b", "win.italic", "<Control>i", "win.underline", "<Control>u", "win.strike", "<Control><Shift>x", "win.align-left", "<Control>l", "win.align-center", "<Control>e", "win.align-right", "<Control>r", "win.align-justify", "<Control>j", "win.font-bigger", "<Control><Shift>greater", "win.font-smaller", "<Control><Shift>less", "win.indent-more", "<Alt><Shift>Right", "win.indent-less", "<Alt><Shift>Left", "win.group", "<Control>g", "win.ungroup", "<Control><Shift>g", "win.bring-front", "<Control><Shift>bracketright", "win.bring-forward", "<Control>bracketright", "win.send-backward", "<Control>bracketleft", "win.send-back", "<Control><Shift>bracketleft", "win.play-start", "F5", "win.play-current", "<Shift>F5", "win.presenter", "<Alt>F5", "win.rehearse", "<Control><Alt>r", "win.sidebar", "F9", "win.notes", "<Control><Alt>n", "win.inspector", "<Control><Alt>i", "win.animations", "<Control><Alt>a", "win.view-normal", "<Control><Alt>1", "win.view-sorter", "<Control><Alt>2", "win.view-master", "<Control><Alt>3", "win.zoom-fit", "<Control>0", "win.zoom-actual", "<Control><Alt>0"]), 2)
+        var i = 0
+        while i < accels.Rows() {
+            self.base().SetAccels(accels.At(i, 0), [accels.At(i, 1)])
+            i += 1
+        }
+        self.base().SetAccels("win.redo", ["<Control><Shift>z", "<Control>y"])
+        self.base().SetAccels("win.zoom-in", ["<Control>plus", "<Control>equal"])
+        self.base().SetAccels("win.zoom-out", ["<Control>minus"])
+    }
+
+    fn BuildMenu(self) void {
+        const menu = sit.NewMenu()
+        const file = sit.NewMenu()
+        file.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "New"), "app.new", i18n.TrIn("singularity-slides", "New from Template…"), "app.new-from-template", i18n.TrIn("singularity-slides", "Open…"), "app.open", i18n.TrIn("singularity-slides", "Open from Online Account…"), "app.open-online"]), 2)))
+        file.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Save"), "win.save", i18n.TrIn("singularity-slides", "Save As…"), "win.save-as", i18n.TrIn("singularity-slides", "Save as Template…"), "win.save-template", i18n.TrIn("singularity-slides", "Save to Online Account…"), "win.save-online"]), 2)))
+        const export = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "PDF…"), "win.export-pdf", i18n.TrIn("singularity-slides", "Video or Animated GIF…"), "win.export-video", i18n.TrIn("singularity-slides", "Current Slide as Image…"), "win.export-image", i18n.TrIn("singularity-slides", "All Slides as Images…"), "win.export-images", i18n.TrIn("singularity-slides", "Current Slide as SVG…"), "win.export-svg"]), 2))
+        export.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "PowerPoint…"), "win.export-pptx", i18n.TrIn("singularity-slides", "PowerPoint Show…"), "win.export-ppsx", i18n.TrIn("singularity-slides", "PowerPoint Template…"), "win.export-potx", i18n.TrIn("singularity-slides", "OpenDocument…"), "win.export-odp", i18n.TrIn("singularity-slides", "OpenDocument Template…"), "win.export-otp", i18n.TrIn("singularity-slides", "Outline as Rich Text…"), "win.export-rtf"]), 2)))
+        const exportSection = SlidesAppSubmenuSection(i18n.TrIn("singularity-slides", "Export"), export)
+        exportSection.Append(.Some(i18n.TrIn("singularity-slides", "Print…")), .Some("win.print"))
+        exportSection.Append(.Some(i18n.TrIn("singularity-slides", "Share…")), .Some("win.share"))
+        file.AppendSection(.None, exportSection)
+        file.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Properties…"), "win.properties", i18n.TrIn("singularity-slides", "Encrypt with Password…"), "win.protect", i18n.TrIn("singularity-slides", "Version History…"), "win.version-history"]), 2)))
+        file.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Close Presentation"), "win.close-doc"]), 2)))
+        file.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Close Window"), "win.close", i18n.TrIn("singularity-slides", "Quit"), "app.quit"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "File")), file)
+        const editValue = sit.NewMenu()
+        editValue.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Undo"), "win.undo", i18n.TrIn("singularity-slides", "Redo"), "win.redo"]), 2)))
+        editValue.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Cut"), "win.cut", i18n.TrIn("singularity-slides", "Copy"), "win.copy", i18n.TrIn("singularity-slides", "Paste"), "win.paste", i18n.TrIn("singularity-slides", "Paste and Match Style"), "win.paste-style", i18n.TrIn("singularity-slides", "Duplicate"), "win.duplicate", i18n.TrIn("singularity-slides", "Delete"), "win.delete"]), 2)))
+        editValue.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Select All"), "win.select-all", i18n.TrIn("singularity-slides", "Find"), "win.find", i18n.TrIn("singularity-slides", "Find and Replace"), "win.replace", i18n.TrIn("singularity-slides", "Check Spelling…"), "win.spelling"]), 2)))
+        editValue.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Settings"), "app.settings"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Edit")), editValue)
+        const viewValue = sit.NewMenu()
+        viewValue.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Normal"), "win.view-normal", i18n.TrIn("singularity-slides", "Outline"), "win.outline", i18n.TrIn("singularity-slides", "Slide Sorter"), "win.view-sorter", i18n.TrIn("singularity-slides", "Master Slides"), "win.view-master"]), 2)))
+        viewValue.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Slides Sidebar"), "win.sidebar", i18n.TrIn("singularity-slides", "Speaker Notes"), "win.notes", i18n.TrIn("singularity-slides", "Format Panel"), "win.inspector", i18n.TrIn("singularity-slides", "Animation Pane"), "win.animations", i18n.TrIn("singularity-slides", "Comments"), "win.comments"]), 2)))
+        const show = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Ruler"), "win.show-ruler", i18n.TrIn("singularity-slides", "Gridlines"), "win.show-grid", i18n.TrIn("singularity-slides", "Guides"), "win.show-guides", i18n.TrIn("singularity-slides", "Smart Guides"), "win.guides", i18n.TrIn("singularity-slides", "Snap to Grid"), "win.snap-grid"]), 2))
+        show.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Add Vertical Guide"), "win.add-guide-v", i18n.TrIn("singularity-slides", "Add Horizontal Guide"), "win.add-guide-h", i18n.TrIn("singularity-slides", "Grid and Guides…"), "win.grid-settings"]), 2)))
+        viewValue.AppendSection(.None, SlidesAppSubmenuSection(i18n.TrIn("singularity-slides", "Show"), show))
+        viewValue.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Zoom In"), "win.zoom-in", i18n.TrIn("singularity-slides", "Zoom Out"), "win.zoom-out", i18n.TrIn("singularity-slides", "Fit Slide"), "win.zoom-fit", i18n.TrIn("singularity-slides", "Actual Size"), "win.zoom-actual"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "View")), viewValue)
+        const insert = sit.NewMenu()
+        insert.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "New Slide"), "win.new-slide", i18n.TrIn("singularity-slides", "Duplicate Slide"), "win.duplicate-slide"]), 2)))
+        const shapes = sit.NewMenu()
+        const items = cells.NewList<engine.ShapeKind>(fn(value engine.ShapeKind) engine.ShapeKind { value }, fn(left engine.ShapeKind, right engine.ShapeKind) bool { left == right })
+        items.Add(engine.ShapeKind.Rect)
+        items.Add(engine.ShapeKind.RoundRect)
+        items.Add(engine.ShapeKind.Ellipse)
+        items.Add(engine.ShapeKind.Triangle)
+        items.Add(engine.ShapeKind.Diamond)
+        items.Add(engine.ShapeKind.Pentagon)
+        items.Add(engine.ShapeKind.Hexagon)
+        items.Add(engine.ShapeKind.Star5)
+        items.Add(engine.ShapeKind.ArrowRight)
+        items.Add(engine.ShapeKind.Chevron)
+        items.Add(engine.ShapeKind.Callout)
+        items.Add(engine.ShapeKind.Heart)
+        items.Add(engine.ShapeKind.Cloud)
+        items.Add(engine.ShapeKind.Plus)
+        items.Add(engine.ShapeKind.Line)
+        const kinds = items.Clone()
+        for k in kinds.Items() {
+            const item = sit.NewMenuItem(.Some(k.Label()), .None)
+            item.SetActionAndTargetValue(.Some("win.insert-shape"), appcore.PlainVariant(appcore.VariantString(k.ToOoxml())))
+            shapes.AppendItem(item)
+        }
+        const chartsValue = sit.NewMenu()
+        const items2 = cells.NewList<engine.ChartKind>(fn(value engine.ChartKind) engine.ChartKind { value }, fn(left engine.ChartKind, right engine.ChartKind) bool { left == right })
+        items2.Add(engine.ChartKind.Column)
+        items2.Add(engine.ChartKind.Bar)
+        items2.Add(engine.ChartKind.Line)
+        items2.Add(engine.ChartKind.Area)
+        items2.Add(engine.ChartKind.Pie)
+        items2.Add(engine.ChartKind.Doughnut)
+        items2.Add(engine.ChartKind.Scatter)
+        items2.Add(engine.ChartKind.Bubble)
+        items2.Add(engine.ChartKind.Radar)
+        items2.Add(engine.ChartKind.Stock)
+        items2.Add(engine.ChartKind.Histogram)
+        items2.Add(engine.ChartKind.Pareto)
+        items2.Add(engine.ChartKind.BoxWhisker)
+        items2.Add(engine.ChartKind.Waterfall)
+        items2.Add(engine.ChartKind.Funnel)
+        items2.Add(engine.ChartKind.Treemap)
+        items2.Add(engine.ChartKind.Sunburst)
+        const ck = items2.Clone()
+        for k2 in ck.Items() {
+            const item = sit.NewMenuItem(.Some(k2.Label()), .None)
+            item.SetActionAndTargetValue(.Some("win.insert-chart"), appcore.PlainVariant(appcore.VariantInt32(k2.Value())))
+            chartsValue.AppendItem(item)
+        }
+        const objects = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Text Box"), "win.insert-text", i18n.TrIn("singularity-slides", "Image…"), "win.insert-image", i18n.TrIn("singularity-slides", "Icons…"), "win.insert-icons", i18n.TrIn("singularity-slides", "Stock Images…"), "win.insert-stock", i18n.TrIn("singularity-slides", "3D Model…"), "win.insert-model", i18n.TrIn("singularity-slides", "SmartArt…"), "win.insert-smartart", i18n.TrIn("singularity-slides", "Equation…"), "win.insert-equation", i18n.TrIn("singularity-slides", "Table…"), "win.insert-table"]), 2))
+        shapes.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "All Shapes…"), "win.insert-shapes"]), 2)))
+        objects.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Shape")), shapes)
+        chartsValue.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Update Linked Charts"), "win.update-charts"]), 2)))
+        objects.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Chart")), chartsValue)
+        insert.AppendSection(.None, objects)
+        const mediaValue = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Video…"), "win.insert-video", i18n.TrIn("singularity-slides", "Audio…"), "win.insert-audio", i18n.TrIn("singularity-slides", "Record Audio…"), "win.record-audio", i18n.TrIn("singularity-slides", "Screen Recording…"), "win.record-screen"]), 2))
+        const zoom = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Summary Zoom…"), "win.insert-zoom-summary", i18n.TrIn("singularity-slides", "Section Zoom…"), "win.insert-zoom-section", i18n.TrIn("singularity-slides", "Slide Zoom…"), "win.insert-zoom-slide"]), 2))
+        const mz = sit.NewMenu()
+        mz.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Media")), mediaValue)
+        mz.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Zoom")), zoom)
+        insert.AppendSection(.None, mz)
+        insert.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Hyperlink or Action…"), "win.insert-link", i18n.TrIn("singularity-slides", "Comment"), "win.new-comment", i18n.TrIn("singularity-slides", "Slide Number"), "win.insert-slide-number", i18n.TrIn("singularity-slides", "Date and Time"), "win.insert-date", i18n.TrIn("singularity-slides", "Header and Footer…"), "win.header-footer"]), 2)))
+        const phs = sit.NewMenu()
+        const phItems = values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Content"), "object", i18n.TrIn("singularity-slides", "Text"), "text", i18n.TrIn("singularity-slides", "Picture"), "picture", i18n.TrIn("singularity-slides", "Chart"), "chart", i18n.TrIn("singularity-slides", "Table"), "table", i18n.TrIn("singularity-slides", "SmartArt"), "smartart", i18n.TrIn("singularity-slides", "Media"), "media"]), 2)
+        var i = 0
+        while i < phItems.Rows() {
+            const item = sit.NewMenuItem(.Some(phItems.At(i, 0)), .None)
+            item.SetActionAndTargetValue(.Some("win.insert-placeholder"), appcore.PlainVariant(appcore.VariantString(phItems.At(i, 1))))
+            phs.AppendItem(item)
+            i += 1
+        }
+        const master = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Insert Slide Master"), "win.new-master", i18n.TrIn("singularity-slides", "Insert Layout"), "win.new-layout", i18n.TrIn("singularity-slides", "Duplicate Layout"), "win.duplicate-layout", i18n.TrIn("singularity-slides", "Delete Layout"), "win.delete-layout"]), 2))
+        master.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Placeholder")), phs)
+        insert.AppendSection(.None, SlidesAppSubmenuSection(i18n.TrIn("singularity-slides", "Slide Master"), master))
+        menu.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Insert")), insert)
+        const draw = sit.NewMenu()
+        draw.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Select"), "win.draw-select", i18n.TrIn("singularity-slides", "Pen"), "win.draw-pen", i18n.TrIn("singularity-slides", "Highlighter"), "win.draw-highlighter", i18n.TrIn("singularity-slides", "Eraser"), "win.draw-eraser"]), 2)))
+        draw.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Freeform"), "win.draw-freeform", i18n.TrIn("singularity-slides", "Scribble"), "win.draw-scribble", i18n.TrIn("singularity-slides", "Convert to Freeform"), "win.convert-freeform", i18n.TrIn("singularity-slides", "Ink to Shape"), "win.ink-to-shape"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Draw")), draw)
+        const formatValue = sit.NewMenu()
+        const text = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Bold"), "win.bold", i18n.TrIn("singularity-slides", "Italic"), "win.italic", i18n.TrIn("singularity-slides", "Underline"), "win.underline", i18n.TrIn("singularity-slides", "Strikethrough"), "win.strike", i18n.TrIn("singularity-slides", "Superscript"), "win.superscript", i18n.TrIn("singularity-slides", "Subscript"), "win.subscript", i18n.TrIn("singularity-slides", "Bigger"), "win.font-bigger", i18n.TrIn("singularity-slides", "Smaller"), "win.font-smaller"]), 2))
+        const align = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Left"), "win.align-left", i18n.TrIn("singularity-slides", "Center"), "win.align-center", i18n.TrIn("singularity-slides", "Right"), "win.align-right", i18n.TrIn("singularity-slides", "Justify"), "win.align-justify"]), 2))
+        const lists = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Bullets"), "win.bullets", i18n.TrIn("singularity-slides", "Numbering"), "win.numbering", i18n.TrIn("singularity-slides", "No Bullets"), "win.no-bullets", i18n.TrIn("singularity-slides", "Increase Indent"), "win.indent-more", i18n.TrIn("singularity-slides", "Decrease Indent"), "win.indent-less"]), 2))
+        const subs = sit.NewMenu()
+        subs.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Text")), text)
+        subs.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Alignment")), align)
+        subs.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Lists")), lists)
+        formatValue.AppendSection(.None, subs)
+        const themes = sit.NewMenu()
+        for preset in engine.ThemePresetAll().Items() {
+            const item = sit.NewMenuItem(.Some(preset.Name()), .None)
+            item.SetActionAndTargetValue(.Some("win.theme"), appcore.PlainVariant(appcore.VariantString(preset.IdValue())))
+            themes.AppendItem(item)
+        }
+        const sizes = sit.NewMenu()
+        for s in cells.TextsOf(["16:9", "4:3", "16:10"]).Items() {
+            const item = sit.NewMenuItem(.Some(i18n.TrIn("singularity-slides", "Widescreen (16:9)") if s == "16:9" else (i18n.TrIn("singularity-slides", "Standard (4:3)") if s == "4:3" else "16:10")), .None)
+            item.SetActionAndTargetValue(.Some("win.slide-size"), appcore.PlainVariant(appcore.VariantString(s)))
+            sizes.AppendItem(item)
+        }
+        const design = sit.NewMenu()
+        design.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Theme")), themes)
+        themes.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Variants…"), "win.theme-variants", i18n.TrIn("singularity-slides", "Browse for Themes…"), "win.import-theme"]), 2)))
+        sizes.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Custom Slide Size…"), "win.slide-size-custom"]), 2)))
+        design.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Slide Size")), sizes)
+        design.Append(.Some(i18n.TrIn("singularity-slides", "Design Ideas…")), .Some("win.designer"))
+        design.Append(.Some(i18n.TrIn("singularity-slides", "Format Painter")), .Some("win.format-painter"))
+        design.Append(.Some(i18n.TrIn("singularity-slides", "Embed Fonts…")), .Some("win.embed-fonts"))
+        design.Append(.Some(i18n.TrIn("singularity-slides", "Clear Formatting")), .Some("win.clear-format"))
+        formatValue.AppendSection(.None, design)
+        menu.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Format")), formatValue)
+        const arrange = sit.NewMenu()
+        arrange.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Bring to Front"), "win.bring-front", i18n.TrIn("singularity-slides", "Bring Forward"), "win.bring-forward", i18n.TrIn("singularity-slides", "Send Backward"), "win.send-backward", i18n.TrIn("singularity-slides", "Send to Back"), "win.send-back"]), 2)))
+        const aligns = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Left"), "win.arrange-left", i18n.TrIn("singularity-slides", "Center"), "win.arrange-center", i18n.TrIn("singularity-slides", "Right"), "win.arrange-right", i18n.TrIn("singularity-slides", "Top"), "win.arrange-top", i18n.TrIn("singularity-slides", "Middle"), "win.arrange-middle", i18n.TrIn("singularity-slides", "Bottom"), "win.arrange-bottom"]), 2))
+        const distribute = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Horizontally"), "win.distribute-h", i18n.TrIn("singularity-slides", "Vertically"), "win.distribute-v"]), 2))
+        const al = sit.NewMenu()
+        al.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Align Objects")), aligns)
+        al.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Distribute Objects")), distribute)
+        arrange.AppendSection(.None, al)
+        arrange.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Group"), "win.group", i18n.TrIn("singularity-slides", "Ungroup"), "win.ungroup"]), 2)))
+        const merge = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Union"), "win.merge-union", i18n.TrIn("singularity-slides", "Combine"), "win.merge-combine", i18n.TrIn("singularity-slides", "Fragment"), "win.merge-fragment", i18n.TrIn("singularity-slides", "Intersect"), "win.merge-intersect", i18n.TrIn("singularity-slides", "Subtract"), "win.merge-subtract"]), 2))
+        arrange.AppendSection(.None, SlidesAppSubmenuSection(i18n.TrIn("singularity-slides", "Merge Shapes"), merge))
+        arrange.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Flip Horizontally"), "win.flip-h", i18n.TrIn("singularity-slides", "Flip Vertically"), "win.flip-v", i18n.TrIn("singularity-slides", "Rotate Left"), "win.rotate-left", i18n.TrIn("singularity-slides", "Rotate Right"), "win.rotate-right", i18n.TrIn("singularity-slides", "Lock"), "win.lock"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Arrange")), arrange)
+        const slide = sit.NewMenu()
+        slide.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "New Slide"), "win.new-slide", i18n.TrIn("singularity-slides", "Duplicate Slide"), "win.duplicate-slide", i18n.TrIn("singularity-slides", "Delete Slide"), "win.delete-slide", i18n.TrIn("singularity-slides", "Hide Slide"), "win.hide-slide"]), 2)))
+        slide.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Move Up"), "win.slide-up", i18n.TrIn("singularity-slides", "Move Down"), "win.slide-down"]), 2)))
+        const sect = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Add Section"), "win.add-section", i18n.TrIn("singularity-slides", "Rename Section"), "win.rename-section", i18n.TrIn("singularity-slides", "Move Section Up"), "win.section-up", i18n.TrIn("singularity-slides", "Move Section Down"), "win.section-down", i18n.TrIn("singularity-slides", "Remove Section"), "win.remove-section", i18n.TrIn("singularity-slides", "Remove Section and Slides"), "win.remove-section-slides"]), 2))
+        slide.AppendSection(.None, SlidesAppSubmenuSection(i18n.TrIn("singularity-slides", "Section"), sect))
+        slide.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Reset Layout"), "win.reset-layout", i18n.TrIn("singularity-slides", "Background…"), "win.background", i18n.TrIn("singularity-slides", "Apply Transition to All Slides"), "win.transition-all"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Slide")), slide)
+        const play = sit.NewMenu()
+        play.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Play from Start"), "win.play-start", i18n.TrIn("singularity-slides", "Play from Current Slide"), "win.play-current", i18n.TrIn("singularity-slides", "Presenter View"), "win.presenter"]), 2)))
+        play.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Custom Shows…"), "win.custom-shows", i18n.TrIn("singularity-slides", "Set Up Slide Show…"), "win.setup-show"]), 2)))
+        const record = SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "From Current Slide"), "win.record-show", i18n.TrIn("singularity-slides", "From Beginning"), "win.record-show-start", i18n.TrIn("singularity-slides", "With Camera"), "win.record-show-camera", i18n.TrIn("singularity-slides", "Clear Narration on Current Slide"), "win.clear-narration", i18n.TrIn("singularity-slides", "Clear Narration on All Slides"), "win.clear-narration-all"]), 2))
+        play.AppendSection(.None, SlidesAppSubmenuSection(i18n.TrIn("singularity-slides", "Record Slide Show"), record))
+        play.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Rehearse Timings"), "win.rehearse", i18n.TrIn("singularity-slides", "Rehearse with Coach"), "win.rehearse-coach", i18n.TrIn("singularity-slides", "Use Slide Timings"), "win.use-timings", i18n.TrIn("singularity-slides", "Loop Until Stopped"), "win.loop"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Play")), play)
+        const review = sit.NewMenu()
+        review.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Check Spelling…"), "win.spelling", i18n.TrIn("singularity-slides", "Thesaurus…"), "win.thesaurus", i18n.TrIn("singularity-slides", "Translate…"), "win.translate", i18n.TrIn("singularity-slides", "Check Accessibility…"), "win.check-accessibility"]), 2)))
+        review.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "New Comment"), "win.new-comment", i18n.TrIn("singularity-slides", "Show Comments"), "win.comments"]), 2)))
+        review.AppendSection(.None, SlidesAppSection(values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Edit Together…"), "win.live", i18n.TrIn("singularity-slides", "Version History…"), "win.version-history"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.TrIn("singularity-slides", "Review")), review)
+        self.base().SetMenubar(menu)
+    }
+
+    fn ShowWindow(self) sit.Window {
+        const w = self.base().Native.GetActiveWindow() else { NewSlidesWindow(self).base().Window }
+        w.Present()
+        w
+    }
+
+    /// Takes the shared objects away.
+    fn Shutdown(self) void { CloseSlidesCollab() }
+
+    fn PrepareMove(self) Result<void, sinty.MigrationError> {
+        for window in slidesWindows().Copy().Items() {
+            const done = window.PrepareMove() else problem { return .Err(problem) }
+            discard done
+        }
+        .Ok
+    }
+
+    fn SaveModel(self) appcore.Variant {
+        return appcore.NewVariantDict(appcore.NoVariant()).End()
+    }
+
+    fn RestoreModel(self, model appcore.Variant) Result<bool, values.Fault> {
+        .Ok(true)
+    }
+
+    fn WindowKind(self, w sit.Window) String {
+        return "slides" if !SlidesWindowOf(.Some(w)).IsNull() else ""
+    }
+
+    fn SaveWindow(self, w sit.Window) appcore.Variant {
+        return SlidesWindowOf(.Some(w)).SaveMigration()
+    }
+
+    fn Files(self) cells.List<String> {
+        var list = cells.Texts()
+        const found = self.base().Native.GetWindows()
+        const each = windowsIn($found)
+        for w in each.Items() {
+            const path = SlidesWindowOf(.Some(w)).MigrationFile() if !SlidesWindowOf(.Some(w)).IsNull() else .None
+            if !path.IsNone() {
+                list.Add(cells.OrEmpty(path))
+            }
+        }
+        return list.Copy()
+    }
+
+    fn RebuildWindow(self, kind String, data appcore.Variant) Result<Option<sit.Window>, values.Fault> {
+        if kind != "slides" return .Ok(.None)
+        for sw in slidesWindows().Copy().Items() {
+            if sw.Doc().IsNull() { sw.base().Destroy() }
+        }
+        const w = NewSlidesWindow(self)
+        w.RestoreMigration(data)
+        return .Ok(.Some(w.base().Window))
+    }
+
+    fn OpenFiles(self, files cells.List<platform.File>) void {
+        for f in files.Items() {
+            self.OpenFile(f, NoSlidesWindow())
+        }
+    }
+
+    fn OpenFile(self, file platform.File, target SlidesWindow) void {
+        const path = file.GetPath()
+        if path.IsNone() return
+        const found = self.base().Native.GetWindows()
+        const each = windowsIn($found)
+        for w in each.Items() {
+            const sw = SlidesWindowOf(.Some(w))
+            if !sw.IsNull() && !sw.Doc().IsNull() && cells.SameOption(sw.Doc().Path(), path) {
+                sw.base().Present()
+                return
+            }
+        }
+        var win = target.Clone() if !target.IsNull() && target.IsEmpty() else NoSlidesWindow()
+        if win.IsNull() {
+            const found2 = self.base().Native.GetWindows()
+            const each2 = windowsIn($found2)
+            for w2 in each2.Items() {
+                const sw = SlidesWindowOf(.Some(w2))
+                if !sw.IsNull() && sw.IsEmpty() {
+                    win = sw.Clone()
+                }
+            }
+        }
+        if win.IsNull() {
+            win = NewSlidesWindow(self)
+        }
+        win.base().Present()
+        self.OpenWithPassword(win, file, "", .None)
+    }
+
+    fn OpenWithPassword(self, win SlidesWindow, file platform.File, password String, problem Option<String>) void {
+        const path = file.GetPath()
+        if password == "" && engine.DocumentNeedsPassword(cells.OrEmpty(path)) {
+            const owner = self.Clone()
+            const win2 = win.Clone()
+            const file2 = file.Clone()
+            DeckDialogsAskPassword(win, cells.OrEmpty(file.GetBasename()), problem, NewTextApply(fn(pw String) void capture($owner, $win2, $file2) {
+                owner.OpenWithPassword(win2, file2, pw, .None)
+            }))
+            return
+        }
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = engine.DocumentOpen(cells.OrEmpty(path), password) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const d = got.Clone()
+            win.LoadDocument(d)
+            if sinty.FileHistoryEnabled() {
+                discard values.Must(sit.RecentManagerGetDefault()).AddItem(file.GetUri())
+            }
+            break
+        }
+        match failure {
+            Some(e): {
+                if e.Matches("Singularity.Apps.Slides.CryptoError.WRONG_PASSWORD") || e.Matches("Singularity.Apps.Slides.CryptoError.PASSWORD_REQUIRED") {
+                    const owner = self.Clone()
+                    const win2 = win.Clone()
+                    const file2 = file.Clone()
+                    DeckDialogsAskPassword(win, cells.OrEmpty(file.GetBasename()), .Some(i18n.TrIn("singularity-slides", "Wrong password.")), NewTextApply(fn(pw String) void capture($owner, $win2, $file2) {
+                        owner.OpenWithPassword(win2, file2, pw, .None)
+                    }))
+                    return
+                }
+                win.ShowError(i18n.TrIn("singularity-slides", "Can't Open"), i18n.Fill2(i18n.TrIn("singularity-slides", "Can't open \"%s\": %s"), cells.OrEmpty(file.GetBasename()), e.Message))
+            }
+            None: {}
+        }
+    }
+
+    fn ChooseFile(self, parent SlidesWindow) void {
+        const dialog = sit.NewFileDialog()
+        dialog.SetTitle(i18n.TrIn("singularity-slides", "Open Presentation"))
+        const filter = sit.NewFileFilter()
+        filter.SetName(i18n.TrIn("singularity-slides", "Presentations"))
+        for s in cells.TextsOf(["pptx", "potx", "ppsx", "odp", "otp"]).Items() {
+            filter.AddSuffix(s)
+        }
+        const filters = sinty.NewFileFilters()
+        filters.Add(filter)
+        filters.Apply(dialog)
+        const parent2 = parent.Clone()
+        const owner = self.Clone()
+        fibers.Start(fn() void capture(dialog, $parent2, $owner) {
+            var failure Option<values.Fault> = .None
+            while true {
+                const file = appcore.ChooseOpen(.Some(parent2.base().Window), dialog) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                if !file.IsNull() {
+                    owner.OpenFile(file, parent2)
+                }
+                break
+            }
+        })
+    }
+}
+
+fn NoSlidesApp() SlidesApp { SlidesApp { native = .None cell = cells.NullCell<slidesAppData>() } }
+
+fn slidesAppFields() slidesAppData {
+
+    slidesAppData {
+        settings = appcore.NoSettings()
+        begun = false
+    }
+}
+
+fn NewSlidesApp(host sinty.AppHost) SlidesApp {
+    SlidesApp { native = .Some(sinty.ApplicationHandle(host.Application)) cell = cells.NewCell(slidesAppFields()) }
+}
+
+/// The command line options of Slides.
+fn SlidesAppOptions() sinty.AppOptions {
+    var options = sinty.NewAppOptions("singularity-slides")
+    options.Add("new", "", i18n.TrIn("singularity-slides", "Start a new presentation"), "")
+    options
+}
+
+fn SlidesAppCss() String { "\n.slides-stage {\n    background-color: alpha(@window_fg_color, 0.04);\n    border-radius: 12px;\n    margin: 0 12px 0 12px;\n}\n\n.slides-text-editor,\n.slides-text-editor text {\n    background: transparent;\n    color: black;\n}\n\n.slides-notes {\n    margin: 8px 12px 12px 12px;\n    border-radius: 12px;\n    border: 1px solid alpha(@window_fg_color, 0.1);\n}\n\n.slides-notes textview,\n.slides-notes textview text {\n    background: transparent;\n}\n\n.slides-thumb-row {\n    padding: 6px 8px;\n    border-radius: 10px;\n}\n\n.slides-thumb {\n    border-radius: 6px;\n    box-shadow: 0 1px 3px alpha(black, 0.25);\n}\n\n.slides-thumb-row:selected .slides-thumb,\n.slides-sorter-cell:selected .slides-thumb {\n    box-shadow: 0 0 0 3px @accent_color;\n}\n\n.slides-thumb-number {\n    font-feature-settings: \"tnum\";\n    min-width: 18px;\n}\n\n.slides-thumb-hidden .slides-thumb {\n    opacity: 0.45;\n}\n\n.slides-sorter {\n    padding: 16px;\n}\n\n.slides-sorter-cell {\n    border-radius: 12px;\n    padding: 8px;\n}\n\n.slides-inspector {\n    padding: 0 12px 12px 4px;\n}\n\n.slides-inspector-scroll {\n    min-width: 300px;\n}\n\n.slides-template-card {\n    border-radius: 12px;\n    padding: 6px;\n}\n\n.slides-template-thumb {\n    border-radius: 8px;\n    box-shadow: 0 1px 4px alpha(black, 0.3);\n}\n\n.slides-recent-row {\n    border-radius: 10px;\n    padding: 8px 10px;\n}\n\n.slides-swatch {\n    min-width: 22px;\n    min-height: 22px;\n    padding: 0;\n    border-radius: 99px;\n    box-shadow: inset 0 0 0 1px alpha(@window_fg_color, 0.2);\n}\n\n.slides-theme-card {\n    border-radius: 10px;\n    padding: 4px;\n}\n\n.slides-theme-card:checked {\n    box-shadow: 0 0 0 2px @accent_color;\n}\n\n.slides-anim-row {\n    border-radius: 10px;\n    padding: 6px 8px;\n}\n\n.slides-anim-bar {\n    min-height: 8px;\n    border-radius: 4px;\n    background-color: @accent_color;\n}\n\n.slides-anim-index {\n    font-feature-settings: \"tnum\";\n    min-width: 22px;\n    min-height: 22px;\n    border-radius: 99px;\n    background-color: alpha(@accent_color, 0.18);\n    color: @accent_color;\n    font-weight: 700;\n    font-size: 12px;\n}\n\n.slides-presenter-slide {\n    border-radius: 8px;\n}\n\n.slides-timer {\n    font-feature-settings: \"tnum\";\n    font-size: 34px;\n    font-weight: 700;\n}\n\n.slides-presenter-notes,\n.slides-presenter-notes text {\n    background: transparent;\n    font-size: 20px;\n}\n\n.slides-show {\n    background-color: black;\n}\n\n.slides-data-grid entry {\n    min-width: 72px;\n}\n\n.slides-zoom {\n    border-radius: 99px;\n    font-feature-settings: \"tnum\";\n    font-size: 12px;\n    min-height: 26px;\n    padding: 0 10px;\n}\n" }
+
+fn SlidesAppSection(items values.Grid<String>) sit.Menu {
+    const m = sit.NewMenu()
+    var i = 0
+    while i < items.Rows() {
+        m.Append(.Some(items.At(i, 0)), .Some(items.At(i, 1)))
+        i += 1
+    }
+    return m
+}
+
+fn SlidesAppSubmenuSection(label String, sub sit.Menu) sit.Menu {
+    const m = sit.NewMenu()
+    m.AppendSubmenu(.Some(strings.Copy(label)), sub)
+    return m
+}

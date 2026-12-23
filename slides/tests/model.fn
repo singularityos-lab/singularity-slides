@@ -1,0 +1,403 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+
+fn modelTestColors() void {
+    const t = NewTheme()
+    t.Colors().Set("accent1", "#336699")
+    const c = t.Resolve("accent1")
+    values.Assert(c.ToHex() == "#336699")
+    values.Assert(t.Resolve("#ff0000").ToHex() == "#ff0000")
+    values.Assert(t.Resolve("tx1").ToHex() == t.Resolve("dk1").ToHex())
+    const half = t.Resolve("#ff0000@0.5")
+    values.Assert(numeric.Abs(half.A - 0.5) < 0.001)
+    const tint = t.Resolve("accent1~0.2+0.8")
+    values.Assert(tint.Luminance() > c.Luminance())
+    const spec = ColorSpecParse("accent2~0.75+0.25@0.4")
+    values.Assert(spec.BaseName() == "accent2")
+    values.Assert(numeric.Abs(spec.LumMod() - 0.75) < 1e-9 && numeric.Abs(spec.LumOff() - 0.25) < 1e-9 && numeric.Abs(spec.Alpha() - 0.4) < 1e-9)
+    values.Assert(ColorSpecParse(spec.ToString()).ToString() == spec.ToString())
+    values.Assert(ColorSpecWithAlpha("#112233", 0.5) == "#112233@0.5")
+    var parsed = ZeroRgba()
+    values.Assert(RgbaParseHex("#abc", &parsed) && parsed.ToHex() == "#aabbcc")
+    values.Assert(!RgbaParseHex("#zzz", &parsed))
+    var h = 0.0
+    var s = 0.0
+    var l = 0.0
+    c.ToHsl(&h, &s, &l)
+    values.Assert(RgbaFromHsl(h, s, l, 1.0).ToHex() == "#336699")
+    values.Assert(t.ResolveFont("+mj-lt") == t.MajorFont())
+}
+
+fn modelTestText() void {
+    const body = NewTextBodyWithText("Hello world\nSecond line")
+    values.Assert(body.Paragraphs().Size() == 2)
+    values.Assert(body.PlainText() == "Hello world\nSecond line")
+    var n = body.ReplaceAll("line", "row", true)
+    values.Assert(n == 1 && body.PlainText() == "Hello world\nSecond row")
+    n = body.ReplaceAll("HELLO", "Bye", false)
+    values.Assert(n == 1 && body.Paragraphs().At(0).Text() == "Bye world")
+    const p = NewParagraph("")
+    const r1 = NewTextRun("a")
+    r1.SetBold(1)
+    const r2 = NewTextRun("b")
+    r2.SetBold(1)
+    const r3 = NewTextRun("c")
+    p.Runs().Add(r1.Clone())
+    p.Runs().Add(r2.Clone())
+    p.Runs().Add(r3.Clone())
+    p.Normalize()
+    values.Assert(p.Runs().Size() == 2 && p.Runs().At(0).Text() == "ab" && p.Runs().At(1).Text() == "c")
+    const copy = body.Duplicate()
+    copy.Paragraphs().At(0).Runs().At(0).SetText("changed")
+    values.Assert(body.Paragraphs().At(0).Runs().At(0).Text() == "Bye world")
+    values.Assert(NumberStyle.RomanUpper.Label(4) == "IV.")
+    values.Assert(NumberStyle.AlphaLower.Label(2) == "b.")
+    values.Assert(NumberStyleFromOoxml(NumberStyle.ArabicParen.ToOoxml()) == NumberStyle.ArabicParen)
+}
+
+fn modelTestFactory() void {
+    for preset in ThemePresetAll().Items() {
+        const p = FactoryNewPresentation(preset, 960.0, 540.0)
+        values.Assert(p.Masters().Size() == 1)
+        values.Assert(p.Master().Layouts().Size() >= 10)
+        values.Assert(p.Slides().Size() == 1)
+        const title = p.Slides().At(0).Placeholder(PlaceholderKind.CenterTitle)
+        values.Assert(!title.IsNull())
+        values.Assert(p.LayoutFor(p.Slides().At(0)).Kind() == LayoutKind.Title)
+    }
+    const p = FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0)
+    const s = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.TwoContent), 1)
+    values.Assert(p.Slides().Size() == 2 && p.Slides().At(1).Same(s))
+    var objects = 0
+    for e in s.Elements().Items() {
+        if e.Placeholder() == PlaceholderKind.Object {
+            objects += 1
+        }
+    }
+    values.Assert(objects == 2)
+    const ids = cells.IntSet()
+    for sl in p.Slides().Items() {
+        for e2 in sl.Elements().Items() {
+            values.Assert(!ids.Has(e2.IdValue()))
+            discard ids.Add(e2.IdValue())
+        }
+    }
+    s.Placeholder(PlaceholderKind.Title).AsShapeElement().Text().SetPlain("Kept")
+    s.Elements().At(1).AsShapeElement().Text().SetPlain("Left")
+    s.Elements().At(2).AsShapeElement().Text().SetPlain("Right")
+    FactoryApplyLayout(p, s, p.Master().LayoutOfKind(LayoutKind.TitleContent))
+    values.Assert(s.Title() == "Kept")
+    var foundRight = false
+    for e2 in s.Elements().Items() {
+        if !e2.TextBody().IsNull() && e2.TextBody().PlainText() == "Right" {
+            foundRight = true
+        }
+    }
+    values.Assert(foundRight)
+    const body = p.LayoutFor(s).FindPlaceholder(PlaceholderKind.Object, 1)
+    values.Assert(!body.IsNull())
+    const ls = p.LevelStyle(s, p.LayoutFor(s), p.Master(), s.Elements().At(1), 0)
+    values.Assert(ls.Size() > 0.0 && ls.Bullet() == BulletKind.Char)
+    const titleLs = p.LevelStyle(p.Slides().At(0), p.LayoutFor(p.Slides().At(0)), p.Master(), p.Slides().At(0).Elements().At(0), 0)
+    values.Assert(titleLs.Align() == TextAlign.Center)
+    values.Assert(titleLs.Size() >= 50.0)
+}
+
+fn modelTestInheritance() void {
+    const p = FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0)
+    const s = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.TitleContent), 1)
+    const title = s.Placeholder(PlaceholderKind.Title)
+    const masterTitle = p.Master().FindPlaceholder(PlaceholderKind.Title)
+    values.Assert(title.InheritGeometry())
+    masterTitle.SetY(12.0)
+    FactoryRefreshInherited(p)
+    values.Assert(title.Y() == 12.0)
+    title.SetInheritGeometry(false)
+    title.SetY(99.0)
+    masterTitle.SetY(40.0)
+    FactoryRefreshInherited(p)
+    values.Assert(title.Y() == 99.0)
+    const bg = p.BackgroundFor(s)
+    values.Assert(bg.Kind() == FillKind.Solid)
+    s.SetBackground(NewFillSolid("#123456"))
+    values.Assert(p.BackgroundFor(s).Color() == "#123456")
+    FactoryApplyTheme(p, ThemePresetFind("midnight"))
+    values.Assert(p.Theme().IdValue() == "midnight")
+    values.Assert(p.Master().TitleStyle().Levels().At(0).Color() == "lt1")
+}
+
+fn modelTestUndo() void {
+    const d = NewDocument(FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0))
+    const changes = values.NewIntVar(0)
+    const changes2 = changes.Clone()
+    discard d.OnChanged(fn() void capture($changes2) {
+        changes2.Set(changes2.Get() + 1)
+    })
+    values.Assert(!d.CanUndo())
+    const d2 = d.Clone()
+    d.Edit("Add Slide", NewEditFunc(fn() void capture($d2) {
+        discard FactoryAddSlide(d2.Pres(), d2.Pres().Master().Layouts().At(1), 1)
+    }), "")
+    values.Assert(d.Pres().Slides().Size() == 2 && d.CanUndo() && d.Modified())
+    values.Assert(d.UndoLabel() == "Add Slide")
+    const d3 = d.Clone()
+    d.Edit("Add Slide", NewEditFunc(fn() void capture($d3) {
+        discard FactoryAddSlide(d3.Pres(), d3.Pres().Master().Layouts().At(1), 2)
+    }), "")
+    values.Assert(d.Pres().Slides().Size() == 3)
+    d.Undo()
+    values.Assert(d.Pres().Slides().Size() == 2)
+    d.Undo()
+    values.Assert(d.Pres().Slides().Size() == 1 && !d.CanUndo() && d.CanRedo())
+    d.Redo()
+    values.Assert(d.Pres().Slides().Size() == 2)
+    const d4 = d.Clone()
+    d.Edit("Move", NewEditFunc(fn() void capture($d4) {
+        const held = d4.Pres().Slides().At(0).Elements().At(0)
+        held.SetX(held.X() + 5.0)
+    }), "move")
+    const d5 = d.Clone()
+    d.Edit("Move", NewEditFunc(fn() void capture($d5) {
+        const held = d5.Pres().Slides().At(0).Elements().At(0)
+        held.SetX(held.X() + 5.0)
+    }), "move")
+    const moved = d.Pres().Slides().At(0).Elements().At(0).X()
+    d.Undo()
+    values.Assert(d.Pres().Slides().At(0).Elements().At(0).X() == moved - 10.0)
+    values.Assert(changes.Get() >= 5)
+}
+
+fn modelTestTable() void {
+    const t = NewTableElement(3, 3, 300.0, 30.0)
+    values.Assert(t.Rows() == 3 && t.Cols() == 3 && t.Base.W() == 300.0 && t.Base.H() == 90.0)
+    t.InsertRow(1, true)
+    values.Assert(t.Rows() == 4 && t.Base.H() == 120.0)
+    t.InsertCol(3)
+    values.Assert(t.Cols() == 4)
+    t.Cells().At(0).At(0).Text().SetPlain("A")
+    t.Cells().At(0).At(1).Text().SetPlain("B")
+    t.Merge(0, 0, 1, 1)
+    values.Assert(t.Cells().At(0).At(0).ColSpan() == 2 && t.Cells().At(0).At(0).RowSpan() == 2 && t.Cells().At(1).At(1).Covered())
+    values.Assert(t.Cells().At(0).At(0).Text().PlainText() == "A\nB")
+    var r = 0
+    var c = 0
+    t.Base.SetX(0.0)
+    t.Base.SetY(0.0)
+    values.Assert(t.CellAt(80.0, 40.0, &r, &c) && r == 0 && c == 0)
+    t.Split(0, 0)
+    values.Assert(!t.Cells().At(1).At(1).Covered())
+    t.DeleteRow(0)
+    t.DeleteCol(0)
+    values.Assert(t.Rows() == 3 && t.Cols() == 3)
+    const copy = t.Duplicate().AsTableElement()
+    copy.Cells().At(0).At(0).Text().SetPlain("X")
+    values.Assert(t.Cells().At(0).At(0).Text().PlainText() != "X")
+    t.ScaleInto(0.0, 0.0, t.Base.W() * 2.0, t.Base.H())
+    values.Assert(numeric.Abs(t.ColWidths().At(0) - 200.0) < 0.01)
+}
+
+fn modelTestGroup() void {
+    const p = FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0)
+    const a = FactoryShape(p, ShapeKind.Rect, 10.0, 10.0, 50.0, 50.0)
+    const b = FactoryShape(p, ShapeKind.Ellipse, 100.0, 40.0, 20.0, 80.0)
+    const g = NewGroupElement()
+    g.Children().Add(a.Base.Clone())
+    g.Children().Add(b.Base.Clone())
+    g.Fit()
+    values.Assert(g.Base.X() == 10.0 && g.Base.Y() == 10.0 && g.Base.W() == 110.0 && g.Base.H() == 110.0)
+    g.MoveBy(5.0, 5.0)
+    values.Assert(a.Base.X() == 15.0 && b.Base.Y() == 45.0)
+    g.ScaleInto(15.0, 15.0, 220.0, 110.0)
+    values.Assert(numeric.Abs(b.Base.X() - 195.0) < 0.01 && numeric.Abs(b.Base.W() - 40.0) < 0.01)
+    const s = p.Slides().At(0)
+    p.AssignIds(g.Base)
+    s.Elements().Add(g.Base.Clone())
+    values.Assert(s.Find(b.Base.IdValue()).Same(b.Base))
+    const r = FactoryShape(p, ShapeKind.Rect, 0.0, 0.0, 100.0, 50.0)
+    r.Base.SetRotation(90.0)
+    var bx = 0.0
+    var by = 0.0
+    var bw = 0.0
+    var bh = 0.0
+    r.Base.Bounds(&bx, &by, &bw, &bh)
+    values.Assert(numeric.Abs(bw - 50.0) < 0.01 && numeric.Abs(bh - 100.0) < 0.01)
+    values.Assert(r.Base.Contains(50.0, -20.0, 0.0) && !r.Base.Contains(5.0, 5.0, 0.0))
+}
+
+fn modelTestPlayer() void {
+    const p = FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0)
+    const s = p.Slides().At(0)
+    const a = FactoryShape(p, ShapeKind.Rect, 10.0, 10.0, 50.0, 50.0)
+    const b = FactoryShape(p, ShapeKind.Rect, 100.0, 10.0, 50.0, 50.0)
+    const c = FactoryShape(p, ShapeKind.Rect, 200.0, 10.0, 50.0, 50.0)
+    s.Elements().Add(a.Base.Clone())
+    s.Elements().Add(b.Base.Clone())
+    s.Elements().Add(c.Base.Clone())
+    const an1 = NewAnimation(a.Base.IdValue())
+    an1.SetEffect(AnimEffect.Fade)
+    an1.SetDuration(1.0)
+    const an2 = NewAnimation(b.Base.IdValue())
+    an2.SetEffect(AnimEffect.Fly)
+    an2.SetTrigger(AnimTrigger.AfterPrevious)
+    an2.SetDuration(0.5)
+    const an3 = NewAnimation(c.Base.IdValue())
+    an3.SetEffect(AnimEffect.Zoom)
+    an3.SetAnimClass(AnimClass.Exit)
+    an3.SetTrigger(AnimTrigger.OnClick)
+    s.Animations().Add(an1.Clone())
+    s.Animations().Add(an2.Clone())
+    s.Animations().Add(an3.Clone())
+    const pl = NewPlayer(p, s)
+    values.Assert(pl.StepCount() == 2 && !pl.AutoFirst())
+    values.Assert(numeric.Abs(pl.StepLength(0) - 1.5) < 1e-9)
+    const init = pl.InitialStates()
+    values.Assert(!values.ValueOr<ElementState>(init.Get(a.Base.IdValue()), NoElementState()).Visible() && !values.ValueOr<ElementState>(init.Get(b.Base.IdValue()), NoElementState()).Visible() && values.ValueOr<ElementState>(init.Get(c.Base.IdValue()), NoElementState()).Visible())
+    const mid = pl.StatesAt(0, 0.5)
+    values.Assert(values.ValueOr<ElementState>(mid.Get(a.Base.IdValue()), NoElementState()).Visible() && values.ValueOr<ElementState>(mid.Get(a.Base.IdValue()), NoElementState()).Opacity() > 0.0 && values.ValueOr<ElementState>(mid.Get(a.Base.IdValue()), NoElementState()).Opacity() < 1.0)
+    values.Assert(!values.ValueOr<ElementState>(mid.Get(b.Base.IdValue()), NoElementState()).Visible())
+    const fly = pl.StatesAt(0, 1.25)
+    values.Assert(values.ValueOr<ElementState>(fly.Get(b.Base.IdValue()), NoElementState()).Visible() && values.ValueOr<ElementState>(fly.Get(b.Base.IdValue()), NoElementState()).Dy() > 0.0)
+    const done = pl.StatesAt(0, 2.0)
+    values.Assert(values.ValueOr<ElementState>(done.Get(b.Base.IdValue()), NoElementState()).Dy() == 0.0 && values.ValueOr<ElementState>(done.Get(a.Base.IdValue()), NoElementState()).Opacity() == 1.0)
+    const fin = pl.FinalStates()
+    values.Assert(!values.ValueOr<ElementState>(fin.Get(c.Base.IdValue()), NoElementState()).Visible() && values.ValueOr<ElementState>(fin.Get(a.Base.IdValue()), NoElementState()).Visible())
+    s.Animations().At(0).SetTrigger(AnimTrigger.WithPrevious)
+    const pl2 = NewPlayer(p, s)
+    values.Assert(pl2.AutoFirst())
+}
+
+fn modelTestTemplates() void {
+    for t in TemplatesAll().Items() {
+        const p = TemplatesBuild(t.IdValue())
+        values.Assert(p.Slides().Size() >= 1)
+        values.Assert(p.Theme().IdValue() == t.Theme())
+        const clone = p.Duplicate()
+        values.Assert(clone.Slides().Size() == p.Slides().Size())
+        values.Assert(clone.Slides().At(0).Elements().Size() == p.Slides().At(0).Elements().Size())
+        for s in p.Slides().Items() {
+            for a in s.Animations().Items() {
+                values.Assert(!s.Find(a.Target()).IsNull())
+            }
+        }
+    }
+}
+
+fn modelTestEdits() void {
+    const p = TemplatesBuild("lecture")
+    const textsValue = values.NewIntVar(0)
+    const notes = values.NewIntVar(0)
+    const notes2 = notes.Clone()
+    const textsValue2 = textsValue.Clone()
+    TextWalkerWalk(p, NewVisit(fn(spot TextSpot, text String) void capture($notes2, $textsValue2) {
+        if spot.Notes() {
+            notes2.Set(notes2.Get() + 1)
+        } else {
+            textsValue2.Set(textsValue2.Get() + 1)
+        }
+    }))
+    values.Assert(notes.Get() == p.Slides().Size() && textsValue.Get() > 10)
+    const body = NewTextBody()
+    const par = NewParagraph("")
+    const a = NewTextRun("Hello wo")
+    a.SetBold(1)
+    par.Runs().Add(a.Clone())
+    par.Runs().Add(NewTextRun("rld again"))
+    body.Paragraphs().Add(par.Clone())
+    body.Paragraphs().Add(NewParagraph("second world"))
+    const s = NewSlide()
+    const sh = NewShapeElement(ShapeKind.Rect)
+    sh.SetText(body.Clone())
+    sh.Base.SetIdValue(7)
+    s.Elements().Add(sh.Base.Clone())
+    s.SetNotes("a world of notes")
+    const deck = NewPresentation()
+    deck.Slides().Add(s.Clone())
+    const found = cells.Handles<TextSpot>()
+    const found2 = found.Clone()
+    TextWalkerWalk(deck, NewVisit(fn(spot TextSpot, text String) void capture($found2) {
+        var i = cells.IndexOf(text, "world", 0)
+        while i >= 0 {
+            const m = NewTextSpot(spot.Slide(), spot.Element())
+            m.SetNotes(spot.Notes())
+            m.SetBody(spot.Body())
+            m.SetStart(cells.CharCount(cells.Substring(text, 0, i)))
+            m.SetLength(5)
+            found2.Add(m.Clone())
+            i = cells.IndexOf(text, "world", i + 1)
+        }
+    }))
+    values.Assert(found.Size() == 3)
+    for i in range(found.Size() - 1, 0 - 1, -1) {
+        values.Assert(SpotEditReplace(deck, found.At(i), "planet"))
+    }
+    values.Assert(body.PlainText() == "Hello planet again\nsecond planet")
+    values.Assert(body.Paragraphs().At(0).Runs().At(0).Bold() == 1)
+    values.Assert(s.Notes() == "a planet of notes")
+    const q = FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0)
+    discard FactoryAddSlide(q, q.Master().LayoutOfKind(LayoutKind.TitleContent), 1)
+    HeaderFooterSetMeta(q, PlaceholderKind.SlideNumber, true, "")
+    HeaderFooterSetMeta(q, PlaceholderKind.Footer, true, "Confidential")
+    for sl in q.Slides().Items() {
+        const num = sl.Placeholder(PlaceholderKind.SlideNumber)
+        values.Assert(!num.IsNull() && num.TextBody().Paragraphs().At(0).Runs().At(0).Field() == "slidenum")
+        values.Assert(sl.Placeholder(PlaceholderKind.Footer).TextBody().PlainText() == "Confidential")
+    }
+    HeaderFooterSetMeta(q, PlaceholderKind.SlideNumber, false, "")
+    for sl2 in q.Slides().Items() {
+        values.Assert(sl2.Placeholder(PlaceholderKind.SlideNumber).IsNull())
+    }
+    const r = NewRenderer()
+    const ctx = NewRenderContext(q, q.Slides().At(1), q.LayoutFor(q.Slides().At(1)), q.Master())
+    const foot = q.Slides().At(1).Placeholder(PlaceholderKind.Footer)
+    values.Assert(r.FieldText(ctx, FactoryFieldRun("slidenum", "x")) == "2")
+    values.Assert(foot.W() > 0.0)
+    const tb = FactoryTextBox(q, 480.0, 270.0, 100.0, "Box", 20.0)
+    q.Slides().At(0).Elements().Add(tb.Base.Clone())
+    SlideSizeResize(q, 720.0, 540.0)
+    values.Assert(q.Width() == 720.0 && q.Height() == 540.0)
+    values.Assert(tb.Base.X() + tb.Base.W() <= 720.0 && tb.Base.X() >= 0.0)
+    values.Assert(numeric.Abs(tb.Text().Paragraphs().At(0).Runs().At(0).Size() - 15.0) < 0.01)
+}
+
+test "model colors" {
+    modelTestColors()
+}
+
+test "model text" {
+    modelTestText()
+}
+
+test "model factory" {
+    modelTestFactory()
+}
+
+test "model inheritance" {
+    modelTestInheritance()
+}
+
+test "model undo" {
+    modelTestUndo()
+}
+
+test "model table" {
+    modelTestTable()
+}
+
+test "model group" {
+    modelTestGroup()
+}
+
+test "model player" {
+    modelTestPlayer()
+}
+
+test "model templates" {
+    modelTestTemplates()
+}
+
+test "model edits" {
+    modelTestEdits()
+}

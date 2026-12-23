@@ -737,8 +737,8 @@ fn PlayerWithImpliedMedia(slide Slide) cells.List<Animation> {
     const tail = cells.Handles<Animation>()
     for e2 in all.Items() {
         const m = e2.AsMediaElement()
-        if m.IsNull() || explicitMedia.Has(m.base.IdValue()) || m.Start() == MediaStart.OnClick continue
-        const a2 = NewAnimation(m.base.IdValue())
+        if m.IsNull() || explicitMedia.Has(m.Base.IdValue()) || m.Start() == MediaStart.OnClick continue
+        const a2 = NewAnimation(m.Base.IdValue())
         a2.SetAnimClass(AnimClass.Media)
         a2.SetEffect(AnimEffect.MediaPlay)
         a2.SetTrigger(AnimTrigger.WithPrevious if m.Start() == MediaStart.Automatic else AnimTrigger.OnClick)

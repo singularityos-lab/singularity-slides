@@ -1,0 +1,1150 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import slides as engine
+import std.format
+import std.text as strings
+
+struct ribbonMenuBuilderData {
+    run fn(sinty.ContextMenu) void
+}
+
+struct RibbonMenuBuilder implements cells.Handle<RibbonMenuBuilder> {
+    cell cells.Cell<ribbonMenuBuilderData>
+
+    fn Clone(self) RibbonMenuBuilder { RibbonMenuBuilder { cell = self.cell.Clone() } }
+
+    fn Same(self, other RibbonMenuBuilder) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, menu sinty.ContextMenu) void { self.cell.With(fn(data ribbonMenuBuilderData) void capture(menu) { runRibbonMenuBuilder(data.run, menu) }) }
+}
+
+fn NoRibbonMenuBuilder() RibbonMenuBuilder { RibbonMenuBuilder { cell = cells.NullCell<ribbonMenuBuilderData>() } }
+
+fn NewRibbonMenuBuilder($run fn(sinty.ContextMenu) void) RibbonMenuBuilder { RibbonMenuBuilder { cell = cells.NewCell<ribbonMenuBuilderData>(ribbonMenuBuilderData { run = run }) } }
+
+fn runRibbonMenuBuilder(call fn(sinty.ContextMenu) void, menu sinty.ContextMenu) void { call(menu) }
+
+struct actData {
+    run fn() void
+}
+
+struct Act implements cells.Handle<Act> {
+    cell cells.Cell<actData>
+
+    fn Clone(self) Act { Act { cell = self.cell.Clone() } }
+
+    fn Same(self, other Act) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data actData) void { runAct(data.run) }) }
+}
+
+fn NoAct() Act { Act { cell = cells.NullCell<actData>() } }
+
+fn NewAct($run fn() void) Act { Act { cell = cells.NewCell<actData>(actData { run = run }) } }
+
+fn runAct(call fn() void) void { call() }
+
+struct slidesRibbonData {
+    win weakSlidesWindow
+    syncing bool
+    undo Option<sinty.RibbonButton>
+    redo Option<sinty.RibbonButton>
+    fontSelector Option<sinty.RibbonSelector>
+    sizeSelector Option<sinty.RibbonSelector>
+    durationSelector Option<sinty.RibbonSelector>
+    zoomSelector Option<sinty.RibbonSelector>
+    bold Option<sinty.RibbonToggle>
+    italic Option<sinty.RibbonToggle>
+    underline Option<sinty.RibbonToggle>
+    strike Option<sinty.RibbonToggle>
+    transitionOptions Option<sinty.RibbonMenu>
+    panels cells.Map<String, sinty.RibbonToggle>
+    modes cells.Map<ViewMode, sinty.RibbonToggle>
+    notesToggle Option<sinty.RibbonToggle>
+    sidebarToggle Option<sinty.RibbonToggle>
+    watchedEditor TextEditor
+    watchedEditorHandler u64
+}
+
+struct SlidesRibbon implements cells.Handle<SlidesRibbon> {
+    native Option<sinty.ContextRibbon>
+    cell cells.Cell<slidesRibbonData>
+
+    fn Clone(self) SlidesRibbon { SlidesRibbon { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other SlidesRibbon) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.ContextRibbon { values.Must(self.native) }
+
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data slidesRibbonData) SlidesWindow { data.win.Get() }) }
+
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.win = value.Weak() }) }
+
+    fn Syncing(self) bool { cells.Read(self.cell, fn(data slidesRibbonData) bool { data.syncing }) }
+
+    fn SetSyncing(self, value bool) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.syncing = value }) }
+
+    fn Undo(self) sinty.RibbonButton { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonButton { values.Must(data.undo) }) }
+
+    fn SetUndo(self, value sinty.RibbonButton) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.undo = .Some(value) }) }
+
+    fn Redo(self) sinty.RibbonButton { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonButton { values.Must(data.redo) }) }
+
+    fn SetRedo(self, value sinty.RibbonButton) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.redo = .Some(value) }) }
+
+    fn FontSelector(self) sinty.RibbonSelector { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonSelector { values.Must(data.fontSelector) }) }
+
+    fn SetFontSelector(self, value sinty.RibbonSelector) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.fontSelector = .Some(value) }) }
+
+    fn SizeSelector(self) sinty.RibbonSelector { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonSelector { values.Must(data.sizeSelector) }) }
+
+    fn SetSizeSelector(self, value sinty.RibbonSelector) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.sizeSelector = .Some(value) }) }
+
+    fn DurationSelector(self) sinty.RibbonSelector { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonSelector { values.Must(data.durationSelector) }) }
+
+    fn SetDurationSelector(self, value sinty.RibbonSelector) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.durationSelector = .Some(value) }) }
+
+    fn ZoomSelector(self) sinty.RibbonSelector { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonSelector { values.Must(data.zoomSelector) }) }
+
+    fn SetZoomSelector(self, value sinty.RibbonSelector) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.zoomSelector = .Some(value) }) }
+
+    fn Bold(self) sinty.RibbonToggle { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonToggle { values.Must(data.bold) }) }
+
+    fn SetBold(self, value sinty.RibbonToggle) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.bold = .Some(value) }) }
+
+    fn Italic(self) sinty.RibbonToggle { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonToggle { values.Must(data.italic) }) }
+
+    fn SetItalic(self, value sinty.RibbonToggle) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.italic = .Some(value) }) }
+
+    fn Underline(self) sinty.RibbonToggle { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonToggle { values.Must(data.underline) }) }
+
+    fn SetUnderline(self, value sinty.RibbonToggle) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.underline = .Some(value) }) }
+
+    fn Strike(self) sinty.RibbonToggle { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonToggle { values.Must(data.strike) }) }
+
+    fn SetStrike(self, value sinty.RibbonToggle) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.strike = .Some(value) }) }
+
+    fn TransitionOptions(self) sinty.RibbonMenu { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonMenu { values.Must(data.transitionOptions) }) }
+
+    fn SetTransitionOptions(self, value sinty.RibbonMenu) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.transitionOptions = .Some(value) }) }
+
+    fn Panels(self) cells.Map<String, sinty.RibbonToggle> { cells.Read(self.cell, fn(data slidesRibbonData) cells.Map<String, sinty.RibbonToggle> { data.panels.Clone() }) }
+
+    fn SetPanels(self, value cells.Map<String, sinty.RibbonToggle>) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.panels = value.Clone() }) }
+
+    fn Modes(self) cells.Map<ViewMode, sinty.RibbonToggle> { cells.Read(self.cell, fn(data slidesRibbonData) cells.Map<ViewMode, sinty.RibbonToggle> { data.modes.Clone() }) }
+
+    fn SetModes(self, value cells.Map<ViewMode, sinty.RibbonToggle>) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.modes = value.Clone() }) }
+
+    fn NotesToggle(self) sinty.RibbonToggle { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonToggle { values.Must(data.notesToggle) }) }
+
+    fn SetNotesToggle(self, value sinty.RibbonToggle) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.notesToggle = .Some(value) }) }
+
+    fn SidebarToggle(self) sinty.RibbonToggle { cells.Read(self.cell, fn(data slidesRibbonData) sinty.RibbonToggle { values.Must(data.sidebarToggle) }) }
+
+    fn SetSidebarToggle(self, value sinty.RibbonToggle) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.sidebarToggle = .Some(value) }) }
+
+    fn WatchedEditor(self) TextEditor { cells.Read(self.cell, fn(data slidesRibbonData) TextEditor { data.watchedEditor.Clone() }) }
+
+    fn SetWatchedEditor(self, value TextEditor) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.watchedEditor = value.Clone() }) }
+
+    fn WatchedEditorHandler(self) u64 { cells.Read(self.cell, fn(data slidesRibbonData) u64 { data.watchedEditorHandler }) }
+
+    fn SetWatchedEditorHandler(self, value u64) void { self.cell.Edit(fn(&data slidesRibbonData) void capture(value) { data.watchedEditorHandler = value }) }
+
+    fn Call(self, c sinty.RibbonContext, icon String, label String, tip Option<String>, cb Act) sinty.RibbonButton {
+        const b = c.AddButton(icon, label, cells.OrEmpty(tip), "", .None)
+        const cb2 = cb.Clone()
+        discard b.Item.OnActivated(fn() void capture($cb2) {
+            cb2.Call()
+        })
+        return b
+    }
+
+    fn Menu(self, c sinty.RibbonContext, icon String, label String, tip Option<String>, build RibbonMenuBuilder) sinty.RibbonMenu {
+        const m = c.AddMenu(icon, label, cells.OrEmpty(tip))
+        const hook = build.Clone()
+        m.SetBuilder(fn(value1 sinty.ContextMenu) void capture($hook) { hook.Call(value1) })
+        return m
+    }
+
+    fn PanelToggle(self, c sinty.RibbonContext, icon String, label String, panel String, actionValue String) sinty.RibbonToggle {
+        const t = c.AddToggle(icon, label, "", "", .None)
+        t.Item.SetShortcut(cells.OrEmpty(SlidesRibbonAccel("win." + actionValue)))
+        const owner = self.Clone()
+        const panel2 = strings.Copy(panel)
+        discard t.OnToggled(fn(on bool) void capture($owner, $panel2) {
+            if owner.Syncing() return
+            owner.Win().TogglePanel(panel2)
+        })
+        self.Panels().Set(panel + "/" + c.Id(), t)
+        return t
+    }
+
+    fn BuildHome(self, c sinty.RibbonContext) void {
+        self.SetUndo(c.AddButton("edit-undo-symbolic", i18n.TrIn("singularity-slides", "Undo"), "", "win.undo", .None))
+        self.SetRedo(c.AddButton("edit-redo-symbolic", i18n.TrIn("singularity-slides", "Redo"), "", "win.redo", .None))
+        discard c.AddSeparator()
+        const owner3 = self.Clone()
+        discard self.Menu(c, "edit-paste-symbolic", i18n.TrIn("singularity-slides", "Paste"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner3) {
+            const owner = owner3.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Paste"), "edit-paste-symbolic", fn() void capture($owner) {
+                owner.Win().Run("paste")
+            })
+            const owner2 = owner3.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Paste and Match Style"), "", fn() void capture($owner2) {
+                owner2.Win().Run("paste-style")
+            })
+        }))
+        discard c.AddButton("edit-cut-symbolic", i18n.TrIn("singularity-slides", "Cut"), "", "win.cut", .None)
+        discard c.AddButton("edit-copy-symbolic", i18n.TrIn("singularity-slides", "Copy"), "", "win.copy", .None)
+        discard c.AddButton("slides-format-painter-symbolic", i18n.TrIn("singularity-slides", "Format Painter"), "", "win.format-painter", .None)
+        discard c.AddSeparator()
+        const newSlide = c.AddButton("slides-new-slide-symbolic", i18n.TrIn("singularity-slides", "New Slide"), "", "win.new-slide", .None)
+        newSlide.Item.SetLabelInCompact(true)
+        const owner4 = self.Clone()
+        discard self.Menu(c, "slides-layout-symbolic", i18n.TrIn("singularity-slides", "Layout"), .Some(i18n.TrIn("singularity-slides", "Slide Layout")), NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner4) {
+            owner4.Win().FillLayoutMenu(m, false)
+        }))
+        discard c.AddButton("view-refresh-symbolic", i18n.TrIn("singularity-slides", "Reset"), i18n.TrIn("singularity-slides", "Reset Slide Layout"), "win.reset-layout", .None)
+        const owner11 = self.Clone()
+        discard self.Menu(c, "view-list-symbolic", i18n.TrIn("singularity-slides", "Section"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner11) {
+            const owner5 = owner11.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Add Section"), "", fn() void capture($owner5) {
+                owner5.Win().Run("add-section")
+            })
+            const owner6 = owner11.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Rename Section"), "", fn() void capture($owner6) {
+                owner6.Win().Run("rename-section")
+            })
+            const owner7 = owner11.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Move Section Up"), "", fn() void capture($owner7) {
+                owner7.Win().Run("section-up")
+            })
+            const owner8 = owner11.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Move Section Down"), "", fn() void capture($owner8) {
+                owner8.Win().Run("section-down")
+            })
+            m.AddSeparator()
+            const owner9 = owner11.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Remove Section"), "", fn() void capture($owner9) {
+                owner9.Win().Run("remove-section")
+            })
+            const owner10 = owner11.Clone()
+            m.AddStyledItem(i18n.TrIn("singularity-slides", "Remove Section and Slides"), "", "destructive", fn() void capture($owner10) {
+                owner10.Win().Run("remove-section-slides")
+            })
+        }))
+        discard c.AddSeparator()
+        self.SetFontSelector(c.AddSelector(i18n.TrIn("singularity-slides", "Font"), 10, ""))
+        self.FillFonts(.None, .None)
+        self.FontSelector().SetText(i18n.TrIn("singularity-slides", "Font"))
+        const owner12 = self.Clone()
+        discard self.FontSelector().OnChanged(fn(id String) void capture($owner12) {
+            if owner12.Syncing() || id == "" return
+            const id2 = strings.Copy(id)
+            owner12.Win().FormatRuns(i18n.TrIn("singularity-slides", "Font"), engine.NewRunEdit(fn(r engine.TextRun) void capture($id2) {
+                r.SetFont(strings.Copy(id2))
+            }), "")
+            owner12.SyncText()
+        })
+        self.SetSizeSelector(c.AddSelector(i18n.TrIn("singularity-slides", "Font Size"), 3, ""))
+        for s in SlidesRibbonSizes().Items() {
+            self.SizeSelector().AddOption(SlidesRibbonSizeId(s), SlidesRibbonSizeId(s))
+        }
+        self.SizeSelector().AddSeparator()
+        self.SizeSelector().AddOption("bigger", i18n.TrIn("singularity-slides", "Increase Font Size"))
+        self.SizeSelector().AddOption("smaller", i18n.TrIn("singularity-slides", "Decrease Font Size"))
+        self.SizeSelector().SetText("18")
+        const owner13 = self.Clone()
+        discard self.SizeSelector().OnChanged(fn(id String) void capture($owner13) {
+            if owner13.Syncing() return
+            if id == "bigger" {
+                owner13.Win().Run("font-bigger")
+            } else {
+                if id == "smaller" {
+                    owner13.Win().Run("font-smaller")
+                } else {
+                    const v = values.ParseReal(id)
+                    owner13.Win().FormatRuns(i18n.TrIn("singularity-slides", "Font Size"), engine.NewRunEdit(fn(r engine.TextRun) void capture(v) {
+                        r.SetSize(v)
+                    }), "")
+                }
+            }
+            owner13.SyncText()
+        })
+        self.SetBold(self.StyleToggle(c, "format-text-bold-symbolic", i18n.TrIn("singularity-slides", "Bold"), "bold"))
+        self.SetItalic(self.StyleToggle(c, "format-text-italic-symbolic", i18n.TrIn("singularity-slides", "Italic"), "italic"))
+        self.SetUnderline(self.StyleToggle(c, "format-text-underline-symbolic", i18n.TrIn("singularity-slides", "Underline"), "underline"))
+        self.SetStrike(self.StyleToggle(c, "format-text-strikethrough-symbolic", i18n.TrIn("singularity-slides", "Strikethrough"), "strike"))
+        const owner18 = self.Clone()
+        discard self.Menu(c, "font-x-generic-symbolic", i18n.TrIn("singularity-slides", "Text Effects"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner18) {
+            const owner14 = owner18.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Superscript"), "", fn() void capture($owner14) {
+                owner14.Win().Run("superscript")
+            })
+            const owner15 = owner18.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Subscript"), "", fn() void capture($owner15) {
+                owner15.Win().Run("subscript")
+            })
+            m.AddSeparator()
+            const owner16 = owner18.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Increase Font Size"), "", fn() void capture($owner16) {
+                owner16.Win().Run("font-bigger")
+            })
+            const owner17 = owner18.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Decrease Font Size"), "", fn() void capture($owner17) {
+                owner17.Win().Run("font-smaller")
+            })
+        }))
+        discard c.AddButton("edit-clear-all-symbolic", i18n.TrIn("singularity-slides", "Clear Formatting"), "", "win.clear-format", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("view-list-bullet-symbolic", i18n.TrIn("singularity-slides", "Bullets"), "", "win.bullets", .None)
+        discard c.AddButton("view-list-ordered-symbolic", i18n.TrIn("singularity-slides", "Numbering"), "", "win.numbering", .None)
+        discard c.AddButton("format-indent-less-symbolic", i18n.TrIn("singularity-slides", "Decrease Indent"), "", "win.indent-less", .None)
+        discard c.AddButton("format-indent-more-symbolic", i18n.TrIn("singularity-slides", "Increase Indent"), "", "win.indent-more", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("format-justify-left-symbolic", i18n.TrIn("singularity-slides", "Align Left"), "", "win.align-left", .None)
+        discard c.AddButton("format-justify-center-symbolic", i18n.TrIn("singularity-slides", "Center"), "", "win.align-center", .None)
+        discard c.AddButton("format-justify-right-symbolic", i18n.TrIn("singularity-slides", "Align Right"), "", "win.align-right", .None)
+        discard c.AddButton("format-justify-fill-symbolic", i18n.TrIn("singularity-slides", "Justify"), "", "win.align-justify", .None)
+        discard c.AddSeparator()
+        const owner19 = self.Clone()
+        discard self.Menu(c, "slides-bring-front-symbolic", i18n.TrIn("singularity-slides", "Arrange"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner19) {
+            owner19.FillArrange(m)
+        }))
+        discard c.AddButton("edit-find-replace-symbolic", i18n.TrIn("singularity-slides", "Replace"), "", "win.replace", .None)
+    }
+
+    fn StyleToggle(self, c sinty.RibbonContext, icon String, label String, actionValue String) sinty.RibbonToggle {
+        const t = c.AddToggle(icon, label, "", "", .None)
+        t.Item.SetShortcut(cells.OrEmpty(SlidesRibbonAccel("win." + actionValue)))
+        const owner = self.Clone()
+        const actionValue2 = strings.Copy(actionValue)
+        discard t.OnToggled(fn(valueValue bool) void capture($owner, $actionValue2) {
+            if owner.Syncing() return
+            owner.Win().Run(actionValue2)
+            owner.SyncText()
+        })
+        return t
+    }
+
+    fn FillArrange(self, m sinty.ContextMenu) void {
+        const order = m.AddSubmenu(i18n.TrIn("singularity-slides", "Order"), "slides-bring-front-symbolic")
+        const owner = self.Clone()
+        order.AddItem(i18n.TrIn("singularity-slides", "Bring to Front"), "slides-bring-front-symbolic", fn() void capture($owner) {
+            owner.Win().Run("bring-front")
+        })
+        const owner2 = self.Clone()
+        order.AddItem(i18n.TrIn("singularity-slides", "Bring Forward"), "slides-bring-forward-symbolic", fn() void capture($owner2) {
+            owner2.Win().Run("bring-forward")
+        })
+        const owner3 = self.Clone()
+        order.AddItem(i18n.TrIn("singularity-slides", "Send Backward"), "slides-send-backward-symbolic", fn() void capture($owner3) {
+            owner3.Win().Run("send-backward")
+        })
+        const owner4 = self.Clone()
+        order.AddItem(i18n.TrIn("singularity-slides", "Send to Back"), "slides-send-back-symbolic", fn() void capture($owner4) {
+            owner4.Win().Run("send-back")
+        })
+        const align = m.AddSubmenu(i18n.TrIn("singularity-slides", "Align Objects"), "slides-align-left-symbolic")
+        const owner5 = self.Clone()
+        align.AddItem(i18n.TrIn("singularity-slides", "Left"), "slides-align-left-symbolic", fn() void capture($owner5) {
+            owner5.Win().Run("arrange-left")
+        })
+        const owner6 = self.Clone()
+        align.AddItem(i18n.TrIn("singularity-slides", "Center"), "slides-align-center-symbolic", fn() void capture($owner6) {
+            owner6.Win().Run("arrange-center")
+        })
+        const owner7 = self.Clone()
+        align.AddItem(i18n.TrIn("singularity-slides", "Right"), "slides-align-right-symbolic", fn() void capture($owner7) {
+            owner7.Win().Run("arrange-right")
+        })
+        const owner8 = self.Clone()
+        align.AddItem(i18n.TrIn("singularity-slides", "Top"), "slides-align-top-symbolic", fn() void capture($owner8) {
+            owner8.Win().Run("arrange-top")
+        })
+        const owner9 = self.Clone()
+        align.AddItem(i18n.TrIn("singularity-slides", "Middle"), "slides-align-middle-symbolic", fn() void capture($owner9) {
+            owner9.Win().Run("arrange-middle")
+        })
+        const owner10 = self.Clone()
+        align.AddItem(i18n.TrIn("singularity-slides", "Bottom"), "slides-align-bottom-symbolic", fn() void capture($owner10) {
+            owner10.Win().Run("arrange-bottom")
+        })
+        const dist = m.AddSubmenu(i18n.TrIn("singularity-slides", "Distribute Objects"), "slides-distribute-h-symbolic")
+        const owner11 = self.Clone()
+        dist.AddItem(i18n.TrIn("singularity-slides", "Horizontally"), "slides-distribute-h-symbolic", fn() void capture($owner11) {
+            owner11.Win().Run("distribute-h")
+        })
+        const owner12 = self.Clone()
+        dist.AddItem(i18n.TrIn("singularity-slides", "Vertically"), "slides-distribute-v-symbolic", fn() void capture($owner12) {
+            owner12.Win().Run("distribute-v")
+        })
+        m.AddSeparator()
+        const owner13 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-slides", "Group"), "slides-group-symbolic", fn() void capture($owner13) {
+            owner13.Win().Run("group")
+        })
+        const owner14 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-slides", "Ungroup"), "slides-ungroup-symbolic", fn() void capture($owner14) {
+            owner14.Win().Run("ungroup")
+        })
+        const merge = m.AddSubmenu(i18n.TrIn("singularity-slides", "Merge Shapes"), "slides-merge-union-symbolic")
+        const owner15 = self.Clone()
+        merge.AddItem(i18n.TrIn("singularity-slides", "Union"), "slides-merge-union-symbolic", fn() void capture($owner15) {
+            owner15.Win().Run("merge-union")
+        })
+        const owner16 = self.Clone()
+        merge.AddItem(i18n.TrIn("singularity-slides", "Combine"), "slides-merge-combine-symbolic", fn() void capture($owner16) {
+            owner16.Win().Run("merge-combine")
+        })
+        const owner17 = self.Clone()
+        merge.AddItem(i18n.TrIn("singularity-slides", "Fragment"), "slides-merge-fragment-symbolic", fn() void capture($owner17) {
+            owner17.Win().Run("merge-fragment")
+        })
+        const owner18 = self.Clone()
+        merge.AddItem(i18n.TrIn("singularity-slides", "Intersect"), "slides-merge-intersect-symbolic", fn() void capture($owner18) {
+            owner18.Win().Run("merge-intersect")
+        })
+        const owner19 = self.Clone()
+        merge.AddItem(i18n.TrIn("singularity-slides", "Subtract"), "slides-merge-subtract-symbolic", fn() void capture($owner19) {
+            owner19.Win().Run("merge-subtract")
+        })
+        m.AddSeparator()
+        const owner20 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-slides", "Rotate Right 90°"), "object-rotate-right-symbolic", fn() void capture($owner20) {
+            owner20.Win().Run("rotate-right")
+        })
+        const owner21 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-slides", "Rotate Left 90°"), "object-rotate-left-symbolic", fn() void capture($owner21) {
+            owner21.Win().Run("rotate-left")
+        })
+        const owner22 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-slides", "Flip Horizontally"), "object-flip-horizontal-symbolic", fn() void capture($owner22) {
+            owner22.Win().Run("flip-h")
+        })
+        const owner23 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-slides", "Flip Vertically"), "object-flip-vertical-symbolic", fn() void capture($owner23) {
+            owner23.Win().Run("flip-v")
+        })
+        const owner24 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-slides", "Lock"), "system-lock-screen-symbolic", fn() void capture($owner24) {
+            owner24.Win().Run("lock")
+        })
+    }
+
+    fn BuildInsert(self, c sinty.RibbonContext) void {
+        const newSlide = c.AddButton("slides-new-slide-symbolic", i18n.TrIn("singularity-slides", "New Slide"), "", "win.new-slide", .None)
+        newSlide.Item.SetLabelInCompact(true)
+        const owner = self.Clone()
+        discard self.Menu(c, "slides-layout-symbolic", i18n.TrIn("singularity-slides", "New Slide with Layout"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner) {
+            owner.Win().FillLayoutMenu(m, true)
+        }))
+        discard c.AddButton("edit-copy-symbolic", i18n.TrIn("singularity-slides", "Duplicate Slide"), "", "win.duplicate-slide", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("slides-table-symbolic", i18n.TrIn("singularity-slides", "Table"), "", "win.insert-table", .None)
+        const owner4 = self.Clone()
+        discard self.Menu(c, "insert-image-symbolic", i18n.TrIn("singularity-slides", "Pictures"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner4) {
+            const owner2 = owner4.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Image…"), "insert-image-symbolic", fn() void capture($owner2) {
+                owner2.Win().Run("insert-image")
+            })
+            const owner3 = owner4.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Stock Images…"), "image-x-generic-symbolic", fn() void capture($owner3) {
+                owner3.Win().Run("insert-stock")
+            })
+        }))
+        const owner7 = self.Clone()
+        discard self.Menu(c, "slides-shape-symbolic", i18n.TrIn("singularity-slides", "Shapes"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner7) {
+            const items = cells.NewList<engine.ShapeKind>(fn(value engine.ShapeKind) engine.ShapeKind { value }, fn(left engine.ShapeKind, right engine.ShapeKind) bool { left == right })
+            items.Add(engine.ShapeKind.Rect)
+            items.Add(engine.ShapeKind.RoundRect)
+            items.Add(engine.ShapeKind.Ellipse)
+            items.Add(engine.ShapeKind.Triangle)
+            items.Add(engine.ShapeKind.Diamond)
+            items.Add(engine.ShapeKind.Pentagon)
+            items.Add(engine.ShapeKind.Hexagon)
+            items.Add(engine.ShapeKind.Star5)
+            items.Add(engine.ShapeKind.ArrowRight)
+            items.Add(engine.ShapeKind.Chevron)
+            items.Add(engine.ShapeKind.Callout)
+            items.Add(engine.ShapeKind.Heart)
+            items.Add(engine.ShapeKind.Cloud)
+            items.Add(engine.ShapeKind.Plus)
+            items.Add(engine.ShapeKind.Donut)
+            const kinds = items.Clone()
+            for k in kinds.Items() {
+                const kk = k
+                const owner5 = owner7.Clone()
+                m.AddItem(k.Label(), "", fn() void capture($owner5, kk) {
+                    owner5.Win().InsertShape(kk)
+                })
+            }
+            const owner5 = owner7.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Line"), "slides-line-symbolic", fn() void capture($owner5) {
+                owner5.Win().InsertShape(engine.ShapeKind.Line)
+            })
+            m.AddSeparator()
+            const owner6 = owner7.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "All Shapes…"), "slides-shape-symbolic", fn() void capture($owner6) {
+                owner6.Win().Run("insert-shapes")
+            })
+        }))
+        discard c.AddButton("face-smile-symbolic", i18n.TrIn("singularity-slides", "Icons"), i18n.TrIn("singularity-slides", "Insert Icons"), "win.insert-icons", .None)
+        discard c.AddButton("insert-object-symbolic", i18n.TrIn("singularity-slides", "3D Model"), i18n.TrIn("singularity-slides", "Insert a 3D Model"), "win.insert-model", .None)
+        discard c.AddButton("slides-group-symbolic", i18n.TrIn("singularity-slides", "SmartArt"), i18n.TrIn("singularity-slides", "Insert SmartArt"), "win.insert-smartart", .None)
+        const owner9 = self.Clone()
+        discard self.Menu(c, "slides-chart-symbolic", i18n.TrIn("singularity-slides", "Chart"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner9) {
+            const items = cells.NewList<engine.ChartKind>(fn(value engine.ChartKind) engine.ChartKind { value }, fn(left engine.ChartKind, right engine.ChartKind) bool { left == right })
+            items.Add(engine.ChartKind.Column)
+            items.Add(engine.ChartKind.Bar)
+            items.Add(engine.ChartKind.Line)
+            items.Add(engine.ChartKind.Area)
+            items.Add(engine.ChartKind.Pie)
+            items.Add(engine.ChartKind.Doughnut)
+            items.Add(engine.ChartKind.Scatter)
+            items.Add(engine.ChartKind.Bubble)
+            items.Add(engine.ChartKind.Radar)
+            items.Add(engine.ChartKind.Stock)
+            items.Add(engine.ChartKind.Histogram)
+            items.Add(engine.ChartKind.Pareto)
+            items.Add(engine.ChartKind.BoxWhisker)
+            items.Add(engine.ChartKind.Waterfall)
+            items.Add(engine.ChartKind.Funnel)
+            items.Add(engine.ChartKind.Treemap)
+            items.Add(engine.ChartKind.Sunburst)
+            const ck = items.Clone()
+            for k in ck.Items() {
+                const kk = k
+                const owner8 = owner9.Clone()
+                m.AddItem(k.Label(), "", fn() void capture($owner8, kk) {
+                    owner8.Win().InsertChart(kk)
+                })
+            }
+            m.AddSeparator()
+            const owner8 = owner9.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Update Linked Charts"), "view-refresh-symbolic", fn() void capture($owner8) {
+                owner8.Win().Run("update-charts")
+            })
+        }))
+        discard c.AddSeparator()
+        discard c.AddButton("insert-text-symbolic", i18n.TrIn("singularity-slides", "Text Box"), "", "win.insert-text", .None)
+        discard c.AddButton("slides-equation-symbolic", i18n.TrIn("singularity-slides", "Equation"), "", "win.insert-equation", .None)
+        discard c.AddButton("insert-link-symbolic", i18n.TrIn("singularity-slides", "Link"), i18n.TrIn("singularity-slides", "Hyperlink or Action"), "win.insert-link", .None)
+        discard c.AddButton("slides-comment-symbolic", i18n.TrIn("singularity-slides", "Comment"), i18n.TrIn("singularity-slides", "New Comment"), "win.new-comment", .None)
+        const owner13 = self.Clone()
+        discard self.Menu(c, "text-x-generic-symbolic", i18n.TrIn("singularity-slides", "Header and Footer"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner13) {
+            const owner10 = owner13.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Header and Footer…"), "", fn() void capture($owner10) {
+                owner10.Win().Run("header-footer")
+            })
+            const owner11 = owner13.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Slide Number"), "view-list-ordered-symbolic", fn() void capture($owner11) {
+                owner11.Win().Run("insert-slide-number")
+            })
+            const owner12 = owner13.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Date and Time"), "x-office-calendar-symbolic", fn() void capture($owner12) {
+                owner12.Win().Run("insert-date")
+            })
+        }))
+        const owner22 = self.Clone()
+        discard self.Menu(c, "slides-pen-symbolic", i18n.TrIn("singularity-slides", "Draw"), .Some(i18n.TrIn("singularity-slides", "Ink and Freeform")), NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner22) {
+            const owner14 = owner22.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Select"), "edit-select-all-symbolic", fn() void capture($owner14) {
+                owner14.Win().Run("draw-select")
+            })
+            const owner15 = owner22.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Pen"), "slides-pen-symbolic", fn() void capture($owner15) {
+                owner15.Win().Run("draw-pen")
+            })
+            const owner16 = owner22.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Highlighter"), "slides-highlighter-symbolic", fn() void capture($owner16) {
+                owner16.Win().Run("draw-highlighter")
+            })
+            const owner17 = owner22.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Eraser"), "slides-eraser-symbolic", fn() void capture($owner17) {
+                owner17.Win().Run("draw-eraser")
+            })
+            m.AddSeparator()
+            const owner18 = owner22.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Freeform"), "", fn() void capture($owner18) {
+                owner18.Win().Run("draw-freeform")
+            })
+            const owner19 = owner22.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Scribble"), "", fn() void capture($owner19) {
+                owner19.Win().Run("draw-scribble")
+            })
+            const owner20 = owner22.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Convert to Freeform"), "", fn() void capture($owner20) {
+                owner20.Win().Run("convert-freeform")
+            })
+            const owner21 = owner22.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Ink to Shape"), "", fn() void capture($owner21) {
+                owner21.Win().Run("ink-to-shape")
+            })
+        }))
+        discard c.AddSeparator()
+        const owner26 = self.Clone()
+        discard self.Menu(c, "view-paged-symbolic", i18n.TrIn("singularity-slides", "Zoom"), .Some(i18n.TrIn("singularity-slides", "Insert a Zoom")), NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner26) {
+            const owner23 = owner26.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Summary Zoom…"), "", fn() void capture($owner23) {
+                owner23.Win().Run("insert-zoom-summary")
+            })
+            const owner24 = owner26.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Section Zoom…"), "", fn() void capture($owner24) {
+                owner24.Win().Run("insert-zoom-section")
+            })
+            const owner25 = owner26.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Slide Zoom…"), "", fn() void capture($owner25) {
+                owner25.Win().Run("insert-zoom-slide")
+            })
+        }))
+        const owner31 = self.Clone()
+        discard self.Menu(c, "video-x-generic-symbolic", i18n.TrIn("singularity-slides", "Media"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner31) {
+            const owner27 = owner31.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Video…"), "video-x-generic-symbolic", fn() void capture($owner27) {
+                owner27.Win().Run("insert-video")
+            })
+            const owner28 = owner31.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Audio…"), "audio-x-generic-symbolic", fn() void capture($owner28) {
+                owner28.Win().Run("insert-audio")
+            })
+            m.AddSeparator()
+            const owner29 = owner31.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Record Audio…"), "audio-input-microphone-symbolic", fn() void capture($owner29) {
+                owner29.Win().Run("record-audio")
+            })
+            const owner30 = owner31.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Screen Recording…"), "media-record-symbolic", fn() void capture($owner30) {
+                owner30.Win().Run("record-screen")
+            })
+        }))
+    }
+
+    fn BuildDesign(self, c sinty.RibbonContext) void {
+        const owner2 = self.Clone()
+        const themes = self.Menu(c, "preferences-desktop-appearance-symbolic", i18n.TrIn("singularity-slides", "Themes"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner2) {
+            for preset in engine.ThemePresetAll().Items() {
+                const id = preset.IdValue()
+                const owner = owner2.Clone()
+                const id2 = strings.Copy(id)
+                m.AddItem(preset.Name(), "", fn() void capture($owner, $id2) {
+                    values.Must(owner.Win().base().Window.AsApplicationWindow()).ActivateAction("theme", appcore.PlainVariant(appcore.VariantString(id2)))
+                })
+            }
+            m.AddSeparator()
+            const owner = owner2.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Browse for Themes…"), "document-open-symbolic", fn() void capture($owner) {
+                owner.Win().Run("import-theme")
+            })
+        }))
+        themes.Item.SetLabelInCompact(true)
+        discard c.AddButton("preferences-color-symbolic", i18n.TrIn("singularity-slides", "Variants"), i18n.TrIn("singularity-slides", "Theme Variants"), "win.theme-variants", .None)
+        discard c.AddSeparator()
+        const owner7 = self.Clone()
+        discard self.Menu(c, "slides-slide-size-symbolic", i18n.TrIn("singularity-slides", "Slide Size"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner7) {
+            const owner3 = owner7.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Widescreen (16:9)"), "", fn() void capture($owner3) {
+                values.Must(owner3.Win().base().Window.AsApplicationWindow()).ActivateAction("slide-size", appcore.PlainVariant(appcore.VariantString("16:9")))
+            })
+            const owner4 = owner7.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Standard (4:3)"), "", fn() void capture($owner4) {
+                values.Must(owner4.Win().base().Window.AsApplicationWindow()).ActivateAction("slide-size", appcore.PlainVariant(appcore.VariantString("4:3")))
+            })
+            const owner5 = owner7.Clone()
+            m.AddItem("16:10", "", fn() void capture($owner5) {
+                values.Must(owner5.Win().base().Window.AsApplicationWindow()).ActivateAction("slide-size", appcore.PlainVariant(appcore.VariantString("16:10")))
+            })
+            m.AddSeparator()
+            const owner6 = owner7.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Custom Slide Size…"), "", fn() void capture($owner6) {
+                owner6.Win().Run("slide-size-custom")
+            })
+        }))
+        discard c.AddButton("preferences-desktop-wallpaper-symbolic", i18n.TrIn("singularity-slides", "Format Background"), "", "win.background", .None)
+        discard c.AddSeparator()
+        const ideas = c.AddButton("emoji-objects-symbolic", i18n.TrIn("singularity-slides", "Design Ideas"), "", "win.designer", .None)
+        ideas.Item.SetLabelInCompact(true)
+        discard c.AddButton("font-x-generic-symbolic", i18n.TrIn("singularity-slides", "Embed Fonts"), "", "win.embed-fonts", .None)
+        discard c.AddButton("document-save-as-symbolic", i18n.TrIn("singularity-slides", "Save as Template"), "", "win.save-template", .None)
+    }
+
+    fn BuildTransitions(self, c sinty.RibbonContext) void {
+        discard c.AddButton("media-playback-start-symbolic", i18n.TrIn("singularity-slides", "Preview"), i18n.TrIn("singularity-slides", "Preview Transition"), "win.preview-transition", .None)
+        discard c.AddSeparator()
+        const owner = self.Clone()
+        const effect = self.Menu(c, "slides-transition-symbolic", i18n.TrIn("singularity-slides", "Transition"), .Some(i18n.TrIn("singularity-slides", "Transition to This Slide")), NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner) {
+            owner.Win().AnimPanel().FillTransitions(m)
+        }))
+        effect.Item.SetLabelInCompact(true)
+        const owner2 = self.Clone()
+        self.SetTransitionOptions(self.Menu(c, "emblem-system-symbolic", i18n.TrIn("singularity-slides", "Effect Options"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner2) {
+            if !owner2.Win().AnimPanel().FillTransitionOptions(m) {
+                m.AddStyledItem(i18n.TrIn("singularity-slides", "No Options for This Transition"), "", "dim-label", fn() void {
+
+                })
+            }
+        })))
+        self.SetDurationSelector(c.AddSelector(i18n.TrIn("singularity-slides", "Duration (seconds)"), 5, "preferences-system-time-symbolic"))
+        for d in SlidesRibbonDurations().Items() {
+            self.DurationSelector().AddOption(SlidesRibbonDurationId(d), SlidesRibbonSecondsLabel(d))
+        }
+        const owner3 = self.Clone()
+        discard self.DurationSelector().OnChanged(fn(id String) void capture($owner3) {
+            if owner3.Syncing() return
+            owner3.Win().AnimPanel().SetTransitionDuration(values.ParseReal(id))
+        })
+        discard c.AddSeparator()
+        discard c.AddButton("edit-copy-symbolic", i18n.TrIn("singularity-slides", "Apply to All"), i18n.TrIn("singularity-slides", "Apply to All Slides"), "win.transition-all", .None)
+        discard self.PanelToggle(c, "slides-animate-symbolic", i18n.TrIn("singularity-slides", "Timing"), "animate", "animations")
+    }
+
+    fn BuildAnimations(self, c sinty.RibbonContext) void {
+        discard c.AddButton("media-playback-start-symbolic", i18n.TrIn("singularity-slides", "Preview"), i18n.TrIn("singularity-slides", "Preview Animations"), "win.preview-animations", .None)
+        discard c.AddSeparator()
+        const owner = self.Clone()
+        const add = self.Menu(c, "slides-build-in-symbolic", i18n.TrIn("singularity-slides", "Add Animation"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner) {
+            owner.Win().AnimPanel().FillAddAnimation(m)
+        }))
+        add.Item.SetLabelInCompact(true)
+        const owner2 = self.Clone()
+        discard self.Call(c, "slides-motion-path-symbolic", i18n.TrIn("singularity-slides", "Custom Path"), .Some(i18n.TrIn("singularity-slides", "Draw Custom Path")), NewAct(fn() void capture($owner2) {
+            owner2.Win().AnimPanel().DrawCustomPath()
+        }))
+        const owner3 = self.Clone()
+        discard self.Call(c, "slides-format-painter-symbolic", i18n.TrIn("singularity-slides", "Animation Painter"), .Some(i18n.TrIn("singularity-slides", "Copy animations to other objects")), NewAct(fn() void capture($owner3) {
+            owner3.Win().AnimPanel().PaintAnimations()
+        }))
+        discard c.AddSeparator()
+        const pane = self.PanelToggle(c, "slides-animate-symbolic", i18n.TrIn("singularity-slides", "Animation Pane"), "animate", "animations")
+        pane.Item.SetLabelInCompact(true)
+    }
+
+    fn BuildShow(self, c sinty.RibbonContext) void {
+        const start = c.AddButton("media-playback-start-symbolic", i18n.TrIn("singularity-slides", "From Beginning"), "", "win.play-start", .None)
+        start.Item.SetLabelInCompact(true)
+        const current = c.AddButton("media-seek-forward-symbolic", i18n.TrIn("singularity-slides", "From Current Slide"), "", "win.play-current", .None)
+        current.Item.SetLabelInCompact(true)
+        discard c.AddButton("x-office-presentation-symbolic", i18n.TrIn("singularity-slides", "Presenter View"), "", "win.presenter", .None)
+        discard c.AddButton("view-list-symbolic", i18n.TrIn("singularity-slides", "Custom Shows"), "", "win.custom-shows", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("emblem-system-symbolic", i18n.TrIn("singularity-slides", "Set Up Slide Show"), "", "win.setup-show", .None)
+        discard c.AddButton("view-conceal-symbolic", i18n.TrIn("singularity-slides", "Hide Slide"), "", "win.hide-slide", .None)
+        discard c.AddButton("preferences-system-time-symbolic", i18n.TrIn("singularity-slides", "Rehearse Timings"), "", "win.rehearse", .None)
+        discard c.AddButton("audio-input-microphone-symbolic", i18n.TrIn("singularity-slides", "Rehearse with Coach"), "", "win.rehearse-coach", .None)
+        const owner6 = self.Clone()
+        discard self.Menu(c, "media-record-symbolic", i18n.TrIn("singularity-slides", "Record"), .Some(i18n.TrIn("singularity-slides", "Record Slide Show")), NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner6) {
+            const owner = owner6.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "From Current Slide"), "", fn() void capture($owner) {
+                owner.Win().Run("record-show")
+            })
+            const owner2 = owner6.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "From Beginning"), "", fn() void capture($owner2) {
+                owner2.Win().Run("record-show-start")
+            })
+            const owner3 = owner6.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "With Camera"), "camera-web-symbolic", fn() void capture($owner3) {
+                owner3.Win().Run("record-show-camera")
+            })
+            m.AddSeparator()
+            const owner4 = owner6.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Clear Narration on Current Slide"), "", fn() void capture($owner4) {
+                owner4.Win().Run("clear-narration")
+            })
+            const owner5 = owner6.Clone()
+            m.AddStyledItem(i18n.TrIn("singularity-slides", "Clear Narration on All Slides"), "", "destructive", fn() void capture($owner5) {
+                owner5.Win().Run("clear-narration-all")
+            })
+        }))
+        discard c.AddSeparator()
+        const timings = c.AddToggle("preferences-system-time-symbolic", i18n.TrIn("singularity-slides", "Use Timings"), i18n.TrIn("singularity-slides", "Use Slide Timings"), "win.use-timings", .None)
+        timings.Item.SetLabelInCompact(true)
+        const loop = c.AddToggle("media-playlist-repeat-symbolic", i18n.TrIn("singularity-slides", "Loop"), i18n.TrIn("singularity-slides", "Loop Until Stopped"), "win.loop", .None)
+        loop.Item.SetLabelInCompact(true)
+    }
+
+    fn BuildReview(self, c sinty.RibbonContext) void {
+        discard c.AddButton("tools-check-spelling-symbolic", i18n.TrIn("singularity-slides", "Spelling"), i18n.TrIn("singularity-slides", "Check Spelling"), "win.spelling", .None)
+        discard c.AddButton("accessories-dictionary-symbolic", i18n.TrIn("singularity-slides", "Thesaurus"), "", "win.thesaurus", .None)
+        discard c.AddButton("preferences-desktop-locale-symbolic", i18n.TrIn("singularity-slides", "Translate"), "", "win.translate", .None)
+        discard c.AddButton("preferences-desktop-accessibility-symbolic", i18n.TrIn("singularity-slides", "Check Accessibility"), "", "win.check-accessibility", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("slides-comment-symbolic", i18n.TrIn("singularity-slides", "New Comment"), "", "win.new-comment", .None)
+        const show = self.PanelToggle(c, "view-reveal-symbolic", i18n.TrIn("singularity-slides", "Show Comments"), "comments", "comments")
+        show.Item.SetLabelInCompact(true)
+        discard c.AddSeparator()
+        discard c.AddButton("system-users-symbolic", i18n.TrIn("singularity-slides", "Edit Together"), "", "win.live", .None)
+        discard c.AddButton("document-open-recent-symbolic", i18n.TrIn("singularity-slides", "Version History"), "", "win.version-history", .None)
+        discard c.AddButton("dialog-password-symbolic", i18n.TrIn("singularity-slides", "Protect"), i18n.TrIn("singularity-slides", "Encrypt with Password"), "win.protect", .None)
+    }
+
+    fn BuildView(self, c sinty.RibbonContext) void {
+        self.ModeToggle(c, ViewMode.Normal, "x-office-presentation-symbolic", i18n.TrIn("singularity-slides", "Normal"), "view-normal")
+        const outline = self.PanelToggle(c, "view-list-symbolic", i18n.TrIn("singularity-slides", "Outline"), "outline", "outline")
+        outline.Item.SetLabelInCompact(true)
+        self.ModeToggle(c, ViewMode.Sorter, "view-grid-symbolic", i18n.TrIn("singularity-slides", "Slide Sorter"), "view-sorter")
+        self.ModeToggle(c, ViewMode.Master, "slides-layout-symbolic", i18n.TrIn("singularity-slides", "Slide Master"), "view-master")
+        discard c.AddSeparator()
+        self.SetSidebarToggle(c.AddToggle("sidebar-show-symbolic", i18n.TrIn("singularity-slides", "Slides"), i18n.TrIn("singularity-slides", "Slides Sidebar"), "", .None))
+        self.SidebarToggle().Item.SetShortcut(cells.OrEmpty(SlidesRibbonAccel("win.sidebar")))
+        const owner = self.Clone()
+        discard self.SidebarToggle().OnToggled(fn(valueValue bool) void capture($owner) {
+            if !owner.Syncing() {
+                owner.Win().Run("sidebar")
+            }
+        })
+        self.SetNotesToggle(c.AddToggle("accessories-text-editor-symbolic", i18n.TrIn("singularity-slides", "Notes"), i18n.TrIn("singularity-slides", "Speaker Notes"), "", .None))
+        self.NotesToggle().Item.SetShortcut(cells.OrEmpty(SlidesRibbonAccel("win.notes")))
+        const owner2 = self.Clone()
+        discard self.NotesToggle().OnToggled(fn(valueValue bool) void capture($owner2) {
+            if !owner2.Syncing() {
+                owner2.Win().Run("notes")
+            }
+        })
+        discard self.PanelToggle(c, "sidebar-show-right-symbolic", i18n.TrIn("singularity-slides", "Format Panel"), "format", "inspector")
+        discard c.AddSeparator()
+        discard c.AddToggle("slides-ruler-symbolic", i18n.TrIn("singularity-slides", "Ruler"), "", "win.show-ruler", .None)
+        discard c.AddToggle("view-grid-symbolic", i18n.TrIn("singularity-slides", "Gridlines"), "", "win.show-grid", .None)
+        discard c.AddToggle("slides-guides-symbolic", i18n.TrIn("singularity-slides", "Guides"), "", "win.show-guides", .None)
+        const owner8 = self.Clone()
+        discard self.Menu(c, "emblem-system-symbolic", i18n.TrIn("singularity-slides", "Grid and Guides"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner8) {
+            const owner3 = owner8.Clone()
+            m.AddStyledItem(i18n.TrIn("singularity-slides", "Smart Guides"), "", cells.OrEmpty(.Some("checked") if owner8.ActionOn("guides") else .None), fn() void capture($owner3) {
+                owner3.Win().Run("guides")
+            })
+            const owner4 = owner8.Clone()
+            m.AddStyledItem(i18n.TrIn("singularity-slides", "Snap to Grid"), "", cells.OrEmpty(.Some("checked") if owner8.ActionOn("snap-grid") else .None), fn() void capture($owner4) {
+                owner4.Win().Run("snap-grid")
+            })
+            m.AddSeparator()
+            const owner5 = owner8.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Add Vertical Guide"), "", fn() void capture($owner5) {
+                owner5.Win().Run("add-guide-v")
+            })
+            const owner6 = owner8.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Add Horizontal Guide"), "", fn() void capture($owner6) {
+                owner6.Win().Run("add-guide-h")
+            })
+            m.AddSeparator()
+            const owner7 = owner8.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Grid and Guides…"), "", fn() void capture($owner7) {
+                owner7.Win().Run("grid-settings")
+            })
+        }))
+        discard c.AddSeparator()
+        discard c.AddButton("zoom-out-symbolic", i18n.TrIn("singularity-slides", "Zoom Out"), "", "win.zoom-out", .None)
+        self.SetZoomSelector(c.AddSelector(i18n.TrIn("singularity-slides", "Zoom"), 5, ""))
+        self.ZoomSelector().AddOption("fit", i18n.TrIn("singularity-slides", "Fit Slide"))
+        self.ZoomSelector().AddSeparator()
+        for z in SlidesRibbonZooms().Items() {
+            self.ZoomSelector().AddOption(format.I32(z), format.I32(z) + "%")
+        }
+        self.ZoomSelector().SetText("100%")
+        const owner9 = self.Clone()
+        discard self.ZoomSelector().OnChanged(fn(id String) void capture($owner9) {
+            if owner9.Syncing() return
+            if id == "fit" {
+                owner9.Win().Run("zoom-fit")
+            } else {
+                owner9.Win().Canvas().ZoomTo(f64.From(numeric.ParseInt(id)) / 100.0)
+            }
+        })
+        discard c.AddButton("zoom-in-symbolic", i18n.TrIn("singularity-slides", "Zoom In"), "", "win.zoom-in", .None)
+        discard c.AddButton("zoom-fit-best-symbolic", i18n.TrIn("singularity-slides", "Fit Slide"), "", "win.zoom-fit", .None)
+    }
+
+    fn ModeToggle(self, c sinty.RibbonContext, mode ViewMode, icon String, label String, actionValue String) void {
+        const t = c.AddToggle(icon, label, "", "", .None)
+        t.Item.SetLabelInCompact(true)
+        t.Item.SetShortcut(cells.OrEmpty(SlidesRibbonAccel("win." + actionValue)))
+        const owner = self.Clone()
+        discard t.OnToggled(fn(on bool) void capture($owner, mode) {
+            if owner.Syncing() return
+            if !on && owner.Win().ViewMode() == mode {
+                owner.SyncModes()
+                return
+            }
+            owner.Win().SetView(mode)
+        })
+        self.Modes().Set(mode, t)
+    }
+
+    fn ActionOn(self, name String) bool {
+        const a = values.Must(self.Win().base().Window.AsApplicationWindow()).LookupAction(name)
+        return !a.IsNone() && !appcore.VariantFrom(a.GetState()).IsNull() && appcore.VariantFrom(a.GetState()).GetBoolean()
+    }
+
+    fn FillFonts(self, heading Option<String>, body Option<String>) void {
+        self.FontSelector().ClearOptions()
+        if !heading.IsNone() {
+            self.FontSelector().AddOption(cells.OrEmpty(heading), i18n.Fill1(i18n.TrIn("singularity-slides", "%s (Headings)"), cells.OrEmpty(heading)))
+        }
+        if !body.IsNone() && !cells.SameOption(body, heading) {
+            self.FontSelector().AddOption(cells.OrEmpty(body), i18n.Fill1(i18n.TrIn("singularity-slides", "%s (Body)"), cells.OrEmpty(body)))
+        }
+        if !heading.IsNone() || !body.IsNone() {
+            self.FontSelector().AddSeparator()
+        }
+        const families = cells.TextSet()
+        const installed = families.Clone()
+        sit.VisitFontFamilies(fn(name String) void capture($installed) { discard installed.Add(strings.Copy(name)) })
+        for f2 in SlidesRibbonFonts().Items() {
+            if families.Has(f2) && !cells.IsText(heading, f2) && !cells.IsText(body, f2) {
+                self.FontSelector().AddOption(f2, f2)
+            }
+        }
+        self.FontSelector().AddSeparator()
+        const owner2 = self.Clone()
+        self.FontSelector().AddExtra(fn(m sinty.ContextMenu) void capture($owner2) {
+            const owner = owner2.Clone()
+            m.AddItem(i18n.TrIn("singularity-slides", "Other Font…"), "", fn() void capture($owner) {
+                owner.ChooseFont()
+            })
+        })
+    }
+
+    fn ChooseFont(self) void {
+        const dlg = sit.NewFontDialog()
+        dlg.SetTitle(i18n.TrIn("singularity-slides", "Choose a Font"))
+        const owner = self.Clone()
+        dlg.Choose(.Some(self.Win().base().Window), .Family, .None, fn(chosen Result<sit.FontDescription, sit.DialogError>) void capture($owner) {
+            const family = chosen else { return }
+            const name = family.GetFamily()
+            owner.Win().FormatRuns(i18n.TrIn("singularity-slides", "Font"), engine.NewRunEdit(fn(r engine.TextRun) void capture($name) { r.SetFont(strings.Copy(name)) }), "")
+            owner.SyncText()
+        })
+    }
+
+    fn DocumentLoaded(self) void {
+        var heading Option<String> = .None
+        var body Option<String> = .None
+        if !self.Win().Doc().IsNull() {
+            heading = .Some(self.Win().Doc().Pres().Theme().MajorFont())
+            body = .Some(self.Win().Doc().Pres().Theme().MinorFont())
+        }
+        self.FillFonts(heading, body)
+        self.Sync()
+    }
+
+    fn Sync(self) void {
+        self.SyncHistory()
+        self.SyncText()
+        self.SyncModes()
+        self.SyncPanels()
+        self.SyncTransition()
+        self.SyncZoom()
+    }
+
+    fn SyncHistory(self) void {
+        const d = self.Win().Doc()
+        self.Undo().Button().SetSensitive(!d.IsNull() && d.CanUndo())
+        self.Redo().Button().SetSensitive(!d.IsNull() && d.CanRedo())
+        self.Undo().Item.SetTooltip(i18n.Fill1(i18n.TrIn("singularity-slides", "Undo %s"), d.UndoLabel()) if !d.IsNull() && d.CanUndo() else i18n.TrIn("singularity-slides", "Undo"))
+        self.Redo().Item.SetTooltip(i18n.Fill1(i18n.TrIn("singularity-slides", "Redo %s"), d.RedoLabel()) if !d.IsNull() && d.CanRedo() else i18n.TrIn("singularity-slides", "Redo"))
+    }
+
+    fn SyncText(self) void {
+        self.WatchEditor()
+        const rs = self.Win().CurrentRunStyle()
+        self.SetSyncing(true)
+        self.Bold().SetActive(!rs.IsNull() && rs.Bold())
+        self.Italic().SetActive(!rs.IsNull() && rs.Italic())
+        self.Underline().SetActive(!rs.IsNull() && rs.Underline())
+        self.Strike().SetActive(!rs.IsNull() && rs.Strike())
+        const has = !rs.IsNull()
+        const items = cells.NewList<sinty.RibbonItem>(fn(value sinty.RibbonItem) sinty.RibbonItem { value }, fn(left sinty.RibbonItem, right sinty.RibbonItem) bool { false })
+        items.Add(self.Bold())
+        items.Add(self.Italic())
+        items.Add(self.Underline())
+        items.Add(self.Strike())
+        items.Add(self.FontSelector())
+        items.Add(self.SizeSelector())
+        for t in items.Items() {
+            t.Widget.SetSensitive(has)
+        }
+        if !rs.IsNull() {
+            self.FontSelector().SetSelected(rs.Font())
+            self.FontSelector().SetText(rs.Font())
+            self.SizeSelector().SetSelected(SlidesRibbonSizeId(numeric.Round(rs.Size() * 10.0) / 10.0))
+            self.SizeSelector().SetText(SlidesRibbonSizeId(numeric.Round(rs.Size() * 10.0) / 10.0))
+        }
+        self.SetSyncing(false)
+    }
+
+    fn WatchEditor(self) void {
+        const ed = self.Win().Canvas().Editor()
+        if ed.Same(self.WatchedEditor()) return
+        if !self.WatchedEditor().IsNull() {
+            self.WatchedEditor().ForgetFormatChanged(self.WatchedEditorHandler())
+        }
+        self.SetWatchedEditor(ed.Clone())
+        if !ed.IsNull() {
+            const owner = self.Clone()
+            self.SetWatchedEditorHandler(ed.OnFormatChanged(fn() void capture($owner) { discard owner.SyncText() }))
+        }
+    }
+
+    fn SyncModes(self) void {
+        self.SetSyncing(true)
+        const table = self.Modes()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            entry.SetActive(!self.Win().Doc().IsNull() && self.Win().ViewMode() == key)
+        }
+        self.SetSyncing(false)
+    }
+
+    fn SyncPanels(self) void {
+        self.SetSyncing(true)
+        const shown = self.Win().ShownPanel()
+        const table = self.Panels()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            const name = cells.Split(key, "/", 0).At(0)
+            entry.SetActive(cells.IsText(shown, name))
+        }
+        self.NotesToggle().SetActive(self.Win().NotesShown())
+        self.SidebarToggle().SetActive(self.Win().base().SidebarVisible())
+        self.SetSyncing(false)
+    }
+
+    fn SyncTransition(self) void {
+        const s = self.Win().Canvas().Slide()
+        self.SetSyncing(true)
+        const has = !self.Win().Doc().IsNull() && !s.IsNull()
+        self.DurationSelector().Item.Widget.SetSensitive(has && s.Transition().Kind() != engine.TransitionKind.None)
+        self.TransitionOptions().Item.Widget.SetSensitive(has && s.Transition().Kind() != engine.TransitionKind.None)
+        if has {
+            self.DurationSelector().SetSelected(SlidesRibbonDurationId(s.Transition().Duration()))
+            self.DurationSelector().SetText(SlidesRibbonSecondsLabel(s.Transition().Duration()))
+        }
+        self.SetSyncing(false)
+    }
+
+    fn SyncZoom(self) void {
+        self.SetSyncing(true)
+        self.ZoomSelector().SetText(format.I32(values.IntOfF64(numeric.Round(self.Win().Canvas().Scale() * 100.0))) + "%")
+        self.SetSyncing(false)
+    }
+}
+
+fn NoSlidesRibbon() SlidesRibbon { SlidesRibbon { native = .None cell = cells.NullCell<slidesRibbonData>() } }
+
+fn slidesRibbonFields() slidesRibbonData {
+
+    slidesRibbonData {
+        win = NoSlidesWindow().Weak()
+        syncing = false
+        undo = .None
+        redo = .None
+        fontSelector = .None
+        sizeSelector = .None
+        durationSelector = .None
+        zoomSelector = .None
+        bold = .None
+        italic = .None
+        underline = .None
+        strike = .None
+        transitionOptions = .None
+        panels = cells.TextMap<sinty.RibbonToggle>(fn(value sinty.RibbonToggle) sinty.RibbonToggle { value })
+        modes = cells.NewMap<ViewMode, sinty.RibbonToggle>(fn(value ViewMode) ViewMode { value }, fn(left ViewMode, right ViewMode) bool { left == right }, fn(value ViewMode) u64 { values.UlongOfI32(value.Value()) }, fn(value sinty.RibbonToggle) sinty.RibbonToggle { value })
+        notesToggle = .None
+        sidebarToggle = .None
+        watchedEditor = NoTextEditor()
+        watchedEditorHandler = 0
+    }
+}
+
+fn freshSlidesRibbon() SlidesRibbon {
+    const base = sinty.NewContextRibbon("")
+    SlidesRibbon { native = .Some(base) cell = cells.NewCell(slidesRibbonFields()) }
+}
+
+fn NewSlidesRibbon(win SlidesWindow) SlidesRibbon {
+    const made = freshSlidesRibbon()
+    made.base().Root.SetOrientation(sit.Orientation.Vertical)
+    made.base().Root.SetSpacing(0)
+    made.SetWin(win.Clone())
+    made.base().Root.AddCssClass("slides-ribbon")
+    made.BuildHome(made.base().AddContext("home", i18n.TrIn("singularity-slides", "Home"), "go-home-symbolic"))
+    made.BuildInsert(made.base().AddContext("insert", i18n.TrIn("singularity-slides", "Insert"), "list-add-symbolic"))
+    made.BuildDesign(made.base().AddContext("design", i18n.TrIn("singularity-slides", "Design"), "preferences-desktop-appearance-symbolic"))
+    made.BuildTransitions(made.base().AddContext("transitions", i18n.TrIn("singularity-slides", "Transitions"), "slides-transition-symbolic"))
+    made.BuildAnimations(made.base().AddContext("animations", i18n.TrIn("singularity-slides", "Animations"), "slides-animate-symbolic"))
+    made.BuildShow(made.base().AddContext("show", i18n.TrIn("singularity-slides", "Slide Show"), "x-office-presentation-symbolic"))
+    made.BuildReview(made.base().AddContext("review", i18n.TrIn("singularity-slides", "Review"), "tools-check-spelling-symbolic"))
+    made.BuildView(made.base().AddContext("view", i18n.TrIn("singularity-slides", "View"), "view-reveal-symbolic"))
+    made
+}
+
+@threadlocal
+var slidesRibbonFontsKept cells.List<String> = cells.TextsOf(["Noto Sans", "Noto Serif", "Cantarell", "DejaVu Sans", "DejaVu Serif", "Liberation Sans", "Liberation Serif", "Carlito", "Caladea", "Source Code Pro"])
+
+fn SlidesRibbonFonts() cells.List<String> { slidesRibbonFontsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var slidesRibbonSizesKept cells.List<f64> = cells.RealsOf([8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 44.0, 48.0, 54.0, 60.0, 72.0, 88.0, 96.0])
+
+fn SlidesRibbonSizes() cells.List<f64> { slidesRibbonSizesKept.With(fn(value cells.List<f64>) cells.List<f64> { value.Clone() }) }
+
+fn SetSlidesRibbonSizes(fresh cells.List<f64>) void {
+    slidesRibbonSizesKept.Edit(fn(&value cells.List<f64>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var slidesRibbonDurationsKept cells.List<f64> = cells.RealsOf([0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0])
+
+fn SlidesRibbonDurations() cells.List<f64> { slidesRibbonDurationsKept.With(fn(value cells.List<f64>) cells.List<f64> { value.Clone() }) }
+
+fn SetSlidesRibbonDurations(fresh cells.List<f64>) void {
+    slidesRibbonDurationsKept.Edit(fn(&value cells.List<f64>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var slidesRibbonZoomsKept cells.List<i32> = cells.IntsOf([50, 75, 100, 150, 200])
+
+fn SlidesRibbonZooms() cells.List<i32> { slidesRibbonZoomsKept.With(fn(value cells.List<i32>) cells.List<i32> { value.Clone() }) }
+
+fn SetSlidesRibbonZooms(fresh cells.List<i32>) void {
+    slidesRibbonZoomsKept.Edit(fn(&value cells.List<i32>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn SlidesRibbonAccel(actionValue String) Option<String> {
+    const app = sinty.DefaultApplication() else { return .None }
+    const accels = app.GetAccelsForAction(actionValue)
+    const first = accels.At(0, fn(value String) String { strings.Copy(value) }) else { return .None }
+    const place = sit.AcceleratorParse(first) else { return .None }
+    .Some(sit.AcceleratorGetLabel(place.AcceleratorKey, place.AcceleratorMods))
+}
+
+fn SlidesRibbonSizeId(s f64) String {
+    return format.I32(values.IntOfF64(s)) if s == numeric.Floor(s) else values.Fixed(s, 1)
+}
+
+fn SlidesRibbonDurationId(d f64) String {
+    return values.Fixed(d, 2)
+}
+
+fn SlidesRibbonSecondsLabel(d f64) String {
+    return i18n.Fill1(i18n.TrIn("singularity-slides", "%s s"), (format.I32(values.IntOfF64(d)) if d == numeric.Floor(d) else values.General(d, 2)))
+}

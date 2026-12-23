@@ -1,0 +1,42 @@
+package slides
+
+import sinty.fibers
+import sinty.platform
+import sinty.values
+import sit
+import std.format
+
+fn captureWait(s f64) void {
+    const loop = fibers.NewMainLoop()
+    const ended = loop.Clone()
+    discard sit.AddTimeout(0, values.UintOfF64(s * 1000.0), fn() bool capture($ended) {
+        ended.Quit()
+        return false
+    })
+    loop.Run()
+}
+
+fn captureRecord() void {
+    discard platform.SetEnvironment("SINGULARITY_SLIDES_AUDIO_SOURCE", "audiotestsrc is-live=true wave=sine", true)
+    discard platform.SetEnvironment("SINGULARITY_SLIDES_CAMERA_SOURCE", "videotestsrc is-live=true pattern=ball", true)
+    fidelityCheck(AudioRecorderAvailable(), "audio recorder available with a test source")
+    const rec = NewAudioRecorder()
+    rec.SetSpeechWav(true)
+    fidelityCheck(rec.Start(), "audio recording starts")
+    captureWait(1.2)
+    const wav = rec.Stop()
+    const w = wav.Copy() if !wav.IsNull() else values.NewOctets(0)
+    fidelityCheck(!wav.IsNull() && w.Size() > 16000 && i32.From(w.At(0)) == 82 && i32.From(w.At(1)) == 73 && i32.From(w.At(8)) == 87, "speech recording is a 16 kHz wav " + format.I32(w.Size()))
+    const cam = NewCameraRecorder()
+    fidelityCheck(CameraRecorderAvailable() && cam.Start(true), "camera recording starts")
+    captureWait(1.5)
+    const vid = cam.Stop()
+    const v = vid.Copy() if !vid.IsNull() else values.NewOctets(0)
+    fidelityCheck(!vid.IsNull() && v.Size() > 2000 && i32.From(v.At(0)) == 0x1a && i32.From(v.At(1)) == 0x45, "camera recording is a webm video " + format.I32(v.Size()) + " " + cam.ErrorMessage())
+    platform.UnsetEnvironment("SINGULARITY_SLIDES_AUDIO_SOURCE")
+    platform.UnsetEnvironment("SINGULARITY_SLIDES_CAMERA_SOURCE")
+}
+
+test "capture sound and camera" {
+    captureRecord()
+}

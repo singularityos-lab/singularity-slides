@@ -1,0 +1,146 @@
+package main
+
+import sinty.cells
+import sinty.fibers
+import sinty.values
+import sit
+import slides as engine
+import std.text as strings
+
+fn liveCheck(ok bool, what String) void {
+    if !ok { panic("check failed: " + what) }
+}
+
+fn liveTest() Result<bool, values.Fault> {
+    const a = engine.FactoryNewPresentation(engine.ThemePresetAll().At(0), 960.0, 540.0)
+    while a.Slides().Size() < 3 {
+        discard engine.FactoryAddSlide(a, a.Master().Layouts().At(1), a.Slides().Size())
+    }
+    a.Slides().At(0).Placeholder(engine.PlaceholderKind.Title).TextBody().SetPlain("One")
+    a.Slides().At(1).Placeholder(engine.PlaceholderKind.Title).TextBody().SetPlain("Two")
+    a.Slides().At(2).Placeholder(engine.PlaceholderKind.Title).TextBody().SetPlain("Three")
+    const got = engine.DocumentSerializeAs(a, "pptx") else fault { return .Err(fault) }
+    const bytes = got.Clone()
+    const got2 = engine.DocumentLoadBytes(bytes, "b.pptx") else fault { return .Err(fault) }
+    const b = got2.Clone()
+    liveCheck(b.Slides().At(1).Uid() == a.Slides().At(1).Uid(), "slide identity survives PPTX")
+    b.Slides().At(1).Placeholder(engine.PlaceholderKind.Title).TextBody().SetPlain("Two by B")
+    const moved = b.Slides().RemoveAt(2)
+    b.Slides().Insert(0, moved.Clone())
+    const fresh = engine.FactoryAddSlide(b, b.Master().Layouts().At(1), 3)
+    fresh.Placeholder(engine.PlaceholderKind.Title).TextBody().SetPlain("Four")
+    a.Slides().At(0).Placeholder(engine.PlaceholderKind.Title).TextBody().SetPlain("One by A")
+    const dirty = cells.Ints()
+    dirty.Add(b.Slides().At(2).Uid())
+    dirty.Add(fresh.Uid())
+    const order = cells.Ints()
+    for s in b.Slides().Items() {
+        order.Add(s.Uid())
+    }
+    const got3 = engine.DocumentSerializeAs(b, "pptx") else fault { return .Err(fault) }
+    const got4 = engine.DocumentLoadBytes(got3, "r.pptx") else fault { return .Err(fault) }
+    const remote = got4.Clone()
+    engine.LiveMergeApply(a, remote, dirty, order, false)
+    liveCheck(a.Slides().Size() == 4 && a.Slides().At(0).Title() == "Three" && a.Slides().At(1).Title() == "One by A" && a.Slides().At(2).Title() == "Two by B" && a.Slides().At(3).Title() == "Four", "live merge keeps both people's edits " + a.Slides().At(0).Title() + "," + a.Slides().At(1).Title() + "," + a.Slides().At(2).Title())
+    const gone = cells.Ints()
+    gone.Add(a.Slides().At(3).Uid())
+    const order2 = cells.Ints()
+    for i in range(0, 3, 1) {
+        order2.Add(a.Slides().At(i).Uid())
+    }
+    const goneIndex = remote.IndexOfUid(gone.At(0))
+    if goneIndex >= 0 {
+        discard remote.Slides().RemoveAt(goneIndex)
+    }
+    engine.LiveMergeApply(a, remote, gone, order2, false)
+    liveCheck(a.Slides().Size() == 3 && a.IndexOfUid(gone.At(0)) < 0, "live merge removes a deleted slide")
+    const host = NewLiveSession("Ada")
+    const ho = cells.Ints()
+    for s2 in a.Slides().Items() {
+        ho.Add(s2.Uid())
+    }
+    const got5 = engine.DocumentSerializeAs(a, "pptx") else fault { return .Err(fault) }
+    const done = host.Host(got5.Copy(), ho, 0) else fault { return .Err(fault) }
+    discard done
+    liveCheck(strings.StartsWith(host.Link(), "slides-live://") && strings.Contains(host.Link(), "key="), "live link " + cells.Substring(host.Link(), 0, 14))
+    const guest = NewLiveSession("Grace")
+    const link = host.Link()
+    const slash = cells.IndexOf(link, "/", 14)
+    const localLink = "slides-live://127.0.0.1" + cells.Substring(link, cells.IndexOf(link, ":", 14), slash - cells.IndexOf(link, ":", 14)) + cells.Substring(link, slash, -1)
+    const loop = fibers.NewMainLoop()
+    const welcomed = values.NewFlagVar(false)
+    const hostGot = values.NewFlagVar(false)
+    const hostPeers = values.NewIntVar(0)
+    const welcomed2 = welcomed.Clone()
+    const guest2 = guest.Clone()
+    discard guest.OnRemoteDeck(fn(deck values.Octets, d cells.List<i32>, o cells.List<i32>, design bool, who String) void capture($welcomed2, $guest2) {
+        if design && o.Size() == 3 {
+            welcomed2.Set(true)
+        }
+        if welcomed2.Get() {
+            const got6 = engine.DocumentLoadBytes(deck, "g.pptx") else fault { panic(fault.Message) }
+            const g = got6.Clone()
+            g.Slides().At(0).Placeholder(engine.PlaceholderKind.Title).TextBody().SetPlain("Edited by Grace")
+            const dd = cells.Ints()
+            dd.Add(g.Slides().At(0).Uid())
+            const oo = cells.Ints()
+            for s3 in g.Slides().Items() {
+                oo.Add(s3.Uid())
+            }
+            const editor = guest2.Clone()
+            const g2 = g.Clone()
+            const dd2 = dd.Clone()
+            const oo2 = oo.Clone()
+            discard sit.AddIdle(200, fn() bool capture($editor, $g2, $dd2, $oo2) {
+                const got7 = engine.DocumentSerializeAs(g2, "pptx") else fault { panic(fault.Message) }
+                editor.Publish(got7.Copy(), dd2, oo2, false)
+                return false
+            })
+        }
+    })
+    const hostPeers2 = hostPeers.Clone()
+    const host2 = host.Clone()
+    discard host.OnPeersChanged(fn() void capture($hostPeers2, $host2) {
+        hostPeers2.Set(host2.Peers().Size())
+    })
+    const a2 = a.Clone()
+    const loop2 = loop.Clone()
+    const hostGot2 = hostGot.Clone()
+    discard host.OnRemoteDeck(fn(deck values.Octets, d cells.List<i32>, o cells.List<i32>, design bool, who String) void capture($a2, $hostGot2, $loop2) {
+        const got6 = engine.DocumentLoadBytes(deck, "h.pptx") else fault { panic(fault.Message) }
+        const r = got6.Clone()
+        engine.LiveMergeApply(a2, r, d, o, design)
+        hostGot2.Set(who == "Grace")
+        loop2.Quit()
+    })
+    const guest3 = guest.Clone()
+    const localLink2 = strings.Copy(localLink)
+    const loop3 = loop.Clone()
+    const loop4 = loop.Clone()
+    fibers.Start(fn() void capture($guest3, $localLink2, $loop3) {
+        match guest3.Join(localLink2) {
+            Ok(_): {}
+            Err(problem): {
+                values.Warn("join: " + problem.Message)
+                loop3.Quit()
+            }
+        }
+    })
+    discard sit.AddTimeoutSeconds(0, 10, fn() bool capture($loop4) {
+        loop4.Quit()
+        return false
+    })
+    loop.Run()
+    liveCheck(welcomed.Get() && hostPeers.Get() == 1, "guest joins the live session and gets the deck")
+    liveCheck(hostGot.Get() && a.Slides().At(0).Title() == "Edited by Grace", "host receives the guest's edit over the network")
+    guest.Leave()
+    host.Leave()
+    .Ok(true)
+}
+
+test "share a presentation over the network" {
+    match liveTest() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}

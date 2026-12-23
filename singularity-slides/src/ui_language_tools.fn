@@ -1,0 +1,404 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import slides as engine
+import std.text as strings
+
+struct languageToolsData {
+    made bool
+}
+
+struct LanguageTools implements cells.Handle<LanguageTools> {
+    cell cells.Cell<languageToolsData>
+
+    fn Clone(self) LanguageTools { LanguageTools { cell = self.cell.Clone() } }
+
+    fn Same(self, other LanguageTools) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoLanguageTools() LanguageTools { LanguageTools { cell = cells.NullCell<languageToolsData>() } }
+
+fn languageToolsFields() languageToolsData {
+
+    languageToolsData {
+        made = true
+    }
+}
+
+fn freshLanguageTools() LanguageTools {
+
+    LanguageTools { cell = cells.NewCell(languageToolsFields()) }
+}
+
+fn NewLanguageTools() LanguageTools {
+    const made = freshLanguageTools()
+    made
+}
+
+fn LanguageToolsBus() String { "dev.sinty.TranslateService" }
+
+fn LanguageToolsPath() String { "/dev/sinty/TranslateService" }
+
+fn LanguageToolsWordBounds(ed TextEditor, &a sit.TextIter, &b sit.TextIter) bool {
+    const buf = ed.base().GetBuffer()
+    const selection = sinty.TextSelection(buf)
+    a = selection.Start
+    b = selection.End
+    if selection.Any return true
+    a = sit.TextBufferIterAtMark(buf, buf.GetInsert())
+    b = a
+    if !sit.TextIterStartsWord(a) && !sit.TextIterInsideWord(a) && !sit.TextIterEndsWord(a) return false
+    if !sit.TextIterStartsWord(a) {
+        const step = sit.TextIterBackwardWordStart(a)
+        a = step.At
+    }
+    if !sit.TextIterEndsWord(b) {
+        const step = sit.TextIterForwardWordEnd(b)
+        b = step.At
+    }
+    return !sit.TextIterEqual(a, b)
+}
+
+fn LanguageToolsReplaceInEditor(ed TextEditor, text String) void {
+    var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+    var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+    if !LanguageToolsWordBounds(ed, &a, &b) return
+    const buf = ed.base().GetBuffer()
+    buf.BeginUserAction()
+    const offset = sit.TextIterOffset(a)
+    sit.TextBufferDeleteRange(buf, a, b)
+    a = sit.TextBufferIterAtOffset(buf, offset)
+    b = sit.TextBufferIterAtOffset(buf, offset)
+    const offset2 = sit.TextIterOffset(a)
+    const inserted = text
+    sit.TextBufferInsertAt(buf, a, inserted)
+    a = sit.TextBufferIterAtOffset(buf, offset2 + cells.CharCount(inserted))
+    buf.EndUserAction()
+}
+
+fn LanguageToolsThesaurus(win SlidesWindow) void {
+    const ed = win.Canvas().Editor()
+    var word = ""
+    if !ed.IsNull() {
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        if LanguageToolsWordBounds(ed, &a, &b) {
+            word = cells.Strip(sit.TextBufferRangeText(ed.base().GetBuffer(), a, b, true))
+        }
+    }
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Thesaurus"), 440, 560)
+    const box = DialogsBody(dlg)
+    const sg = sinty.NewDescribedPreferencesGroup("", i18n.TrIn("singularity-slides", "Choose a word to replace the one in the text") if !ed.IsNull() else i18n.TrIn("singularity-slides", "Select a word in a text box to replace it"))
+    const entry = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Word"), "")
+    entry.Entry.SetText(strings.Copy(word))
+    sg.AddRow(entry.AsWidget())
+    box.Append(sg.AsWidget())
+    const results = sit.NewBox(sit.Orientation.Vertical, 14)
+    box.Append(results)
+    const refresh = values.NewVar<Apply>(NoApply(), fn(value Apply) Apply { value.Clone() })
+    const ed3 = ed.Clone()
+    const refresh3 = refresh.Clone()
+    refresh.Set(NewApply(fn() void capture(results, entry, $ed3, dlg, $refresh3) {
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = results.GetFirstChild()
+            if !(!c.IsNone()) break
+            results.Remove(values.Must(c))
+        }
+        const w = cells.Strip(entry.Entry.GetText())
+        if w == "" return
+        const meanings = engine.ThesaurusLookup(w, .None)
+        if meanings.Size() == 0 {
+            const sp = sinty.NewStatusPage("", "", "")
+            sp.SetIconName("dictionary-symbolic")
+            sp.SetTitle(i18n.TrIn("singularity-slides", "No Synonyms Found"))
+            sp.SetDescription(i18n.TrIn("singularity-slides", "No thesaurus is installed for the current language") if engine.ThesaurusFileFor(engine.ThesaurusCurrentLanguage()).IsNone() else i18n.TrIn("singularity-slides", "No results"))
+            results.Append(sp.Root)
+            return
+        }
+        for m in meanings.Items() {
+            const g = sinty.NewPreferencesGroup(m.Part() if m.Part() != "" else i18n.TrIn("singularity-slides", "Synonyms"))
+            for syn in m.Words().Items() {
+                const row = sinty.NewActionRow(syn, "")
+                const chosen = strings.Copy(syn)
+                if !ed3.IsNull() {
+                    const useValue = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Insert"))
+                    useValue.SetValign(sit.Align.Center)
+                    const ed2 = ed3.Clone()
+                    const chosen2 = strings.Copy(chosen)
+                    discard useValue.OnClicked(fn() void capture($ed2, $chosen2, dlg) {
+                        LanguageToolsReplaceInEditor(ed2, chosen2)
+                        dlg.CloseDialog()
+                    })
+                    row.AddSuffix(useValue)
+                }
+                const look = sit.NewButtonFromIconName("system-search-symbolic")
+                look.SetValign(sit.Align.Center)
+                look.AddCssClass("flat")
+                look.SetTooltipText(i18n.TrIn("singularity-slides", "Look Up"))
+                const chosen2 = strings.Copy(chosen)
+                const refresh2 = refresh3.Clone()
+                discard look.OnClicked(fn() void capture(entry, $chosen2, $refresh2) {
+                    entry.Entry.SetText(strings.Copy(chosen2))
+                    refresh2.Get().Call()
+                })
+                row.AddSuffix(look)
+                g.AddRow(row.AsWidget())
+            }
+            results.Append(g.AsWidget())
+        }
+    }))
+    const refresh4 = refresh.Clone()
+    discard entry.Entry.OnActivate(fn() void capture($refresh4) {
+        refresh4.Get().Call()
+    })
+    refresh.Get().Call()
+    dlg.OpenDialog()
+}
+
+fn LanguageToolsTranslateText(text String, target String) Result<String, values.Fault> {
+    const bus = appcore.SessionLink() else fault { return .Err(fault) }
+    const words = appcore.VariantTuple([appcore.VariantString(text), appcore.VariantString("auto"), appcore.VariantString(target)])
+    const reply = bus.Call(translateBus(), translatePath(), translateBus(), "Translate", words, "(sss)", 30000) else fault { return .Err(fault) }
+    .Ok(reply.GetChildValue(0).GetString())
+}
+
+fn translateBus() String { "dev.sinty.TranslateService" }
+
+fn translatePath() String { "/dev/sinty/TranslateService" }
+
+fn LanguageToolsLanguages(&codes cells.List<String>, &defaultTarget String) cells.List<String> {
+    const names = cells.Texts()
+    codes = cells.Texts()
+    defaultTarget = "en"
+    const bus = appcore.SessionLink() else { return names }
+    const reply = bus.Call(translateBus(), translatePath(), translateBus(), "LanguageNames", appcore.NoVariant(), "(a{ss})", 5000) else { return names }
+    const found = reply.GetChildValue(0)
+    const pairs = cells.TextTable().Ordered(cells.CompareTexts)
+    for index in range(0, found.NChildren(), 1) {
+        const entry = found.GetChildValue(index)
+        pairs.Set(entry.GetChildValue(1).GetString(), entry.GetChildValue(0).GetString())
+    }
+    for name in pairs.Keys().Items() {
+        names.Add(strings.Copy(name))
+        codes.Add(pairs.At(name))
+    }
+    const chosen = bus.Call(translateBus(), translatePath(), translateBus(), "DefaultTarget", appcore.NoVariant(), "(s)", 5000) else { return names }
+    defaultTarget = chosen.GetChildValue(0).GetString()
+    names
+}
+
+fn LanguageToolsTranslate(win SlidesWindow) void {
+    const win2 = win.Clone()
+    fibers.Start(fn() void capture($win2) {
+        LanguageToolsTranslateAsync(win2)
+    })
+}
+
+fn LanguageToolsTranslateAsync(win SlidesWindow) void {
+    const codes = values.NewVar<cells.List<String>>(cells.NullList<String>(), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+    const def = values.NewVar<Option<String>>(.None, fn(value Option<String>) Option<String> { cells.CopyOption(value) })
+    var result cells.List<String> = cells.NullList<String>()
+    var result2 String = ""
+    const outcome = LanguageToolsLanguages(&result, &result2)
+    codes.Set(result.Clone())
+    def.Set(.Some(strings.Copy(result2)))
+    const names = outcome.Clone()
+    if names.Size() == 0 {
+        win.ShowError(i18n.TrIn("singularity-slides", "Translation Unavailable"), i18n.TrIn("singularity-slides", "The translation service is not running. Open Translate once to set up a translation provider."))
+        return
+    }
+    const ed = win.Canvas().Editor()
+    const source = values.NewTextVar("")
+    const fromEditor = values.NewFlagVar(false)
+    if !ed.IsNull() {
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        const selection = sinty.TextSelection(ed.base().GetBuffer())
+        a = selection.Start
+        b = selection.End
+        if selection.Any {
+            fromEditor.Set(true)
+            source.Set(sit.TextBufferRangeText(ed.base().GetBuffer(), a, b, true))
+        }
+    }
+    const paras = cells.Handles<engine.Paragraph>()
+    if !fromEditor.Get() {
+        const targets = cells.Handles<engine.Element>()
+        if win.Canvas().Selection().Size() > 0 {
+            targets.AddAll(win.Canvas().Selection())
+        } else {
+            if !win.Canvas().Slide().IsNull() {
+                targets.AddAll(win.Canvas().Slide().Elements())
+            }
+        }
+        for e in targets.Items() {
+            LanguageToolsCollect(e, paras)
+        }
+        const sb = cells.NewWriter()
+        for p in paras.Items() {
+            if sb.Len() > 0 {
+                sb.Append("\n")
+            }
+            sb.Append(p.Text())
+        }
+        source.Set(sb.Text())
+    }
+    if cells.Strip(source.Get()) == "" {
+        win.ShowError(i18n.TrIn("singularity-slides", "Nothing to Translate"), i18n.TrIn("singularity-slides", "Select text, or objects with text, to translate them."))
+        return
+    }
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Translate"), 520, 640)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-slides", "Translator"))
+    const cur = numeric.MaxInt(codes.Get().IndexOf(cells.OrEmpty(def.Get())), 0)
+    const lang = sinty.NewSelectionRow(i18n.TrIn("singularity-slides", "Translate To"), values.PlainTexts(names.Copy()), names.At(cur))
+    g.AddRow(lang.AsWidget())
+    box.Append(g.AsWidget())
+    const og = sinty.NewPreferencesGroup(i18n.TrIn("singularity-slides", "Original"))
+    const orig = sit.NewLabel(source.Get())
+    orig.SetWrap(true)
+    orig.SetXalign(0)
+    orig.SetSelectable(true)
+    orig.SetMarginBottom(12)
+    orig.SetMarginTop(orig.GetMarginBottom())
+    orig.SetMarginEnd(orig.GetMarginTop())
+    orig.SetMarginStart(orig.GetMarginEnd())
+    og.AddRow(orig)
+    box.Append(og.AsWidget())
+    const tg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-slides", "Translation"))
+    const result3 = sit.NewLabel(i18n.TrIn("singularity-slides", "Translating"))
+    result3.SetWrap(true)
+    result3.SetXalign(0)
+    result3.SetSelectable(true)
+    result3.SetMarginBottom(12)
+    result3.SetMarginTop(result3.GetMarginBottom())
+    result3.SetMarginEnd(result3.GetMarginTop())
+    result3.SetMarginStart(result3.GetMarginEnd())
+    tg.AddRow(result3)
+    box.Append(tg.AsWidget())
+    const translated = values.NewTextVar("")
+    const run = values.NewVar<Apply>(NoApply(), fn(value Apply) Apply { value.Clone() })
+    const names2 = names.Clone()
+    const codes2 = codes.Clone()
+    const def2 = def.Clone()
+    const source3 = source.Clone()
+    const translated3 = translated.Clone()
+    run.Set(NewApply(fn() void capture($names2, lang, $codes2, $def2, result3, $source3, $translated3) {
+        const li = names2.IndexOf(lang.CurrentValue())
+        const code Option<String> = .Some(codes2.Get().At(li)) if li >= 0 else def2.Get()
+        result3.SetLabel(i18n.TrIn("singularity-slides", "Translating"))
+        const source2 = source3.Clone()
+        const code2 = cells.CopyOption(code)
+        const translated2 = translated3.Clone()
+        fibers.Start(fn() void capture($source2, $code2, $translated2, result3) {
+            var failure Option<values.Fault> = .None
+            while true {
+                const outcome2 = LanguageToolsTranslateText(source2.Get(), cells.OrEmpty(code2))
+                const got = outcome2 else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                translated2.Set(strings.Copy(got))
+                result3.SetLabel(translated2.Get())
+                break
+            }
+            match failure {
+                Some(e): {
+                    result3.SetLabel(i18n.Fill1(i18n.TrIn("singularity-slides", "Can't translate: %s"), sinty.StripRemoteError(e.Message)))
+                    translated2.Set("")
+                }
+                None: {}
+            }
+        })
+    }))
+    const run2 = run.Clone()
+    discard lang.OnSelected(fn(valueValue String) void capture($run2) {
+        run2.Get().Call()
+    })
+    const translated4 = translated.Clone()
+    const fromEditor2 = fromEditor.Clone()
+    const ed2 = ed.Clone()
+    const win2 = win.Clone()
+    const paras2 = paras.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-slides", "Insert"), NewApply(fn() void capture($translated4, $fromEditor2, $ed2, $win2, $paras2) {
+        if translated4.Get() == "" return
+        if fromEditor2.Get() {
+            ed2.base().GetBuffer().BeginUserAction()
+            var s1 = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+            var s2 = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+            const selection = sinty.TextSelection(ed2.base().GetBuffer())
+            s1 = selection.Start
+            s2 = selection.End
+            if selection.Any {
+                const offset = sit.TextIterOffset(s1)
+                sit.TextBufferDeleteRange(ed2.base().GetBuffer(), s1, s2)
+                s1 = sit.TextBufferIterAtOffset(ed2.base().GetBuffer(), offset)
+                s2 = sit.TextBufferIterAtOffset(ed2.base().GetBuffer(), offset)
+                const offset2 = sit.TextIterOffset(s1)
+                const inserted = translated4.Get()
+                sit.TextBufferInsertAt(ed2.base().GetBuffer(), s1, inserted)
+                s1 = sit.TextBufferIterAtOffset(ed2.base().GetBuffer(), offset2 + cells.CharCount(inserted))
+            }
+            ed2.base().GetBuffer().EndUserAction()
+            return
+        }
+        const lines = cells.Split(translated4.Get(), "\n", 0)
+        win2.Doc().Checkpoint(i18n.TrIn("singularity-slides", "Translate"), "")
+        var i = 0
+        while i < paras2.Size() && i < lines.Size() {
+            const p = paras2.At(i)
+            const first = p.Runs().At(0).Duplicate() if p.Runs().Size() > 0 else engine.NewTextRun("")
+            first.SetText(lines.At(i))
+            first.SetField("")
+            p.Runs().Clear()
+            p.Runs().Add(first.Clone())
+            i += 1
+        }
+        win2.Doc().Touch()
+        win2.ContentEdited()
+        win2.Canvas().Base.QueueDraw()
+    }), true)
+    dlg.OpenDialog()
+    run.Get().Call()
+}
+
+fn LanguageToolsCollect(e engine.Element, paras cells.List<engine.Paragraph>) void {
+    const body = e.TextBody()
+    if !body.IsNull() {
+        for p in body.Paragraphs().Items() {
+            if cells.Strip(p.Text()) != "" {
+                paras.Add(p.Clone())
+            }
+        }
+    }
+    const g = e.AsGroupElement()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            LanguageToolsCollect(c, paras)
+        }
+    }
+    const t = e.AsTableElement()
+    if !t.IsNull() {
+        for row in t.Cells().Items() {
+            for cell in row.Items() {
+                for p in cell.Text().Paragraphs().Items() {
+                    if cells.Strip(p.Text()) != "" {
+                        paras.Add(p.Clone())
+                    }
+                }
+            }
+        }
+    }
+}

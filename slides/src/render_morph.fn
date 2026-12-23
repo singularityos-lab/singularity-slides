@@ -189,9 +189,9 @@ fn MorphBlend(ctx RenderContext, a Element, b Element, t f64) Element {
         if ca != "" && cb != "" && sa.Fill().Kind() == FillKind.Solid && se.Fill().Kind() == FillKind.Solid {
             se.SetFill(NewFillSolid(ctx.Theme().Resolve(ca).Mix(ctx.Theme().Resolve(cb), t).ToHex()))
         }
-        if sa.base.Line().Color() != "" && se.base.Line().Color() != "" {
-            se.base.Line().SetColor(ctx.Theme().Resolve(sa.base.Line().Color()).Mix(ctx.Theme().Resolve(se.base.Line().Color()), t).ToHex())
-            se.base.Line().SetWidth(MorphLerp(sa.base.Line().Width(), se.base.Line().Width(), t))
+        if sa.Base.Line().Color() != "" && se.Base.Line().Color() != "" {
+            se.Base.Line().SetColor(ctx.Theme().Resolve(sa.Base.Line().Color()).Mix(ctx.Theme().Resolve(se.Base.Line().Color()), t).ToHex())
+            se.Base.Line().SetWidth(MorphLerp(sa.Base.Line().Width(), se.Base.Line().Width(), t))
         }
     }
     return e

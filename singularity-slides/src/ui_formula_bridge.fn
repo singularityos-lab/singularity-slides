@@ -1,0 +1,168 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.equations
+import sinty.mathobjects
+import sinty.streams
+import sinty.values
+import sit
+import slides as engine
+import std.text as strings
+
+struct formulaResultData {
+    image values.Octets
+    mime String
+    latex String
+    mathml String
+    width f64
+    height f64
+}
+
+struct FormulaResult implements cells.Handle<FormulaResult> {
+    cell cells.Cell<formulaResultData>
+
+    fn Clone(self) FormulaResult { FormulaResult { cell = self.cell.Clone() } }
+
+    fn Same(self, other FormulaResult) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Image(self) values.Octets { cells.Read(self.cell, fn(data formulaResultData) values.Octets { data.image.Clone() }) }
+
+    fn SetImage(self, value values.Octets) void { self.cell.Edit(fn(&data formulaResultData) void capture(value) { data.image = value.Clone() }) }
+
+    fn Mime(self) String { cells.Read(self.cell, fn(data formulaResultData) String { strings.Copy(data.mime) }) }
+
+    fn SetMime(self, value String) void { self.cell.Edit(fn(&data formulaResultData) void capture(value) { data.mime = strings.Copy(value) }) }
+
+    fn Latex(self) String { cells.Read(self.cell, fn(data formulaResultData) String { strings.Copy(data.latex) }) }
+
+    fn SetLatex(self, value String) void { self.cell.Edit(fn(&data formulaResultData) void capture(value) { data.latex = strings.Copy(value) }) }
+
+    fn Mathml(self) String { cells.Read(self.cell, fn(data formulaResultData) String { strings.Copy(data.mathml) }) }
+
+    fn SetMathml(self, value String) void { self.cell.Edit(fn(&data formulaResultData) void capture(value) { data.mathml = strings.Copy(value) }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data formulaResultData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data formulaResultData) void capture(value) { data.width = value }) }
+
+    fn Height(self) f64 { cells.Read(self.cell, fn(data formulaResultData) f64 { data.height }) }
+
+    fn SetHeight(self, value f64) void { self.cell.Edit(fn(&data formulaResultData) void capture(value) { data.height = value }) }
+}
+
+fn NoFormulaResult() FormulaResult { FormulaResult { cell = cells.NullCell<formulaResultData>() } }
+
+fn formulaResultFields() formulaResultData {
+
+    formulaResultData {
+        image = values.NoOctets()
+        mime = "image/png"
+        latex = ""
+        mathml = ""
+        width = 0.0
+        height = 0.0
+    }
+}
+
+fn freshFormulaResult() FormulaResult {
+
+    FormulaResult { cell = cells.NewCell(formulaResultFields()) }
+}
+
+fn NewFormulaResult() FormulaResult {
+    const made = freshFormulaResult()
+    made
+}
+
+struct formulaBridgeData {
+    made bool
+}
+
+struct FormulaBridge implements cells.Handle<FormulaBridge> {
+    cell cells.Cell<formulaBridgeData>
+
+    fn Clone(self) FormulaBridge { FormulaBridge { cell = self.cell.Clone() } }
+
+    fn Same(self, other FormulaBridge) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoFormulaBridge() FormulaBridge { FormulaBridge { cell = cells.NullCell<formulaBridgeData>() } }
+
+fn formulaBridgeFields() formulaBridgeData {
+
+    formulaBridgeData {
+        made = true
+    }
+}
+
+fn freshFormulaBridge() FormulaBridge {
+
+    FormulaBridge { cell = cells.NewCell(formulaBridgeFields()) }
+}
+
+fn NewFormulaBridge() FormulaBridge {
+    const made = freshFormulaBridge()
+    made
+}
+
+fn FormulaBridgeAvailable() bool {
+    return equations.EquationEditorAvailable()
+}
+
+fn FormulaBridgeObjectFor(q engine.EquationElement) mathobjects.Equation {
+    var eq = mathobjects.NoEquation()
+    if !q.IsNull() {
+        if q.Mathml() != "" {
+            eq = mathobjects.NewEquationFromMathml(q.Mathml())
+        } else {
+            if q.Omml() != "" {
+                eq = mathobjects.EquationFromOmml(q.Omml())
+            }
+        }
+        if eq.IsNull() && q.Latex() != "" {
+            eq = mathobjects.NewEquationFromLatex(q.Latex())
+        }
+    }
+    if eq.IsNull() {
+        eq = mathobjects.NewEquationFromMathml("<math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\"><mrow></mrow></math>")
+    }
+    eq.SetDisplay(true)
+    return eq
+}
+
+fn FormulaBridgeEdit(parent sit.Window, q engine.EquationElement) FormulaResult {
+    const eq = FormulaBridgeObjectFor(q)
+    const changed = eq.Edit(.Some(parent))
+    if !changed return NoFormulaResult()
+    const result = NewFormulaResult()
+    result.SetMathml(eq.Mathml())
+    result.SetLatex(eq.Latex())
+    if eq.Render(28.0, 2.0, streams.NoCancellable()) {
+        result.SetWidth(eq.WidthPt())
+        result.SetHeight(eq.AscentPt() + eq.DescentPt())
+        if !eq.Texture().IsNone() {
+            result.SetImage(drawing.PictureOfTexture(values.Must(eq.Texture())).Png())
+        }
+    }
+    if result.Image().IsNull() {
+        const surf = drawing.NewPicture(2, 2)
+        const bytes = values.NewOctets(0)
+        const bytes2 = bytes.Clone()
+        const write = fn(data values.Octets) i32 capture($bytes2) {
+            bytes2.AddAll(data)
+            return 0
+        }
+        discard write(surf.Png())
+        result.SetImage(bytes.Copy())
+    }
+    return result
+}

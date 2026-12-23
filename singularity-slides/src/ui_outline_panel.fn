@@ -1,0 +1,141 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import sit
+import slides as engine
+import std.text as strings
+
+struct outlinePanelData {
+    win SlidesWindow
+    viewValue Option<sit.TextView>
+    loading bool
+    pending u32
+    last String
+}
+
+struct OutlinePanel implements cells.Handle<OutlinePanel> {
+    native Option<sit.Box>
+    cell cells.Cell<outlinePanelData>
+
+    fn Clone(self) OutlinePanel { OutlinePanel { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other OutlinePanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data outlinePanelData) SlidesWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data outlinePanelData) void capture(value) { data.win = value.Clone() }) }
+
+    fn View(self) sit.TextView { cells.Read(self.cell, fn(data outlinePanelData) sit.TextView { values.Must(data.viewValue) }) }
+
+    fn SetView(self, value sit.TextView) void { self.cell.Edit(fn(&data outlinePanelData) void capture(value) { data.viewValue = .Some(value) }) }
+
+    fn Loading(self) bool { cells.Read(self.cell, fn(data outlinePanelData) bool { data.loading }) }
+
+    fn SetLoading(self, value bool) void { self.cell.Edit(fn(&data outlinePanelData) void capture(value) { data.loading = value }) }
+
+    fn Pending(self) u32 { cells.Read(self.cell, fn(data outlinePanelData) u32 { data.pending }) }
+
+    fn SetPending(self, value u32) void { self.cell.Edit(fn(&data outlinePanelData) void capture(value) { data.pending = value }) }
+
+    fn Last(self) String { cells.Read(self.cell, fn(data outlinePanelData) String { strings.Copy(data.last) }) }
+
+    fn SetLast(self, value String) void { self.cell.Edit(fn(&data outlinePanelData) void capture(value) { data.last = strings.Copy(value) }) }
+
+    fn Commit(self) void {
+        if self.Pending() != 0 {
+            discard sit.RemoveSource(self.Pending())
+            self.SetPending(0)
+        }
+        if self.Win().Doc().IsNull() return
+        const text = sit.TextBufferText(self.View().GetBuffer())
+        if text == self.Last() return
+        self.SetLast(strings.Copy(text))
+        self.Win().ApplyOutline(text)
+    }
+
+    fn Rebuild(self) void {
+        if self.Win().Doc().IsNull() return
+        if self.View().HasFocus() return
+        self.SetLoading(true)
+        self.SetLast(engine.DeckOutlineToText(self.Win().Doc().Pres()))
+        self.View().GetBuffer().SetText(self.Last(), -1)
+        self.SetLoading(false)
+    }
+}
+
+fn NoOutlinePanel() OutlinePanel { OutlinePanel { native = .None cell = cells.NullCell<outlinePanelData>() } }
+
+fn outlinePanelFields() outlinePanelData {
+
+    outlinePanelData {
+        win = NoSlidesWindow()
+        viewValue = .None
+        loading = false
+        pending = 0
+        last = ""
+    }
+}
+
+fn freshOutlinePanel() OutlinePanel {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    OutlinePanel { native = .Some(base) cell = cells.NewCell(outlinePanelFields()) }
+}
+
+fn NewOutlinePanel(win SlidesWindow) OutlinePanel {
+    const made = freshOutlinePanel()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(8)
+    made.SetWin(win.Clone())
+    made.base().SetHexpand(false)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Outline"), i18n.TrIn("singularity-slides", "Slide titles at the left edge, bullet points indented with Tab"))
+    g.Root.SetMarginStart(4)
+    g.Root.SetMarginEnd(12)
+    made.base().Append(g.AsWidget())
+    made.SetView(sit.NewTextView())
+    made.View().SetWrapMode(sit.WrapMode.WordChar)
+    made.View().SetRightMargin(10)
+    made.View().SetLeftMargin(made.View().GetRightMargin())
+    made.View().SetBottomMargin(made.View().GetLeftMargin())
+    made.View().SetTopMargin(made.View().GetBottomMargin())
+    made.View().SetAcceptsTab(true)
+    made.View().AddCssClass("slides-outline")
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetVexpand(true)
+    scroll.SetChild(made.View())
+    scroll.SetMarginStart(4)
+    scroll.SetMarginEnd(12)
+    scroll.SetMarginBottom(12)
+    scroll.SetMinContentWidth(320)
+    made.base().Append(scroll)
+    const owner2 = made.Clone()
+    discard made.View().GetBuffer().OnChanged(fn() void capture($owner2) {
+        if owner2.Loading() return
+        if owner2.Pending() != 0 {
+            discard sit.RemoveSource(owner2.Pending())
+        }
+        const owner = owner2.Clone()
+        owner2.SetPending(sit.AddTimeout(0, 700, fn() bool capture($owner) {
+            owner.SetPending(0)
+            owner.Commit()
+            return false
+        }))
+    })
+    const focus = sit.NewEventControllerFocus()
+    const owner3 = made.Clone()
+    discard focus.OnLeave(fn() void capture($owner3) {
+        owner3.Commit()
+    })
+    made.View().AddController(focus)
+    made
+}

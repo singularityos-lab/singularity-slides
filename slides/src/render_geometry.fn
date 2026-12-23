@@ -131,7 +131,7 @@ fn GeometryAdjustOf(s ShapeElement) cells.Map<String, f64> {
 
 fn GeometryPath(cr sit.Canvas, s ShapeElement, x f64, y f64, w f64, h f64) void {
     if GeometryUsesPreset(s) {
-        discard PresetGeometryBuild(s.PresetName(), x, y, w, h, GeometryAdjustOf(s), NewCairoSink(cr).base)
+        discard PresetGeometryBuild(s.PresetName(), x, y, w, h, GeometryAdjustOf(s), NewCairoSink(cr).Base)
         return
     }
     const ss = numeric.Min(w, h)
@@ -279,10 +279,10 @@ fn GeometryPath(cr sit.Canvas, s ShapeElement, x f64, y f64, w f64, h f64) void 
         cr.ClosePath()
     }
     if subject == ShapeKind.Line {
-        const x1 = x + w if s.base.FlipH() else x
-        const y1 = y + h if s.base.FlipV() else y
-        const x2 = x if s.base.FlipH() else x + w
-        const y2 = y if s.base.FlipV() else y + h
+        const x1 = x + w if s.Base.FlipH() else x
+        const y1 = y + h if s.Base.FlipV() else y
+        const x2 = x if s.Base.FlipH() else x + w
+        const y2 = y if s.Base.FlipV() else y + h
         cr.MoveTo(x1, y1)
         cr.LineTo(x2, y2)
     }

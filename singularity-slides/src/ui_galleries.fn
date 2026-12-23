@@ -1,0 +1,668 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.values
+import sit
+import slides as engine
+import std.text as strings
+
+struct shapeCatalogData {
+    made bool
+}
+
+struct ShapeCatalog implements cells.Handle<ShapeCatalog> {
+    cell cells.Cell<shapeCatalogData>
+
+    fn Clone(self) ShapeCatalog { ShapeCatalog { cell = self.cell.Clone() } }
+
+    fn Same(self, other ShapeCatalog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoShapeCatalog() ShapeCatalog { ShapeCatalog { cell = cells.NullCell<shapeCatalogData>() } }
+
+fn shapeCatalogFields() shapeCatalogData {
+
+    shapeCatalogData {
+        made = true
+    }
+}
+
+fn freshShapeCatalog() ShapeCatalog {
+
+    ShapeCatalog { cell = cells.NewCell(shapeCatalogFields()) }
+}
+
+fn NewShapeCatalog() ShapeCatalog {
+    const made = freshShapeCatalog()
+    made
+}
+
+fn ShapeCatalogCategories() cells.List<String> {
+    return cells.TextsOf([i18n.TrIn("singularity-slides", "Lines"), i18n.TrIn("singularity-slides", "Rectangles"), i18n.TrIn("singularity-slides", "Basic Shapes"), i18n.TrIn("singularity-slides", "Block Arrows"), i18n.TrIn("singularity-slides", "Equation Shapes"), i18n.TrIn("singularity-slides", "Flowchart"), i18n.TrIn("singularity-slides", "Stars and Banners"), i18n.TrIn("singularity-slides", "Callouts"), i18n.TrIn("singularity-slides", "Action Buttons")])
+}
+
+fn ShapeCatalogShapes(category i32) cells.List<String> {
+    if category == 0 {
+        return cells.TextsOf(["line", "straightConnector1", "bentConnector3", "curvedConnector3"])
+    }
+    if category == 1 {
+        return cells.TextsOf(["rect", "roundRect", "snip1Rect", "snip2SameRect", "snip2DiagRect", "snipRoundRect", "round1Rect", "round2SameRect", "round2DiagRect"])
+    }
+    if category == 2 {
+        return cells.TextsOf(["ellipse", "triangle", "rtTriangle", "parallelogram", "trapezoid", "diamond", "pentagon", "hexagon", "heptagon", "octagon", "decagon", "dodecagon", "pie", "chord", "teardrop", "frame", "halfFrame", "corner", "diagStripe", "plus", "plaque", "can", "cube", "bevel", "donut", "noSmoking", "blockArc", "foldedCorner", "smileyFace", "heart", "lightningBolt", "sun", "moon", "cloud", "arc", "bracketPair", "bracePair", "leftBracket", "rightBracket", "leftBrace", "rightBrace", "pieWedge", "funnel", "gear6", "gear9", "chartX", "chartStar", "chartPlus", "squareTabs", "plaqueTabs", "cornerTabs", "nonIsoscelesTrapezoid"])
+    }
+    if category == 3 {
+        return cells.TextsOf(["rightArrow", "leftArrow", "upArrow", "downArrow", "leftRightArrow", "upDownArrow", "quadArrow", "leftRightUpArrow", "bentArrow", "uturnArrow", "leftUpArrow", "bentUpArrow", "curvedRightArrow", "curvedLeftArrow", "curvedUpArrow", "curvedDownArrow", "stripedRightArrow", "notchedRightArrow", "homePlate", "chevron", "rightArrowCallout", "downArrowCallout", "leftArrowCallout", "upArrowCallout", "leftRightArrowCallout", "quadArrowCallout", "circularArrow", "leftCircularArrow", "leftRightCircularArrow", "swooshArrow", "upDownArrowCallout"])
+    }
+    if category == 4 {
+        return cells.TextsOf(["mathPlus", "mathMinus", "mathMultiply", "mathDivide", "mathEqual", "mathNotEqual"])
+    }
+    if category == 5 {
+        return cells.TextsOf(["flowChartProcess", "flowChartAlternateProcess", "flowChartDecision", "flowChartInputOutput", "flowChartPredefinedProcess", "flowChartInternalStorage", "flowChartDocument", "flowChartMultidocument", "flowChartTerminator", "flowChartPreparation", "flowChartManualInput", "flowChartManualOperation", "flowChartConnector", "flowChartOffpageConnector", "flowChartPunchedCard", "flowChartPunchedTape", "flowChartSummingJunction", "flowChartOr", "flowChartCollate", "flowChartSort", "flowChartExtract", "flowChartMerge", "flowChartOnlineStorage", "flowChartDelay", "flowChartMagneticTape", "flowChartMagneticDisk", "flowChartMagneticDrum", "flowChartDisplay", "flowChartOfflineStorage"])
+    }
+    if category == 6 {
+        return cells.TextsOf(["irregularSeal1", "irregularSeal2", "star4", "star5", "star6", "star7", "star8", "star10", "star12", "star16", "star24", "star32", "ribbon2", "ribbon", "ellipseRibbon2", "ellipseRibbon", "verticalScroll", "horizontalScroll", "wave", "doubleWave", "leftRightRibbon"])
+    }
+    if category == 7 {
+        return cells.TextsOf(["wedgeRectCallout", "wedgeRoundRectCallout", "wedgeEllipseCallout", "cloudCallout", "borderCallout1", "borderCallout2", "borderCallout3", "accentCallout1", "accentCallout2", "accentCallout3", "callout1", "callout2", "callout3", "accentBorderCallout1", "accentBorderCallout2", "accentBorderCallout3"])
+    }
+    return cells.TextsOf(["actionButtonBackPrevious", "actionButtonForwardNext", "actionButtonBeginning", "actionButtonEnd", "actionButtonHome", "actionButtonInformation", "actionButtonReturn", "actionButtonMovie", "actionButtonDocument", "actionButtonSound", "actionButtonHelp", "actionButtonBlank"])
+}
+
+fn ShapeCatalogDefaultAction(preset String) engine.ClickAction {
+    if preset == "actionButtonBackPrevious" return engine.NewClickAction(engine.ActionKind.PreviousSlide)
+    if preset == "actionButtonForwardNext" return engine.NewClickAction(engine.ActionKind.NextSlide)
+    if preset == "actionButtonBeginning" || preset == "actionButtonHome" {
+        return engine.NewClickAction(engine.ActionKind.FirstSlide)
+    }
+    if preset == "actionButtonEnd" return engine.NewClickAction(engine.ActionKind.LastSlide)
+    if preset == "actionButtonReturn" return engine.NewClickAction(engine.ActionKind.LastViewed)
+    if preset == "actionButtonMovie" || preset == "actionButtonSound" {
+        return engine.NewClickAction(engine.ActionKind.PlayMedia)
+    }
+    return engine.NoClickAction()
+}
+
+fn ShapeCatalogDrawIcon(cr sit.Canvas, preset String, w f64, h f64, fg sit.Rgba) void {
+    const pad = 3.0
+    const bw = w - pad * 2.0
+    var bh = h - pad * 2.0
+    if strings.StartsWith(preset, "line") || strings.Contains(preset, "Connector") {
+        bh = bw * 0.6
+    }
+    const x = pad
+    const y = pad + (h - pad * 2.0 - bh) / 2.0
+    cr.SetLineWidth(1.2)
+    cr.SetLineJoin(sit.LineJoin.Round)
+    const sink = engine.NewCairoSink(cr)
+    engine.PresetGeometryBuildEach(preset, x, y, bw, bh, cells.NullMap<String, f64>(), sink.Base, engine.NewPathCallback(fn(info engine.PresetPath) void capture(cr, fg) {
+        if info.Fill() && info.FillMode() != "none" {
+            cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.45 if strings.StartsWith(info.FillMode(), "darken") else (0.12 if strings.StartsWith(info.FillMode(), "lighten") else 0.22))
+            cr.SetFillRule(sit.FillRule.EvenOdd)
+            cr.FillPreserve()
+        }
+        if info.Stroke() {
+            cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.9)
+            cr.StrokePreserve()
+        }
+        cr.NewPath()
+    }))
+}
+
+struct presetChosenData {
+    run fn(String) void
+}
+
+struct PresetChosen implements cells.Handle<PresetChosen> {
+    cell cells.Cell<presetChosenData>
+
+    fn Clone(self) PresetChosen { PresetChosen { cell = self.cell.Clone() } }
+
+    fn Same(self, other PresetChosen) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, preset String) void { self.cell.With(fn(data presetChosenData) void capture(preset) { runPresetChosen(data.run, preset) }) }
+}
+
+fn NoPresetChosen() PresetChosen { PresetChosen { cell = cells.NullCell<presetChosenData>() } }
+
+fn NewPresetChosen($run fn(String) void) PresetChosen { PresetChosen { cell = cells.NewCell<presetChosenData>(presetChosenData { run = run }) } }
+
+fn runPresetChosen(call fn(String) void, preset String) void { call(preset) }
+
+struct layoutChosenData {
+    run fn(engine.DiagramLayout) void
+}
+
+struct LayoutChosen implements cells.Handle<LayoutChosen> {
+    cell cells.Cell<layoutChosenData>
+
+    fn Clone(self) LayoutChosen { LayoutChosen { cell = self.cell.Clone() } }
+
+    fn Same(self, other LayoutChosen) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, layout engine.DiagramLayout) void { self.cell.With(fn(data layoutChosenData) void capture(layout) { runLayoutChosen(data.run, layout) }) }
+}
+
+fn NoLayoutChosen() LayoutChosen { LayoutChosen { cell = cells.NullCell<layoutChosenData>() } }
+
+fn NewLayoutChosen($run fn(engine.DiagramLayout) void) LayoutChosen { LayoutChosen { cell = cells.NewCell<layoutChosenData>(layoutChosenData { run = run }) } }
+
+fn runLayoutChosen(call fn(engine.DiagramLayout) void, layout engine.DiagramLayout) void { call(layout) }
+
+struct iconChosenData {
+    run fn(values.Octets, String) void
+}
+
+struct IconChosen implements cells.Handle<IconChosen> {
+    cell cells.Cell<iconChosenData>
+
+    fn Clone(self) IconChosen { IconChosen { cell = self.cell.Clone() } }
+
+    fn Same(self, other IconChosen) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, svg values.Octets, name String) void { self.cell.With(fn(data iconChosenData) void capture(svg, name) { runIconChosen(data.run, svg, name) }) }
+}
+
+fn NoIconChosen() IconChosen { IconChosen { cell = cells.NullCell<iconChosenData>() } }
+
+fn NewIconChosen($run fn(values.Octets, String) void) IconChosen { IconChosen { cell = cells.NewCell<iconChosenData>(iconChosenData { run = run }) } }
+
+fn runIconChosen(call fn(values.Octets, String) void, svg values.Octets, name String) void { call(svg, name) }
+
+struct chooseAnyData {
+    run fn() void
+}
+
+struct ChooseAny implements cells.Handle<ChooseAny> {
+    cell cells.Cell<chooseAnyData>
+
+    fn Clone(self) ChooseAny { ChooseAny { cell = self.cell.Clone() } }
+
+    fn Same(self, other ChooseAny) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data chooseAnyData) void { runChooseAny(data.run) }) }
+}
+
+fn NoChooseAny() ChooseAny { ChooseAny { cell = cells.NullCell<chooseAnyData>() } }
+
+fn NewChooseAny($run fn() void) ChooseAny { ChooseAny { cell = cells.NewCell<chooseAnyData>(chooseAnyData { run = run }) } }
+
+fn runChooseAny(call fn() void) void { call() }
+
+struct imageChosenData {
+    run fn(values.Octets, String, String) void
+}
+
+struct ImageChosen implements cells.Handle<ImageChosen> {
+    cell cells.Cell<imageChosenData>
+
+    fn Clone(self) ImageChosen { ImageChosen { cell = self.cell.Clone() } }
+
+    fn Same(self, other ImageChosen) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, data values.Octets, mime String, name String) void { self.cell.With(fn(data imageChosenData) void capture(data, mime, name) { runImageChosen(data.run, data, mime, name) }) }
+}
+
+fn NoImageChosen() ImageChosen { ImageChosen { cell = cells.NullCell<imageChosenData>() } }
+
+fn NewImageChosen($run fn(values.Octets, String, String) void) ImageChosen { ImageChosen { cell = cells.NewCell<imageChosenData>(imageChosenData { run = run }) } }
+
+fn runImageChosen(call fn(values.Octets, String, String) void, data values.Octets, mime String, name String) void { call(data, mime, name) }
+
+struct galleriesData {
+    made bool
+}
+
+struct Galleries implements cells.Handle<Galleries> {
+    cell cells.Cell<galleriesData>
+
+    fn Clone(self) Galleries { Galleries { cell = self.cell.Clone() } }
+
+    fn Same(self, other Galleries) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoGalleries() Galleries { Galleries { cell = cells.NullCell<galleriesData>() } }
+
+fn galleriesFields() galleriesData {
+
+    galleriesData {
+        made = true
+    }
+}
+
+fn freshGalleries() Galleries {
+
+    Galleries { cell = cells.NewCell(galleriesFields()) }
+}
+
+fn NewGalleries() Galleries {
+    const made = freshGalleries()
+    made
+}
+
+fn GalleriesShapeButton(preset String, chosen PresetChosen) sit.Button {
+    const b = sit.NewButton()
+    b.AddCssClass("flat")
+    b.SetTooltipText(engine.PresetLabelsLabel(preset))
+    const da = sit.NewDrawingArea()
+    da.SetSizeRequest(30, 26)
+    const preset2 = strings.Copy(preset)
+    da.SetDrawFunc(fn(d sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($preset2) {
+        ShapeCatalogDrawIcon(cr, preset2, f64.From(w), f64.From(h), d.GetColor())
+    })
+    b.SetChild(da)
+    const preset3 = strings.Copy(preset)
+    const chosen2 = chosen.Clone()
+    discard b.OnClicked(fn() void capture($preset3, $chosen2) {
+        chosen2.Call(preset3)
+    })
+    return b
+}
+
+fn GalleriesShapes(win SlidesWindow, title String, chosen PresetChosen) void {
+    const dlg = DialogsMake(win, title, 520, 720)
+    const box = DialogsBody(dlg)
+    const cats = ShapeCatalogCategories()
+    for c in range(0, cats.Size(), 1) {
+        const g = sinty.NewPreferencesGroup(cats.At(c))
+        const flow = sit.NewFlowBox()
+        flow.SetSelectionMode(sit.SelectionMode.None)
+        flow.SetMaxChildrenPerLine(12)
+        flow.SetMinChildrenPerLine(6)
+        flow.SetColumnSpacing(2)
+        flow.SetRowSpacing(2)
+        flow.SetMarginTop(6)
+        flow.SetMarginBottom(6)
+        flow.SetMarginStart(6)
+        flow.SetMarginEnd(6)
+        for p in ShapeCatalogShapes(c).Items() {
+            if !engine.PresetGeometryHas(p) continue
+            const chosen2 = chosen.Clone()
+            flow.Append(GalleriesShapeButton(p, NewPresetChosen(fn(name String) void capture(dlg, $chosen2) {
+                dlg.CloseDialog()
+                chosen2.Call(name)
+            })))
+        }
+        g.AddRow(flow)
+        box.Append(g.AsWidget())
+    }
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 8)
+    bar.SetMarginEnd(18)
+    bar.SetMarginStart(bar.GetMarginEnd())
+    bar.SetMarginBottom(16)
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    bar.Append(spacer)
+    bar.Append(dlg.AddCancelButton(""))
+    dlg.Content.Append(bar)
+    dlg.OpenDialog()
+}
+
+fn GalleriesDiagramPreview(pres engine.Presentation, layout engine.DiagramLayout, w i32, h i32) drawing.Picture {
+    const d = engine.NewDiagramElement()
+    d.SetLayout(layout)
+    d.Base.SetGeometry(8.0, 8.0, f64.From(w * 3 - 16), f64.From(h * 3 - 16))
+    d.Sample(4)
+    if layout.Category() == engine.DiagramCategory.Hierarchy {
+        d.Nodes().At(0).Children().At(0).Children().Add(engine.NewDiagramNode(i18n.TrIn("singularity-slides", "Text")))
+    } else {
+        if layout.Category() != engine.DiagramCategory.Cycle {
+            d.Nodes().At(0).Children().Add(engine.NewDiagramNode(i18n.TrIn("singularity-slides", "Text")))
+        }
+    }
+    const surf = drawing.NewPicture(w, h)
+    const cr = surf.Canvas()
+    cr.Scale(1.0 / 3.0, 1.0 / 3.0)
+    const slide = engine.NewSlide()
+    if pres.Slides().Size() > 0 {
+        slide.SetLayoutId(pres.Slides().At(0).LayoutId())
+    }
+    const ctx = engine.NewRenderContext(pres, slide, pres.LayoutFor(slide), pres.MasterFor(slide))
+    const r = engine.NewRenderer()
+    for e in d.Build().Items() {
+        r.DrawElement(cr, ctx, e, true)
+    }
+    return surf
+}
+
+fn GalleriesSmartart(win SlidesWindow, chosen LayoutChosen) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Choose a SmartArt Graphic"), 720, 720)
+    const box = DialogsBody(dlg)
+    for cat in engine.DiagramCategoryAll().Items() {
+        const g = sinty.NewPreferencesGroup(cat.Label())
+        const flow = sit.NewFlowBox()
+        flow.SetSelectionMode(sit.SelectionMode.None)
+        flow.SetMaxChildrenPerLine(5)
+        flow.SetMinChildrenPerLine(3)
+        flow.SetColumnSpacing(8)
+        flow.SetRowSpacing(8)
+        flow.SetMarginTop(8)
+        flow.SetMarginBottom(8)
+        flow.SetMarginStart(8)
+        flow.SetMarginEnd(8)
+        for l in engine.DiagramLayoutAll().Items() {
+            if l.Category() != cat continue
+            const ll = l
+            const b = sit.NewButton()
+            b.AddCssClass("flat")
+            const v = sit.NewBox(sit.Orientation.Vertical, 4)
+            const pic = sit.NewPictureForPaintable(ThumbCacheTextureOf(GalleriesDiagramPreview(win.Doc().Pres(), l, 150, 100)))
+            pic.SetSizeRequest(150, 100)
+            pic.SetCanShrink(false)
+            v.Append(pic)
+            const lbl = sit.NewLabel(l.Label())
+            lbl.SetWrap(true)
+            lbl.SetMaxWidthChars(18)
+            lbl.SetJustify(sit.Justification.Center)
+            v.Append(lbl)
+            b.SetChild(v)
+            const chosen2 = chosen.Clone()
+            discard b.OnClicked(fn() void capture(dlg, ll, $chosen2) {
+                dlg.CloseDialog()
+                chosen2.Call(ll)
+            })
+            flow.Append(b)
+        }
+        g.AddRow(flow)
+        box.Append(g.AsWidget())
+    }
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 8)
+    bar.SetMarginEnd(18)
+    bar.SetMarginStart(bar.GetMarginEnd())
+    bar.SetMarginBottom(16)
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    bar.Append(spacer)
+    bar.Append(dlg.AddCancelButton(""))
+    dlg.Content.Append(bar)
+    dlg.OpenDialog()
+}
+
+fn GalleriesIcons(win SlidesWindow, chosen IconChosen) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Insert Icons"), 640, 720)
+    const box = DialogsBody(dlg)
+    const search = sit.NewSearchEntry()
+    search.SetPlaceholderText(i18n.TrIn("singularity-slides", "Search icons"))
+    search.SetMarginTop(6)
+    box.Append(search)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Icons"), i18n.TrIn("singularity-slides", "Scalable pictures you can recolour after inserting"))
+    const flow = sit.NewFlowBox()
+    flow.SetSelectionMode(sit.SelectionMode.None)
+    flow.SetMaxChildrenPerLine(10)
+    flow.SetMinChildrenPerLine(5)
+    flow.SetColumnSpacing(4)
+    flow.SetRowSpacing(4)
+    flow.SetMarginTop(8)
+    flow.SetMarginBottom(8)
+    flow.SetMarginStart(8)
+    flow.SetMarginEnd(8)
+    g.AddRow(flow)
+    box.Append(g.AsWidget())
+    const theme = sit.IconThemeGetForDisplay(win.base().Window.GetDisplay())
+    const names = cells.Texts()
+    const found = theme.GetIconNames()
+    const each = cells.NewList<String>(fn(value String) String { value })
+    for at in range(0, found.Len()) {
+        const taken = found.At(at, fn(value String) String { value }) else { break }
+        each.Add(taken)
+    }
+    for n in each.Items() {
+        if strings.EndsWith(n, "-symbolic") {
+            names.Add(strings.Copy(n))
+        }
+    }
+    names.Sort(strings.Compare)
+    const shown = values.NewIntVar(0)
+    const filtered = names.Clone()
+    const shown2 = shown.Clone()
+    const filtered2 = filtered.Clone()
+    const chosen3 = chosen.Clone()
+    const fill = NewChooseAny(fn() void capture(flow, search, $shown2, $filtered2, theme, dlg, $chosen3) {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = flow.GetFirstChild()
+            if !(!child.IsNone()) break
+            flow.Remove(values.Must(child))
+        }
+        const q = cells.Strip(values.Down(search.GetText()))
+        shown2.Set(0)
+        for n2 in filtered2.Items() {
+            if q != "" && !strings.Contains(n2, q) continue
+            const before = shown2.Get()
+            shown2.Set(shown2.Get() + 1)
+            if before >= 240 break
+            const b = sit.NewButtonFromIconName(n2)
+            b.AddCssClass("flat")
+            b.SetTooltipText(values.Replaced(values.Replaced(n2, "-symbolic", ""), "-", " "))
+            const nn = strings.Copy(n2)
+            const nn2 = strings.Copy(nn)
+            const chosen2 = chosen3.Clone()
+            discard b.OnClicked(fn() void capture(theme, $nn2, dlg, $chosen2) {
+                const paintable = theme.LookupIcon(nn2, [], 256, 1, sit.TextDirection.None, 0)
+                const f = paintable.GetFile()
+                if f.IsNull() || f.GetPath().IsNone() return
+                var failure Option<values.Fault> = .None
+                while true {
+                    var data = values.NoOctets()
+                    const got = values.ReadFile(cells.OrEmpty(f.GetPath())) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    data = got.Clone()
+                    dlg.CloseDialog()
+                    chosen2.Call(data.Copy(), values.Replaced(nn2, "-symbolic", ""))
+                    break
+                }
+                match failure {
+                    Some(e): {
+                        values.Warn("icon: " + e.Message)
+                    }
+                    None: {}
+                }
+            })
+            flow.Append(b)
+        }
+    })
+    const fill2 = fill.Clone()
+    discard search.OnSearchChanged(fn() void capture($fill2) {
+        fill2.Call()
+    })
+    fill.Call()
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 8)
+    bar.SetMarginEnd(18)
+    bar.SetMarginStart(bar.GetMarginEnd())
+    bar.SetMarginBottom(16)
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    bar.Append(spacer)
+    bar.Append(dlg.AddCancelButton(""))
+    dlg.Content.Append(bar)
+    dlg.OpenDialog()
+}
+
+fn GalleriesScanImages(dir String, depth i32, into cells.List<String>) void {
+    if depth < 0 || into.Size() > 400 return
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = values.OpenFolder(dir) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const d = got.Clone()
+        var n Option<String> = .None
+        while true {
+            n = d.ReadName()
+            if !(!n.IsNone()) break
+            const p = values.JoinPath([strings.Copy(dir), cells.OrEmpty(n)])
+            if values.IsDirectory(p) {
+                GalleriesScanImages(p, depth - 1, into)
+                continue
+            }
+            const low = values.Down(cells.OrEmpty(n))
+            if strings.EndsWith(low, ".png") || strings.EndsWith(low, ".jpg") || strings.EndsWith(low, ".jpeg") || strings.EndsWith(low, ".webp") || strings.EndsWith(low, ".svg") {
+                into.Add(strings.Copy(p))
+            }
+        }
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("GLib.FileError") {
+            } else {
+            }
+        }
+        None: {}
+    }
+}
+
+fn GalleriesStockImages() cells.List<String> {
+    const list = cells.Texts()
+    const dirs = cells.Texts()
+    dirs.Add(values.JoinPath([values.UserDataDirectory(), "backgrounds"]))
+    for d in values.SystemDataDirectories().Items() {
+        dirs.Add(values.JoinPath([strings.Copy(d), "backgrounds"]))
+    }
+    for d2 in dirs.Items() {
+        GalleriesScanImages(d2, 2, list)
+    }
+    return list
+}
+
+fn GalleriesStock(win SlidesWindow, chosen ImageChosen) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-slides", "Stock Images"), 700, 720)
+    const box = DialogsBody(dlg)
+    const search = sit.NewSearchEntry()
+    search.SetPlaceholderText(i18n.TrIn("singularity-slides", "Search images"))
+    search.SetMarginTop(6)
+    box.Append(search)
+    const files = GalleriesStockImages()
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Images"), i18n.TrIn("singularity-slides", "Photographs and artwork installed on this computer, free to use in presentations"))
+    box.Append(g.AsWidget())
+    if files.Size() == 0 {
+        const sp = sinty.NewStatusPage("", "", "")
+        sp.SetIconName("image-x-generic-symbolic")
+        sp.SetTitle(i18n.TrIn("singularity-slides", "No Stock Images Installed"))
+        sp.SetDescription(i18n.TrIn("singularity-slides", "Install a wallpaper collection to use its images here"))
+        g.AddRow(sp.Root)
+        dlg.OpenDialog()
+        return
+    }
+    const flow = sit.NewFlowBox()
+    flow.SetSelectionMode(sit.SelectionMode.None)
+    flow.SetMaxChildrenPerLine(4)
+    flow.SetMinChildrenPerLine(3)
+    flow.SetColumnSpacing(8)
+    flow.SetRowSpacing(8)
+    flow.SetMarginEnd(8)
+    flow.SetMarginStart(flow.GetMarginEnd())
+    flow.SetMarginBottom(flow.GetMarginStart())
+    flow.SetMarginTop(flow.GetMarginBottom())
+    g.AddRow(flow)
+    const files2 = files.Clone()
+    const chosen3 = chosen.Clone()
+    const fill = NewChooseAny(fn() void capture(flow, search, $files2, dlg, $chosen3) {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = flow.GetFirstChild()
+            if !(!child.IsNone()) break
+            flow.Remove(values.Must(child))
+        }
+        const q = cells.Strip(values.Down(search.GetText()))
+        var shown = 0
+        for f in files2.Items() {
+            const name = values.BaseName(f)
+            if q != "" && !strings.Contains(values.Down(f), q) continue
+            const before = shown
+            shown += 1
+            if before >= 120 break
+            const b = sit.NewButton()
+            b.AddCssClass("flat")
+            const pic = sit.NewPicture()
+            pic.SetCanShrink(true)
+            pic.SetContentFit(sit.ContentFit.Cover)
+            pic.SetSizeRequest(150, 90)
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = drawing.OpenPictureFitting(f, 300, 180) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const pb = got.Clone()
+                pic.SetPaintable(pb.Surface().Texture())
+                break
+            }
+            match failure {
+                Some(e): {
+                    continue
+                }
+                None: {}
+            }
+            b.SetChild(pic)
+            b.SetTooltipText(name)
+            const path = strings.Copy(f)
+            const path2 = strings.Copy(path)
+            const name2 = strings.Copy(name)
+            const chosen2 = chosen3.Clone()
+            discard b.OnClicked(fn() void capture($path2, dlg, $name2, $chosen2) {
+                var failure2 Option<values.Fault> = .None
+                while true {
+                    var data = values.NoOctets()
+                    const got = values.ReadFile(path2) else fault {
+                        failure2 = .Some(fault)
+                        break
+                    }
+                    data = got.Clone()
+                    const low = values.Down(path2)
+                    const mime = "image/png" if strings.EndsWith(low, ".png") else ("image/svg+xml" if strings.EndsWith(low, ".svg") else ("image/webp" if strings.EndsWith(low, ".webp") else "image/jpeg"))
+                    dlg.CloseDialog()
+                    chosen2.Call(data.Copy(), mime, name2)
+                    break
+                }
+                match failure2 {
+                    Some(e): {
+                        values.Warn("stock: " + e.Message)
+                    }
+                    None: {}
+                }
+            })
+            flow.Append(b)
+        }
+    })
+    const fill2 = fill.Clone()
+    discard search.OnSearchChanged(fn() void capture($fill2) {
+        fill2.Call()
+    })
+    fill.Call()
+    dlg.OpenDialog()
+}

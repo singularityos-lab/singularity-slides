@@ -1,0 +1,1174 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sinty.xmldoc
+import std.format
+import std.text as strings
+
+@threadlocal
+var pptxChecksKept i32 = 0
+
+fn pptxChecks() i32 { pptxChecksKept.With(fn(value i32) i32 { value }) }
+
+fn pptxSetChecks(fresh i32) void {
+    pptxChecksKept.Edit(fn(&value i32) void capture(fresh) { value = fresh })
+}
+
+fn pptxCheck(ok bool, what String) void {
+    pptxSetChecks(pptxChecks() + 1)
+    if !ok {
+        panic("check failed: " + what)
+    }
+}
+
+fn pptxNear(a f64, b f64, eps f64) bool {
+    return numeric.Abs(a - b) <= eps
+}
+
+fn pptxAddDir(zip ZipWriter, root String, rel String) Result<bool, values.Fault> {
+    const got = values.OpenFolder(values.JoinPath([strings.Copy(root), strings.Copy(rel)])) else fault { return .Err(fault) }
+    const dir = got.Clone()
+    var name Option<String> = .None
+    const names = cells.Texts()
+    while true {
+        name = dir.ReadName()
+        if !(!name.IsNone()) break
+        names.Add(cells.OrEmpty(name))
+    }
+    names.Sort(strings.Compare)
+    for n in names.Items() {
+        const r = strings.Copy(n) if rel == "" else rel + "/" + n
+        const full = values.JoinPath([strings.Copy(root), strings.Copy(r)])
+        if values.IsDirectory(full) {
+            const done = pptxAddDir(zip, root, r) else fault { return .Err(fault) }
+            discard done
+        } else {
+            var data = values.NoOctets()
+            const got2 = values.ReadFile(full) else fault { return .Err(fault) }
+            data = got2.Clone()
+            const done = zip.Add(r, data, true) else fault { return .Err(fault) }
+            discard done
+        }
+    }
+    .Ok(true)
+}
+
+fn pptxPngBytes(w i32, h i32, r f64, g f64, b f64) values.Octets {
+    const surf = drawing.NewPicture(w, h)
+    const cr = surf.Canvas()
+    cr.SetSourceRgb(r, g, b)
+    cr.Paint()
+    cr.SetSourceRgb(1.0 - r, 1.0 - g, 1.0 - b)
+    cr.Rectangle(0.0, 0.0, f64.From(w / 2), f64.From(h / 2))
+    cr.Fill()
+    return surf.Png()
+}
+
+fn pptxReadFixture(name String, withMedia bool) Result<Presentation, values.Fault> {
+    const zip = NewZipWriter()
+    const done = pptxAddDir(zip, values.JoinPath(["..", "tests", "fixtures", strings.Copy(name)]), "") else fault { return .Err(fault) }
+    discard done
+    if withMedia {
+        const done2 = zip.Add("ppt/media/image1.png", pptxPngBytes(40, 20, 0.1, 0.4, 0.8), true) else fault { return .Err(fault) }
+        discard done2
+    }
+    const got = NewZipReader(zip.Finish()) else fault { return .Err(fault) }
+    const got2 = NewPptxReader(got).Read() else fault { return .Err(fault) }
+    return .Ok(got2.Clone())
+}
+
+fn pptxRoundtrip(p Presentation, &data values.Octets) Result<Presentation, values.Fault> {
+    const got = NewPptxWriter(p).Write() else fault { return .Err(fault) }
+    data = got.Clone()
+    const done = pptxCheckPackage(data) else fault { return .Err(fault) }
+    discard done
+    const got2 = DocumentLoadBytes(data, "deck.pptx") else fault { return .Err(fault) }
+    return .Ok(got2.Clone())
+}
+
+fn pptxSameColor(a String, b String, ta Theme, tb Theme) bool {
+    if a == "" || b == "" return a == b
+    const ca = ta.Resolve(a)
+    const cb = tb.Resolve(b)
+    return ca.ToHex() == cb.ToHex() && pptxNear(ca.A, cb.A, 0.011)
+}
+
+fn pptxCompareFill(a Fill, b Fill, ta Theme, tb Theme, where String) void {
+    pptxCheck(a.Kind() == b.Kind(), where + ": fill kind")
+    const subject = a.Kind()
+    match subject {
+        Solid: {
+            pptxCheck(pptxSameColor(a.Color(), b.Color(), ta, tb), where + (": fill color " + a.Color() + " vs " + b.Color()))
+        }
+        Gradient: {
+            pptxCheck(a.Stops().Size() == b.Stops().Size(), where + ": gradient stops")
+            for i in range(0, a.Stops().Size(), 1) {
+                pptxCheck(pptxNear(a.Stops().At(i).Pos(), b.Stops().At(i).Pos(), 1e-4), where + ": stop pos")
+                pptxCheck(pptxSameColor(a.Stops().At(i).Color(), b.Stops().At(i).Color(), ta, tb), where + ": stop color")
+            }
+            pptxCheck(a.Radial() == b.Radial(), where + ": radial")
+            if !a.Radial() {
+                pptxCheck(pptxNear(a.Angle(), b.Angle(), 1e-3), where + (": angle " + values.General(a.Angle(), 6) + " vs " + values.General(b.Angle(), 6)))
+            }
+        }
+        Image: {
+            pptxCheck(a.Image().Compare(b.Image()) == 0, where + ": image bytes")
+            pptxCheck(a.Tile() == b.Tile(), where + ": tile")
+        }
+        _: {
+        }
+    }
+}
+
+fn pptxCompareLine(a Line, b Line, ta Theme, tb Theme, where String) void {
+    pptxCheck(pptxSameColor(a.Color(), b.Color(), ta, tb), where + (": line color " + a.Color() + " vs " + b.Color()))
+    pptxCheck(pptxNear(a.Width(), b.Width(), 0.01), where + (": line width " + values.General(a.Width(), 6) + " vs " + values.General(b.Width(), 6)))
+    if a.Color() == "" return
+    pptxCheck(a.Dash() == b.Dash(), where + ": dash")
+    pptxCheck(a.Head() == b.Head() && a.Tail() == b.Tail(), where + ": arrows")
+}
+
+fn pptxCompareRun(a TextRun, b TextRun, ta Theme, tb Theme, where String) void {
+    pptxCheck(a.Text() == b.Text(), where + (": run text '" + a.Text() + "' vs '" + b.Text() + "'"))
+    pptxCheck(a.Bold() == b.Bold() && a.Italic() == b.Italic(), where + ": bold/italic")
+    pptxCheck(a.Underline() == b.Underline() && a.Strike() == b.Strike(), where + ": underline/strike")
+    pptxCheck(pptxNear(a.Size(), b.Size(), 0.01), where + (": size " + values.General(a.Size(), 6) + " vs " + values.General(b.Size(), 6)))
+    pptxCheck(a.Font() == b.Font(), where + (": font " + a.Font() + " vs " + b.Font()))
+    pptxCheck(pptxSameColor(a.Color(), b.Color(), ta, tb), where + (": run color " + a.Color() + " vs " + b.Color()))
+    pptxCheck(pptxSameColor(a.Highlight(), b.Highlight(), ta, tb), where + ": highlight")
+    pptxCheck(a.Baseline() == b.Baseline(), where + ": baseline")
+    pptxCheck(a.Link() == b.Link(), where + ": link")
+    pptxCheck(a.Field() == b.Field(), where + ": field")
+}
+
+fn pptxCompareLevel(a LevelStyle, b LevelStyle, ta Theme, tb Theme, where String) void {
+    pptxCheck(pptxNear(a.Size(), b.Size(), 0.01), where + ": level size")
+    pptxCheck(a.Font() == b.Font(), where + ": level font")
+    pptxCheck(pptxSameColor(a.Color(), b.Color(), ta, tb), where + (": level color " + a.Color() + " vs " + b.Color()))
+    pptxCheck(a.Bold() == b.Bold() && a.Italic() == b.Italic(), where + ": level bold/italic")
+    pptxCheck(a.Align() == b.Align(), where + ": level align")
+    pptxCheck(a.Bullet() == b.Bullet(), where + ": level bullet")
+    if a.Bullet() == BulletKind.Char {
+        pptxCheck(a.BulletChar() == b.BulletChar(), where + ": level bullet char")
+    }
+    pptxCheck(pptxNear(a.Margin(), b.Margin(), 0.01), where + (": level margin " + values.General(a.Margin(), 6) + " vs " + values.General(b.Margin(), 6)))
+    if a.Margin() >= 0.0 {
+        pptxCheck(pptxNear(a.Indent(), b.Indent(), 0.01), where + ": level indent")
+    }
+    pptxCheck(pptxNear(a.SpaceBefore(), b.SpaceBefore(), 0.01), where + ": level space before")
+    pptxCheck(pptxNear(a.SpaceAfter(), b.SpaceAfter(), 0.01), where + ": level space after")
+    pptxCheck(pptxNear(a.LineSpacing(), b.LineSpacing(), 1e-4), where + ": level line spacing")
+    pptxCheck(a.Caps() == b.Caps(), where + ": caps")
+}
+
+fn pptxCompareStyle(a TextStyle, b TextStyle, ta Theme, tb Theme, where String) void {
+    pptxCheck(a.IsNull() == b.IsNull(), where + ": list style presence")
+    if a.IsNull() return
+    for i in range(0, 9, 1) {
+        pptxCompareLevel(a.Levels().At(i), b.Levels().At(i), ta, tb, where + (" lvl" + format.I32(i + 1)))
+    }
+}
+
+fn pptxCompareBody(a TextBody, b TextBody, ta Theme, tb Theme, where String) void {
+    pptxCheck(a.IsNull() == b.IsNull(), where + ": body presence")
+    if a.IsNull() return
+    pptxCheck(pptxNear(a.InsetLeft(), b.InsetLeft(), 0.01) && pptxNear(a.InsetTop(), b.InsetTop(), 0.01) && pptxNear(a.InsetRight(), b.InsetRight(), 0.01) && pptxNear(a.InsetBottom(), b.InsetBottom(), 0.01), where + ": insets")
+    pptxCheck(a.AnchorSet() == b.AnchorSet(), where + ": anchor set")
+    if a.AnchorSet() {
+        pptxCheck(a.Anchor() == b.Anchor(), where + ": anchor")
+    }
+    pptxCheck(a.Wrap() == b.Wrap() && a.Autofit() == b.Autofit(), where + ": wrap/autofit")
+    if a.Autofit() == AutoFit.Shrink {
+        pptxCheck(pptxNear(a.FontScale(), b.FontScale(), 1e-4) && pptxNear(a.LineReduction(), b.LineReduction(), 1e-4), where + ": font scale")
+    }
+    pptxCheck(a.Columns() == b.Columns() && a.Vertical() == b.Vertical(), where + ": columns/vertical")
+    pptxCheck(a.Paragraphs().Size() == b.Paragraphs().Size(), where + (": paragraphs " + format.I32(a.Paragraphs().Size()) + " vs " + format.I32(b.Paragraphs().Size())))
+    for i in range(0, a.Paragraphs().Size(), 1) {
+        const pa = a.Paragraphs().At(i)
+        const pb = b.Paragraphs().At(i)
+        const w = where + (" p" + format.I32(i))
+        pptxCheck(pa.Align() == pb.Align() && pa.Level() == pb.Level(), w + ": align/level")
+        pptxCheck(pa.Bullet() == pb.Bullet(), w + ": bullet")
+        if pa.Bullet() == BulletKind.Char {
+            pptxCheck(pa.BulletChar() == pb.BulletChar() || pa.BulletChar() == "" && pb.BulletChar() == "•", w + ": bullet char")
+        }
+        if pa.Bullet() == BulletKind.Number {
+            pptxCheck(pa.NumberStyle() == pb.NumberStyle() && pa.NumberStart() == pb.NumberStart(), w + ": numbering")
+        }
+        pptxCheck(pptxSameColor(pa.BulletColor(), pb.BulletColor(), ta, tb), w + ": bullet color")
+        pptxCheck(pptxNear(pa.SpaceBefore(), pb.SpaceBefore(), 0.01) && pptxNear(pa.SpaceAfter(), pb.SpaceAfter(), 0.01), w + ": spacing")
+        pptxCheck(pptxNear(pa.LineSpacing(), pb.LineSpacing(), 1e-4), w + ": line spacing")
+        pptxCheck(pa.Runs().Size() == pb.Runs().Size(), w + (": runs " + format.I32(pa.Runs().Size()) + " vs " + format.I32(pb.Runs().Size())))
+        for j in range(0, pa.Runs().Size(), 1) {
+            pptxCompareRun(pa.Runs().At(j), pb.Runs().At(j), ta, tb, w + (" r" + format.I32(j)))
+        }
+        const ea = pa.EndFormat()
+        const eb = pb.EndFormat()
+        pptxCheck(ea.Bold() == eb.Bold() && ea.Italic() == eb.Italic() && pptxNear(ea.Size(), eb.Size(), 0.01) && ea.Font() == eb.Font() && pptxSameColor(ea.Color(), eb.Color(), ta, tb), w + ": end format")
+    }
+}
+
+fn pptxCompareElement(a Element, b Element, ta Theme, tb Theme, ids bool, where String) void {
+    const w = where + " [" + a.DisplayName() + "]"
+    pptxCheck(a.Kind() == b.Kind(), w + ": kind")
+    if ids {
+        pptxCheck(a.IdValue() == b.IdValue(), w + (": id " + format.I32(a.IdValue()) + " vs " + format.I32(b.IdValue())))
+    }
+    pptxCheck(a.Name() == b.Name(), w + (": name '" + a.Name() + "' vs '" + b.Name() + "'"))
+    pptxCheck(a.Description() == b.Description(), w + ": description")
+    pptxCheck(a.Placeholder() == b.Placeholder(), w + (": placeholder " + format.I32(a.Placeholder().Value()) + " vs " + format.I32(b.Placeholder().Value())))
+    pptxCheck(a.PlaceholderIdx() == b.PlaceholderIdx(), w + ": placeholder idx")
+    pptxCheck(a.InheritGeometry() == b.InheritGeometry(), w + ": inherit geometry")
+    pptxCheck(pptxNear(a.X(), b.X(), 0.01) && pptxNear(a.Y(), b.Y(), 0.01) && pptxNear(a.W(), b.W(), 0.01) && pptxNear(a.H(), b.H(), 0.01), w + (": geometry " + values.General(a.X(), 6) + "," + values.General(a.Y(), 6) + "," + values.General(a.W(), 6) + "," + values.General(a.H(), 6) + " vs " + values.General(b.X(), 6) + "," + values.General(b.Y(), 6) + "," + values.General(b.W(), 6) + "," + values.General(b.H(), 6)))
+    pptxCheck(pptxNear(a.Rotation(), b.Rotation(), 1e-3) && a.FlipH() == b.FlipH() && a.FlipV() == b.FlipV(), w + ": rotation/flip")
+    pptxCheck(a.Locked() == b.Locked(), w + ": locked")
+    if a.Kind() != ElementKind.Table && a.Kind() != ElementKind.Chart && a.Kind() != ElementKind.Group {
+        pptxCompareLine(a.Line(), b.Line(), ta, tb, w)
+        pptxCheck(a.Shadow().Enabled() == b.Shadow().Enabled(), w + ": shadow")
+        if a.Shadow().Enabled() {
+            pptxCheck(pptxNear(a.Shadow().Blur(), b.Shadow().Blur(), 0.01) && pptxNear(a.Shadow().Distance(), b.Shadow().Distance(), 0.01) && pptxNear(a.Shadow().Angle(), b.Shadow().Angle(), 1e-3), w + ": shadow geometry")
+            const sa = ta.Resolve(a.Shadow().Color())
+            const sb = tb.Resolve(b.Shadow().Color())
+            pptxCheck(sa.ToHex() == sb.ToHex() && pptxNear(sa.A * a.Shadow().Opacity(), sb.A * b.Shadow().Opacity(), 0.001), w + ": shadow color")
+        }
+    }
+    const subject = a.Kind()
+    if subject == ElementKind.Shape {
+        const sa = a.AsShapeElement()
+        const sb = b.AsShapeElement()
+        pptxCheck(sa.Shape() == sb.Shape(), w + (": shape " + sa.Shape().ToOoxml() + " vs " + sb.Shape().ToOoxml()))
+        if sa.Shape() == ShapeKind.RoundRect {
+            pptxCheck(pptxNear(sa.Corner(), sb.Corner(), 1e-4), w + ": corner")
+        }
+        pptxCheck(sa.TextBox() == sb.TextBox(), w + ": text box")
+        pptxCompareFill(sa.Fill(), sb.Fill(), ta, tb, w)
+        pptxCompareBody(sa.Text(), sb.Text(), ta, tb, w)
+        pptxCompareStyle(sa.ListStyle(), sb.ListStyle(), ta, tb, w)
+        pptxCheck(sa.Path().Size() == sb.Path().Size(), w + ": path size")
+        for i in range(0, sa.Path().Size(), 1) {
+            pptxCheck(sa.Path().At(i).Op() == sb.Path().At(i).Op() && sa.Path().At(i).Pts().Size() == sb.Path().At(i).Pts().Size(), w + ": path op")
+            for k in range(0, sa.Path().At(i).Pts().Size(), 1) {
+                pptxCheck(pptxNear(sa.Path().At(i).Pts().At(k), sb.Path().At(i).Pts().At(k), 1e-4), w + ": path point")
+            }
+        }
+    }
+    if subject == ElementKind.Image {
+        const ia = a.AsImageElement()
+        const ib = b.AsImageElement()
+        pptxCheck(ia.Data().Compare(ib.Data()) == 0 && ia.Mime() == ib.Mime(), w + ": image data")
+        pptxCheck(pptxNear(ia.CropLeft(), ib.CropLeft(), 1e-5) && pptxNear(ia.CropTop(), ib.CropTop(), 1e-5) && pptxNear(ia.CropRight(), ib.CropRight(), 1e-5) && pptxNear(ia.CropBottom(), ib.CropBottom(), 1e-5), w + ": crop")
+        pptxCheck(pptxNear(ia.Brightness(), ib.Brightness(), 1e-5) && pptxNear(ia.Contrast(), ib.Contrast(), 1e-5) && pptxNear(ia.Saturation(), ib.Saturation(), 1e-5), w + ": filters")
+        pptxCheck(ia.Sepia() == ib.Sepia() && pptxNear(ia.Blur(), ib.Blur(), 1e-5) && pptxNear(ia.Opacity(), ib.Opacity(), 1e-5) && pptxNear(ia.Corner(), ib.Corner(), 1e-5), w + ": effects")
+    }
+    if subject == ElementKind.Table {
+        const ta2 = a.AsTableElement()
+        const tb2 = b.AsTableElement()
+        pptxCheck(ta2.Rows() == tb2.Rows() && ta2.Cols() == tb2.Cols(), w + ": table size")
+        var c = 0
+        while c < ta2.Cols() {
+            pptxCheck(pptxNear(ta2.ColWidths().At(c), tb2.ColWidths().At(c), 0.01), w + ": col width")
+            c += 1
+        }
+        var r = 0
+        while r < ta2.Rows() {
+            pptxCheck(pptxNear(ta2.RowHeights().At(r), tb2.RowHeights().At(r), 0.01), w + ": row height")
+            r += 1
+        }
+        pptxCheck(ta2.FirstRow() == tb2.FirstRow() && ta2.FirstCol() == tb2.FirstCol() && ta2.LastRow() == tb2.LastRow() && ta2.BandedRows() == tb2.BandedRows() && ta2.BandedCols() == tb2.BandedCols(), w + ": table flags")
+        pptxCheck(ta2.StyleColor() == tb2.StyleColor(), w + ": table style")
+        pptxCompareLine(ta2.Border(), tb2.Border(), ta, tb, w + " border")
+        var r2 = 0
+        while r2 < ta2.Rows() {
+            var c2 = 0
+            while c2 < ta2.Cols() {
+                const ca = ta2.Cells().At(r2).At(c2)
+                const cb = tb2.Cells().At(r2).At(c2)
+                const cw = w + (" cell " + format.I32(r2) + "," + format.I32(c2))
+                pptxCheck(ca.Covered() == cb.Covered(), cw + ": covered")
+                if !ca.Covered() {
+                    pptxCheck(ca.RowSpan() == cb.RowSpan() && ca.ColSpan() == cb.ColSpan(), cw + ": spans")
+                }
+                pptxCheck(pptxSameColor(ca.Fill(), cb.Fill(), ta, tb), cw + ": fill")
+                pptxCheck(ca.Anchor() == cb.Anchor(), cw + ": anchor")
+                pptxCompareBody(ca.Text(), cb.Text(), ta, tb, cw)
+                c2 += 1
+            }
+            r2 += 1
+        }
+    }
+    if subject == ElementKind.Chart {
+        const ca = a.AsChartElement()
+        const cb = b.AsChartElement()
+        pptxCheck(ca.Chart() == cb.Chart(), w + (": chart kind " + ca.Chart().Label() + " vs " + cb.Chart().Label()))
+        if !ca.Chart().IsRadial() {
+            pptxCheck(ca.Grouping() == cb.Grouping(), w + ": grouping")
+        }
+        pptxCheck(ca.Title() == cb.Title() && ca.Legend() == cb.Legend(), w + ": title/legend")
+        pptxCheck(ca.Link() == cb.Link(), w + ": linked chart source")
+        pptxCheck(ca.DataLabels() == cb.DataLabels(), w + ": labels")
+        if !ca.Chart().IsRadial() {
+            pptxCheck(ca.Gridlines() == cb.Gridlines(), w + ": gridlines")
+        }
+        if ca.Chart() == ChartKind.Line || ca.Chart() == ChartKind.Scatter {
+            pptxCheck(ca.Smooth() == cb.Smooth(), w + ": smooth")
+        }
+        pptxCheck(ca.Categories().Size() == cb.Categories().Size(), w + ": categories")
+        for i in range(0, ca.Categories().Size(), 1) {
+            pptxCheck(ca.Categories().At(i) == cb.Categories().At(i), w + (": category " + ca.Categories().At(i) + " vs " + cb.Categories().At(i)))
+        }
+        pptxCheck(ca.Series().Size() == cb.Series().Size(), w + ": series count")
+        for i in range(0, ca.Series().Size(), 1) {
+            pptxCheck(ca.Series().At(i).Name() == cb.Series().At(i).Name(), w + ": series name")
+            pptxCheck(pptxSameColor(ca.Series().At(i).Color(), cb.Series().At(i).Color(), ta, tb), w + ": series color")
+            const n = numeric.MaxInt(ca.Series().At(i).Values().Size(), cb.Series().At(i).Values().Size())
+            for k in range(0, n, 1) {
+                const va = ca.Series().At(i).Values().At(k) if k < ca.Series().At(i).Values().Size() else 0.0
+                const vb = cb.Series().At(i).Values().At(k) if k < cb.Series().At(i).Values().Size() else 0.0
+                pptxCheck(values.IsGap(va) == values.IsGap(vb), w + ": value presence")
+                if !values.IsGap(va) {
+                    pptxCheck(pptxNear(va, vb, 1e-9), w + ": value")
+                }
+            }
+        }
+        pptxCheck(pptxSameColor(ca.TextColor(), cb.TextColor(), ta, tb), w + ": text color")
+    }
+    if subject == ElementKind.Group {
+        const ga = a.AsGroupElement()
+        const gb = b.AsGroupElement()
+        pptxCheck(ga.Children().Size() == gb.Children().Size(), w + ": children")
+        for i in range(0, ga.Children().Size(), 1) {
+            pptxCompareElement(ga.Children().At(i), gb.Children().At(i), ta, tb, ids, w)
+        }
+    }
+}
+
+fn pptxCompareElements(a cells.List<Element>, b cells.List<Element>, ta Theme, tb Theme, ids bool, where String) void {
+    pptxCheck(a.Size() == b.Size(), where + (": element count " + format.I32(a.Size()) + " vs " + format.I32(b.Size())))
+    for i in range(0, a.Size(), 1) {
+        pptxCompareElement(a.At(i), b.At(i), ta, tb, ids, where + (" #" + format.I32(i)))
+    }
+}
+
+fn pptxComparePres(a Presentation, b Presentation, where String) void {
+    pptxCheck(pptxNear(a.Width(), b.Width(), 0.01) && pptxNear(a.Height(), b.Height(), 0.01), where + ": size")
+    pptxCheck(a.Loop() == b.Loop() && a.UseTimings() == b.UseTimings(), where + ": show settings")
+    pptxCheck(a.FooterText() == b.FooterText() && a.DateText() == b.DateText(), where + ": header footer")
+    pptxCheck(a.Properties().Title() == b.Properties().Title() && a.Properties().Author() == b.Properties().Author(), where + ": properties")
+    pptxCheck(a.Properties().Subject() == b.Properties().Subject() && a.Properties().Keywords() == b.Properties().Keywords(), where + ": subject/keywords")
+    if a.Properties().Created() != "" {
+        pptxCheck(a.Properties().Created() == b.Properties().Created() && a.Properties().Modified() == b.Properties().Modified(), where + ": dates")
+    }
+    pptxCheck(a.Masters().Size() == b.Masters().Size(), where + ": masters")
+    var m = 0
+    while m < a.Masters().Size() {
+        const ma = a.Masters().At(m)
+        const mb = b.Masters().At(m)
+        const w = where + (" master" + format.I32(m))
+        pptxCheck(ma.Name() == mb.Name(), w + ": name")
+        pptxCheck(ma.Theme().Name() == mb.Theme().Name() && ma.Theme().IdValue() == mb.Theme().IdValue(), w + ": theme name/id")
+        for k in ThemeSchemeKeys().Items() {
+            pptxCheck(values.Down(ma.Theme().SchemeHex(k)) == values.Down(mb.Theme().SchemeHex(k)), w + ": theme color " + k)
+        }
+        pptxCheck(ma.Theme().MajorFont() == mb.Theme().MajorFont() && ma.Theme().MinorFont() == mb.Theme().MinorFont(), w + ": theme fonts")
+        pptxCompareFill(ma.Background(), mb.Background(), ma.Theme(), mb.Theme(), w + " background")
+        pptxCompareStyle(ma.TitleStyle(), mb.TitleStyle(), ma.Theme(), mb.Theme(), w + " title style")
+        pptxCompareStyle(ma.BodyStyle(), mb.BodyStyle(), ma.Theme(), mb.Theme(), w + " body style")
+        pptxCompareStyle(ma.OtherStyle(), mb.OtherStyle(), ma.Theme(), mb.Theme(), w + " other style")
+        pptxCompareElements(ma.Elements(), mb.Elements(), ma.Theme(), mb.Theme(), false, w)
+        pptxCheck(ma.Layouts().Size() == mb.Layouts().Size(), w + ": layouts")
+        for l in range(0, ma.Layouts().Size(), 1) {
+            const la = ma.Layouts().At(l)
+            const lb = mb.Layouts().At(l)
+            const lw = w + " layout " + la.Name()
+            pptxCheck(la.Name() == lb.Name() && la.Kind() == lb.Kind() && la.IdValue() == lb.IdValue(), lw + ": identity")
+            pptxCheck(la.ShowMasterShapes() == lb.ShowMasterShapes(), lw + ": master shapes")
+            pptxCheck(la.Background().IsNull() == lb.Background().IsNull(), lw + ": background presence")
+            if !la.Background().IsNull() {
+                pptxCompareFill(la.Background(), lb.Background(), ma.Theme(), mb.Theme(), lw)
+            }
+            pptxCompareElements(la.Elements(), lb.Elements(), ma.Theme(), mb.Theme(), false, lw)
+        }
+        m += 1
+    }
+    pptxCheck(a.Slides().Size() == b.Slides().Size(), where + ": slides")
+    var i = 0
+    while i < a.Slides().Size() {
+        const sa = a.Slides().At(i)
+        const sb = b.Slides().At(i)
+        const w = where + (" slide" + format.I32(i + 1))
+        const ta = a.MasterFor(sa).Theme()
+        const tb = b.MasterFor(sb).Theme()
+        pptxCheck(sa.LayoutId() == sb.LayoutId(), w + ": layout")
+        pptxCheck(sa.Title() == sb.Title(), w + ": title")
+        pptxCheck(sa.Hidden() == sb.Hidden() && sa.ShowMasterShapes() == sb.ShowMasterShapes() && sa.Name() == sb.Name(), w + ": flags")
+        pptxCheck(sa.Notes() == sb.Notes(), w + (": notes '" + sa.Notes() + "' vs '" + sb.Notes() + "'"))
+        pptxCheck(sa.Background().IsNull() == sb.Background().IsNull(), w + ": background presence")
+        if !sa.Background().IsNull() {
+            pptxCompareFill(sa.Background(), sb.Background(), ta, tb, w + " background")
+        }
+        const tra = sa.Transition()
+        const trb = sb.Transition()
+        pptxCheck(tra.Kind() == trb.Kind(), w + (": transition " + tra.Kind().Label() + " vs " + trb.Kind().Label()))
+        if tra.Kind() != TransitionKind.None || !tra.OnClick() || tra.AdvanceAfter() >= 0.0 {
+            pptxCheck(pptxNear(tra.Duration(), trb.Duration(), 0.001), w + ": transition duration")
+        }
+        if tra.Kind().HasDirection() {
+            pptxCheck(tra.Direction() == trb.Direction(), w + ": transition direction")
+        }
+        pptxCheck(tra.OnClick() == trb.OnClick() && pptxNear(tra.AdvanceAfter(), trb.AdvanceAfter(), 0.001), w + ": advance")
+        pptxCompareElements(sa.Elements(), sb.Elements(), ta, tb, true, w)
+        pptxCheck(sa.Animations().Size() == sb.Animations().Size(), w + (": animations " + format.I32(sa.Animations().Size()) + " vs " + format.I32(sb.Animations().Size())))
+        var k = 0
+        while k < sa.Animations().Size() {
+            const aa = sa.Animations().At(k)
+            const ab = sb.Animations().At(k)
+            const aw = w + (" anim" + format.I32(k))
+            pptxCheck(aa.Target() == ab.Target() && !sb.Find(ab.Target()).IsNull(), aw + ": target")
+            pptxCheck(aa.AnimClass() == ab.AnimClass() && aa.Effect() == ab.Effect(), aw + (": effect " + aa.Label() + " vs " + ab.Label()))
+            pptxCheck(aa.Trigger() == ab.Trigger(), aw + ": trigger")
+            if aa.Effect() != AnimEffect.Appear {
+                pptxCheck(pptxNear(aa.Duration(), ab.Duration(), 0.001), aw + (": duration " + values.General(aa.Duration(), 6) + " vs " + values.General(ab.Duration(), 6)))
+            }
+            pptxCheck(pptxNear(aa.Delay(), ab.Delay(), 0.001), aw + ": delay")
+            if aa.Effect().HasDirection() {
+                pptxCheck(aa.Direction() == ab.Direction(), aw + ": direction")
+            }
+            k += 1
+        }
+        i += 1
+    }
+}
+
+fn pptxCheckPackage(data values.Octets) Result<bool, values.Fault> {
+    const got = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got.Clone()
+    const got2 = zip.ReadText("[Content_Types].xml") else fault { return .Err(fault) }
+    const ct = cells.CopyOption(got2)
+    pptxCheck(!ct.IsNone(), "content types present")
+    const got3 = XmlInParse(cells.OrEmpty(ct)) else fault { return .Err(fault) }
+    const doc = got3
+    const defaults = cells.TextSet()
+    const overrides = cells.TextSet()
+    for n in XmlInElements(doc.Root(), .None).Items() {
+        if n.Name() == "Default" {
+            discard defaults.Add(values.Down(cells.OrEmpty(XmlInAttr(n, "Extension"))))
+        }
+        if n.Name() == "Override" {
+            const part = cells.Substring(cells.OrEmpty(XmlInAttr(n, "PartName")), 1, -1)
+            pptxCheck(zip.Has(part), "override part exists: " + part)
+            discard overrides.Add(strings.Copy(part))
+        }
+    }
+    for name in zip.Names().Keys().Items() {
+        if name == "[Content_Types].xml" continue
+        const dot = values.LastIndexOf(name, ".", 0)
+        const ext = values.Down(cells.Substring(name, dot + 1, -1)) if dot >= 0 else ""
+        pptxCheck(overrides.Has(name) || defaults.Has(ext), "content type for " + name)
+        if ext == "xml" || ext == "rels" {
+            const got4 = zip.ReadText(name) else fault { return .Err(fault) }
+            const got5 = XmlInParse(cells.OrEmpty(got4)) else fault { return .Err(fault) }
+            const d = got5
+            if strings.StartsWith(name, "ppt/slides/slide") || strings.StartsWith(name, "ppt/slideLayouts/") || strings.StartsWith(name, "ppt/slideMasters/") {
+                const ids = cells.TextSet()
+                pptxCheckIds(d.Root(), ids, name)
+            }
+        }
+        if ext == "rels" {
+            var source = values.Replaced(name, "_rels/", "")
+            source = cells.Substring(source, 0, cells.Length(source) - 5)
+            if strings.StartsWith(source, "/") {
+                source = cells.Substring(source, 1, -1)
+            }
+            const got4 = zip.ReadText(name) else fault { return .Err(fault) }
+            const got5 = XmlInParse(cells.OrEmpty(got4)) else fault { return .Err(fault) }
+            const r = got5
+            for rel in XmlInElements(r.Root(), .Some("Relationship")).Items() {
+                if cells.IsText(XmlInAttr(rel, "TargetMode"), "External") continue
+                const target = OoxmlRelsResolve("" if source == ".rels" || name == "_rels/.rels" else strings.Copy(source), cells.OrEmpty(XmlInAttr(rel, "Target")))
+                pptxCheck(zip.Has(target), "relationship target exists: " + target + " from " + name)
+            }
+        }
+    }
+    const got4 = zip.ReadText("ppt/presentation.xml") else fault { return .Err(fault) }
+    const got5 = XmlInParse(cells.OrEmpty(got4)) else fault { return .Err(fault) }
+    const pd = got5
+    const slideIds = cells.TextSet()
+    for s in XmlInElements(XmlInChild(pd.Root(), "sldIdLst"), .Some("sldId")).Items() {
+        const id = XmlInAttr(s, "id")
+        pptxCheck(!slideIds.Has(cells.OrEmpty(id)) && numeric.ParseInt(cells.OrEmpty(id)) >= 256, "slide id unique " + cells.OrEmpty(id))
+        discard slideIds.Add(cells.OrEmpty(id))
+    }
+    .Ok(true)
+}
+
+fn pptxCheckIds(n xmldoc.Node, ids cells.Set<String>, part String) void {
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() {
+            c = c.Next()
+            continue
+        }
+        if c.Name() == "Fallback" {
+            c = c.Next()
+            continue
+        }
+        if c.Name() == "cNvPr" {
+            const id = XmlInAttr(c, "id")
+            pptxCheck(!ids.Has(cells.OrEmpty(id)) && numeric.ParseInt(cells.OrEmpty(id)) > 0, "shape id unique " + cells.OrEmpty(id) + " in " + part)
+            discard ids.Add(cells.OrEmpty(id))
+        }
+        pptxCheckIds(c, ids, part)
+        c = c.Next()
+    }
+}
+
+fn pptxTestTemplates() Result<bool, values.Fault> {
+    for t in TemplatesAll().Items() {
+        const p = TemplatesBuild(t.IdValue())
+        p.Properties().SetAuthor("Test Author")
+        p.Properties().SetCreated("2026-01-02T03:04:05Z")
+        p.Properties().SetModified("2026-01-03T03:04:05Z")
+        var data = values.NoOctets()
+        const got = pptxRoundtrip(p, &data) else fault { return .Err(fault) }
+        const q = got.Clone()
+        pptxComparePres(p, q, "template " + t.IdValue())
+        var data2 = values.NoOctets()
+        const got2 = pptxRoundtrip(q, &data2) else fault { return .Err(fault) }
+        const r = got2.Clone()
+        pptxComparePres(p, r, "template twice " + t.IdValue())
+    }
+    .Ok(true)
+}
+
+fn pptxSynthetic() Presentation {
+    const p = FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0)
+    p.SetLoop(true)
+    p.SetUseTimings(false)
+    p.SetFooterText("Footer text")
+    p.SetDateText("Today")
+    p.Properties().SetTitle("Synthetic")
+    p.Properties().SetAuthor("Tester")
+    p.Properties().SetSubject("Everything")
+    p.Properties().SetKeywords("a, b")
+    p.Properties().SetCreated("2026-01-02T03:04:05Z")
+    p.Properties().SetModified("2026-01-03T03:04:05Z")
+    const m2 = FactoryBuildMaster(ThemePresetFind("midnight"), p.Width(), p.Height())
+    m2.SetIdValue("master2")
+    for l in m2.Layouts().Items() {
+        l.SetIdValue("m2-" + l.IdValue())
+    }
+    m2.Layouts().At(1).SetShowMasterShapes(false)
+    m2.Layouts().At(1).SetBackground(NewFillSolid("#223344"))
+    p.Masters().Add(m2.Clone())
+    const png = pptxPngBytes(64, 32, 0.9, 0.2, 0.1)
+    const png2 = pptxPngBytes(16, 16, 0.2, 0.7, 0.3)
+    var s = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.Blank), 1)
+    var k = 0
+    while k <= ShapeKind.Line.Value() {
+        const sh = FactoryShape(p, ShapeKindOf(k), f64.From(10 + k % 9 * 100), f64.From(10 + k / 9 * 120), f64.From(80 + k), 60.0 + f64.From(k) * 0.5)
+        if k % 3 == 0 {
+            sh.SetFill(NewFillSolid("#ff8800@0.5"))
+        } else {
+            if k % 3 == 1 {
+                sh.SetFill(NewFillGradient("accent2", "accent3~0.5+0.1", f64.From(45 + k), k % 2 == 0))
+            }
+        }
+        if ShapeKindOf(k) != ShapeKind.Line {
+            sh.Base.Line().SetColor("dk2" if k % 2 == 0 else "#123456")
+            sh.Base.Line().SetWidth(0.5 + f64.From(k) * 0.25)
+            sh.Base.Line().SetDash(DashKindOf(k % 5))
+        } else {
+            sh.Base.Line().SetHead(ArrowKind.Oval)
+            sh.Base.Line().SetTail(ArrowKind.Triangle)
+            sh.Base.SetFlipH(true)
+        }
+        sh.Base.SetRotation(f64.From(k) * 7.5)
+        sh.Base.SetFlipV(k % 4 == 1)
+        sh.SetCorner(0.05 + f64.From(k) * 0.01)
+        sh.Base.Shadow().SetEnabled(k % 2 == 1)
+        sh.Base.Shadow().SetBlur(f64.From(3 + k))
+        sh.Base.Shadow().SetDistance(2.0)
+        sh.Base.Shadow().SetAngle(f64.From(30 + k))
+        sh.Base.Shadow().SetColor("#330000")
+        sh.Base.Shadow().SetOpacity(0.5)
+        sh.Base.SetLocked(k == 5)
+        sh.Base.SetName("Shape " + format.I32(k))
+        sh.Base.SetDescription("Accessible description" if k == 3 else "")
+        s.Elements().Add(sh.Base.Clone())
+        k += 1
+    }
+    const custom = NewShapeElement(ShapeKind.Custom)
+    custom.Base.SetGeometry(500.0, 400.0, 120.0, 90.0)
+    custom.Path().Add(NewPathCommand(77, cells.RealsOf([0.0, 1.0])))
+    custom.Path().Add(NewPathCommand(76, cells.RealsOf([0.5, 0.0])))
+    custom.Path().Add(NewPathCommand(67, cells.RealsOf([0.7, 0.0, 1.0, 0.3, 1.0, 1.0])))
+    custom.Path().Add(NewPathCommand(81, cells.RealsOf([0.5, 0.8, 0.0, 1.0])))
+    custom.Path().Add(NewPathCommand(90, cells.Reals()))
+    custom.SetFill(NewFillSolid("accent5"))
+    p.AssignIds(custom.Base)
+    s.Elements().Add(custom.Base.Clone())
+    const inner = NewGroupElement()
+    inner.Children().Add(FactoryShape(p, ShapeKind.Ellipse, 700.0, 400.0, 30.0, 30.0).Base.Clone())
+    inner.Children().Add(FactoryShape(p, ShapeKind.Rect, 740.0, 410.0, 20.0, 40.0).Base.Clone())
+    inner.Fit()
+    inner.Base.SetName("Inner")
+    p.AssignIds(inner.Base)
+    const outer = NewGroupElement()
+    outer.Children().Add(inner.Base.Clone())
+    outer.Children().Add(FactoryShape(p, ShapeKind.Star5, 800.0, 380.0, 50.0, 50.0).Base.Clone())
+    outer.Fit()
+    outer.Base.SetName("Outer")
+    p.AssignIds(outer.Base)
+    s.Elements().Add(outer.Base.Clone())
+    s.SetBackground(NewFillPicture(png, "image/png"))
+    s.SetName("Shapes")
+    s = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.TitleContent), 2)
+    s.Placeholder(PlaceholderKind.Title).AsShapeElement().Text().SetPlain("Rich Text")
+    const body = s.Elements().At(1).AsShapeElement().Text()
+    body.Paragraphs().Clear()
+    const items = cells.NewList<NumberStyle>(fn(value NumberStyle) NumberStyle { value }, fn(left NumberStyle, right NumberStyle) bool { left == right })
+    items.Add(NumberStyle.ArabicPeriod)
+    items.Add(NumberStyle.ArabicParen)
+    items.Add(NumberStyle.AlphaLower)
+    items.Add(NumberStyle.AlphaUpper)
+    items.Add(NumberStyle.RomanLower)
+    items.Add(NumberStyle.RomanUpper)
+    const styles = items.Clone()
+    for i in range(0, 6, 1) {
+        const par = NewParagraph("Numbered " + format.I32(i))
+        par.SetBullet(BulletKind.Number)
+        par.SetNumberStyle(styles.At(i))
+        par.SetNumberStart(i + 1)
+        par.SetLevel(i % 3)
+        body.Paragraphs().Add(par.Clone())
+    }
+    const none = NewParagraph("No bullet")
+    none.SetBullet(BulletKind.None)
+    none.SetAlign(TextAlign.Right)
+    body.Paragraphs().Add(none.Clone())
+    const chr = NewParagraph("Char bullet")
+    chr.SetBullet(BulletKind.Char)
+    chr.SetBulletChar("▪")
+    chr.SetBulletColor("accent2")
+    chr.SetAlign(TextAlign.Justify)
+    chr.SetSpaceBefore(6.0)
+    chr.SetSpaceAfter(3.5)
+    chr.SetLineSpacing(1.25)
+    body.Paragraphs().Add(chr.Clone())
+    const inherit = NewParagraph("Inherited")
+    inherit.SetAlign(TextAlign.Center)
+    inherit.EndFormat().SetSize(17.0)
+    inherit.EndFormat().SetBold(1)
+    inherit.EndFormat().SetColor("#00ff00")
+    body.Paragraphs().Add(inherit.Clone())
+    body.SetAutofit(AutoFit.Shrink)
+    body.SetFontScale(0.85)
+    body.SetLineReduction(0.1)
+    const tb = FactoryTextBox(p, 40.0, 380.0, 400.0, "", 0.0)
+    tb.Text().Paragraphs().Clear()
+    const rp = NewParagraph("")
+    const r1 = NewTextRun("Bold ")
+    r1.SetBold(1)
+    r1.SetItalic(0)
+    r1.SetSize(21.5)
+    r1.SetFont("Georgia")
+    rp.Runs().Add(r1.Clone())
+    const r2 = NewTextRun("italic underline strike")
+    r2.SetItalic(1)
+    r2.SetUnderline(1)
+    r2.SetStrike(1)
+    r2.SetColor("accent4~0.75+0.1@0.8")
+    r2.SetHighlight("#ffff00")
+    rp.Runs().Add(r2.Clone())
+    const r3 = NewTextRun("super")
+    r3.SetBaseline(1)
+    r3.SetBold(0)
+    r3.SetUnderline(0)
+    r3.SetStrike(0)
+    rp.Runs().Add(r3.Clone())
+    const r4 = NewTextRun("sub")
+    r4.SetBaseline(-1)
+    r4.SetFont("+mj-lt")
+    rp.Runs().Add(r4.Clone())
+    const r5 = NewTextRun("link")
+    r5.SetLink("https://example.org/a?b=c&d=e")
+    rp.Runs().Add(r5.Clone())
+    const r6 = NewTextRun(("line one" + cells.CharText(11) + "line two" + cells.CharText(11)))
+    r6.SetColor("tx2")
+    rp.Runs().Add(r6.Clone())
+    rp.Runs().Add(FactoryFieldRun("slidenum", "7"))
+    rp.Runs().Add(FactoryFieldRun("datetime1", "1/1/2026"))
+    tb.Text().Paragraphs().Add(rp.Clone())
+    tb.Text().SetAnchor(TextAnchor.Bottom)
+    tb.Text().SetWrap(false)
+    tb.Text().SetColumns(2)
+    tb.Text().SetInsetLeft(1.5)
+    tb.Text().SetInsetTop(2.0)
+    tb.Text().SetInsetRight(3.0)
+    tb.Text().SetInsetBottom(4.0)
+    tb.SetListStyle(NewTextStyle())
+    tb.ListStyle().Levels().At(0).SetSize(13.0)
+    tb.ListStyle().Levels().At(0).SetColor("accent6")
+    tb.ListStyle().Levels().At(0).SetCaps(true)
+    tb.ListStyle().Levels().At(2).SetBullet(BulletKind.Char)
+    tb.ListStyle().Levels().At(2).SetBulletChar("+")
+    tb.ListStyle().Levels().At(2).SetMargin(30.0)
+    tb.ListStyle().Levels().At(2).SetIndent(-10.0)
+    s.Elements().Add(tb.Base.Clone())
+    const vert = FactoryTextBox(p, 600.0, 100.0, 80.0, "Vertical", 0.0)
+    vert.Text().SetVertical(true)
+    vert.Text().SetAutofit(AutoFit.None)
+    s.Elements().Add(vert.Base.Clone())
+    s.SetNotes("First note line\nSecond note line")
+    s.SetHidden(true)
+    s.SetShowMasterShapes(false)
+    s = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.PictureCaption), 3)
+    const img = NewImageElement(png, "image/png")
+    img.Base.SetGeometry(100.0, 100.0, 300.0, 150.0)
+    img.SetCropLeft(0.1)
+    img.SetCropTop(0.05)
+    img.SetCropRight(0.2)
+    img.SetCropBottom(0.15)
+    img.SetBrightness(0.2)
+    img.SetContrast(-0.3)
+    img.SetSaturation(0.5)
+    img.SetSepia(true)
+    img.SetBlur(2.5)
+    img.SetOpacity(0.7)
+    img.SetCorner(0.12)
+    img.Base.Line().SetColor("accent1")
+    img.Base.Line().SetWidth(3.0)
+    img.Base.Shadow().SetEnabled(true)
+    img.Base.SetLocked(true)
+    img.Base.SetDescription("Red picture")
+    img.Base.SetName("Picture")
+    p.AssignIds(img.Base)
+    s.Elements().Add(img.Base.Clone())
+    const gray = NewImageElement(png2, "image/png")
+    gray.Base.SetGeometry(450.0, 100.0, 100.0, 100.0)
+    gray.SetSaturation(0.0)
+    gray.Base.SetRotation(12.0)
+    gray.Base.SetFlipH(true)
+    p.AssignIds(gray.Base)
+    s.Elements().Add(gray.Base.Clone())
+    const same = NewImageElement(png, "image/png")
+    same.Base.SetGeometry(600.0, 100.0, 64.0, 32.0)
+    p.AssignIds(same.Base)
+    s.Elements().Add(same.Base.Clone())
+    const phImg = NewImageElement(png2, "image/png")
+    for e in s.Elements().Items() {
+        if e.Placeholder() == PlaceholderKind.Picture {
+            phImg.Base.SetGeometry(e.X(), e.Y(), e.W(), e.H())
+            phImg.Base.SetPlaceholder(PlaceholderKind.Picture)
+            phImg.Base.SetPlaceholderIdx(e.PlaceholderIdx())
+            phImg.Base.SetInheritGeometry(true)
+        }
+    }
+    p.AssignIds(phImg.Base)
+    s.Elements().Add(phImg.Base.Clone())
+    const radial = FactoryShape(p, ShapeKind.Ellipse, 700.0, 300.0, 120.0, 120.0)
+    radial.SetFill(NewFillGradient("#ffffff", "accent1", 0.0, true))
+    radial.Fill().Stops().Insert(1, NewGradientStop(0.4, "#ff00ff@0.3"))
+    s.Elements().Add(radial.Base.Clone())
+    s.SetBackground(NewFillGradient("lt2", "#445566", 135.0, false))
+    s = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.TitleOnly), 4)
+    const t = NewTableElement(4, 4, 600.0, 36.0)
+    t.Base.SetGeometry(60.0, 120.0, 600.0, 144.0)
+    for r in range(0, 4, 1) {
+        for c in range(0, 4, 1) {
+            t.Cells().At(r).At(c).Text().SetPlain("R" + format.I32(r) + "C" + format.I32(c))
+        }
+    }
+    t.Merge(1, 1, 2, 2)
+    t.Merge(3, 0, 3, 1)
+    t.Cells().At(0).At(3).SetFill("#ffcc00")
+    t.Cells().At(1).At(0).SetAnchor(TextAnchor.Middle)
+    t.Cells().At(2).At(3).SetAnchor(TextAnchor.Bottom)
+    t.Cells().At(0).At(0).Text().Paragraphs().At(0).Runs().At(0).SetBold(1)
+    t.SetFirstCol(true)
+    t.SetLastRow(true)
+    t.SetBandedRows(false)
+    t.SetBandedCols(true)
+    t.SetStyleColor("accent3")
+    t.Border().SetColor("#000000")
+    t.Border().SetWidth(2.0)
+    t.Border().SetDash(DashKind.Dash)
+    t.ColWidths().Set(0, 180.0)
+    t.ColWidths().Set(1, 140.0)
+    t.ColWidths().Set(2, 140.0)
+    t.ColWidths().Set(3, 140.0)
+    t.RowHeights().Set(2, 50.0)
+    t.SyncSize()
+    t.Base.SetName("Table")
+    p.AssignIds(t.Base)
+    s.Elements().Add(t.Base.Clone())
+    const items2 = cells.NewList<ChartKind>(fn(value ChartKind) ChartKind { value }, fn(left ChartKind, right ChartKind) bool { left == right })
+    items2.Add(ChartKind.Column)
+    items2.Add(ChartKind.Bar)
+    items2.Add(ChartKind.Line)
+    items2.Add(ChartKind.Pie)
+    items2.Add(ChartKind.Doughnut)
+    items2.Add(ChartKind.Area)
+    items2.Add(ChartKind.Scatter)
+    const kinds = items2.Clone()
+    s = FactoryAddSlide(p, p.Masters().At(1).Layouts().At(1), 5)
+    for i in range(0, kinds.Size(), 1) {
+        const ch = NewChartElement(kinds.At(i))
+        ch.Base.SetGeometry(f64.From(20 + i % 4 * 230), f64.From(40 + i / 4 * 250), 220.0, 230.0)
+        ch.SampleData()
+        ch.SetTitle("Chart " + format.I32(i) if i % 2 == 0 else "")
+        ch.SetLegend(LegendPositionOf(i % 5))
+        ch.SetDataLabels(i % 2 == 1)
+        ch.SetGridlines(i != 2)
+        ch.SetSmooth(kinds.At(i) == ChartKind.Line)
+        if !kinds.At(i).IsRadial() {
+            ch.SetGrouping(ChartGroupingOf(i % 3))
+        }
+        if kinds.At(i) == ChartKind.Scatter {
+            ch.Categories().Clear()
+            for c in cells.TextsOf(["1", "2.5", "4", "10"]).Items() {
+                ch.Categories().Add(strings.Copy(c))
+            }
+            ch.SetGrouping(ChartGrouping.Clustered)
+            ch.SetSmooth(true)
+        }
+        ch.Series().At(0).SetColor("accent6")
+        if ch.Series().Size() > 1 {
+            ch.Series().At(1).Values().Set(2, 0.0)
+        }
+        ch.SetTextColor("#333333" if i == 0 else "")
+        ch.SetLink("/home/user/Documents/Quarterly Sales.xlsx\tCombo\t#0" if i == 0 else "")
+        ch.Base.SetName("Chart " + format.I32(i))
+        p.AssignIds(ch.Base)
+        s.Elements().Add(ch.Base.Clone())
+    }
+    s = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.Blank), 6)
+    const shapes = cells.Handles<Element>()
+    for i in range(0, 12, 1) {
+        const sh = FactoryShape(p, ShapeKind.Rect, f64.From(20 + i * 70), 200.0, 60.0, 60.0)
+        s.Elements().Add(sh.Base.Clone())
+        shapes.Add(sh.Base.Clone())
+    }
+    const entr = AnimEffectEntrance().Copy()
+    const items3 = cells.NewList<Direction>(fn(value Direction) Direction { value }, fn(left Direction, right Direction) bool { left == right })
+    items3.Add(Direction.FromLeft)
+    items3.Add(Direction.FromRight)
+    items3.Add(Direction.FromTop)
+    items3.Add(Direction.FromBottom)
+    const dirs = items3.Clone()
+    var n = 0
+    const auto = NewAnimation(shapes.At(11).IdValue())
+    auto.SetEffect(AnimEffect.Fade)
+    auto.SetTrigger(AnimTrigger.AfterPrevious)
+    auto.SetDuration(0.4)
+    s.Animations().Add(auto.Clone())
+    for eff in entr.Items() {
+        const a = NewAnimation(shapes.At(n % 11).IdValue())
+        a.SetEffect(eff)
+        a.SetDirection(dirs.At(n % 4))
+        a.SetTrigger(AnimTriggerOf(n % 3))
+        a.SetDuration(0.25 + f64.From(n) * 0.1)
+        a.SetDelay(f64.From(n) * 0.05)
+        s.Animations().Add(a.Clone())
+        n += 1
+    }
+    for eff2 in entr.Items() {
+        const a = NewAnimation(shapes.At(n % 11).IdValue())
+        a.SetAnimClass(AnimClass.Exit)
+        a.SetEffect(eff2)
+        a.SetDirection(dirs.At((n + 1) % 4))
+        a.SetTrigger(AnimTriggerOf(n % 3))
+        a.SetDuration(0.3 + f64.From(n) * 0.02)
+        s.Animations().Add(a.Clone())
+        n += 1
+    }
+    for eff3 in AnimEffectEmphasis().Items() {
+        const a = NewAnimation(shapes.At(n % 11).IdValue())
+        a.SetAnimClass(AnimClass.Emphasis)
+        a.SetEffect(eff3)
+        a.SetTrigger(AnimTrigger.OnClick)
+        a.SetDuration(0.8)
+        s.Animations().Add(a.Clone())
+        n += 1
+    }
+    const fl = NewAnimation(shapes.At(0).IdValue())
+    fl.SetEffect(AnimEffect.Float)
+    fl.SetDirection(Direction.FromTop)
+    s.Animations().Add(fl.Clone())
+    for i in range(0, TransitionKindAll().Size(), 1) {
+        const ts = FactoryAddSlide(p, p.Master().LayoutOfKind(LayoutKind.Section) if i % 2 == 0 else p.Masters().At(1).Layouts().At(2), p.Slides().Size())
+        ts.Placeholder(PlaceholderKind.Title).AsShapeElement().Text().SetPlain("Transition " + format.I32(i))
+        ts.Transition().SetKind(TransitionKindAll().At(i))
+        ts.Transition().SetDirection(dirs.At(i % 4))
+        ts.Transition().SetDuration(0.3 + f64.From(i) * 0.137)
+        ts.Transition().SetOnClick(i % 3 != 0)
+        ts.Transition().SetAdvanceAfter(2.5 + f64.From(i) if i % 2 == 0 else -1.0)
+    }
+    return p
+}
+
+fn pptxTestSynthetic() Result<bool, values.Fault> {
+    const p = pptxSynthetic()
+    var data = values.NoOctets()
+    const got = pptxRoundtrip(p, &data) else fault { return .Err(fault) }
+    const q = got.Clone()
+    pptxComparePres(p, q, "synthetic")
+    var data2 = values.NoOctets()
+    const got2 = pptxRoundtrip(q, &data2) else fault { return .Err(fault) }
+    const r = got2.Clone()
+    pptxComparePres(p, r, "synthetic twice")
+    const got3 = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got3.Clone()
+    var media = 0
+    for name in zip.Names().Keys().Items() {
+        if strings.StartsWith(name, "ppt/media/") {
+            media += 1
+        }
+    }
+    pptxCheck(media == 2, "images are stored once each, found " + format.I32(media))
+    pptxCheck(zip.Has("ppt/charts/chart7.xml"), "seven chart parts")
+    pptxCheck(zip.Has("ppt/notesSlides/notesSlide3.xml"), "notes slide part for slide 3")
+    pptxCheck(zip.Has("ppt/slideMasters/slideMaster2.xml"), "second master part")
+    const got4 = zip.ReadText("ppt/slides/slide7.xml") else fault { return .Err(fault) }
+    const timing = cells.CopyOption(got4)
+    pptxCheck(strings.Contains(cells.OrEmpty(timing), "nodeType=\"mainSeq\"") && strings.Contains(cells.OrEmpty(timing), "p:bldLst") && strings.Contains(cells.OrEmpty(timing), "ppt_x") && strings.Contains(cells.OrEmpty(timing), "p:animScale") && strings.Contains(cells.OrEmpty(timing), "p:animRot") && strings.Contains(cells.OrEmpty(timing), "filter=\"wipe("), "timing tree has real behaviours")
+    const got5 = zip.ReadText("ppt/slides/slide8.xml") else fault { return .Err(fault) }
+    const trans = cells.CopyOption(got5)
+    pptxCheck(strings.Contains(cells.OrEmpty(trans), "mc:AlternateContent") && strings.Contains(cells.OrEmpty(trans), "p14:dur="), "transition with exact duration")
+    const got6 = zip.ReadText("ppt/slides/slide4.xml") else fault { return .Err(fault) }
+    const pic = cells.CopyOption(got6)
+    pptxCheck(strings.Contains(cells.OrEmpty(pic), "a:srcRect") && strings.Contains(cells.OrEmpty(pic), "a:alphaModFix") && strings.Contains(cells.OrEmpty(pic), "a:grayscl") && strings.Contains(cells.OrEmpty(pic), "sg:filters"), "picture effects written")
+    .Ok(true)
+}
+
+fn pptxTestFixtureRealistic() Result<bool, values.Fault> {
+    const got = pptxReadFixture("pptx-realistic", true) else fault { return .Err(fault) }
+    const p = got.Clone()
+    pptxCheck(p.Slides().Size() == 3, "fixture slides")
+    pptxCheck(p.Masters().Size() == 1 && p.Master().Layouts().Size() == 2, "fixture master and layouts")
+    pptxCheck(p.Master().Layouts().At(0).Name() == "Title Slide" && p.Master().Layouts().At(0).Kind() == LayoutKind.Title, "layout 1")
+    pptxCheck(p.Master().Layouts().At(1).Name() == "Title and Content" && p.Master().Layouts().At(1).Kind() == LayoutKind.TitleContent, "layout 2")
+    pptxCheck(pptxNear(p.Width(), 960.0, 0.01) && pptxNear(p.Height(), 540.0, 0.01), "fixture size")
+    pptxCheck(p.Properties().Title() == "Quarterly Results" && p.Properties().Author() == "Ada Lovelace", "core properties")
+    const th = p.Theme()
+    pptxCheck(th.Name() == "Office Theme" && values.Down(th.SchemeHex("accent1")) == "#4472c4" && th.SchemeHex("dk1") == "#000000" && values.Down(th.SchemeHex("lt1")) == "#ffffff", "theme colors")
+    pptxCheck(th.MajorFont() == "Calibri Light" && th.MinorFont() == "Calibri", "theme fonts")
+    pptxCheck(p.Master().Background().Kind() == FillKind.Solid && p.Master().Background().Color() == "lt1", "master background from bgRef")
+    pptxCheck(pptxNear(p.Master().TitleStyle().Levels().At(0).Size(), 44.0, 0.01) && p.Master().TitleStyle().Levels().At(0).Font() == "+mj-lt", "title style")
+    pptxCheck(p.Master().BodyStyle().Levels().At(0).Bullet() == BulletKind.Char && p.Master().BodyStyle().Levels().At(0).BulletChar() == "•" && pptxNear(p.Master().BodyStyle().Levels().At(0).Margin(), 18.0, 0.01) && pptxNear(p.Master().BodyStyle().Levels().At(0).Indent(), -18.0, 0.01), "body style")
+    pptxCheck(pptxNear(p.Master().BodyStyle().Levels().At(1).Size(), 24.0, 0.01) && pptxNear(p.Master().BodyStyle().Levels().At(0).LineSpacing(), 0.9, 1e-6), "body style level 2")
+    const s1 = p.Slides().At(0)
+    const title = s1.Placeholder(PlaceholderKind.CenterTitle)
+    pptxCheck(!title.IsNull() && title.InheritGeometry(), "slide 1 title inherits geometry")
+    pptxCheck(pptxNear(title.X(), 120.0, 0.01) && pptxNear(title.Y(), 1122363.0 / 12700.0, 0.01) && pptxNear(title.W(), 720.0, 0.01), "slide 1 title geometry from layout")
+    pptxCheck(s1.Title() == "Quarterly Results", "slide 1 title text")
+    const ls = p.LevelStyle(s1, p.LayoutFor(s1), p.Master(), title, 0)
+    pptxCheck(pptxNear(ls.Size(), 60.0, 0.01) && ls.Align() == TextAlign.Center, "title inherits layout list style")
+    const sub = s1.Placeholder(PlaceholderKind.Subtitle).AsShapeElement()
+    pptxCheck(sub.Base.PlaceholderIdx() == 1 && sub.Text().Paragraphs().At(0).Runs().Size() == 3, "subtitle runs")
+    pptxCheck(sub.Text().Paragraphs().At(0).Runs().At(1).Text() == " ", "whitespace run preserved")
+    pptxCheck(sub.Text().Paragraphs().At(0).Runs().At(0).Bold() == 1 && sub.Text().Paragraphs().At(0).Runs().At(2).Italic() == 1 && sub.Text().Paragraphs().At(0).Runs().At(2).Color() == "#c00000", "subtitle formatting")
+    pptxCheck(sub.Text().Autofit() == AutoFit.Shrink && pptxNear(sub.Text().FontScale(), 0.925, 1e-6) && pptxNear(sub.Text().LineReduction(), 0.1, 1e-6), "normAutofit")
+    const pic = s1.Elements().At(2).AsImageElement()
+    pptxCheck(!pic.IsNull() && pic.Base.Description() == "A small logo" && pptxNear(pic.Opacity(), 0.8, 0.01) && pptxNear(pic.CropLeft(), 0.1, 0.01) && pptxNear(pic.CropBottom(), 0.05, 0.01), "picture")
+    var iw = 0
+    var ih = 0
+    pptxCheck(ImageCacheSizeOf(pic.Data(), &iw, &ih) && iw == 40 && ih == 20, "picture data decodes")
+    const s2 = p.Slides().At(1)
+    pptxCheck(s2.Elements().Size() == 5, "slide 2 elements " + format.I32(s2.Elements().Size()))
+    const content = s2.Elements().At(1).AsShapeElement()
+    pptxCheck(content.Base.Placeholder() == PlaceholderKind.Object && content.Base.PlaceholderIdx() == 1 && content.Base.InheritGeometry(), "content placeholder")
+    pptxCheck(pptxNear(content.Base.Y(), 1825625.0 / 12700.0, 0.01), "content geometry from master")
+    pptxCheck(content.Text().Paragraphs().Size() == 3 && content.Text().Paragraphs().At(1).Level() == 1 && content.Text().Paragraphs().At(2).Bullet() == BulletKind.None, "content paragraphs")
+    pptxCheck(content.Text().Paragraphs().At(2).Runs().At(0).Link() == "https://example.org/report", "hyperlink")
+    const styled = s2.Elements().At(2).AsShapeElement()
+    pptxCheck(styled.Shape() == ShapeKind.RoundRect && pptxNear(styled.Corner(), 0.25, 0.01) && pptxNear(styled.Base.Rotation(), 30.0, 0.01), "styled shape geometry")
+    pptxCheck(styled.Fill().Kind() == FillKind.Solid && styled.Fill().Color() == "accent1", "fillRef applied")
+    pptxCheck(styled.Base.Line().Color() == "accent1~0.5" && pptxNear(styled.Base.Line().Width(), 1.0, 0.01), "lnRef applied: " + styled.Base.Line().Color() + " " + values.General(styled.Base.Line().Width(), 6))
+    pptxCheck(styled.Text().Paragraphs().At(0).Runs().At(0).Color() == "lt1", "fontRef color applied")
+    pptxCheck(styled.Text().AnchorSet() && styled.Text().Anchor() == TextAnchor.Middle, "shape anchor")
+    const grp = s2.Elements().At(3).AsGroupElement()
+    pptxCheck(!grp.IsNull() && grp.Children().Size() == 2, "group")
+    pptxCheck(pptxNear(grp.Base.X(), 500.0, 0.01) && pptxNear(grp.Base.W(), 200.0, 0.01) && pptxNear(grp.Base.H(), 100.0, 0.01), "group geometry")
+    const oval = grp.Children().At(0)
+    const rect = grp.Children().At(1).AsShapeElement()
+    pptxCheck(pptxNear(oval.X(), 500.0, 0.01) && pptxNear(oval.Y(), 360.0, 0.01) && pptxNear(oval.W(), 100.0, 0.01) && pptxNear(oval.H(), 100.0, 0.01), "group child scaled from child space")
+    pptxCheck(pptxNear(rect.Base.X(), 600.0, 0.01) && rect.Fill().Kind() == FillKind.Gradient && rect.Fill().Stops().At(1).Color() == "accent2~0.5", "second child")
+    pptxCheck(rect.Base.Shadow().Enabled() && pptxNear(rect.Base.Shadow().Opacity(), 0.4, 0.01) && rect.Base.Shadow().Color() == "#000000" && pptxNear(rect.Base.Shadow().Angle(), 45.0, 0.01), "shadow from prstClr")
+    const arrow = s2.Elements().At(4).AsShapeElement()
+    pptxCheck(arrow.Shape() == ShapeKind.Line && arrow.Base.FlipV() && arrow.Base.Line().Tail() == ArrowKind.Triangle && arrow.Base.Line().Dash() == DashKind.Dash && pptxNear(arrow.Base.Line().Width(), 2.25, 0.01) && arrow.Base.Line().Color() == "dk1", "connector")
+    pptxCheck(s2.Transition().Kind() == TransitionKind.Vortex && s2.Transition().Variant() == 1 && pptxNear(s2.Transition().Duration(), 2.0, 0.01), "p14 vortex transition read")
+    pptxCheck(s2.Animations().Size() == 2, "fixture animations")
+    const fly = s2.Animations().At(0)
+    pptxCheck(fly.Effect() == AnimEffect.Fly && fly.AnimClass() == AnimClass.Entrance && fly.Direction() == Direction.FromBottom && fly.Trigger() == AnimTrigger.OnClick && pptxNear(fly.Duration(), 0.5, 0.01) && fly.Target() == styled.Base.IdValue(), "fly in")
+    const fade = s2.Animations().At(1)
+    pptxCheck(fade.Effect() == AnimEffect.Fade && fade.Trigger() == AnimTrigger.AfterPrevious && pptxNear(fade.Duration(), 0.75, 0.01) && pptxNear(fade.Delay(), 0.25, 0.01) && fade.Target() == grp.Base.IdValue(), "fade after previous")
+    const s3 = p.Slides().At(2)
+    pptxCheck(s3.Notes() == "Mention the new office\nThank the sales team", "notes text")
+    const table = s3.Elements().At(1).AsTableElement()
+    pptxCheck(!table.IsNull() && table.Rows() == 3 && table.Cols() == 3 && table.StyleColor() == "accent2", "table with built-in style")
+    pptxCheck(table.FirstRow() && table.BandedRows() && !table.FirstCol(), "table flags")
+    pptxCheck(table.Cells().At(2).At(0).ColSpan() == 2 && table.Cells().At(2).At(1).Covered() && table.Cells().At(2).At(2).Anchor() == TextAnchor.Middle, "table merge and anchor")
+    pptxCheck(table.Cells().At(1).At(1).Text().PlainText() == "4.2M" && pptxNear(table.ColWidths().At(0), 160.0, 0.01), "table cells")
+    const chart = s3.Elements().At(2).AsChartElement()
+    pptxCheck(!chart.IsNull() && chart.Chart() == ChartKind.Column && chart.Grouping() == ChartGrouping.Clustered, "chart kind")
+    pptxCheck(chart.Title() == "Revenue by Quarter" && chart.Legend() == LegendPosition.Bottom && chart.Gridlines(), "chart title legend grid")
+    pptxCheck(chart.Categories().Size() == 3 && chart.Categories().At(2) == "Q3", "chart categories")
+    pptxCheck(chart.Series().Size() == 2 && chart.Series().At(0).Name() == "2023" && chart.Series().At(0).Color() == "accent1" && pptxNear(chart.Series().At(0).ValueAt(0), 4.3, 0.01), "chart series")
+    pptxCheck(chart.Series().At(1).Values().Size() == 3 && values.IsGap(chart.Series().At(1).Values().At(1)) && pptxNear(chart.Series().At(1).ValueAt(2), 4.0, 0.01), "chart gaps")
+    const ids = cells.IntSet()
+    for s in p.Slides().Items() {
+        for e in s.Elements().Items() {
+            pptxCheck(!ids.Has(e.IdValue()), "unique ids after load")
+            discard ids.Add(e.IdValue())
+        }
+    }
+    var data = values.NoOctets()
+    const got2 = pptxRoundtrip(p, &data) else fault { return .Err(fault) }
+    const again = got2.Clone()
+    pptxComparePres(p, again, "fixture realistic round trip")
+    .Ok(true)
+}
+
+fn pptxTestFixtureMinimal() Result<bool, values.Fault> {
+    const got = pptxReadFixture("pptx-minimal", false) else fault { return .Err(fault) }
+    const p = got.Clone()
+    pptxCheck(p.Slides().Size() == 1 && pptxNear(p.Width(), 720.0, 0.01) && pptxNear(p.Height(), 540.0, 0.01), "minimal deck")
+    pptxCheck(p.Theme().Name() == "Night" && p.Theme().MajorFont() == "Georgia", "minimal theme")
+    const bg = p.Master().Background()
+    pptxCheck(bg.Kind() == FillKind.Gradient && bg.Radial() && bg.Stops().At(0).Color() == "dk2" && bg.Stops().At(1).Color() == "dk1", "radial background with dark clrMap")
+    const layout = p.Master().Layouts().At(0)
+    pptxCheck(!layout.ShowMasterShapes() && layout.Name() == "Only Title" && layout.Kind() == LayoutKind.Custom, "layout without type")
+    const s = p.Slides().At(0)
+    pptxCheck(s.Hidden() && s.Name() == "Intro", "hidden named slide")
+    pptxCheck(s.Elements().Size() == 3, "hidden element skipped and fallback taken: " + format.I32(s.Elements().Size()))
+    const title = s.Elements().At(0).AsShapeElement()
+    pptxCheck(title.Base.InheritGeometry() && pptxNear(title.Base.X(), 36.0, 0.01) && pptxNear(title.Base.W(), 648.0, 0.01), "title from master geometry")
+    const p0 = title.Text().Paragraphs().At(0)
+    pptxCheck(p0.Runs().Size() == 1 && p0.Runs().At(0).Text() == ("First line" + cells.CharText(11) + "Second line") && p0.Runs().At(0).Color() == "lt1", "soft break and mapped tx1")
+    pptxCheck(title.Text().Paragraphs().At(1).Runs().At(0).Field() == "datetime1", "datetime field")
+    const free = s.Elements().At(1).AsShapeElement()
+    pptxCheck(free.Shape() == ShapeKind.Custom && free.Path().Size() == 4 && free.Path().At(2).Op() == 67 && pptxNear(free.Path().At(2).Pts().At(2), 1.0, 0.01) && pptxNear(free.Path().At(1).Pts().At(0), 0.5, 0.01), "custom geometry normalized")
+    pptxCheck(free.Fill().Kind() == FillKind.Solid && free.Fill().Color() == "accent2", "pattern fill as solid")
+    const fb = s.Elements().At(2).AsShapeElement()
+    pptxCheck(fb.Base.Name() == "Fallback Shape" && fb.PresetName() == "flowChartDecision" && fb.TextBox() && !fb.Text().Wrap() && fb.Text().Autofit() == AutoFit.Resize, "alternate content fallback")
+    pptxCheck(fb.Text().Anchor() == TextAnchor.Bottom && pptxNear(fb.Text().InsetLeft(), 0.0, 0.01), "fallback body props")
+    const fp = fb.Text().Paragraphs().At(0)
+    pptxCheck(fp.Bullet() == BulletKind.Number && fp.NumberStyle() == NumberStyle.RomanUpper && fp.NumberStart() == 3 && fp.Align() == TextAlign.Right, "numbered paragraph")
+    const fr = fp.Runs().At(0)
+    pptxCheck(pptxNear(fr.Size(), 14.5, 0.01) && fr.Underline() == 1 && fr.Strike() == 1 && fr.Baseline() == 1 && fr.Highlight() == "#ffff00" && fr.Font() == "+mj-lt", "run attributes")
+    pptxCheck(s.Transition().Kind() == TransitionKind.Push && s.Transition().Direction() == Direction.FromBottom && !s.Transition().OnClick() && pptxNear(s.Transition().AdvanceAfter(), 4.0, 0.01) && pptxNear(s.Transition().Duration(), 0.5, 0.01), "plain transition")
+    var data = values.NoOctets()
+    const got2 = pptxRoundtrip(p, &data) else fault { return .Err(fault) }
+    const again = got2.Clone()
+    pptxComparePres(p, again, "fixture minimal round trip")
+    .Ok(true)
+}
+
+fn pptxTestZeroHeightRows() Result<bool, values.Fault> {
+    const got = pptxReadFixture("pptx-zero-rows", false) else fault { return .Err(fault) }
+    const p = got.Clone()
+    var t = NoTableElement()
+    for e in p.Slides().At(0).Elements().Items() {
+        if e.IsTableElement() {
+            t = e.AsTableElement()
+        }
+    }
+    pptxCheck(!t.IsNull() && t.Rows() == 5, "table read")
+    var sum = 0.0
+    for h in t.RowHeights().Items() {
+        pptxCheck(h > 20.0, "row height " + values.Fixed(h, 1))
+        sum += h
+    }
+    pptxCheck(pptxNear(sum, t.Base.H(), 1.0), "rows fill the frame: " + values.Fixed(sum, 1) + " of " + values.Fixed(t.Base.H(), 1))
+    .Ok(true)
+}
+
+fn pptxTestErrors() void {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = NewZipReader(NewZipWriter().Finish()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const got2 = NewPptxReader(got).Read() else fault {
+            failure = .Some(fault)
+            break
+        }
+        pptxCheck(false, "empty package must fail")
+        break
+    }
+    match failure {
+        Some(e): {
+            pptxCheck(true, "empty package fails")
+        }
+        None: {}
+    }
+    const zip = NewZipWriter()
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const done = zip.AddText("ppt/presentation.xml", "<p:presentation xmlns:p=\"x\"><broken", true) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        discard done
+        const got = NewZipReader(zip.Finish()) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const got2 = NewPptxReader(got).Read() else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        pptxCheck(false, "malformed xml must fail")
+        break
+    }
+    match failure2 {
+        Some(e): {
+            pptxCheck(true, "malformed xml fails")
+        }
+        None: {}
+    }
+}
+
+test "pptx templates" {
+    match pptxTestTemplates() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "pptx synthetic" {
+    match pptxTestSynthetic() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "pptx fixture realistic" {
+    match pptxTestFixtureRealistic() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "pptx fixture minimal" {
+    match pptxTestFixtureMinimal() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "pptx zero height rows" {
+    match pptxTestZeroHeightRows() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "pptx errors" {
+    pptxTestErrors()
+}

@@ -1,0 +1,740 @@
+package main
+
+import sinty.appcore
+import sinty.cells
+import sinty.collab
+import sinty.fibers
+import sinty.i18n
+import sinty.jsondoc
+import sinty.live
+import sinty.streams
+import sinty.values
+import sinty.websocket
+import std.format
+import std.text as strings
+
+struct liveSessionRemoteDeck {
+    deck values.Octets
+    dirty cells.List<i32>
+    order cells.List<i32>
+    design bool
+    who String
+}
+
+struct livePeerData {
+    id String
+    name String
+    color String
+    slide i32
+}
+
+struct LivePeer implements cells.Handle<LivePeer> {
+    cell cells.Cell<livePeerData>
+
+    fn Clone(self) LivePeer { LivePeer { cell = self.cell.Clone() } }
+
+    fn Same(self, other LivePeer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data livePeerData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data livePeerData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data livePeerData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data livePeerData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data livePeerData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data livePeerData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Slide(self) i32 { cells.Read(self.cell, fn(data livePeerData) i32 { data.slide }) }
+
+    fn SetSlide(self, value i32) void { self.cell.Edit(fn(&data livePeerData) void capture(value) { data.slide = value }) }
+}
+
+fn NoLivePeer() LivePeer { LivePeer { cell = cells.NullCell<livePeerData>() } }
+
+fn livePeerFields() livePeerData {
+
+    livePeerData {
+        id = ""
+        name = ""
+        color = "#1c71d8"
+        slide = -1
+    }
+}
+
+fn freshLivePeer() LivePeer {
+
+    LivePeer { cell = cells.NewCell(livePeerFields()) }
+}
+
+fn NewLivePeer() LivePeer {
+    const made = freshLivePeer()
+    made
+}
+
+struct liveSessionData {
+    hosting bool
+    link String
+    name String
+    color String
+    myId String
+    peers cells.Map<String, LivePeer>
+    server websocket.Server
+    sockets cells.Map<String, websocket.Connection>
+    token String
+    currentDeck String
+    currentOrder cells.List<i32>
+    nextId i32
+    ws websocket.Connection
+    collabSession String
+    collab bool
+    collabRawId u64
+    collabJoinedId u64
+    collabEndedId u64
+    mySlide i32
+    remoteDeckEvent cells.Signal<liveSessionRemoteDeck>
+    peersChangedEvent cells.Signal<bool>
+    endedEvent cells.Signal<String>
+}
+
+struct LiveSession implements cells.Handle<LiveSession> {
+    cell cells.Cell<liveSessionData>
+
+    fn Clone(self) LiveSession { LiveSession { cell = self.cell.Clone() } }
+
+    fn Same(self, other LiveSession) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Hosting(self) bool { cells.Read(self.cell, fn(data liveSessionData) bool { data.hosting }) }
+
+    fn SetHosting(self, value bool) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.hosting = value }) }
+
+    fn Link(self) String { cells.Read(self.cell, fn(data liveSessionData) String { strings.Copy(data.link) }) }
+
+    fn SetLink(self, value String) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.link = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data liveSessionData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data liveSessionData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn MyId(self) String { cells.Read(self.cell, fn(data liveSessionData) String { strings.Copy(data.myId) }) }
+
+    fn SetMyId(self, value String) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.myId = strings.Copy(value) }) }
+
+    fn Peers(self) cells.Map<String, LivePeer> { cells.Read(self.cell, fn(data liveSessionData) cells.Map<String, LivePeer> { data.peers.Clone() }) }
+
+    fn SetPeers(self, value cells.Map<String, LivePeer>) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.peers = value.Clone() }) }
+
+    fn Server(self) websocket.Server { cells.Read(self.cell, fn(data liveSessionData) websocket.Server { data.server.Clone() }) }
+
+    fn SetServer(self, value websocket.Server) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.server = value.Clone() }) }
+
+    fn Sockets(self) cells.Map<String, websocket.Connection> { cells.Read(self.cell, fn(data liveSessionData) cells.Map<String, websocket.Connection> { data.sockets.Clone() }) }
+
+    fn SetSockets(self, value cells.Map<String, websocket.Connection>) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.sockets = value.Clone() }) }
+
+    fn Token(self) String { cells.Read(self.cell, fn(data liveSessionData) String { strings.Copy(data.token) }) }
+
+    fn SetToken(self, value String) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.token = strings.Copy(value) }) }
+
+    fn CurrentDeck(self) String { cells.Read(self.cell, fn(data liveSessionData) String { strings.Copy(data.currentDeck) }) }
+
+    fn SetCurrentDeck(self, value String) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.currentDeck = strings.Copy(value) }) }
+
+    fn CurrentOrder(self) cells.List<i32> { cells.Read(self.cell, fn(data liveSessionData) cells.List<i32> { data.currentOrder.Clone() }) }
+
+    fn SetCurrentOrder(self, value cells.List<i32>) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.currentOrder = value.Clone() }) }
+
+    fn NextId(self) i32 { cells.Read(self.cell, fn(data liveSessionData) i32 { data.nextId }) }
+
+    fn SetNextId(self, value i32) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.nextId = value }) }
+
+    fn Ws(self) websocket.Connection { cells.Read(self.cell, fn(data liveSessionData) websocket.Connection { data.ws.Clone() }) }
+
+    fn SetWs(self, value websocket.Connection) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.ws = value.Clone() }) }
+
+    fn CollabSession(self) String { cells.Read(self.cell, fn(data liveSessionData) String { strings.Copy(data.collabSession) }) }
+
+    fn SetCollabSession(self, value String) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.collabSession = strings.Copy(value) }) }
+
+    fn Collab(self) bool { cells.Read(self.cell, fn(data liveSessionData) bool { data.collab }) }
+
+    fn SetCollab(self, value bool) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.collab = value }) }
+
+    fn CollabRawId(self) u64 { cells.Read(self.cell, fn(data liveSessionData) u64 { data.collabRawId }) }
+
+    fn SetCollabRawId(self, value u64) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.collabRawId = value }) }
+
+    fn CollabJoinedId(self) u64 { cells.Read(self.cell, fn(data liveSessionData) u64 { data.collabJoinedId }) }
+
+    fn SetCollabJoinedId(self, value u64) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.collabJoinedId = value }) }
+
+    fn CollabEndedId(self) u64 { cells.Read(self.cell, fn(data liveSessionData) u64 { data.collabEndedId }) }
+
+    fn SetCollabEndedId(self, value u64) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.collabEndedId = value }) }
+
+    fn MySlide(self) i32 { cells.Read(self.cell, fn(data liveSessionData) i32 { data.mySlide }) }
+
+    fn SetMySlide(self, value i32) void { self.cell.Edit(fn(&data liveSessionData) void capture(value) { data.mySlide = value }) }
+
+    fn OnRemoteDeck(self, $handler fn(values.Octets, cells.List<i32>, cells.List<i32>, bool, String) void) u64 { cells.Read(self.cell, fn(data liveSessionData) cells.Signal<liveSessionRemoteDeck> { data.remoteDeckEvent.Clone() }).Connect(fn(value liveSessionRemoteDeck) void capture($handler) { handler(value.deck, value.dirty, value.order, value.design, value.who) }) }
+
+    fn EmitRemoteDeck(self, deck values.Octets, dirty cells.List<i32>, order cells.List<i32>, design bool, who String) void { cells.Read(self.cell, fn(data liveSessionData) cells.Signal<liveSessionRemoteDeck> { data.remoteDeckEvent.Clone() }).Emit(liveSessionRemoteDeck { deck = deck.Clone() dirty = dirty.Clone() order = order.Clone() design = design who = strings.Copy(who) }) }
+
+    fn ForgetRemoteDeck(self, id u64) void { cells.Read(self.cell, fn(data liveSessionData) cells.Signal<liveSessionRemoteDeck> { data.remoteDeckEvent.Clone() }).Disconnect(id) }
+
+    fn OnPeersChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data liveSessionData) cells.Signal<bool> { data.peersChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitPeersChanged(self) void { cells.Read(self.cell, fn(data liveSessionData) cells.Signal<bool> { data.peersChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetPeersChanged(self, id u64) void { cells.Read(self.cell, fn(data liveSessionData) cells.Signal<bool> { data.peersChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnEnded(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data liveSessionData) cells.Signal<String> { data.endedEvent.Clone() }).Connect($handler) }
+
+    fn EmitEnded(self, reason String) void { cells.Read(self.cell, fn(data liveSessionData) cells.Signal<String> { data.endedEvent.Clone() }).Emit(reason) }
+
+    fn ForgetEnded(self, id u64) void { cells.Read(self.cell, fn(data liveSessionData) cells.Signal<String> { data.endedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data liveSessionData) cells.Signal<liveSessionRemoteDeck> { data.remoteDeckEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data liveSessionData) cells.Signal<bool> { data.peersChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data liveSessionData) cells.Signal<String> { data.endedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn PeerArray(self) jsondoc.Array {
+        const a = jsondoc.NewArray()
+        const me = jsondoc.NewObject()
+        me.SetStringMember("id", "host")
+        me.SetStringMember("name", self.Name())
+        me.SetStringMember("color", self.Color())
+        me.SetIntMember("slide", i64.From(self.MySlide()))
+        a.AddObjectElement(me)
+        for p in self.Peers().Values().Items() {
+            const o = jsondoc.NewObject()
+            o.SetStringMember("id", p.IdValue())
+            o.SetStringMember("name", p.Name())
+            o.SetStringMember("color", p.Color())
+            o.SetIntMember("slide", i64.From(p.Slide()))
+            a.AddObjectElement(o)
+        }
+        return a
+    }
+
+    fn Host(self, deck values.Octets, order cells.List<i32>, port u32) Result<bool, values.Fault> {
+        self.SetHosting(true)
+        self.SetToken(cells.Substring(values.Replaced(values.NewUuid(), "-", ""), 0, 20))
+        self.SetCurrentDeck(values.EncodeBase64(deck))
+        self.CurrentOrder().Clear()
+        self.CurrentOrder().AddAll(order)
+        const server = websocket.NewServer()
+        server.SetServerHeader("SingularitySlidesLive")
+        const owner = self.Clone()
+        server.AddHandler("/slides", "", cells.Texts(), fn(conn websocket.Connection, _request websocket.Request) void capture($owner) { owner.OnSocket(conn) })
+        const listening = server.Listen(values.UshortOfU32(port)) else fault { return .Err(fault) }
+        discard listening
+        self.SetServer(server.Clone())
+        const bound = server.Port()
+        self.SetLink("slides-live://" + live.LiveSessionLanAddress() + ":" + format.I32(bound) + "/?key=" + self.Token())
+        .Ok(true)
+    }
+
+    fn Broadcast(self, o jsondoc.Object, except Option<String>) void {
+        const text = LiveSessionEncode(o)
+        const table = self.Sockets()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            if !cells.IsText(except, key) && entry.State() == websocket.State.Open {
+                entry.SendText(text)
+            }
+        }
+    }
+
+    fn OnSocket(self, conn websocket.Connection) void {
+        const before = self.NextId()
+        self.SetNextId(before + 1)
+        const cid = "p" + format.I32(before)
+        const accepted = values.NewFlagVar(false)
+        conn.SetMaxIncomingPayloadSize(values.UlongOfI32(256 * 1024 * 1024))
+        const owner = self.Clone()
+        const socket = conn.Clone()
+        const id = strings.Copy(cid)
+        discard conn.OnMessage(fn(kind websocket.DataType, bytes values.Octets) void capture($owner, $socket, $id, $accepted) {
+            if kind != websocket.DataType.Text return
+            const o = LiveSessionDecode(bytes)
+            if o.IsNull() return
+            if accepted.Get() {
+                owner.receive(id, o)
+                return
+            }
+            accepted.Set(owner.welcome(id, socket, o))
+        })
+        const owner2 = self.Clone()
+        discard conn.OnClosed(fn() void capture($owner2, $cid) {
+            discard owner2.Sockets().Unset(cid)
+            if !owner2.Peers().Unset(cid) return
+            owner2.sharePeers(.None)
+            owner2.EmitPeersChanged()
+        })
+    }
+
+    /// Lets a guest in who knows the key; the others are turned away.
+    fn welcome(self, cid String, conn websocket.Connection, o jsondoc.Object) bool {
+        const t = o.GetStringMember("t") if o.HasMember("t") else ""
+        if t != "hello" || !o.HasMember("key") || o.GetStringMember("key") != self.Token() {
+            conn.Close(websocket.ClosePolicyViolation(), "")
+            return false
+        }
+        const p = NewLivePeer()
+        p.SetIdValue(strings.Copy(cid))
+        p.SetName(o.GetStringMember("name") if o.HasMember("name") else i18n.TrIn("singularity-slides", "Guest"))
+        p.SetColor(o.GetStringMember("color") if o.HasMember("color") else "#1c71d8")
+        self.Peers().Set(strings.Copy(cid), p.Clone())
+        self.Sockets().Set(strings.Copy(cid), conn.Clone())
+        const w = jsondoc.NewObject()
+        w.SetStringMember("t", "welcome")
+        w.SetStringMember("id", cid)
+        w.SetStringMember("deck", self.CurrentDeck())
+        w.SetArrayMember("order", LiveSessionInts(self.CurrentOrder()))
+        w.SetArrayMember("peers", self.PeerArray())
+        conn.SendText(LiveSessionEncode(w))
+        self.sharePeers(.Some(strings.Copy(cid)))
+        self.EmitPeersChanged()
+        true
+    }
+
+    /// Takes a message of a guest that was let in.
+    fn receive(self, cid String, o jsondoc.Object) void {
+        const t = o.GetStringMember("t") if o.HasMember("t") else ""
+        if t == "deck" {
+            self.SetCurrentDeck(o.GetStringMember("deck"))
+            self.SetCurrentOrder(LiveSessionIntList(o, "order"))
+            const peer = values.ValueOr<LivePeer>(self.Peers().Get(cid), NoLivePeer())
+            o.SetStringMember("who", if peer.IsNull() { "" } else { peer.Name() })
+            self.Broadcast(o, .Some(strings.Copy(cid)))
+            self.EmitDeck(o)
+            return
+        }
+        if t != "presence" return
+        const peer = values.ValueOr<LivePeer>(self.Peers().Get(cid), NoLivePeer())
+        if !peer.IsNull() { peer.SetSlide(values.IntOfI64(o.GetIntMember("slide"))) }
+        self.sharePeers(.None)
+        self.EmitPeersChanged()
+    }
+
+    fn sharePeers(self, except Option<String>) void {
+        const pj = jsondoc.NewObject()
+        pj.SetStringMember("t", "peers")
+        pj.SetArrayMember("peers", self.PeerArray())
+        self.Broadcast(pj, except)
+    }
+
+    fn EmitDeck(self, o jsondoc.Object) void {
+        const data = values.DecodeBase64(o.GetStringMember("deck"))
+        self.EmitRemoteDeck(data.Copy(), LiveSessionIntList(o, "dirty"), LiveSessionIntList(o, "order"), o.HasMember("design") && o.GetBooleanMember("design"), o.GetStringMember("who") if o.HasMember("who") else "")
+    }
+
+    fn Join(self, link String) Result<bool, values.Fault> {
+        var url Option<String> = .None
+        var key Option<String> = .None
+        var result String = ""
+        var result2 String = ""
+        const outcome = LiveSessionParseLink(link, &result, &result2)
+        url = .Some(strings.Copy(result))
+        key = .Some(strings.Copy(result2))
+        if !outcome {
+            return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", i18n.TrIn("singularity-slides", "This is not a live presentation link")))
+        }
+        self.SetLink(strings.Copy(link))
+        const client = websocket.NewClient(cells.OrEmpty(url))
+        const got = client.Connect(streams.NoCancellable()) else fault { return .Err(fault) }
+        self.SetWs(got.Clone())
+        self.Ws().SetMaxIncomingPayloadSize(values.UlongOfI32(256 * 1024 * 1024))
+        const owner = self.Clone()
+        discard self.Ws().OnMessage(fn(kind websocket.DataType, bytes values.Octets) void capture($owner) {
+            if kind != websocket.DataType.Text return
+            const o = LiveSessionDecode(bytes)
+            if o.IsNull() return
+            const t = o.GetStringMember("t") if o.HasMember("t") else ""
+            if t == "welcome" {
+                owner.SetMyId(o.GetStringMember("id"))
+                owner.ReadPeers(o)
+                owner.EmitRemoteDeck(values.DecodeBase64(o.GetStringMember("deck")), cells.Ints(), LiveSessionIntList(o, "order"), true, "")
+                return
+            }
+            if t == "deck" { owner.EmitDeck(o) }
+            if t == "peers" { owner.ReadPeers(o) }
+        })
+        const owner2 = self.Clone()
+        discard self.Ws().OnClosed(fn() void capture($owner2) {
+            owner2.SetWs(websocket.NoConnection())
+            owner2.EmitEnded(i18n.TrIn("singularity-slides", "The live presentation ended"))
+        })
+        const hello = jsondoc.NewObject()
+        hello.SetStringMember("t", "hello")
+        hello.SetStringMember("key", cells.OrEmpty(key))
+        hello.SetStringMember("name", self.Name())
+        hello.SetStringMember("color", self.Color())
+        self.Ws().SendText(LiveSessionEncode(hello))
+        .Ok(true)
+    }
+
+    fn ReadPeers(self, o jsondoc.Object) void {
+        self.Peers().Clear()
+        if !o.HasMember("peers") return
+        for n in o.GetArrayMember("peers").GetElements().Items() {
+            const po = n.GetObject()
+            const p = NewLivePeer()
+            p.SetIdValue(po.GetStringMember("id"))
+            if p.IdValue() == self.MyId() continue
+            p.SetName(po.GetStringMember("name"))
+            p.SetColor(po.GetStringMember("color"))
+            p.SetSlide(values.IntOfI64(po.GetIntMember("slide")))
+            self.Peers().Set(p.IdValue(), p.Clone())
+        }
+        self.EmitPeersChanged()
+    }
+
+    fn SnapshotJson(self) jsondoc.Object {
+        const o = jsondoc.NewObject()
+        o.SetStringMember("deck", self.CurrentDeck())
+        o.SetArrayMember("order", LiveSessionInts(self.CurrentOrder()))
+        return o
+    }
+
+    fn PresenceJson(self) jsondoc.Object {
+        const o = jsondoc.NewObject()
+        o.SetStringMember("t", "presence")
+        o.SetStringMember("id", self.MyId())
+        o.SetStringMember("name", self.Name())
+        o.SetStringMember("color", self.Color())
+        o.SetIntMember("slide", i64.From(self.MySlide()))
+        return o
+    }
+
+    fn CollabWire(self, session String) void {
+        self.SetCollab(true)
+        self.SetCollabSession(strings.Copy(session))
+        const client = collab.ClientGetDefault()
+        const owner = self.Clone()
+        self.SetCollabRawId(client.OnRaw(fn(sid String, author String, data String) void capture($owner) {
+            if !strings.Equal(sid, owner.CollabSession()) return
+            var o = jsondoc.NoObject()
+            var failure Option<values.Fault> = .None
+            while true {
+                const parser = jsondoc.NewParser()
+                const got = parser.LoadFromData(data) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                o = parser.GetRoot().GetObject()
+                break
+            }
+            match failure {
+                Some(e): {
+                    return
+                }
+                None: {}
+            }
+            const t = o.GetStringMember("t") if o.HasMember("t") else ""
+            if t == "deck" {
+                owner.SetCurrentDeck(o.GetStringMember("deck"))
+                owner.SetCurrentOrder(LiveSessionIntList(o, "order"))
+                owner.EmitDeck(o)
+            } else {
+                if t == "presence" {
+                    const id = o.GetStringMember("id")
+                    if strings.Equal(id, owner.MyId()) return
+                    const p = values.ValueOr<LivePeer>(owner.Peers().Get(id), NoLivePeer()) if owner.Peers().Has(id) else NewLivePeer()
+                    p.SetIdValue(strings.Copy(id))
+                    p.SetName(o.GetStringMember("name"))
+                    p.SetColor(o.GetStringMember("color"))
+                    p.SetSlide(values.IntOfI64(o.GetIntMember("slide")))
+                    owner.Peers().Set(strings.Copy(id), p.Clone())
+                    owner.EmitPeersChanged()
+                } else {
+                    if t == "bye" {
+                        if owner.Peers().Unset(o.GetStringMember("id")) {
+                            owner.EmitPeersChanged()
+                        }
+                    }
+                }
+            }
+        }))
+        const owner3 = self.Clone()
+        const client3 = client.Clone()
+        self.SetCollabJoinedId(client.OnJoined(fn(sid String, who String) void capture($owner3, $client3) {
+            if !strings.Equal(sid, owner3.CollabSession()) || !owner3.Hosting() return
+            const client2 = client3.Clone()
+            const owner2 = owner3.Clone()
+            fibers.Start(fn() void capture($client2, $owner2) {
+                client2.UpdateSnapshot(owner2.CollabSession(), LiveSessionEncode(owner2.SnapshotJson()))
+            })
+            client3.SendRaw(owner3.CollabSession(), LiveSessionEncode(owner3.PresenceJson()))
+        }))
+        const owner4 = self.Clone()
+        self.SetCollabEndedId(client.OnEnded(fn(sid String) void capture($owner4) {
+            if !strings.Equal(sid, owner4.CollabSession()) return
+            owner4.CollabUnwire()
+            owner4.EmitEnded(i18n.TrIn("singularity-slides", "The live presentation ended"))
+        }))
+    }
+
+    fn CollabUnwire(self) void {
+        const client = collab.ClientGetDefault()
+        if self.CollabRawId() != 0 {
+            client.DisconnectHandler(self.CollabRawId())
+        }
+        if self.CollabJoinedId() != 0 {
+            client.DisconnectHandler(self.CollabJoinedId())
+        }
+        if self.CollabEndedId() != 0 {
+            client.DisconnectHandler(self.CollabEndedId())
+        }
+        self.SetCollabEndedId(0)
+        self.SetCollabJoinedId(self.CollabEndedId())
+        self.SetCollabRawId(self.CollabJoinedId())
+        self.SetCollabSession("")
+    }
+
+    fn HostCollab(self, deck values.Octets, order cells.List<i32>, person collab.Person, title String) Result<bool, values.Fault> {
+        const client = collab.ClientGetDefault()
+        self.SetCurrentDeck(values.EncodeBase64(deck))
+        self.CurrentOrder().Clear()
+        self.CurrentOrder().AddAll(order)
+        if self.Collab() && self.CollabSession() != "" {
+            const done = client.Invite(self.CollabSession(), person.IdValue()) else fault { return .Err(fault) }
+            discard done
+            return .Ok(true)
+        }
+        self.SetHosting(true)
+        self.SetMyId("u" + cells.Substring(values.NewUuid(), 0, 8))
+        const got = client.Share(person.IdValue(), "Presentation", title, LiveSessionEncode(self.SnapshotJson()), false) else fault { return .Err(fault) }
+        const sid = strings.Copy(got)
+        self.SetLink("")
+        self.CollabWire(sid)
+        .Ok(true)
+    }
+
+    fn JoinCollab(self, session String, snapshot String) void {
+        self.SetHosting(false)
+        self.SetMyId("u" + cells.Substring(values.NewUuid(), 0, 8))
+        self.CollabWire(session)
+        var failure Option<values.Fault> = .None
+        while true {
+            const parser = jsondoc.NewParser()
+            const got = parser.LoadFromData(snapshot) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const o = parser.GetRoot().GetObject()
+            self.SetCurrentDeck(o.GetStringMember("deck"))
+            self.SetCurrentOrder(LiveSessionIntList(o, "order"))
+            const data = values.DecodeBase64(self.CurrentDeck())
+            self.EmitRemoteDeck(data.Copy(), cells.Ints(), self.CurrentOrder(), true, "")
+            break
+        }
+        match failure {
+            Some(e): {
+                values.Warn("slides: " + e.Message)
+            }
+            None: {}
+        }
+        collab.ClientGetDefault().SendRaw(self.CollabSession(), LiveSessionEncode(self.PresenceJson()))
+    }
+
+    fn Publish(self, deck values.Octets, dirty cells.List<i32>, order cells.List<i32>, design bool) void {
+        const o = jsondoc.NewObject()
+        o.SetStringMember("t", "deck")
+        o.SetStringMember("deck", values.EncodeBase64(deck))
+        o.SetArrayMember("dirty", LiveSessionInts(dirty))
+        o.SetArrayMember("order", LiveSessionInts(order))
+        o.SetBooleanMember("design", design)
+        o.SetStringMember("who", self.Name())
+        if self.Collab() {
+            self.SetCurrentDeck(o.GetStringMember("deck"))
+            self.CurrentOrder().Clear()
+            self.CurrentOrder().AddAll(order)
+            if self.CollabSession() != "" {
+                collab.ClientGetDefault().SendRaw(self.CollabSession(), LiveSessionEncode(o))
+            }
+        } else {
+            if self.Hosting() {
+                self.SetCurrentDeck(o.GetStringMember("deck"))
+                self.CurrentOrder().Clear()
+                self.CurrentOrder().AddAll(order)
+                self.Broadcast(o, .None)
+            } else {
+                if !self.Ws().IsNull() && self.Ws().State() == websocket.State.Open {
+                    self.Ws().SendText(LiveSessionEncode(o))
+                }
+            }
+        }
+    }
+
+    fn Presence(self, slideUid i32) void {
+        self.SetMySlide(slideUid)
+        if self.Collab() {
+            if self.CollabSession() != "" {
+                collab.ClientGetDefault().SendRaw(self.CollabSession(), LiveSessionEncode(self.PresenceJson()))
+            }
+            return
+        }
+        if self.Hosting() {
+            const pj = jsondoc.NewObject()
+            pj.SetStringMember("t", "peers")
+            pj.SetArrayMember("peers", self.PeerArray())
+            self.Broadcast(pj, .None)
+            return
+        }
+        if self.Ws().IsNull() || self.Ws().State() != websocket.State.Open return
+        const o = jsondoc.NewObject()
+        o.SetStringMember("t", "presence")
+        o.SetIntMember("slide", i64.From(slideUid))
+        self.Ws().SendText(LiveSessionEncode(o))
+    }
+
+    fn Leave(self) void {
+        if self.Collab() && self.CollabSession() != "" {
+            const bye = jsondoc.NewObject()
+            bye.SetStringMember("t", "bye")
+            bye.SetStringMember("id", self.MyId())
+            const client = collab.ClientGetDefault()
+            client.SendRaw(self.CollabSession(), LiveSessionEncode(bye))
+            const sid = self.CollabSession()
+            self.CollabUnwire()
+            const client2 = client.Clone()
+            const sid2 = strings.Copy(sid)
+            fibers.Start(fn() void capture($client2, $sid2) {
+                discard client2.Leave(sid2)
+            })
+        }
+        if !self.Server().IsNull() {
+            for s in self.Sockets().Values().Items() {
+                if s.State() == websocket.State.Open {
+                    s.Close(websocket.CloseGoingAway(), "")
+                }
+            }
+            self.Server().Disconnect()
+            self.SetServer(websocket.NoServer())
+        }
+        if !self.Ws().IsNull() && self.Ws().State() == websocket.State.Open {
+            self.Ws().Close(websocket.CloseNormal(), "")
+        }
+        self.SetWs(websocket.NoConnection())
+        self.Sockets().Clear()
+        self.Peers().Clear()
+    }
+}
+
+fn NoLiveSession() LiveSession { LiveSession { cell = cells.NullCell<liveSessionData>() } }
+
+fn liveSessionFields() liveSessionData {
+
+    liveSessionData {
+        hosting = false
+        link = ""
+        name = ""
+        color = ""
+        myId = "host"
+        peers = cells.TextMap<LivePeer>(fn(value LivePeer) LivePeer { value.Clone() })
+        server = websocket.NoServer()
+        sockets = cells.TextMap<websocket.Connection>(fn(value websocket.Connection) websocket.Connection { value.Clone() })
+        token = ""
+        currentDeck = ""
+        currentOrder = cells.Ints()
+        nextId = 1
+        ws = websocket.NoConnection()
+        collabSession = ""
+        collab = false
+        collabRawId = 0
+        collabJoinedId = 0
+        collabEndedId = 0
+        mySlide = -1
+        remoteDeckEvent = cells.NewSignal<liveSessionRemoteDeck>()
+        peersChangedEvent = cells.NewSignal<bool>()
+        endedEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshLiveSession() LiveSession {
+
+    LiveSession { cell = cells.NewCell(liveSessionFields()) }
+}
+
+fn NewLiveSession(name String) LiveSession {
+    const made = freshLiveSession()
+    made.SetName(strings.Copy(name))
+    const colors = cells.TextsOf(["#e01b24", "#2ec27e", "#9141ac", "#ff7800", "#1c71d8", "#c64600", "#26a269", "#813d9c"])
+    made.SetColor(colors.At(values.RandomBetween(0, colors.Size())))
+    made
+}
+
+fn LiveSessionEncode(o jsondoc.Object) String {
+    const node = jsondoc.ObjectNode(o)
+    return jsondoc.ToString(node, false)
+}
+
+fn LiveSessionDecode(bytes values.Octets) jsondoc.Object {
+    const text = values.ValidText(bytes.Text())
+    var failure Option<values.Fault> = .None
+    while true {
+        const parser = jsondoc.NewParser()
+        const got = parser.LoadFromData(text) else fault {
+            failure = .Some(fault)
+            break
+        }
+        return parser.GetRoot().GetObject()
+    }
+    match failure {
+        Some(e): {
+            return jsondoc.NoObject()
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn LiveSessionInts(list cells.List<i32>) jsondoc.Array {
+    const a = jsondoc.NewArray()
+    for v in list.Items() {
+        a.AddIntElement(i64.From(v))
+    }
+    return a
+}
+
+fn LiveSessionIntList(o jsondoc.Object, key String) cells.List<i32> {
+    const list = cells.Ints()
+    if !o.HasMember(key) return list
+    for n in o.GetArrayMember(key).GetElements().Items() {
+        list.Add(values.IntOfI64(n.GetInt()))
+    }
+    return list
+}
+
+fn LiveSessionParseLink(link String, &url String, &key String) bool {
+    url = ""
+    key = ""
+    var l = cells.Strip(link)
+    if strings.StartsWith(l, "slides-live://") {
+        l = "ws://" + cells.Substring(l, 14, -1)
+    }
+    const uri = appcore.ParseUri(l) else { return false }
+    const q = uri.GetQuery() else { return false }
+    const found = cells.Or(appcore.UriParams(q).Get("key"), "")
+    url = "ws://" + cells.OrEmpty(uri.GetHost()) + ":" + format.I32(uri.GetPort() if uri.GetPort() > 0 else 7790) + "/slides"
+    key = strings.Copy(found)
+    found != ""
+}

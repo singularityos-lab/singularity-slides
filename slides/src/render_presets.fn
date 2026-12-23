@@ -35,10 +35,10 @@ struct cairoSinkData {
 }
 
 struct CairoSink implements cells.Handle<CairoSink> {
-    base PathSink
+    Base PathSink
     cell cells.Cell<cairoSinkData>
 
-    fn Clone(self) CairoSink { CairoSink { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) CairoSink { CairoSink { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other CairoSink) bool { self.cell.Same(other.cell) }
 
@@ -78,7 +78,7 @@ struct CairoSink implements cells.Handle<CairoSink> {
     }
 }
 
-fn NoCairoSink() CairoSink { CairoSink { base = NoPathSink() cell = cells.NullCell<cairoSinkData>() } }
+fn NoCairoSink() CairoSink { CairoSink { Base = NoPathSink() cell = cells.NullCell<cairoSinkData>() } }
 
 fn cairoSinkFields() cairoSinkData {
 
@@ -89,7 +89,7 @@ fn cairoSinkFields() cairoSinkData {
 
 fn freshCairoSink() CairoSink {
     const cell0 = cells.NewCell(cairoSinkFields())
-    CairoSink { base = PathSink { cell = cells.NewCell(pathSinkFields()) sort = .CairoSink(cell0.Clone()) } cell = cell0 }
+    CairoSink { Base = PathSink { cell = cells.NewCell(pathSinkFields()) sort = .CairoSink(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewCairoSink(cr sit.Canvas) CairoSink {
@@ -1072,7 +1072,7 @@ methods pathSinkSort {
 
     fn asCairoSink(self, node PathSink) CairoSink {
         match self {
-            CairoSink(held): CairoSink { base = node.Clone() cell = held.Clone() }
+            CairoSink(held): CairoSink { Base = node.Clone() cell = held.Clone() }
             _: NoCairoSink()
         }
     }
@@ -1086,7 +1086,7 @@ methods pathSinkSort {
 
     fn asRecordSink(self, node PathSink) RecordSink {
         match self {
-            RecordSink(held): RecordSink { base = node.Clone() cell = held.Clone() }
+            RecordSink(held): RecordSink { Base = node.Clone() cell = held.Clone() }
             _: NoRecordSink()
         }
     }

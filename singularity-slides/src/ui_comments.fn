@@ -1,0 +1,379 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import slides as engine
+import std.format
+import std.text as strings
+
+struct commentsPanelData {
+    win SlidesWindow
+    content Option<sit.Box>
+    pending engine.Comment
+    showResolved bool
+}
+
+struct CommentsPanel implements cells.Handle<CommentsPanel> {
+    native Option<sit.Box>
+    cell cells.Cell<commentsPanelData>
+
+    fn Clone(self) CommentsPanel { CommentsPanel { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other CommentsPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data commentsPanelData) SlidesWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data commentsPanelData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Content(self) sit.Box { cells.Read(self.cell, fn(data commentsPanelData) sit.Box { values.Must(data.content) }) }
+
+    fn SetContent(self, value sit.Box) void { self.cell.Edit(fn(&data commentsPanelData) void capture(value) { data.content = .Some(value) }) }
+
+    fn Pending(self) engine.Comment { cells.Read(self.cell, fn(data commentsPanelData) engine.Comment { data.pending.Clone() }) }
+
+    fn SetPending(self, value engine.Comment) void { self.cell.Edit(fn(&data commentsPanelData) void capture(value) { data.pending = value.Clone() }) }
+
+    fn ShowResolved(self) bool { cells.Read(self.cell, fn(data commentsPanelData) bool { data.showResolved }) }
+
+    fn SetShowResolved(self, value bool) void { self.cell.Edit(fn(&data commentsPanelData) void capture(value) { data.showResolved = value }) }
+
+    fn Edit(self, label String, f engine.EditFunc) void {
+        self.Win().Doc().Checkpoint(label, "")
+        f.Call()
+        self.Win().Doc().Touch()
+        self.Win().Canvas().Base.QueueDraw()
+        self.Win().ContentEdited()
+    }
+
+    fn StartNew(self, c engine.Comment) void {
+        self.SetPending(c.Clone())
+        self.Rebuild()
+    }
+
+    fn Rebuild(self) void {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Content().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Content().Remove(values.Must(child))
+        }
+        const slide = self.Win().Canvas().Slide()
+        if self.Win().Doc().IsNull() || slide.IsNull() return
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Comments"), i18n.Fill1(i18n.TrIn("singularity-slides", "Slide %d"), format.I32(self.Win().Doc().CurrentSlide() + 1)))
+        const add = sit.NewButtonFromIconName("list-add-symbolic")
+        add.SetTooltipText(i18n.TrIn("singularity-slides", "New Comment"))
+        add.SetActionName("win.new-comment")
+        g.AddHeaderSuffix(add)
+        const filter = sit.NewToggleButton()
+        filter.SetIconName("object-select-symbolic")
+        filter.SetTooltipText(i18n.TrIn("singularity-slides", "Show Resolved Comments"))
+        filter.SetActive(self.ShowResolved())
+        const owner = self.Clone()
+        discard filter.OnToggled(fn() void capture($owner, filter) {
+            owner.SetShowResolved(filter.GetActive())
+            owner.Rebuild()
+        })
+        g.AddHeaderSuffix(filter)
+        self.Content().Append(g.AsWidget())
+        if !self.Pending().IsNull() {
+            g.AddRow(self.Composer(slide, engine.NoComment()))
+        }
+        var shown = 0
+        for c in slide.Comments().Items() {
+            if c.Resolved() && !self.ShowResolved() continue
+            g.AddRow(self.Thread(slide, c))
+            shown += 1
+        }
+        if shown == 0 && self.Pending().IsNull() {
+            const sp = sinty.NewWelcomePage("", "", "")
+            sp.SetSection(true)
+            sp.SetEmbedded(true)
+            sp.SetTitle(i18n.TrIn("singularity-slides", "No Comments"))
+            sp.SetSubtitle(i18n.TrIn("singularity-slides", "Start a conversation about this slide"))
+            const owner2 = self.Clone()
+            sp.AddAction("x-office-presentation", i18n.TrIn("singularity-slides", "New Comment"), i18n.TrIn("singularity-slides", "Comment on the slide or the selected object"), fn() void capture($owner2) {
+                owner2.Win().NewComment()
+            })
+            g.AddRow(sp.Root)
+        }
+        const nav = sit.NewBox(sit.Orientation.Horizontal, 6)
+        nav.SetHalign(sit.Align.End)
+        const prev = sit.NewButtonFromIconName("go-previous-symbolic")
+        prev.SetTooltipText(i18n.TrIn("singularity-slides", "Previous Comment"))
+        const owner2 = self.Clone()
+        discard prev.OnClicked(fn() void capture($owner2) {
+            owner2.Jump(-1)
+        })
+        const next = sit.NewButtonFromIconName("go-next-symbolic")
+        next.SetTooltipText(i18n.TrIn("singularity-slides", "Next Comment"))
+        const owner3 = self.Clone()
+        discard next.OnClicked(fn() void capture($owner3) {
+            owner3.Jump(1)
+        })
+        nav.Append(prev)
+        nav.Append(next)
+        self.Content().Append(nav)
+    }
+
+    fn Jump(self, dir i32) void {
+        const p = self.Win().Doc().Pres()
+        const n = p.Slides().Size()
+        for k in range(1, n + 1, 1) {
+            const i = ((self.Win().Doc().CurrentSlide() + dir * k) % n + n) % n
+            if p.Slides().At(i).Comments().Size() > 0 {
+                self.Win().GoToSlide(i)
+                self.Rebuild()
+                return
+            }
+        }
+    }
+
+    fn Composer(self, slide engine.Slide, parent engine.Comment) sit.WidgetRef {
+        const box = sit.NewBox(sit.Orientation.Vertical, 6)
+        box.SetMarginEnd(12)
+        box.SetMarginStart(box.GetMarginEnd())
+        box.SetMarginBottom(10)
+        box.SetMarginTop(box.GetMarginBottom())
+        const viewValue = sit.NewTextView()
+        viewValue.SetWrapMode(sit.WrapMode.WordChar)
+        viewValue.AddCssClass("slides-comment-entry")
+        viewValue.SetSizeRequest(-1, 64)
+        viewValue.SetAcceptsTab(false)
+        const frame = sit.NewFrame("")
+        frame.SetChild(viewValue)
+        box.Append(frame)
+        const bar = sit.NewBox(sit.Orientation.Horizontal, 6)
+        bar.SetHalign(sit.Align.End)
+        const cancel = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Cancel"))
+        const post = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Reply") if !parent.IsNull() else i18n.TrIn("singularity-slides", "Post"))
+        post.AddCssClass("suggested-action")
+        const parent2 = parent.Clone()
+        const owner = self.Clone()
+        discard cancel.OnClicked(fn() void capture($parent2, $owner) {
+            if parent2.IsNull() {
+                owner.SetPending(engine.NoComment())
+            }
+            owner.Rebuild()
+        })
+        const parent4 = parent.Clone()
+        const owner2 = self.Clone()
+        const slide3 = slide.Clone()
+        discard post.OnClicked(fn() void capture(viewValue, $parent4, $owner2, $slide3) {
+            const text = cells.Strip(sit.TextBufferText(viewValue.GetBuffer()))
+            if text == "" return
+            if parent4.IsNull() {
+                const c = owner2.Pending()
+                owner2.SetPending(engine.NoComment())
+                c.SetText(strings.Copy(text))
+                const slide2 = slide3.Clone()
+                const c2 = c.Clone()
+                owner2.Edit(i18n.TrIn("singularity-slides", "New Comment"), engine.NewEditFunc(fn() void capture($slide2, $c2) {
+                    slide2.Comments().Add(c2.Clone())
+                }))
+            } else {
+                const r = engine.NewComment()
+                r.SetAuthor(CommentsPanelMe())
+                r.SetInitials(engine.CommentInitialsOf(r.Author()))
+                r.SetDate(engine.CommentNow())
+                r.SetText(strings.Copy(text))
+                const parent3 = parent4.Clone()
+                const r2 = r.Clone()
+                owner2.Edit(i18n.TrIn("singularity-slides", "Reply"), engine.NewEditFunc(fn() void capture($parent3, $r2) {
+                    parent3.Replies().Add(r2.Clone())
+                }))
+            }
+            owner2.Rebuild()
+        })
+        bar.Append(cancel)
+        bar.Append(post)
+        box.Append(bar)
+        discard sit.AddIdle(200, fn() bool capture(viewValue) {
+            discard viewValue.GrabFocus()
+            return false
+        })
+        return box.AsWidget()
+    }
+
+    fn Initials(self, c engine.Comment) sit.WidgetRef {
+        const da = sit.NewDrawingArea()
+        da.SetContentWidth(28)
+        da.SetContentHeight(28)
+        da.SetValign(sit.Align.Center)
+        const ini = c.Initials() if c.Initials() != "" else engine.CommentInitialsOf(c.Author())
+        const hash = values.Hash(c.Author())
+        const ini2 = strings.Copy(ini)
+        da.SetDrawFunc(fn(d sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture(hash, $ini2) {
+            const colValue = engine.RgbaFromHsl(f64.From(hash % 360) / 360.0, 0.55, 0.45, 1.0)
+            cr.Arc(f64.From(w) / 2.0, f64.From(h) / 2.0, numeric.Min(f64.From(w), f64.From(h)) / 2.0, 0.0, 2.0 * numeric.Pi())
+            cr.SetSourceRgb(colValue.R, colValue.G, colValue.B)
+            cr.Fill()
+            const layout = drawing.WidgetTextLayout(d, ini2)
+            layout.SetFont(drawing.ParseFontSpec("Inter Bold 9"))
+            var lw = 0
+            var lh = 0
+            const size = layout.PixelSize()
+            lw = size.Width
+            lh = size.Height
+            cr.SetSourceRgb(1.0, 1.0, 1.0)
+            cr.MoveTo(f64.From(w - lw) / 2.0, f64.From(h - lh) / 2.0)
+            layout.Show(cr)
+        })
+        return da.AsWidget()
+    }
+
+    fn Bubble(self, c engine.Comment, reply bool) sit.WidgetRef {
+        const box = sit.NewBox(sit.Orientation.Vertical, 4)
+        box.SetMarginStart(28 if reply else 12)
+        box.SetMarginEnd(12)
+        box.SetMarginTop(8)
+        const head = sit.NewBox(sit.Orientation.Horizontal, 8)
+        head.Append(self.Initials(c))
+        const names = sit.NewBox(sit.Orientation.Vertical, 0)
+        const who = sit.NewLabel(c.Author() if c.Author() != "" else i18n.TrIn("singularity-slides", "Unknown Author"))
+        who.SetXalign(0)
+        who.AddCssClass("heading")
+        const whenValue = sit.NewLabel(c.DisplayDate())
+        whenValue.SetXalign(0)
+        whenValue.AddCssClass("dim-label")
+        whenValue.AddCssClass("caption")
+        names.Append(who)
+        names.Append(whenValue)
+        names.SetHexpand(true)
+        head.Append(names)
+        box.Append(head)
+        const text = sit.NewLabel(c.Text())
+        text.SetXalign(0)
+        text.SetWrap(true)
+        text.SetWrapMode(sit.WrapMode.WordChar)
+        text.SetSelectable(true)
+        if c.Mentions(CommentsPanelMe()) {
+            text.AddCssClass("accent")
+        }
+        box.Append(text)
+        return box.AsWidget()
+    }
+
+    fn Thread(self, slide engine.Slide, c engine.Comment) sit.WidgetRef {
+        const box = sit.NewBox(sit.Orientation.Vertical, 2)
+        box.SetMarginBottom(8)
+        if c.Resolved() {
+            box.AddCssClass("dim-label")
+        }
+        const top = self.Bubble(c, false)
+        box.Append(top)
+        const click = sit.NewGestureClick()
+        const c2 = c.Clone()
+        const slide2 = slide.Clone()
+        const owner = self.Clone()
+        discard click.OnPressed(fn(valueValue i32, valueValue2 f64, valueValue3 f64) void capture($c2, $slide2, $owner) {
+            if c2.Anchor() >= 0 {
+                const e = slide2.Find(c2.Anchor())
+                if !e.IsNull() && slide2.Elements().Contains(e) {
+                    owner.Win().Canvas().Select(e, false)
+                }
+            }
+        })
+        top.AddController(click)
+        for r in c.Replies().Items() {
+            box.Append(self.Bubble(r, true))
+        }
+        const bar = sit.NewBox(sit.Orientation.Horizontal, 2)
+        bar.SetHalign(sit.Align.End)
+        bar.SetMarginEnd(8)
+        const reply = sit.NewButtonFromIconName("mail-reply-sender-symbolic")
+        reply.AddCssClass("flat")
+        reply.SetTooltipText(i18n.TrIn("singularity-slides", "Reply"))
+        const resolve = sit.NewButtonFromIconName("edit-undo-symbolic" if c.Resolved() else "object-select-symbolic")
+        resolve.AddCssClass("flat")
+        resolve.SetTooltipText(i18n.TrIn("singularity-slides", "Reopen Thread") if c.Resolved() else i18n.TrIn("singularity-slides", "Resolve Thread"))
+        const owner2 = self.Clone()
+        const c4 = c.Clone()
+        discard resolve.OnClicked(fn() void capture($owner2, $c4) {
+            const c3 = c4.Clone()
+            owner2.Edit(i18n.TrIn("singularity-slides", "Reopen Thread") if c4.Resolved() else i18n.TrIn("singularity-slides", "Resolve Thread"), engine.NewEditFunc(fn() void capture($c3) {
+                c3.SetResolved(!c3.Resolved())
+            }))
+            owner2.Rebuild()
+        })
+        const del = sit.NewButtonFromIconName("user-trash-symbolic")
+        del.AddCssClass("flat")
+        del.SetTooltipText(i18n.TrIn("singularity-slides", "Delete Thread"))
+        const owner3 = self.Clone()
+        const slide4 = slide.Clone()
+        const c6 = c.Clone()
+        discard del.OnClicked(fn() void capture($owner3, $slide4, $c6) {
+            const slide3 = slide4.Clone()
+            const c5 = c6.Clone()
+            owner3.Edit(i18n.TrIn("singularity-slides", "Delete Comment"), engine.NewEditFunc(fn() void capture($slide3, $c5) {
+                discard slide3.Comments().Remove(c5)
+            }))
+            owner3.Rebuild()
+        })
+        bar.Append(reply)
+        bar.Append(resolve)
+        bar.Append(del)
+        box.Append(bar)
+        const owner4 = self.Clone()
+        const slide5 = slide.Clone()
+        const c7 = c.Clone()
+        discard reply.OnClicked(fn() void capture(reply, box, $owner4, $slide5, $c7) {
+            reply.SetSensitive(false)
+            box.Append(owner4.Composer(slide5, c7))
+        })
+        return box.AsWidget()
+    }
+}
+
+fn NoCommentsPanel() CommentsPanel { CommentsPanel { native = .None cell = cells.NullCell<commentsPanelData>() } }
+
+fn commentsPanelFields() commentsPanelData {
+
+    commentsPanelData {
+        win = NoSlidesWindow()
+        content = .None
+        pending = engine.NoComment()
+        showResolved = true
+    }
+}
+
+fn freshCommentsPanel() CommentsPanel {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    CommentsPanel { native = .Some(base) cell = cells.NewCell(commentsPanelFields()) }
+}
+
+fn NewCommentsPanel(win SlidesWindow) CommentsPanel {
+    const made = freshCommentsPanel()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.SetWin(win.Clone())
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetVexpand(true)
+    scroll.AddCssClass("slides-inspector-scroll")
+    scroll.SetMinContentWidth(330)
+    scroll.SetMaxContentWidth(330)
+    scroll.SetPropagateNaturalWidth(false)
+    made.base().SetHexpand(false)
+    made.SetContent(sit.NewBox(sit.Orientation.Vertical, 18))
+    made.Content().AddCssClass("slides-inspector")
+    scroll.SetChild(made.Content())
+    made.base().Append(scroll)
+    made
+}
+
+fn CommentsPanelMe() String {
+    const n = values.RealName()
+    return strings.Copy(n) if n != "" && n != "Unknown" else values.UserName()
+}

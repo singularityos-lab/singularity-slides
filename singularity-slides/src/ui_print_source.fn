@@ -1,0 +1,96 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.printing
+import sinty.values
+import sit
+import slides as engine
+import std.text as strings
+
+struct slidesPrintSourceData {
+    layout engine.PrintLayout
+    format printing.PageFormat
+}
+
+struct SlidesPrintSource implements cells.Handle<SlidesPrintSource> {
+    Base printing.PageSource
+    cell cells.Cell<slidesPrintSourceData>
+
+    fn Clone(self) SlidesPrintSource { SlidesPrintSource { Base = self.Base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other SlidesPrintSource) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Layout(self) engine.PrintLayout { cells.Read(self.cell, fn(data slidesPrintSourceData) engine.PrintLayout { data.layout.Clone() }) }
+
+    fn SetLayout(self, value engine.PrintLayout) void { self.cell.Edit(fn(&data slidesPrintSourceData) void capture(value) { data.layout = value.Clone() }) }
+
+    fn Format(self) printing.PageFormat { cells.Read(self.cell, fn(data slidesPrintSourceData) printing.PageFormat { data.format.Clone() }) }
+
+    fn SetFormat(self, value printing.PageFormat) void { self.cell.Edit(fn(&data slidesPrintSourceData) void capture(value) { data.format = value.Clone() }) }
+
+    fn Sync(self) void {
+        const x = self.Base.ExtraOptions()
+        self.Layout().SetWhat(engine.PrintWhatFromKey(x.GetChoice("what")))
+        self.Layout().SetFrameSlides(x.GetBool("frame"))
+        self.Layout().SetIncludeHidden(x.GetBool("hidden"))
+        self.Layout().SetIncludeComments(x.IsVisible("comments") && x.GetBool("comments"))
+        self.Layout().SetFooterNumbers(x.GetBool("numbers"))
+    }
+
+    fn Paginate(self, formatValue printing.PageFormat) Result<i32, values.Fault> {
+        self.SetFormat(formatValue.Clone())
+        self.Base.SetPageWidth(formatValue.Width())
+        self.Base.SetPageHeight(formatValue.Height())
+        self.Sync()
+        return .Ok(self.Layout().Pages(formatValue.ContentWidth(), formatValue.ContentHeight()))
+    }
+
+    fn RenderPage(self, cr sit.Canvas, index i32) void {
+        self.Sync()
+        self.Layout().DrawPage(cr, index, self.Format().MarginLeft(), self.Format().MarginTop(), self.Format().ContentWidth(), self.Format().ContentHeight())
+    }
+}
+
+fn NoSlidesPrintSource() SlidesPrintSource { SlidesPrintSource { Base = printing.NoPageSource() cell = cells.NullCell<slidesPrintSourceData>() } }
+
+fn slidesPrintSourceFields() slidesPrintSourceData {
+
+    slidesPrintSourceData {
+        layout = engine.NoPrintLayout()
+        format = printing.NewPageFormat()
+    }
+}
+
+fn freshSlidesPrintSource() SlidesPrintSource {
+    const cell0 = cells.NewCell(slidesPrintSourceFields())
+    SlidesPrintSource { Base = printing.FreshPageSource() cell = cell0 }
+}
+
+fn NewSlidesPrintSource(pres engine.Presentation, title String, current i32) SlidesPrintSource {
+    const made = freshSlidesPrintSource()
+    printing.BuildPageSource(made.Base)
+    made.SetLayout(engine.NewPrintLayout(pres))
+    made.Base.SetTitle(strings.Copy(title))
+    made.Base.SetCurrentPage(current)
+    const x = printing.NewExtraOptions(i18n.TrIn("singularity-slides", "Slides"), i18n.TrIn("singularity-slides", "What to print and how slides are laid out on the paper"))
+    var ids = cells.Texts()
+    var labels = cells.Texts()
+    for w in engine.PrintWhatAll().Items() {
+        ids.Add(w.Key())
+        labels.Add(w.Label())
+    }
+    discard x.AddChoice("what", i18n.TrIn("singularity-slides", "Print"), ids, labels, "slides")
+    discard x.AddSwitch("frame", i18n.TrIn("singularity-slides", "Frame Slides"), .None, false)
+    discard x.AddSwitch("hidden", i18n.TrIn("singularity-slides", "Print Hidden Slides"), .None, false)
+    discard x.AddSwitch("comments", i18n.TrIn("singularity-slides", "Print Comments"), .Some(i18n.TrIn("singularity-slides", "Adds a page with the comments after each slide that has them")), false)
+    discard x.AddSwitch("numbers", i18n.TrIn("singularity-slides", "Page Numbers"), .None, true)
+    x.ShowWhen("comments", "what", cells.TextsOf(["slides", "notes", "handout1"]))
+    made.Base.SetExtraOptions(x.Clone())
+    made.Base.SetDocumentPages(pres.Slides().Size())
+    made
+}

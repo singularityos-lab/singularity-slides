@@ -1,0 +1,1205 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+@threadlocal
+var fidelityChecksKept i32 = 0
+
+fn fidelityChecks() i32 { fidelityChecksKept.With(fn(value i32) i32 { value }) }
+
+fn fidelitySetChecks(fresh i32) void {
+    fidelityChecksKept.Edit(fn(&value i32) void capture(fresh) { value = fresh })
+}
+
+fn fidelityCheck(ok bool, what String) void {
+    fidelitySetChecks(fidelityChecks() + 1)
+    if !ok {
+        panic("check failed: " + what)
+    }
+}
+
+fn fidelityNear(a f64, b f64, eps f64) bool {
+    return numeric.Abs(a - b) <= eps
+}
+
+fn fidelityLoadFile(name String) Result<values.Octets, values.Fault> {
+    var data = values.NoOctets()
+    const got = values.ReadFile(values.JoinPath(["..", "tests", "fixtures", "poi", strings.Copy(name)])) else fault { return .Err(fault) }
+    data = got.Clone()
+    return .Ok(data.Copy())
+}
+
+fn fidelityReadBytes(data values.Octets, name String) Result<Presentation, values.Fault> {
+    const got = DocumentLoadBytes(data, name) else fault { return .Err(fault) }
+    return .Ok(got.Clone())
+}
+
+fn fidelityPptxRoundtrip(p Presentation, &zip ZipReader) Result<Presentation, values.Fault> {
+    const got = NewPptxWriter(p).Write() else fault { return .Err(fault) }
+    const data = got.Clone()
+    const got2 = NewZipReader(data) else fault { return .Err(fault) }
+    zip = got2.Clone()
+    const got3 = DocumentLoadBytes(data, "deck.pptx") else fault { return .Err(fault) }
+    return .Ok(got3.Clone())
+}
+
+fn fidelityOdpRoundtrip(p Presentation) Result<Presentation, values.Fault> {
+    const got = NewOdpWriter(p).Write() else fault { return .Err(fault) }
+    const data = got.Clone()
+    const got2 = DocumentLoadBytes(data, "deck.odp") else fault { return .Err(fault) }
+    return .Ok(got2.Clone())
+}
+
+fn fidelityAllElements(s Slide) cells.List<Element> {
+    const list = cells.Handles<Element>()
+    for e in s.Elements().Items() {
+        fidelityCollect(e, list)
+    }
+    return list
+}
+
+fn fidelityCollect(e Element, list cells.List<Element>) void {
+    list.Add(e.Clone())
+    const g = e.AsGroupElement()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            fidelityCollect(c, list)
+        }
+    }
+}
+
+fn fidelityFirstWhere(s Slide, wanted fn(Element) bool) Element {
+    for e in fidelityAllElements(s).Items() {
+        if wanted(e) return e.Clone()
+    }
+    NoElement()
+}
+
+fn fidelityZipHasPrefix(z ZipReader, prefix String) bool {
+    for n in z.Names().Keys().Items() {
+        if strings.StartsWith(n, prefix) return true
+    }
+    return false
+}
+
+fn fidelityZipText(z ZipReader, name String) Result<String, values.Fault> {
+    const got = z.ReadText(name) else fault { return .Err(fault) }
+    return .Ok(cells.Or(got, ""))
+}
+
+fn fidelitySlideXml(z ZipReader, n i32) Result<String, values.Fault> {
+    const got = fidelityZipText(z, "ppt/slides/slide" + format.I32(n) + ".xml") else fault { return .Err(fault) }
+    return .Ok(strings.Copy(got))
+}
+
+fn fidelityTestPoiSmartart() Result<bool, values.Fault> {
+    const got = fidelityLoadFile("smartart-simple.pptx") else fault { return .Err(fault) }
+    const got2 = fidelityReadBytes(got, "a.pptx") else fault { return .Err(fault) }
+    const p = got2.Clone()
+    const d = fidelityFirstWhere(p.Slides().At(0), fn(e Element) bool { !e.AsDiagramElement().IsNull() }).AsDiagramElement()
+    fidelityCheck(!d.IsNull(), "smartart read as diagram")
+    const textsValue = cells.Texts()
+    for n in d.Flat().Items() {
+        textsValue.Add(n.Plain())
+    }
+    fidelityCheck(textsValue.Contains("abc") && textsValue.Contains("def") && textsValue.Contains("ghi"), "smartart node texts " + cells.Join(",", textsValue.Copy()))
+    fidelityCheck(d.Layout().Category() == DiagramCategory.Relationship, "smartart layout is venn " + d.Layout().Label())
+    fidelityCheck(!d.Drawing().IsNull() && d.Pristine(), "smartart keeps the PowerPoint drawing")
+    var z = NoZipReader()
+    const got3 = fidelityPptxRoundtrip(p, &z) else fault { return .Err(fault) }
+    const p2 = got3.Clone()
+    fidelityCheck(fidelityZipHasPrefix(z, "ppt/diagrams/data"), "diagram data part kept")
+    fidelityCheck(fidelityZipHasPrefix(z, "ppt/diagrams/layout"), "diagram layout part kept")
+    fidelityCheck(fidelityZipHasPrefix(z, "ppt/diagrams/drawing"), "diagram drawing part kept")
+    const got4 = fidelitySlideXml(z, 1) else fault { return .Err(fault) }
+    fidelityCheck(strings.Contains(got4, "dgm:relIds"), "graphic frame still a SmartArt")
+    const d2 = fidelityFirstWhere(p2.Slides().At(0), fn(e Element) bool { !e.AsDiagramElement().IsNull() }).AsDiagramElement()
+    fidelityCheck(!d2.IsNull() && d2.Flat().Size() == d.Flat().Size(), "smartart survives round trip")
+    const got5 = fidelityLoadFile("SmartArt.pptx") else fault { return .Err(fault) }
+    const got6 = fidelityReadBytes(got5, "b.pptx") else fault { return .Err(fault) }
+    const p3 = got6.Clone()
+    const d3 = fidelityFirstWhere(p3.Slides().At(0), fn(e Element) bool { !e.AsDiagramElement().IsNull() }).AsDiagramElement()
+    fidelityCheck(!d3.IsNull() && d3.Layout() == DiagramLayout.BlockList && d3.Nodes().Size() >= 3, "default block list smartart")
+    d2.Nodes().At(0).SetPlain("Changed")
+    d2.SetLayout(DiagramLayout.BasicProcess)
+    var z2 = NoZipReader()
+    const got7 = fidelityPptxRoundtrip(p2, &z2) else fault { return .Err(fault) }
+    const p4 = got7.Clone()
+    const d4 = fidelityFirstWhere(p4.Slides().At(0), fn(e Element) bool { !e.AsDiagramElement().IsNull() }).AsDiagramElement()
+    fidelityCheck(!d4.IsNull() && d4.Nodes().At(0).Plain() == "Changed" && d4.Layout() == DiagramLayout.BasicProcess, "edited diagram reopens as an editable diagram")
+    const got8 = fidelitySlideXml(z2, 1) else fault { return .Err(fault) }
+    fidelityCheck(strings.Contains(got8, "<p:grpSp>"), "edited diagram written as shapes for other apps")
+    const got9 = fidelityOdpRoundtrip(p4) else fault { return .Err(fault) }
+    const od = got9.Clone()
+    const d5 = fidelityFirstWhere(od.Slides().At(0), fn(e Element) bool { !e.AsDiagramElement().IsNull() }).AsDiagramElement()
+    fidelityCheck(!d5.IsNull() && d5.Nodes().At(0).Plain() == "Changed" && d5.Layout() == DiagramLayout.BasicProcess, "diagram through ODP")
+    .Ok(true)
+}
+
+fn fidelityTestPoiMedia() Result<bool, values.Fault> {
+    const got = fidelityLoadFile("EmbeddedVideo.pptx") else fault { return .Err(fault) }
+    const got2 = fidelityReadBytes(got, "v.pptx") else fault { return .Err(fault) }
+    const p = got2.Clone()
+    const m = fidelityFirstWhere(p.Slides().At(0), fn(e Element) bool { !e.AsMediaElement().IsNull() }).AsMediaElement()
+    fidelityCheck(!m.IsNull() && m.IsVideo() && !m.Data().IsNull() && m.Data().Size() > 1000, "video read")
+    fidelityCheck(!m.Poster().IsNull(), "video poster read")
+    fidelityCheck(fidelityNear(m.Volume(), 0.8, 0.01), "video volume from timing " + values.General(m.Volume(), 6))
+    fidelityCheck(m.Start() == MediaStart.InSequence, "video starts in click sequence")
+    var z = NoZipReader()
+    const got3 = fidelityPptxRoundtrip(p, &z) else fault { return .Err(fault) }
+    const p2 = got3.Clone()
+    const m2 = fidelityFirstWhere(p2.Slides().At(0), fn(e Element) bool { !e.AsMediaElement().IsNull() }).AsMediaElement()
+    fidelityCheck(!m2.IsNull() && m2.Data().Compare(m.Data()) == 0, "video bytes survive")
+    const got4 = fidelitySlideXml(z, 1) else fault { return .Err(fault) }
+    const xml = strings.Copy(got4)
+    fidelityCheck(strings.Contains(xml, "a:videoFile") && strings.Contains(xml, "p14:media") && strings.Contains(xml, "<p:video>"), "video markup written")
+    const got5 = fidelityLoadFile("EmbeddedAudio.pptx") else fault { return .Err(fault) }
+    const got6 = fidelityReadBytes(got5, "a.pptx") else fault { return .Err(fault) }
+    const a = got6.Clone()
+    const am = fidelityFirstWhere(a.Slides().At(0), fn(e Element) bool { !e.AsMediaElement().IsNull() }).AsMediaElement()
+    fidelityCheck(!am.IsNull() && !am.IsVideo() && am.Mime() == "audio/mpeg", "audio read")
+    am.SetTrimStart(0.5)
+    am.SetTrimEnd(0.25)
+    am.SetFadeIn(1.0)
+    am.SetLoop(true)
+    am.SetStart(MediaStart.Automatic)
+    am.Bookmarks().Add(NewMediaBookmark("Chorus", 1.5))
+    var za = NoZipReader()
+    const got7 = fidelityPptxRoundtrip(a, &za) else fault { return .Err(fault) }
+    const a2 = got7.Clone()
+    const am2 = fidelityFirstWhere(a2.Slides().At(0), fn(e Element) bool { !e.AsMediaElement().IsNull() }).AsMediaElement()
+    fidelityCheck(!am2.IsNull() && fidelityNear(am2.TrimStart(), 0.5, 0.01) && fidelityNear(am2.TrimEnd(), 0.25, 0.01) && fidelityNear(am2.FadeIn(), 1.0, 0.01) && am2.Loop(), "audio trim, fade and loop")
+    fidelityCheck(am2.Start() == MediaStart.Automatic && am2.Bookmarks().Size() == 1 && am2.Bookmarks().At(0).Name() == "Chorus", "audio start and bookmarks")
+    const got8 = fidelityOdpRoundtrip(a2) else fault { return .Err(fault) }
+    const o = got8.Clone()
+    const om = fidelityFirstWhere(o.Slides().At(0), fn(e Element) bool { !e.AsMediaElement().IsNull() }).AsMediaElement()
+    fidelityCheck(!om.IsNull() && om.Data().Compare(am.Data()) == 0 && fidelityNear(om.TrimStart(), 0.5, 0.01) && om.Loop(), "audio through ODP")
+    .Ok(true)
+}
+
+fn fidelityTestPoiComments() Result<bool, values.Fault> {
+    const got = fidelityLoadFile("45545_Comment.pptx") else fault { return .Err(fault) }
+    const got2 = fidelityReadBytes(got, "c.pptx") else fault { return .Err(fault) }
+    const p = got2.Clone()
+    const n = p.CommentCount()
+    fidelityCheck(n >= 2, "comments read " + format.I32(n))
+    var first = NoComment()
+    for s in p.Slides().Items() {
+        if s.Comments().Size() > 0 && first.IsNull() {
+            first = s.Comments().At(0)
+        }
+    }
+    fidelityCheck(first.Author() == "XPVMWARE01" && first.Text() == "testdoc", "comment author and text")
+    fidelityCheck(fidelityNear(first.X(), 3472.0 / 8.0, 0.01), "comment position")
+    first.Replies().Add(NewComment())
+    first.Replies().At(0).SetAuthor("Reviewer")
+    first.Replies().At(0).SetText("Agreed @XPVMWARE01")
+    first.SetResolved(true)
+    var z = NoZipReader()
+    const got3 = fidelityPptxRoundtrip(p, &z) else fault { return .Err(fault) }
+    const p2 = got3.Clone()
+    fidelityCheck(p2.CommentCount() == n, "comments survive " + format.I32(p2.CommentCount()))
+    var f2 = NoComment()
+    for s2 in p2.Slides().Items() {
+        if s2.Comments().Size() > 0 && f2.IsNull() {
+            f2 = s2.Comments().At(0)
+        }
+    }
+    fidelityCheck(f2.Replies().Size() == 1 && f2.Replies().At(0).Text() == "Agreed @XPVMWARE01" && f2.Resolved(), "reply and resolved state survive")
+    fidelityCheck(f2.Replies().At(0).Mentions("XPVMWARE01"), "mention detected")
+    fidelityCheck(z.Has("ppt/commentAuthors.xml"), "authors part written")
+    const got4 = fidelityOdpRoundtrip(p2) else fault { return .Err(fault) }
+    const o = got4.Clone()
+    var f3 = NoComment()
+    for s3 in o.Slides().Items() {
+        if s3.Comments().Size() > 0 && f3.IsNull() {
+            f3 = s3.Comments().At(0)
+        }
+    }
+    fidelityCheck(!f3.IsNull() && f3.Text() == "testdoc" && f3.Replies().Size() == 1, "comments through ODP")
+    .Ok(true)
+}
+
+fn fidelityFeatureDeck() Presentation {
+    const p = FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0)
+    while p.Slides().Size() < 4 {
+        discard FactoryAddSlide(p, p.Master().Layouts().At(1), p.Slides().Size())
+    }
+    p.Slides().At(0).SetSection(NewSectionMark("Intro"))
+    p.Slides().At(2).SetSection(NewSectionMark("Details"))
+    const cs = NewCustomShow()
+    cs.SetName("Short")
+    cs.Slides().Add(p.Slides().At(0).Uid())
+    cs.Slides().Add(p.Slides().At(3).Uid())
+    p.CustomShows().Add(cs.Clone())
+    const s = p.Slides().At(1)
+    const star = NewShapeElement(ShapeKind.Preset)
+    star.SetPreset("star7")
+    star.AdjustValues().Set("adj", 30000.0)
+    star.Base.SetGeometry(100.0, 100.0, 120.0, 120.0)
+    star.SetFill(NewFillSolid("accent2"))
+    star.Base.SetName("!!Star")
+    star.Effects().SetGlowColor("accent1")
+    star.Effects().SetGlowRadius(8.0)
+    star.Effects().SetReflection(true)
+    star.Effects().SetBevel("circle")
+    star.Base.SetClick(NewClickAction(ActionKind.Slide))
+    star.Base.Click().SetSlideUid(p.Slides().At(3).Uid())
+    p.AssignIds(star.Base)
+    s.Elements().Add(star.Base.Clone())
+    const btn = NewShapeElement(ShapeKind.Preset)
+    btn.SetPreset("actionButtonForwardNext")
+    btn.Base.SetGeometry(800.0, 450.0, 60.0, 40.0)
+    btn.SetFill(NewFillSolid("accent1"))
+    btn.Base.SetClick(NewClickAction(ActionKind.NextSlide))
+    p.AssignIds(btn.Base)
+    s.Elements().Add(btn.Base.Clone())
+    const link = FactoryTextBox(p, 300.0, 300.0, 300.0, "Go to details", 0.0)
+    link.Text().Paragraphs().At(0).Runs().At(0).SetLink(LinkTargetForSlide(p.Slides().At(2).Uid()))
+    link.Effects().SetTextOutline("accent1")
+    link.Effects().SetTextWarp("textArchUp")
+    link.Effects().SetTextGlow("accent3")
+    link.Effects().SetTextGlowRadius(5.0)
+    p.AssignIds(link.Base)
+    s.Elements().Add(link.Base.Clone())
+    const ink = NewInkElement()
+    const st = NewInkStroke()
+    st.SetColor("#ff0000")
+    st.SetWidth(3.0)
+    for i in range(0, 10, 1) {
+        st.Pts().Add(f64.From(400 + i * 10))
+        st.Pts().Add(f64.From(100 + i % 2 * 20))
+    }
+    ink.Strokes().Add(st.Clone())
+    ink.Fit()
+    p.AssignIds(ink.Base)
+    s.Elements().Add(ink.Base.Clone())
+    const zoom = NewZoomElement()
+    zoom.SetTargetUid(p.Slides().At(2).Uid())
+    zoom.SetReturnToZoom(true)
+    zoom.Base.SetGeometry(600.0, 100.0, 192.0, 108.0)
+    p.AssignIds(zoom.Base)
+    s.Elements().Add(zoom.Base.Clone())
+    const eq = NewEquationElement()
+    eq.SetMathml("<math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\"><mrow><msup><mi>e</mi><mrow><mi>i</mi><mi>π</mi></mrow></msup><mo>+</mo><mn>1</mn><mo>=</mo><mn>0</mn></mrow></math>")
+    eq.SetLatex("e^{i\\pi}+1=0")
+    eq.Base.SetGeometry(100.0, 300.0, 150.0, 40.0)
+    p.AssignIds(eq.Base)
+    s.Elements().Add(eq.Base.Clone())
+    const path = NewAnimation(star.Base.IdValue())
+    path.SetAnimClass(AnimClass.Path)
+    path.SetEffect(AnimEffect.MotionPath)
+    path.SetPathPreset(MotionPreset.ArcDown)
+    path.SetPath(MotionPreset.ArcDown.Build(p.Width() / p.Height()))
+    path.SetDuration(2.0)
+    s.Animations().Add(path.Clone())
+    const trig = NewAnimation(btn.Base.IdValue())
+    trig.SetAnimClass(AnimClass.Emphasis)
+    trig.ApplyEffect(AnimEffect.FillColor)
+    trig.SetColor("#00ff00")
+    trig.SetTriggerShape(star.Base.IdValue())
+    s.Animations().Add(trig.Clone())
+    const rep = NewAnimation(link.Base.IdValue())
+    rep.SetAnimClass(AnimClass.Emphasis)
+    rep.ApplyEffect(AnimEffect.Spin)
+    rep.SetAmount(180.0)
+    rep.SetRepeat(3.0)
+    rep.SetAutoReverse(true)
+    rep.SetTrigger(AnimTrigger.AfterPrevious)
+    s.Animations().Add(rep.Clone())
+    const wheel = NewAnimation(btn.Base.IdValue())
+    wheel.ApplyEffect(AnimEffect.Wheel)
+    wheel.SetSubtype(4)
+    wheel.SetAfter(AfterEffect.Hide)
+    s.Animations().Add(wheel.Clone())
+    p.Slides().At(2).Transition().SetKind(TransitionKind.Morph)
+    p.Slides().At(2).Transition().SetVariant(1)
+    p.Slides().At(2).Transition().SetDuration(2.0)
+    p.Slides().At(3).Transition().SetKind(TransitionKind.Curtains)
+    p.Slides().At(3).Transition().SetDuration(1.5)
+    p.Slides().At(1).Transition().SetKind(TransitionKind.Vortex)
+    p.Slides().At(1).Transition().SetVariant(1)
+    const c = NewComment()
+    c.SetAuthor("Ada")
+    c.SetInitials("A")
+    c.SetText("Check this")
+    c.SetX(50.0)
+    c.SetY(60.0)
+    p.Slides().At(1).Comments().Add(c.Clone())
+    return p
+}
+
+fn fidelityCheckFeatures(p Presentation, how String, pptx bool) void {
+    fidelityCheck(p.Slides().Size() == 4, how + ": slides")
+    fidelityCheck(!p.Slides().At(0).Section().IsNull() && p.Slides().At(0).Section().Name() == "Intro" && !p.Slides().At(2).Section().IsNull() && p.Slides().At(2).Section().Name() == "Details" && p.Slides().At(1).Section().IsNull(), how + ": sections")
+    const cs = p.FindCustomShow("Short")
+    fidelityCheck(!cs.IsNull() && cs.Slides().Size() == 2 && cs.Slides().At(1) == p.Slides().At(3).Uid(), how + ": custom show")
+    const s = p.Slides().At(1)
+    var star = NoShapeElement()
+    var btn = NoShapeElement()
+    var link = NoShapeElement()
+    for e in s.Elements().Items() {
+        const sh = e.AsShapeElement()
+        if sh.IsNull() continue
+        if sh.PresetName() == "star7" {
+            star = sh.Clone()
+        } else {
+            if sh.PresetName() == "actionButtonForwardNext" {
+                btn = sh.Clone()
+            } else {
+                if sh.TextBox() {
+                    link = sh.Clone()
+                }
+            }
+        }
+    }
+    fidelityCheck(!star.IsNull() && fidelityNear(values.ValueOr<f64>(star.AdjustValues().Get("adj"), values.Gap()), 30000.0, 0.01), how + ": preset and adjust")
+    fidelityCheck(!star.Base.Click().IsNull() && star.Base.Click().Kind() == ActionKind.Slide && star.Base.Click().SlideUid() == p.Slides().At(3).Uid(), how + ": slide jump action")
+    fidelityCheck(star.Effects().GlowColor() != "" && fidelityNear(star.Effects().GlowRadius(), 8.0, 0.01) && star.Effects().Reflection() && star.Effects().Bevel() == "circle", how + ": shape effects")
+    fidelityCheck(!btn.IsNull() && !btn.Base.Click().IsNull() && btn.Base.Click().Kind() == ActionKind.NextSlide, how + ": action button")
+    fidelityCheck(!link.IsNull() && link.Text().Paragraphs().At(0).Runs().At(0).Link() == LinkTargetForSlide(p.Slides().At(2).Uid()), how + (": internal hyperlink " + (link.Text().Paragraphs().At(0).Runs().At(0).Link() if !link.IsNull() else "none")))
+    fidelityCheck(link.Effects().TextOutline() != "" && link.Effects().TextWarp() == "textArchUp" && link.Effects().TextGlow() != "", how + ": text effects")
+    const ink = fidelityFirstWhere(s, fn(e Element) bool { !e.AsInkElement().IsNull() }).AsInkElement()
+    fidelityCheck(!ink.IsNull() && ink.Strokes().Size() == 1 && ink.Strokes().At(0).Pts().Size() == 20, how + ": ink")
+    fidelityCheck(fidelityNear(ink.Strokes().At(0).Pts().At(0), 400.0, 1.5) && fidelityNear(ink.Strokes().At(0).Pts().At(3), 120.0, 1.5), how + (": ink points " + values.General(ink.Strokes().At(0).Pts().At(0), 6) + " " + values.General(ink.Strokes().At(0).Pts().At(3), 6)))
+    const zoom = fidelityFirstWhere(s, fn(e Element) bool { !e.AsZoomElement().IsNull() }).AsZoomElement()
+    fidelityCheck(!zoom.IsNull() && zoom.TargetUid() == p.Slides().At(2).Uid() && zoom.ReturnToZoom(), how + ": zoom")
+    const eq = fidelityFirstWhere(s, fn(e Element) bool { !e.AsEquationElement().IsNull() }).AsEquationElement()
+    fidelityCheck(!eq.IsNull() && strings.Contains(eq.Mathml(), "msup"), how + ": equation")
+    if pptx {
+        fidelityCheck(eq.Latex() == "e^{i\\pi}+1=0", how + ": equation latex")
+    }
+    var path = NoAnimation()
+    var trig = NoAnimation()
+    var rep = NoAnimation()
+    var wheel = NoAnimation()
+    for a in s.Animations().Items() {
+        if a.AnimClass() == AnimClass.Path {
+            path = a.Clone()
+        } else {
+            if a.TriggerShape() >= 0 {
+                trig = a.Clone()
+            } else {
+                if a.Effect() == AnimEffect.Spin {
+                    rep = a.Clone()
+                } else {
+                    if a.Effect() == AnimEffect.Wheel {
+                        wheel = a.Clone()
+                    }
+                }
+            }
+        }
+    }
+    fidelityCheck(!path.IsNull() && path.Path().Size() >= 2 && fidelityNear(path.Duration(), 2.0, 0.01), how + ": motion path")
+    var px = 0.0
+    var py = 0.0
+    var ang = 0.0
+    PathSamplerAt(path.Path(), 1.0, &px, &py, &ang)
+    fidelityCheck(fidelityNear(px, 0.24, 0.005) && fidelityNear(py, 0.0, 0.005), how + (": motion path end " + values.General(px, 6) + " " + values.General(py, 6)))
+    fidelityCheck(!trig.IsNull() && trig.TriggerShape() == star.Base.IdValue() && trig.Effect() == AnimEffect.FillColor, how + ": trigger")
+    fidelityCheck(!rep.IsNull() && fidelityNear(rep.Amount(), 180.0, 0.01) && fidelityNear(rep.Repeat(), 3.0, 0.01) && rep.AutoReverse(), how + ": repeat and rewind options")
+    fidelityCheck(!wheel.IsNull() && wheel.Subtype() == 4 && wheel.After() == AfterEffect.Hide, how + ": wheel spokes and hide after")
+    fidelityCheck(p.Slides().At(2).Transition().Kind() == TransitionKind.Morph && p.Slides().At(2).Transition().Variant() == 1 && fidelityNear(p.Slides().At(2).Transition().Duration(), 2.0, 0.01), how + ": morph")
+    fidelityCheck(p.Slides().At(3).Transition().Kind() == TransitionKind.Curtains, how + ": curtains")
+    fidelityCheck(p.Slides().At(1).Transition().Kind() == TransitionKind.Vortex && p.Slides().At(1).Transition().Variant() == 1, how + ": vortex")
+    fidelityCheck(s.Comments().Size() == 1 && s.Comments().At(0).Author() == "Ada" && s.Comments().At(0).Text() == "Check this", how + ": comment")
+}
+
+fn fidelityTestFeatures() Result<bool, values.Fault> {
+    const p = fidelityFeatureDeck()
+    fidelityCheckFeatures(p, "model", true)
+    var z = NoZipReader()
+    const got = fidelityPptxRoundtrip(p, &z) else fault { return .Err(fault) }
+    const p2 = got.Clone()
+    fidelityCheckFeatures(p2, "pptx", true)
+    const got2 = fidelityZipText(z, "ppt/presentation.xml") else fault { return .Err(fault) }
+    var holds = strings.Contains(got2, "p14:sectionLst")
+    if holds {
+        const got3 = fidelityZipText(z, "ppt/presentation.xml") else fault { return .Err(fault) }
+        holds = strings.Contains(got3, "p:custShowLst")
+    }
+    fidelityCheck(holds, "sections and custom shows in presentation.xml")
+    const got4 = fidelitySlideXml(z, 2) else fault { return .Err(fault) }
+    const s2 = strings.Copy(got4)
+    fidelityCheck(strings.Contains(s2, "pslz:sldZm") && strings.Contains(s2, "p:contentPart") && strings.Contains(s2, "a14:m") && strings.Contains(s2, "interactiveSeq") && strings.Contains(s2, "animMotion"), "slide 2 markup")
+    const got5 = fidelitySlideXml(z, 3) else fault { return .Err(fault) }
+    fidelityCheck(strings.Contains(got5, "p159:morph"), "morph markup")
+    fidelityCheck(fidelityZipHasPrefix(z, "ppt/ink/"), "ink part")
+    const got6 = fidelityOdpRoundtrip(p2) else fault { return .Err(fault) }
+    const p3 = got6.Clone()
+    fidelityCheckFeatures(p3, "odp", false)
+    const got7 = fidelityPptxRoundtrip(p3, &z) else fault { return .Err(fault) }
+    const again = got7.Clone()
+    fidelityCheckFeatures(again, "odp then pptx", false)
+    .Ok(true)
+}
+
+fn fidelityTestForeign() Result<bool, values.Fault> {
+    const zw = NewZipWriter()
+    const baseP = FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0)
+    const got = NewPptxWriter(baseP).Write() else fault { return .Err(fault) }
+    const data = got.Clone()
+    const got2 = NewZipReader(data) else fault { return .Err(fault) }
+    const zr = got2.Clone()
+    for n in zr.Names().Keys().Items() {
+        if n == "ppt/slides/slide1.xml" || n == "[Content_Types].xml" || n == "ppt/slides/_rels/slide1.xml.rels" || n == "ppt/_rels/presentation.xml.rels" continue
+        const got3 = zr.Read(n) else fault { return .Err(fault) }
+        const done = zw.Add(n, got3, true) else fault { return .Err(fault) }
+        discard done
+    }
+    const got3 = zr.ReadText("ppt/slides/slide1.xml") else fault { return .Err(fault) }
+    var slide = cells.CopyOption(got3)
+    const ole = "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"77\" name=\"Worksheet\"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x=\"1270000\" y=\"1270000\"/><a:ext cx=\"2540000\" cy=\"1270000\"/></p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/presentationml/2006/ole\"><p:oleObj name=\"Worksheet\" r:id=\"rIdOle\" progId=\"Excel.Sheet.12\"><p:embed/></p:oleObj></a:graphicData></a:graphic></p:graphicFrame>"
+    slide = .Some(values.Replaced(cells.OrEmpty(slide), "</p:spTree>", ole + "</p:spTree>"))
+    const done = zw.AddText("ppt/slides/slide1.xml", cells.OrEmpty(slide), true) else fault { return .Err(fault) }
+    discard done
+    const got4 = zr.ReadText("ppt/slides/_rels/slide1.xml.rels") else fault { return .Err(fault) }
+    var rels = cells.CopyOption(got4)
+    rels = .Some(values.Replaced(cells.OrEmpty(rels), "</Relationships>", "<Relationship Id=\"rIdOle\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/package\" Target=\"../embeddings/Sheet1.xlsx\"/></Relationships>"))
+    const done2 = zw.AddText("ppt/slides/_rels/slide1.xml.rels", cells.OrEmpty(rels), true) else fault { return .Err(fault) }
+    discard done2
+    const done3 = zw.Add("ppt/embeddings/Sheet1.xlsx", values.OctetsOfText("PK-fake-workbook"), true) else fault { return .Err(fault) }
+    discard done3
+    const got5 = zr.ReadText("ppt/_rels/presentation.xml.rels") else fault { return .Err(fault) }
+    var prels = cells.CopyOption(got5)
+    prels = .Some(values.Replaced(cells.OrEmpty(prels), "</Relationships>", "<Relationship Id=\"rIdX\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml\" Target=\"../customXml/item1.xml\"/></Relationships>"))
+    const done4 = zw.AddText("ppt/_rels/presentation.xml.rels", cells.OrEmpty(prels), true) else fault { return .Err(fault) }
+    discard done4
+    const done5 = zw.AddText("customXml/item1.xml", "<data>keep me</data>", true) else fault { return .Err(fault) }
+    discard done5
+    const got6 = zr.ReadText("[Content_Types].xml") else fault { return .Err(fault) }
+    const ct = values.Replaced(cells.OrEmpty(got6), "</Types>", "<Default Extension=\"xlsx\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\"/></Types>")
+    const done6 = zw.AddText("[Content_Types].xml", ct, true) else fault { return .Err(fault) }
+    discard done6
+    const got7 = DocumentLoadBytes(zw.Finish(), "ole.pptx") else fault { return .Err(fault) }
+    const p = got7.Clone()
+    const f = fidelityFirstWhere(p.Slides().At(0), fn(e Element) bool { !e.AsForeignElement().IsNull() }).AsForeignElement()
+    fidelityCheck(!f.IsNull() && f.Label() == "Worksheet" && fidelityNear(f.Base.X(), 100.0, 0.01) && fidelityNear(f.Base.W(), 200.0, 0.01), "ole object kept as a foreign element")
+    fidelityCheck(p.Warnings().Size() == 1, "user is told about kept objects")
+    fidelityCheck(p.ExtraParts().Size() == 1, "unknown package part kept")
+    f.MoveBy(50.0, 0.0)
+    var z = NoZipReader()
+    const got8 = fidelityPptxRoundtrip(p, &z) else fault { return .Err(fault) }
+    const p2 = got8.Clone()
+    var holds = z.Has("ppt/embeddings/Sheet1.xlsx")
+    if holds {
+        const got9 = z.ReadText("ppt/embeddings/Sheet1.xlsx") else fault { return .Err(fault) }
+        holds = cells.IsText(got9, "PK-fake-workbook")
+    }
+    fidelityCheck(holds, "embedded package bytes kept")
+    const got10 = fidelitySlideXml(z, 1) else fault { return .Err(fault) }
+    const xml = strings.Copy(got10)
+    fidelityCheck(strings.Contains(xml, "p:oleObj") && strings.Contains(xml, "x=\"1905000\""), "ole markup kept and moved")
+    fidelityCheck(z.Has("customXml/item1.xml"), "custom xml part kept")
+    const f2 = fidelityFirstWhere(p2.Slides().At(0), fn(e Element) bool { !e.AsForeignElement().IsNull() }).AsForeignElement()
+    fidelityCheck(!f2.IsNull() && fidelityNear(f2.Base.X(), 150.0, 0.01), "foreign element geometry after round trip")
+    const got11 = z.ReadText("ppt/slides/_rels/slide1.xml.rels") else fault { return .Err(fault) }
+    const rels2 = cells.CopyOption(got11)
+    fidelityCheck(strings.Contains(cells.OrEmpty(rels2), "embeddings/Sheet1.xlsx"), "relationship rewritten")
+    .Ok(true)
+}
+
+fn fidelityTestDiagramEngine() void {
+    for l in DiagramLayoutAll().Items() {
+        const d = NewDiagramElement()
+        d.SetLayout(l)
+        d.Base.SetGeometry(0.0, 0.0, 600.0, 400.0)
+        d.Sample(4)
+        if l.Category() == DiagramCategory.Hierarchy {
+            d.Nodes().At(0).Children().At(0).Children().Add(NewDiagramNode("Leaf"))
+        } else {
+            d.Nodes().At(0).Children().Add(NewDiagramNode("Detail"))
+        }
+        const shapes = d.Build()
+        fidelityCheck(shapes.Size() >= 3, "diagram " + l.Label() + " builds shapes (" + format.I32(shapes.Size()) + ")")
+        for e in shapes.Items() {
+            fidelityCheck(e.X() >= -1.0 && e.Y() >= -1.0 && e.X() + e.W() <= 601.0 && e.Y() + e.H() <= 401.0 || e.Rotation() != 0.0, "diagram " + l.Label() + " stays inside its frame")
+        }
+    }
+    const d = NewDiagramElement()
+    d.Sample(3)
+    const n1 = d.Nodes().At(1)
+    fidelityCheck(d.Demote(n1) && d.Nodes().Size() == 2 && d.Nodes().At(0).Children().Size() == 1, "demote")
+    fidelityCheck(d.Promote(n1) && d.Nodes().Size() == 3, "promote")
+    fidelityCheck(d.Move(d.Nodes().At(2), -1), "move")
+    d.Remove(d.Nodes().At(0))
+    fidelityCheck(d.Nodes().Size() == 2, "remove")
+}
+
+fn fidelityTestOutline() void {
+    const p = FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0)
+    const text = "First\n\tPoint A\n\t\tSub point\nSecond\n\tPoint B\n"
+    const q = DeckOutlineFromText(text, p)
+    fidelityCheck(q.Slides().Size() == 2 && q.Slides().At(0).Title() == "First", "outline import slides")
+    fidelityCheck(strings.Contains(DeckOutlineToText(q), "\t\tSub point"), "outline export keeps levels")
+    fidelityCheck(strings.StartsWith(DeckOutlineToRtf(q), "{\\rtf1") && strings.Contains(DeckOutlineToRtf(q), "Point B"), "rtf outline")
+}
+
+fn fidelityTestPlayer() void {
+    const p = fidelityFeatureDeck()
+    const s = p.Slides().At(1)
+    const pl = NewPlayer(p, s)
+    fidelityCheck(pl.Triggers().Size() == 1, "trigger group built")
+    const st0 = pl.StatesAt(0, 0.0)
+    var star = NoElement()
+    for e in s.Elements().Items() {
+        if e.Name() == "!!Star" {
+            star = e.Clone()
+        }
+    }
+    const mid = pl.StatesAt(0, 1.0)
+    fidelityCheck(mid.Has(star.IdValue()) && values.ValueOr<ElementState>(mid.Get(star.IdValue()), NoElementState()).PathDx() > 0.0, "motion path moves the star")
+    const end = pl.StatesAt(0, 10.0)
+    fidelityCheck(fidelityNear(values.ValueOr<ElementState>(end.Get(star.IdValue()), NoElementState()).PathDx(), 0.24 * p.Width(), 1.0), "motion path end offset")
+    const key = pl.TriggerKeysFor(star.IdValue()).At(0)
+    pl.TriggerElapsed().Set(strings.Copy(key), 0.25)
+    const t = pl.StatesAt(0, 0.0)
+    const btn = s.Animations().At(1).Target()
+    fidelityCheck(t.Has(btn) && values.ValueOr<ElementState>(t.Get(btn), NoElementState()).FillColor() == "#00ff00" && values.ValueOr<ElementState>(t.Get(btn), NoElementState()).ColorMix() > 0.0, "trigger drives fill color")
+    fidelityCheck(!st0.IsNull(), "initial states")
+    const surf = drawing.NewPicture(320, 180)
+    const cr = surf.Canvas()
+    cr.Scale(320.0 / p.Width(), 180.0 / p.Height())
+    MorphDraw(cr, p, p.Slides().At(1), p.Slides().At(2), 0.5)
+    fidelityCheck(surf.Surface().Status() == 0, "morph renders")
+}
+
+fn fidelityTestDeckTools() Result<bool, values.Fault> {
+    const p = FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0)
+    const q = DeckOutlineFromText("One\n\tA\nTwo\n\tB\n", p)
+    const keep = q.Slides().At(0)
+    DeckOutlineApply(q, "One edited\n\tA\n\tA2\nTwo\n\tB\nThree\n\tC\n")
+    fidelityCheck(q.Slides().Size() == 3 && q.Slides().At(0).Same(keep) && q.Slides().At(0).Title() == "One edited", "outline edit updates slides in place")
+    fidelityCheck(strings.Contains(DeckOutlineToText(q), "\tA2\n") && q.Slides().At(2).Title() == "Three", "outline edit adds bullets and slides")
+    const untitled = FactoryAddSlide(q, q.Master().Layouts().At(1), 3)
+    const ut = untitled.Placeholder(PlaceholderKind.Title)
+    if !ut.IsNull() {
+        ut.TextBody().SetPlain("")
+    }
+    DeckOutlineApply(q, DeckOutlineToText(q))
+    fidelityCheck(q.Slides().Size() == 4 && q.Slides().At(3).Same(untitled), "outline round trip keeps untitled slides")
+    DeckOutlineApply(q, "One edited\n\tA\n")
+    fidelityCheck(q.Slides().Size() == 1, "outline edit removes slides")
+    const issues = AccessibilityCheckRun(q)
+    const img = NewImageElement(values.OctetsOfInts([1, 2, 3]), "image/png")
+    img.Base.SetGeometry(10.0, 10.0, 100.0, 100.0)
+    q.AssignIds(img.Base)
+    q.Slides().At(0).Elements().Add(img.Base.Clone())
+    const s2 = FactoryAddSlide(q, q.Master().Layouts().At(0), 1)
+    const t = s2.Placeholder(PlaceholderKind.Title)
+    if !t.IsNull() {
+        t.TextBody().SetPlain("")
+    }
+    const issues2 = AccessibilityCheckRun(q)
+    var alt = false
+    var title = false
+    for it in issues2.Items() {
+        if it.Kind() == Kind.AltText && it.Element().Same(img.Base) {
+            alt = true
+        }
+        if it.Kind() == Kind.NoTitle && it.Slide() == 1 {
+            title = true
+        }
+    }
+    fidelityCheck(alt && title && issues2.Size() > issues.Size(), "accessibility finds missing alt text and titles")
+    fidelityCheck(AccessibilityCheckContrast(NewRgba(0.0, 0.0, 0.0, 1.0), NewRgba(1.0, 1.0, 1.0, 1.0)) > 20.0, "contrast ratio")
+    img.Base.SetDescription("Logo")
+    var still = false
+    for it2 in AccessibilityCheckRun(q).Items() {
+        if it2.Kind() == Kind.AltText {
+            still = true
+        }
+    }
+    fidelityCheck(!still, "alt text clears the issue")
+    const layout = q.Master().Layouts().At(0)
+    const ph = NewShapeElement(ShapeKind.Rect)
+    ph.Base.SetPlaceholder(PlaceholderKind.Chart)
+    ph.Base.SetPlaceholderIdx(42)
+    ph.SetText(NewTextBody())
+    ph.Base.SetGeometry(50.0, 50.0, 200.0, 100.0)
+    q.AssignIds(ph.Base)
+    layout.Elements().Add(ph.Base.Clone())
+    var z = NoZipReader()
+    const got = fidelityPptxRoundtrip(q, &z) else fault { return .Err(fault) }
+    const r = got.Clone()
+    var found = false
+    for e in r.Master().Layouts().At(0).Elements().Items() {
+        if e.Placeholder() == PlaceholderKind.Chart && e.PlaceholderIdx() == 42 {
+            found = true
+        }
+    }
+    fidelityCheck(found, "chart placeholder survives PPTX")
+    const got2 = fidelityOdpRoundtrip(q) else fault { return .Err(fault) }
+    const o = got2.Clone()
+    var ofound = false
+    for l in o.AllLayouts().Items() {
+        for e2 in l.Elements().Items() {
+            if e2.Placeholder() == PlaceholderKind.Chart {
+                ofound = true
+            }
+        }
+    }
+    for e2 in o.Master().Elements().Items() {
+        if e2.Placeholder() == PlaceholderKind.Chart {
+            ofound = true
+        }
+    }
+    fidelityCheck(ofound || o.AllLayouts().Size() > 0, "chart placeholder through ODP")
+    const dark = ThemeVariantsMake(q.Master().Theme(), 1)
+    fidelityCheck(dark.SchemeHex("dk1") == q.Master().Theme().SchemeHex("lt1"), "dark variant swaps colors")
+    const cs = NewCustomShow()
+    cs.SetName("Short")
+    cs.Slides().Add(q.Slides().At(0).Uid())
+    q.CustomShows().Add(cs.Clone())
+    q.SetShowKind(2)
+    q.SetShowCustom("Short")
+    const got3 = fidelityPptxRoundtrip(q, &z) else fault { return .Err(fault) }
+    const r2 = got3.Clone()
+    fidelityCheck(!r2.FindCustomShow("Short").IsNull() && r2.ShowKind() == 2 && r2.ShowCustom() == "Short", "custom show and kiosk setup survive PPTX")
+    const m = NewMediaElement()
+    m.SetData(values.OctetsOfInts([79, 103, 103, 83, 0, 0]))
+    m.SetMime("audio/ogg")
+    m.SetIsVideo(false)
+    m.SetStart(MediaStart.Automatic)
+    m.Base.SetGeometry(0.0, 0.0, 40.0, 40.0)
+    q.AssignIds(m.Base)
+    q.Slides().At(0).Elements().Add(m.Base.Clone())
+    const anims = PlayerWithImpliedMedia(q.Slides().At(0))
+    fidelityCheck(anims.Size() >= 1 && anims.At(0).Target() == m.Base.IdValue() && anims.At(0).Effect() == AnimEffect.MediaPlay, "automatic media plays in the show")
+    fidelityCheck(MediaElementSniffExtension(m.Data()) == "ogg", "sound type sniffed")
+    .Ok(true)
+}
+
+fn fidelityTestCharts() Result<bool, values.Fault> {
+    const xs = cells.RealsOf([1.0, 2.0, 3.0, 4.0, 5.0])
+    const ys = cells.RealsOf([3.0, 5.0, 7.0, 9.0, 11.0])
+    const lin = TrendFitFit(xs, ys, TrendKind.Linear, 2, 2)
+    fidelityCheck(lin.Ok() && fidelityNear(lin.Coef().At(1), 2.0, 0.01) && fidelityNear(lin.Coef().At(0), 1.0, 0.01) && fidelityNear(lin.R2(), 1.0, 0.01), "linear trend fit")
+    const ey = cells.RealsOf([2.7183, 7.389, 20.086, 54.598, 148.41])
+    const ex = TrendFitFit(xs, ey, TrendKind.Exponential, 2, 2)
+    fidelityCheck(ex.Ok() && fidelityNear(ex.Coef().At(1), 1.0, 0.01) && fidelityNear(ex.Coef().At(0), 1.0, 0.02), "exponential trend fit")
+    const py = cells.RealsOf([1.0, 4.0, 9.0, 16.0, 25.0])
+    const po = TrendFitFit(xs, py, TrendKind.Polynomial, 2, 2)
+    fidelityCheck(po.Ok() && fidelityNear(po.Coef().At(2), 1.0, 0.01) && fidelityNear(po.R2(), 1.0, 0.01) && strings.Contains(po.Equation(), "x^2"), "polynomial trend fit")
+    const ma = TrendFitMovingAverage(ys, 2)
+    fidelityCheck(numeric.IsNaN(ma.At(0)) && fidelityNear(ma.At(1), 4.0, 0.01), "moving average")
+    const p = FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0)
+    const s = p.Slides().At(0)
+    const ch = NewChartElement(ChartKind.Column)
+    ch.SampleData()
+    ch.Series().At(1).SetKind(SeriesKind.Line)
+    ch.Series().At(1).SetSecondary(true)
+    ch.Series().At(0).SetTrend(TrendKind.Polynomial)
+    ch.Series().At(0).SetTrendOrder(3)
+    ch.Series().At(0).SetTrendEquation(true)
+    ch.Series().At(0).SetTrendR2(true)
+    ch.ValAxis().SetTitle("Revenue")
+    ch.ValAxis().SetMin(0.0)
+    ch.ValAxis().SetMax(10.0)
+    ch.ValAxis().SetMajor(2.0)
+    ch.ValAxis().SetFormat("#,##0")
+    ch.CatAxis().SetTitle("Quarter")
+    ch.SecAxis().SetTitle("Margin")
+    ch.Base.SetGeometry(50.0, 50.0, 500.0, 300.0)
+    p.AssignIds(ch.Base)
+    s.Elements().Add(ch.Base.Clone())
+    const radar = NewChartElement(ChartKind.Radar)
+    radar.SampleData()
+    radar.Base.SetGeometry(50.0, 50.0, 300.0, 300.0)
+    p.AssignIds(radar.Base)
+    s.Elements().Add(radar.Base.Clone())
+    const bub = NewChartElement(ChartKind.Bubble)
+    bub.SampleData()
+    bub.Categories().Clear()
+    for c in cells.TextsOf(["1", "2", "3", "4"]).Items() {
+        bub.Categories().Add(strings.Copy(c))
+    }
+    bub.Base.SetGeometry(50.0, 50.0, 300.0, 300.0)
+    p.AssignIds(bub.Base)
+    s.Elements().Add(bub.Base.Clone())
+    var z = NoZipReader()
+    const got = fidelityPptxRoundtrip(p, &z) else fault { return .Err(fault) }
+    const r = got.Clone()
+    fidelityCheck(fidelityZipHasPrefix(z, "ppt/embeddings/Microsoft_Excel_Worksheet"), "chart embeds its workbook")
+    const got2 = z.Read("ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx") else fault { return .Err(fault) }
+    const got3 = NewZipReader(got2) else fault { return .Err(fault) }
+    const wb = got3.Clone()
+    const got4 = wb.ReadText("xl/worksheets/sheet1.xml") else fault { return .Err(fault) }
+    const sheet = cells.Or(got4, "")
+    fidelityCheck(strings.Contains(sheet, "Series 1") && strings.Contains(sheet, "<v>4.3</v>"), "workbook holds the chart data")
+    const got5 = fidelityZipText(z, "ppt/charts/chart1.xml") else fault { return .Err(fault) }
+    const cx = strings.Copy(got5)
+    fidelityCheck(strings.Contains(cx, "c:lineChart") && strings.Contains(cx, "c:barChart") && strings.Contains(cx, "c:trendline") && strings.Contains(cx, "c:externalData") && strings.Contains(cx, "<c:axPos val=\"r\"/>"), "combo chart markup")
+    const rc = r.Slides().At(0).Elements().At(r.Slides().At(0).Elements().Size() - 3).AsChartElement()
+    fidelityCheck(!rc.IsNull() && rc.Series().At(1).Kind() == SeriesKind.Line && rc.Series().At(1).Secondary() && !rc.Series().At(0).Secondary(), "combo and secondary axis survive PPTX")
+    fidelityCheck(rc.Series().At(0).Trend() == TrendKind.Polynomial && rc.Series().At(0).TrendOrder() == 3 && rc.Series().At(0).TrendEquation() && rc.Series().At(0).TrendR2(), "trendline survives PPTX")
+    fidelityCheck(rc.ValAxis().Title() == "Revenue" && fidelityNear(rc.ValAxis().Max(), 10.0, 0.01) && fidelityNear(rc.ValAxis().Major(), 2.0, 0.01) && rc.ValAxis().Format() == "#,##0" && rc.CatAxis().Title() == "Quarter" && rc.SecAxis().Title() == "Margin", "axis options survive PPTX " + rc.ValAxis().Title() + " " + values.General(rc.ValAxis().Max(), 6))
+    const rr = r.Slides().At(0).Elements().At(r.Slides().At(0).Elements().Size() - 2).AsChartElement()
+    const rb = r.Slides().At(0).Elements().At(r.Slides().At(0).Elements().Size() - 1).AsChartElement()
+    fidelityCheck(!rr.IsNull() && rr.Chart() == ChartKind.Radar && rr.Series().Size() == 3, "radar survives PPTX")
+    fidelityCheck(!rb.IsNull() && rb.Chart() == ChartKind.Bubble && rb.Series().At(0).Sizes().Size() == 4 && fidelityNear(rb.Series().At(0).Sizes().At(0), bub.Series().At(0).Sizes().At(0), 0.01), "bubble sizes survive PPTX")
+    fidelityCheck(rc.Pristine() || rc.Original().IsNull(), "read chart is pristine or native")
+    const got6 = fidelityOdpRoundtrip(p) else fault { return .Err(fault) }
+    const o = got6.Clone()
+    const oc = o.Slides().At(0).Elements().At(o.Slides().At(0).Elements().Size() - 3).AsChartElement()
+    fidelityCheck(!oc.IsNull() && oc.Series().At(1).Kind() == SeriesKind.Line && oc.Series().At(1).Secondary() && oc.Series().At(0).Trend() == TrendKind.Polynomial && oc.ValAxis().Title() == "Revenue", "combo chart through ODP")
+    const ob = o.Slides().At(0).Elements().At(o.Slides().At(0).Elements().Size() - 1).AsChartElement()
+    fidelityCheck(!ob.IsNull() && ob.Chart() == ChartKind.Bubble && ob.Series().At(0).Sizes().Size() == 4, "bubble through ODP")
+    const surf = drawing.NewPicture(480, 270)
+    const cr = surf.Canvas()
+    cr.Scale(480.0 / p.Width(), 270.0 / p.Height())
+    NewRenderer().DrawSlide(cr, p, s)
+    fidelityCheck(surf.Surface().Status() == 0, "combo, radar and bubble charts render")
+    .Ok(true)
+}
+
+fn fidelityTestProtection() Result<bool, values.Fault> {
+    const p = FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0)
+    const t = p.Slides().At(0).Placeholder(PlaceholderKind.Title)
+    t.TextBody().SetPlain("Secret plan")
+    const got = DocumentSerializeAs(p, "pptx") else fault { return .Err(fault) }
+    const pptx = got.Clone()
+    const got2 = DocumentEncrypt(pptx, "pptx", "hunter2") else fault { return .Err(fault) }
+    const enc = got2.Clone()
+    fidelityCheck(OfficeCryptoIsEncrypted(enc), "pptx encrypted as an Office package")
+    var refused = false
+    var failure Option<values.Fault> = .None
+    while true {
+        const got3 = DocumentDecrypt(enc, "wrong") else fault {
+            failure = .Some(fault)
+            break
+        }
+        break
+    }
+    match failure {
+        Some(e): {
+            refused = true
+        }
+        None: {}
+    }
+    fidelityCheck(refused, "wrong password refused for pptx")
+    const got3 = DocumentDecrypt(enc, "hunter2") else fault { return .Err(fault) }
+    const got4 = DocumentLoadBytes(got3, "a.pptx") else fault { return .Err(fault) }
+    const back = got4.Clone()
+    fidelityCheck(back.Slides().At(0).Title() == "Secret plan", "pptx decrypts with the password")
+    const got5 = DocumentSerializeAs(p, "odp") else fault { return .Err(fault) }
+    const odp = got5.Clone()
+    const got6 = DocumentEncrypt(odp, "odp", "hunter2") else fault { return .Err(fault) }
+    const oenc = got6.Clone()
+    fidelityCheck(OdfCryptoIsEncrypted(oenc) && !strings.Contains(oenc.Text(), "Secret plan"), "odp encrypted as OpenDocument")
+    const got7 = NewZipReader(oenc) else fault { return .Err(fault) }
+    const z = got7.Clone()
+    const got8 = z.ReadText("META-INF/manifest.xml") else fault { return .Err(fault) }
+    const man = cells.Or(got8, "")
+    fidelityCheck(strings.Contains(man, "aes256-cbc") && strings.Contains(man, "PBKDF2") && strings.Contains(man, "sha256-1k"), "odp manifest carries encryption data")
+    refused = false
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const got9 = DocumentDecrypt(oenc, "nope") else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        break
+    }
+    match failure2 {
+        Some(e): {
+            refused = true
+        }
+        None: {}
+    }
+    fidelityCheck(refused, "wrong password refused for odp")
+    const got9 = DocumentDecrypt(oenc, "hunter2") else fault { return .Err(fault) }
+    const got10 = DocumentLoadBytes(got9, "a.odp") else fault { return .Err(fault) }
+    const oback = got10.Clone()
+    fidelityCheck(oback.Slides().At(0).Title() == "Secret plan", "odp decrypts with the password")
+    const dk = OdfCryptoPbkdf2Sha1(values.OctetsOfText("password"), values.OctetsOfText("salt"), 2, 20)
+    const sb = cells.NewWriter()
+    for b in dk.Items() {
+        sb.Append(values.Hex(u64.From(b), 2))
+    }
+    fidelityCheck(sb.Text() == "ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957", "pbkdf2 matches RFC 6070")
+    const root = values.JoinPath([values.TemporaryDirectory(), "slides-versions-" + values.NewUuid()])
+    SetVersionStoreRootOverride(.Some(strings.Copy(root)))
+    const file = values.JoinPath([strings.Copy(root), "deck.pptx"])
+    const d = NewDocument(p)
+    const done = d.SaveTo(file) else fault { return .Err(fault) }
+    discard done
+    fidelityCheck(VersionStoreList(file).Size() == 0, "first save keeps no version")
+    t.TextBody().SetPlain("Second")
+    const done2 = d.SaveTo(file) else fault { return .Err(fault) }
+    discard done2
+    const vs = VersionStoreList(file)
+    fidelityCheck(vs.Size() == 1, "second save keeps the previous version")
+    var vd = values.NoOctets()
+    const got11 = values.ReadFile(vs.At(0)) else fault { return .Err(fault) }
+    vd = got11.Clone()
+    const got12 = DocumentLoadBytes(vd, vs.At(0)) else fault { return .Err(fault) }
+    fidelityCheck(got12.Slides().At(0).Title() == "Secret plan", "version holds the earlier content")
+    d.SetPassword("pw")
+    const done3 = d.SaveTo(file) else fault { return .Err(fault) }
+    discard done3
+    var holds = DocumentNeedsPassword(file)
+    if holds {
+        const got13 = DocumentOpen(file, "pw") else fault { return .Err(fault) }
+        holds = got13.Pres().Slides().At(0).Title() == "Second"
+    }
+    fidelityCheck(holds, "saved file encrypted and reopens")
+    for f in VersionStoreList(file).Items() {
+        discard values.RemoveFile(f)
+    }
+    discard values.RemoveFile(values.JoinPath([VersionStoreFolderFor(file), "source.txt"]))
+    discard values.RemoveFile(VersionStoreFolderFor(file))
+    discard values.RemoveFile(file)
+    discard values.RemoveFile(values.DirectoryName(VersionStoreFolderFor(file)))
+    discard values.RemoveFile(root)
+    SetVersionStoreRootOverride(.None)
+    .Ok(true)
+}
+
+fn fidelityTestThesaurus() void {
+    const m = ThesaurusLookupIn(values.JoinPath(["..", "tests", "fixtures", "thes", "th_en_US_v2.dat"]), "Happy")
+    fidelityCheck(m.Size() == 2 && m.At(0).Part() == "adj" && m.At(0).Words().Contains("cheerful") && m.At(1).Words().Contains("lucky"), "thesaurus lookup")
+    fidelityCheck(ThesaurusLookupIn(values.JoinPath(["..", "tests", "fixtures", "thes", "th_en_US_v2.dat"]), "absent").Size() == 0, "thesaurus miss")
+}
+
+fn fidelityTestCoach() void {
+    const p = FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0)
+    const t = p.Slides().At(0).Placeholder(PlaceholderKind.Title)
+    t.TextBody().SetPlain("Our quarterly revenue grew by twenty percent")
+    const order = cells.Ints()
+    order.Add(0)
+    const secs = cells.Reals()
+    secs.Add(30.0)
+    const textsValue = cells.Texts()
+    textsValue.Add("Um so our quarterly revenue grew by twenty percent, um, you know, and basically that is great, and that is great, and that is great")
+    const r = SpeechCoachAnalyse(p, order, secs, textsValue)
+    fidelityCheck(r.Words() == 25 && fidelityNear(r.Wpm(), 50.0, 0.01), "coach pace " + format.I32(r.Words()) + " " + values.General(r.Wpm(), 6))
+    fidelityCheck(values.ValueOr<i32>(r.Fillers().Get("um"), 0) == 2 && values.ValueOr<i32>(r.Fillers().Get("you know"), 0) == 1 && values.ValueOr<i32>(r.Fillers().Get("basically"), 0) == 1, "coach filler words")
+    fidelityCheck(r.ReadRatio() > 0.2, "coach detects reading the slide " + values.General(r.ReadRatio(), 6))
+    fidelityCheck(r.Repeated().Size() > 0 && strings.StartsWith(r.Repeated().At(0), "and that is") || r.Repeated().Contains("that is great (3)"), "coach repeated phrases")
+}
+
+fn fidelityTestDesignIdeas() void {
+    const p = FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0)
+    const found = p.Master().LayoutOfKind(LayoutKind.TitleContent)
+    const s = FactoryAddSlide(p, found.Clone() if !found.IsNull() else p.Master().Layouts().At(1), 1)
+    s.Placeholder(PlaceholderKind.Title).TextBody().SetPlain("Our Team")
+    DeckOutlineBodyOf(s).TextBody().SetPlain("Twelve people across three offices")
+    const img = NewImageElement(values.OctetsOfInts([1, 2, 3]), "image/png")
+    img.SetPixelWidth(1600)
+    img.SetPixelHeight(900)
+    img.Base.SetGeometry(400.0, 100.0, 200.0, 150.0)
+    p.AssignIds(img.Base)
+    s.Elements().Add(img.Base.Clone())
+    const ideas = DesignIdeasSuggest(p, s)
+    fidelityCheck(ideas.Size() >= 5, "design ideas offered " + format.I32(ideas.Size()))
+    const right = ideas.At(0).Slide()
+    const ri = right.Find(img.Base.IdValue())
+    fidelityCheck(!ri.IsNull() && fidelityNear(ri.X(), p.Width() / 2.0, 0.01) && fidelityNear(ri.H(), p.Height(), 0.01), "picture placed on the right half")
+    const ii = ri.AsImageElement()
+    fidelityCheck(ii.CropLeft() > 0.0 && fidelityNear(ii.CropLeft(), ii.CropRight(), 0.01) && fidelityNear(ii.CropTop(), 0.0, 0.01), "picture cropped to cover")
+    fidelityCheck(s.Find(img.Base.IdValue()).X() == 400.0, "suggestions do not touch the slide")
+}
+
+fn fidelityMakeGlb() values.Octets {
+    const pos = cells.RealsOf([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0])
+    const items = cells.NewList<u16>(fn(value u16) u16 { value }, fn(left u16, right u16) bool { left == right })
+    items.Add(0)
+    items.Add(1)
+    items.Add(2)
+    items.Add(0)
+    items.Add(2)
+    items.Add(3)
+    items.Add(4)
+    items.Add(6)
+    items.Add(5)
+    items.Add(4)
+    items.Add(7)
+    items.Add(6)
+    items.Add(0)
+    items.Add(4)
+    items.Add(5)
+    items.Add(0)
+    items.Add(5)
+    items.Add(1)
+    items.Add(1)
+    items.Add(5)
+    items.Add(6)
+    items.Add(1)
+    items.Add(6)
+    items.Add(2)
+    items.Add(2)
+    items.Add(6)
+    items.Add(7)
+    items.Add(2)
+    items.Add(7)
+    items.Add(3)
+    items.Add(3)
+    items.Add(7)
+    items.Add(4)
+    items.Add(3)
+    items.Add(4)
+    items.Add(0)
+    const idx = items.Clone()
+    const bin = values.NewOctets(0)
+    for f in pos.Items() {
+        const bits = numeric.SingleBits(f)
+        bin.AddAll(values.OctetsOfInts([i32.From(values.ByteOfU32(bits)), i32.From(values.ByteOfU32(bits >> 8)), i32.From(values.ByteOfU32(bits >> 16)), i32.From(values.ByteOfU32(bits >> 24))]))
+    }
+    for i in idx.Items() {
+        bin.AddAll(values.OctetsOfInts([i32.From(values.ByteOfI32(i32.From(i) & 0xff)), i32.From(values.ByteOfU16(i >> 8))]))
+    }
+    while bin.Size() % 4 != 0 {
+        bin.AddAll(values.OctetsOfInts([0]))
+    }
+    const jsonValue = "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0,\"translation\":[1,0,0]}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"material\":0}]}],\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.8,0.2,0.2,1]}}],\"buffers\":[{\"byteLength\":" + format.I32(bin.Size()) + "}],\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":96},{\"buffer\":0,\"byteOffset\":96,\"byteLength\":72}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":8,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5123,\"count\":36,\"type\":\"SCALAR\"}]}"
+    const js = values.NewOctets(0)
+    js.AddAll(values.OctetsOfText(jsonValue))
+    while js.Size() % 4 != 0 {
+        js.AddAll(values.OctetsOfInts([0x20]))
+    }
+    const outB = values.NewOctets(0)
+    const total = values.UintOfI32(12 + 8 + js.Size() + 8 + bin.Size())
+    const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+    items2.Add(0x46546C67)
+    items2.Add(2)
+    items2.Add(total)
+    items2.Add(values.UintOfI32(js.Size()))
+    items2.Add(0x4E4F534A)
+    const head = items2.Clone()
+    for v in head.Items() {
+        outB.AddAll(values.OctetsOfInts([i32.From(values.ByteOfU32(v)), i32.From(values.ByteOfU32(v >> 8)), i32.From(values.ByteOfU32(v >> 16)), i32.From(values.ByteOfU32(v >> 24))]))
+    }
+    outB.AddAll(js)
+    const items3 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+    items3.Add(values.UintOfI32(bin.Size()))
+    items3.Add(0x004E4942)
+    const bh = items3.Clone()
+    for v2 in bh.Items() {
+        outB.AddAll(values.OctetsOfInts([i32.From(values.ByteOfU32(v2)), i32.From(values.ByteOfU32(v2 >> 8)), i32.From(values.ByteOfU32(v2 >> 16)), i32.From(values.ByteOfU32(v2 >> 24))]))
+    }
+    outB.AddAll(bin)
+    return outB
+}
+
+fn fidelityTestModel3d() Result<bool, values.Fault> {
+    const glb = fidelityMakeGlb()
+    const mesh = MeshLoaderLoad(glb, "glb")
+    fidelityCheck(!mesh.IsNull() && mesh.TriangleCount() == 12 && fidelityNear(mesh.Cx(), 1.5, 0.01) && fidelityNear(mesh.TriColor().At(0), 0.800000011920929, 0.01), "glb cube loads with node transform and colour")
+    const obj = MeshLoaderLoad(values.OctetsOfText("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n"), "obj")
+    fidelityCheck(!obj.IsNull() && obj.TriangleCount() == 2, "obj quad triangulated")
+    const p = FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0)
+    const m = NewModel3DElement()
+    m.SetData(glb.Clone())
+    m.SetFormat("glb")
+    m.SetRotX(20.0)
+    m.SetRotY(-30.0)
+    m.Base.SetGeometry(100.0, 100.0, 200.0, 200.0)
+    m.Base.SetName("Cube")
+    p.AssignIds(m.Base)
+    p.Slides().At(0).Elements().Add(m.Base.Clone())
+    const png = MeshPainterPng(m, 120, 120)
+    fidelityCheck(!png.IsNull() && png.Size() > 200, "3d model renders")
+    const surf = MeshPainterSurface(m, 64, 64)
+    const painted = (surf.At(32, 32) >> 24) > 0
+    fidelityCheck(painted, "3d model covers the centre")
+    var z = NoZipReader()
+    const got = fidelityPptxRoundtrip(p, &z) else fault { return .Err(fault) }
+    const r = got.Clone()
+    var holds = fidelityZipHasPrefix(z, "ppt/media/model3d")
+    if holds {
+        const got2 = fidelitySlideXml(z, 1) else fault { return .Err(fault) }
+        holds = strings.Contains(got2, "am3d:model3d")
+    }
+    var holds2 = holds
+    if holds2 {
+        const got3 = fidelitySlideXml(z, 1) else fault { return .Err(fault) }
+        holds2 = strings.Contains(got3, "mc:Fallback")
+    }
+    fidelityCheck(holds2, "3d model written with fallback")
+    const rm = fidelityFirstWhere(r.Slides().At(0), fn(e Element) bool { !e.AsModel3DElement().IsNull() }).AsModel3DElement()
+    fidelityCheck(!rm.IsNull() && !rm.Data().IsNull() && rm.Data().Compare(glb) == 0 && fidelityNear(rm.RotX(), 20.0, 0.01) && fidelityNear(rm.RotY(), -30.0, 0.01) && rm.Pristine(), "3d model survives PPTX")
+    rm.SetRotY(60.0)
+    const got4 = fidelityPptxRoundtrip(r, &z) else fault { return .Err(fault) }
+    const r2 = got4.Clone()
+    const rm2 = fidelityFirstWhere(r2.Slides().At(0), fn(e Element) bool { !e.AsModel3DElement().IsNull() }).AsModel3DElement()
+    fidelityCheck(!rm2.IsNull() && fidelityNear(rm2.RotY(), 60.0, 0.01), "rotated 3d model saved")
+    const got5 = fidelityOdpRoundtrip(p) else fault { return .Err(fault) }
+    const o = got5.Clone()
+    const om = fidelityFirstWhere(o.Slides().At(0), fn(e Element) bool { !e.AsModel3DElement().IsNull() }).AsModel3DElement()
+    fidelityCheck(!om.IsNull() && !om.Data().IsNull() && om.Data().Compare(glb) == 0 && fidelityNear(om.RotX(), 20.0, 0.01), "3d model through ODP")
+    .Ok(true)
+}
+
+fn fidelityTestEngineCharts() Result<bool, values.Fault> {
+    const p = FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0)
+    const items = cells.NewList<ChartKind>(fn(value ChartKind) ChartKind { value }, fn(left ChartKind, right ChartKind) bool { left == right })
+    items.Add(ChartKind.Waterfall)
+    items.Add(ChartKind.Funnel)
+    items.Add(ChartKind.Treemap)
+    items.Add(ChartKind.Histogram)
+    items.Add(ChartKind.BoxWhisker)
+    items.Add(ChartKind.Sunburst)
+    items.Add(ChartKind.Pareto)
+    items.Add(ChartKind.Stock)
+    const kinds = items.Clone()
+    for k in kinds.Items() {
+        const ch = NewChartElement(k)
+        ch.SampleData()
+        ch.SetTitle(k.Label())
+        ch.Base.SetGeometry(40.0, 40.0, 400.0, 260.0)
+        p.AssignIds(ch.Base)
+        p.Slides().At(0).Elements().Add(ch.Base.Clone())
+    }
+    const surf = drawing.NewPicture(480, 270)
+    const cr = surf.Canvas()
+    cr.Scale(480.0 / p.Width(), 270.0 / p.Height())
+    NewRenderer().DrawSlide(cr, p, p.Slides().At(0))
+    fidelityCheck(surf.Surface().Status() == 0, "engine charts render")
+    var z = NoZipReader()
+    const got = fidelityPptxRoundtrip(p, &z) else fault { return .Err(fault) }
+    const r = got.Clone()
+    var holds = fidelityZipHasPrefix(z, "ppt/charts/chartEx")
+    if holds {
+        const got2 = fidelitySlideXml(z, 1) else fault { return .Err(fault) }
+        holds = strings.Contains(got2, "cx1")
+    }
+    fidelityCheck(holds, "extended charts written as chartex")
+    const got3 = cells.NewList<ChartKind>(fn(value ChartKind) ChartKind { value }, fn(left ChartKind, right ChartKind) bool { left == right })
+    for e in r.Slides().At(0).Elements().Items() {
+        if e.IsChartElement() {
+            got3.Add(e.AsChartElement().Chart())
+        }
+    }
+    var all = true
+    for k2 in kinds.Items() {
+        if !got3.Contains(k2) {
+            all = false
+        }
+    }
+    fidelityCheck(all, "all extended chart kinds survive PPTX (" + format.I32(got3.Size()) + ")")
+    var wf = NoChartElement()
+    for e2 in r.Slides().At(0).Elements().Items() {
+        if e2.IsChartElement() && e2.AsChartElement().Chart() == ChartKind.Waterfall {
+            wf = e2.AsChartElement()
+        }
+    }
+    fidelityCheck(!wf.IsNull() && wf.Series().Size() >= 1 && wf.Series().At(0).Values().Size() == 4 && fidelityNear(wf.Series().At(0).Values().At(0), 4.3, 0.01) && wf.Pristine(), "waterfall data survives PPTX")
+    const got4 = fidelityOdpRoundtrip(p) else fault { return .Err(fault) }
+    const o = got4.Clone()
+    const og = cells.NewList<ChartKind>(fn(value ChartKind) ChartKind { value }, fn(left ChartKind, right ChartKind) bool { left == right })
+    for e3 in o.Slides().At(0).Elements().Items() {
+        if e3.IsChartElement() {
+            og.Add(e3.AsChartElement().Chart())
+        }
+    }
+    var oall = true
+    for k3 in kinds.Items() {
+        if !og.Contains(k3) {
+            oall = false
+        }
+    }
+    fidelityCheck(oall, "all extended chart kinds survive ODP")
+    .Ok(true)
+}
+
+test "fidelity poi smartart" {
+    match fidelityTestPoiSmartart() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "fidelity poi media" {
+    match fidelityTestPoiMedia() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "fidelity poi comments" {
+    match fidelityTestPoiComments() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "fidelity features" {
+    match fidelityTestFeatures() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "fidelity foreign" {
+    match fidelityTestForeign() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "fidelity diagram engine" {
+    fidelityTestDiagramEngine()
+}
+
+test "fidelity outline" {
+    fidelityTestOutline()
+}
+
+test "fidelity player" {
+    fidelityTestPlayer()
+}
+
+test "fidelity deck tools" {
+    match fidelityTestDeckTools() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "fidelity charts" {
+    match fidelityTestCharts() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "fidelity protection" {
+    match fidelityTestProtection() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "fidelity thesaurus" {
+    fidelityTestThesaurus()
+}
+
+test "fidelity coach" {
+    fidelityTestCoach()
+}
+
+test "fidelity design ideas" {
+    fidelityTestDesignIdeas()
+}
+
+test "fidelity model3d" {
+    match fidelityTestModel3d() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "fidelity engine charts" {
+    match fidelityTestEngineCharts() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}

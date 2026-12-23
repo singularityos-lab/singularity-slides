@@ -1,0 +1,342 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+fn renderTmpPath(name String) String {
+    return values.JoinPath([values.TemporaryDirectory(), "slides-render-" + format.I32(values.RandomBetween(0, 1000000)) + "-" + name])
+}
+
+fn renderDistinctColors(surf drawing.Picture) i32 {
+    const seen = cells.UintSet()
+    var y = 0
+    while y < surf.Height() {
+        var x = 0
+        while x < surf.Width() {
+            discard seen.Add(surf.At(x, y) & 0xffffff)
+            if seen.Size() > 64 return seen.Size()
+            x += 3
+        }
+        y += 3
+    }
+    return seen.Size()
+}
+
+fn renderPixel(surf drawing.Picture, x i32, y i32) Rgba {
+    const seen = surf.At(x, y)
+    return NewRgba(f64.From((seen >> 16) & 255) / 255.0, f64.From((seen >> 8) & 255) / 255.0, f64.From(seen & 255) / 255.0, f64.From(seen >> 24) / 255.0)
+}
+
+fn renderTestTemplatesRender() void {
+    for t in TemplatesAll().Items() {
+        const p = TemplatesBuild(t.IdValue())
+        const ex = NewExporter(p)
+        for s in p.Slides().Items() {
+            const surf = ex.Render(s, 480)
+            values.Assert(surf.Width() == 480 && surf.Height() == 270)
+            if t.IdValue() != "blank" {
+                values.Assert(renderDistinctColors(surf) > 3)
+            }
+        }
+    }
+}
+
+fn renderTestShapesRender() void {
+    const p = FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0)
+    const s = p.Slides().At(0)
+    s.Elements().Clear()
+    s.SetBackground(NewFillSolid("#ffffff"))
+    var k = 0
+    while k < ShapeKind.Custom.Value() {
+        const sh = FactoryShape(p, ShapeKindOf(k), f64.From(10 + k % 9 * 100), f64.From(10 + k / 9 * 160), 80.0, 80.0)
+        sh.SetFill(NewFillSolid("#ff0000"))
+        sh.Base.Line().SetColor("#000000")
+        sh.Base.Line().SetWidth(2.0)
+        sh.Base.Shadow().SetEnabled(k % 2 == 0)
+        s.Elements().Add(sh.Base.Clone())
+        k += 1
+    }
+    const ex = NewExporter(p)
+    var surf = ex.Render(s, 960)
+    const c = renderPixel(surf, 50, 50)
+    values.Assert(c.R > 0.9 && c.G < 0.1 && c.B < 0.1)
+    const bg = renderPixel(surf, 5, 530)
+    values.Assert(bg.R > 0.9 && bg.G > 0.9)
+    const custom = NewShapeElement(ShapeKind.Custom)
+    custom.Path().Add(NewPathCommand(77, cells.RealsOf([0.0, 0.0])))
+    custom.Path().Add(NewPathCommand(76, cells.RealsOf([1.0, 0.0])))
+    custom.Path().Add(NewPathCommand(76, cells.RealsOf([0.5, 1.0])))
+    custom.Path().Add(NewPathCommand(90, cells.Reals()))
+    custom.SetFill(NewFillSolid("#0000ff"))
+    custom.Base.SetGeometry(400.0, 400.0, 100.0, 100.0)
+    s.Elements().Clear()
+    s.Elements().Add(custom.Base.Clone())
+    surf = ex.Render(s, 960)
+    const blue = renderPixel(surf, 450, 420)
+    values.Assert(blue.B > 0.9 && blue.R < 0.1)
+    const white = renderPixel(surf, 405, 495)
+    values.Assert(white.B > 0.9 && white.R > 0.9)
+}
+
+fn renderTestTextAndAutofit() void {
+    const p = FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0)
+    const s = p.Slides().At(0)
+    const title = s.Placeholder(PlaceholderKind.CenterTitle).AsShapeElement()
+    title.Text().SetPlain("A very long title that keeps going and going so that it needs to shrink to fit the box that holds it")
+    title.Text().SetAutofit(AutoFit.Shrink)
+    const ex = NewExporter(p)
+    discard ex.Render(s, 960)
+    values.Assert(title.Text().FontScale() < 1.0)
+    const r = NewRenderer()
+    const ctx = NewRenderContext(p, s, p.LayoutFor(s), p.Master())
+    const tb = FactoryTextBox(p, 10.0, 10.0, 200.0, "one\ntwo\nthree\nfour", 0.0)
+    const h4 = r.TextHeight(ctx, tb.Base, tb.Text(), 200.0)
+    tb.Text().SetPlain("one")
+    const h1 = r.TextHeight(ctx, tb.Base, tb.Text(), 200.0)
+    values.Assert(h4 > h1 * 3.0)
+    const body = NewTextBody()
+    for i in range(0, 3, 1) {
+        const par = NewParagraph("item " + format.I32(i))
+        par.SetBullet(BulletKind.Number)
+        body.Paragraphs().Add(par.Clone())
+    }
+    const layout = r.LayoutText(ctx, tb.Base, body, 300.0, "", 1.0)
+    values.Assert(layout.Paras().At(0).Bullet() == "1." && layout.Paras().At(2).Bullet() == "3.")
+}
+
+fn renderTestImageFilters() Result<bool, values.Fault> {
+    const src = drawing.NewPicture(20, 20)
+    const cr = src.Canvas()
+    cr.SetSourceRgb(1.0, 0.0, 0.0)
+    cr.Paint()
+    const gray = ImageCacheApplyFilters(src, 0.0, 0.0, 0.0, false, 0.0)
+    const g = renderPixel(gray, 5, 5)
+    values.Assert(numeric.Abs(g.R - g.G) < 0.02 && numeric.Abs(g.G - g.B) < 0.02)
+    const bright = ImageCacheApplyFilters(src, 0.5, 0.0, 1.0, false, 0.0)
+    const b = renderPixel(bright, 5, 5)
+    values.Assert(b.G > 0.4)
+    const png = renderTmpPath("img.png")
+    discard drawing.StatusOf(src.WritePng(png))
+    var data = values.NoOctets()
+    const got = values.ReadFile(png) else fault { return .Err(fault) }
+    data = got.Clone()
+    discard values.RemoveFile(png)
+    const bytes = data.Copy()
+    var w = 0
+    var h = 0
+    values.Assert(ImageCacheSizeOf(bytes, &w, &h) && w == 20 && h == 20)
+    const p = FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0)
+    const img = NewImageElement(bytes, "image/png")
+    img.Base.SetGeometry(0.0, 0.0, 960.0, 540.0)
+    img.SetCropLeft(0.5)
+    img.SetSaturation(0.0)
+    p.Slides().At(0).Elements().Add(img.Base.Clone())
+    const outSurf = NewExporter(p).Render(p.Slides().At(0), 96)
+    const px = renderPixel(outSurf, 40, 20)
+    values.Assert(numeric.Abs(px.R - px.G) < 0.05)
+    .Ok(true)
+}
+
+fn renderTestPdfPngExport() Result<bool, values.Fault> {
+    const p = TemplatesBuild("status")
+    const ex = NewExporter(p)
+    const pdf = renderTmpPath("deck.pdf")
+    const done = ex.ExportPdf(pdf, PdfLayout.Slides) else fault { return .Err(fault) }
+    discard done
+    var data = values.NoOctets()
+    const got = values.ReadFile(pdf) else fault { return .Err(fault) }
+    data = got.Clone()
+    const head = cells.Substring(data.Text(), 0, 5)
+    values.Assert(head == "%PDF-")
+    var pages = 0
+    const text = data.Text()
+    var pos = 0
+    while true {
+        pos = cells.IndexOf(text, "/Type /Page\n", pos)
+        var holds = pos >= 0
+        if !holds {
+            pos = cells.IndexOf(text, "/Type /Page ", pos)
+            holds = pos >= 0
+        }
+        if !holds break
+        pages += 1
+        pos += 1
+    }
+    discard values.RemoveFile(pdf)
+    const items = cells.NewList<PdfLayout>(fn(value PdfLayout) PdfLayout { value }, fn(left PdfLayout, right PdfLayout) bool { left == right })
+    items.Add(PdfLayout.Notes)
+    items.Add(PdfLayout.Handout3)
+    items.Add(PdfLayout.Handout6)
+    for layout in items.Items() {
+        const f = renderTmpPath("handout.pdf")
+        const done2 = ex.ExportPdf(f, layout) else fault { return .Err(fault) }
+        discard done2
+        values.Assert(values.FileExists(f))
+        discard values.RemoveFile(f)
+    }
+    const png = renderTmpPath("slide.png")
+    const done2 = ex.ExportImage(p.Slides().At(0), png, 640) else fault { return .Err(fault) }
+    discard done2
+    const loaded = drawing.LoadPicture(png)
+    values.Assert(loaded.Width() == 640 && loaded.Height() == 360)
+    discard values.RemoveFile(png)
+    const jpg = renderTmpPath("slide.jpg")
+    const done3 = ex.ExportImage(p.Slides().At(1), jpg, 320) else fault { return .Err(fault) }
+    discard done3
+    values.Assert(values.FileExists(jpg))
+    discard values.RemoveFile(jpg)
+    const svg = renderTmpPath("slide.svg")
+    const done4 = ex.ExportSvg(p.Slides().At(0), svg) else fault { return .Err(fault) }
+    discard done4
+    var svgText Option<String> = .None
+    const got2 = values.ReadFile(svg) else fault { return .Err(fault) }
+    svgText = .Some(got2.Text())
+    values.Assert(strings.Contains(cells.OrEmpty(svgText), "<svg"))
+    discard values.RemoveFile(svg)
+    .Ok(true)
+}
+
+fn renderTestTransitions() void {
+    const a = drawing.NewPicture(100, 50)
+    const ca = a.Canvas()
+    ca.SetSourceRgb(1.0, 0.0, 0.0)
+    ca.Paint()
+    const b = drawing.NewPicture(100, 50)
+    const cb = b.Canvas()
+    cb.SetSourceRgb(0.0, 0.0, 1.0)
+    cb.Paint()
+    for k in TransitionKindAll().Items() {
+        const outS = drawing.NewPicture(100, 50)
+        var cr = outS.Canvas()
+        TransitionsDraw(cr, k, Direction.FromRight, 1.0, a, b, 100.0, 50.0)
+        const end = renderPixel(outS, 50, 25)
+        values.Assert(end.B > 0.9 && end.R < 0.1)
+        cr = outS.Canvas()
+        TransitionsDraw(cr, k, Direction.FromRight, 0.0, a, b, 100.0, 50.0)
+        const start = renderPixel(outS, 10, 25)
+        if k != TransitionKind.None && k != TransitionKind.Cut && !(start.R > 0.9 || k == TransitionKind.FadeBlack) {
+            panic("transition " + k.Label() + " shows the next slide at start")
+        }
+    }
+    const mid = drawing.NewPicture(100, 50)
+    const cm = mid.Canvas()
+    TransitionsDraw(cm, TransitionKind.Push, Direction.FromRight, 0.5, a, b, 100.0, 50.0)
+    values.Assert(renderPixel(mid, 10, 25).R > 0.9 && renderPixel(mid, 90, 25).B > 0.9)
+}
+
+fn renderTestChartKindChanges() void {
+    const p = FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0)
+    const s = p.Slides().At(0)
+    s.Elements().Clear()
+    const ex = NewExporter(p)
+    var from = 0
+    while from <= ChartKind.Scatter.Value() {
+        var to = 0
+        while to <= ChartKind.Scatter.Value() {
+            var g = 0
+            while g <= ChartGrouping.Percent.Value() {
+                var lg = 0
+                while lg <= LegendPosition.Left.Value() {
+                    const ch = NewChartElement(ChartKindOf(from))
+                    ch.SampleData()
+                    ch.Base.SetX(60.0)
+                    ch.Base.SetY(60.0)
+                    ch.Base.SetW(600.0)
+                    ch.Base.SetH(400.0)
+                    ch.SetGrouping(ChartGroupingOf(g))
+                    ch.SetLegend(LegendPositionOf(lg))
+                    ch.SetDataLabels(true)
+                    s.Elements().Clear()
+                    s.Elements().Add(ch.Base.Clone())
+                    discard ex.Render(s, 480)
+                    ch.SetChart(ChartKindOf(to))
+                    discard ex.Render(s, 480)
+                    ch.SetSmooth(true)
+                    discard ex.Render(s, 480)
+                    lg += 1
+                }
+                g += 1
+            }
+            to += 1
+        }
+        from += 1
+    }
+}
+
+fn renderGlbOf(jsonValue String, binLen u32) values.Octets {
+    const b = values.NewOctets(0)
+    const head = values.OctetsOfInts([103, 108, 84, 70, 2, 0, 0, 0, 0, 0, 0, 0])
+    b.AddAll(head)
+    const jl = values.UintOfI32(cells.Length(jsonValue))
+    const jh = values.OctetsOfInts([i32.From(values.ByteOfU32(jl)), i32.From(values.ByteOfU32(jl >> 8)), i32.From(values.ByteOfU32(jl >> 16)), i32.From(values.ByteOfU32(jl >> 24)), 74, 83, 79, 78])
+    b.AddAll(jh)
+    b.AddAll(values.OctetsOfText(jsonValue))
+    const bh = values.OctetsOfInts([i32.From(values.ByteOfU32(binLen)), i32.From(values.ByteOfU32(binLen >> 8)), i32.From(values.ByteOfU32(binLen >> 16)), i32.From(values.ByteOfU32(binLen >> 24)), 66, 73, 78, 0])
+    b.AddAll(bh)
+    b.AddAll(values.NewOctets(64))
+    return b.Clone()
+}
+
+fn renderTestDamagedModels() void {
+    const cases = cells.TextsOf(["{\"nodes\":[{\"mesh\":7}],\"meshes\":[]}", "{\"scene\":5,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{}]}", "{\"scenes\":[{\"nodes\":[-3]}],\"nodes\":[{}]}", "{\"nodes\":[{\"mesh\":0}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":9}}]}],\"accessors\":[]}", "{\"nodes\":[{\"mesh\":0}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}],\"accessors\":[{\"count\":4000000000,\"componentType\":5126,\"type\":\"VEC3\"}]}", "{\"nodes\":[{\"mesh\":0}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}],\"accessors\":[{\"count\":3,\"componentType\":5126,\"type\":\"VEC3\",\"bufferView\":0}],\"bufferViews\":[{\"byteOffset\":-64}]}", "{\"nodes\":[{\"mesh\":0}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}],\"accessors\":[{\"count\":3,\"componentType\":5126,\"type\":\"VEC3\",\"bufferView\":4}],\"bufferViews\":[]}", "{\"nodes\":[{\"mesh\":0}],\"meshes\":[{}]}", "{\"nodes\":[{\"mesh\":0}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"material\":3}]}],\"accessors\":[{\"count\":3,\"componentType\":5126,\"type\":\"VEC3\"}],\"materials\":[]}", "{\"nodes\":[{\"children\":[0,0,0,0]}]}", "[1,2,3]"])
+    for c in cases.Items() {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = MeshLoaderLoadGlb(renderGlbOf(c, 64)) else fault {
+                failure = .Some(fault)
+                break
+            }
+            break
+        }
+    }
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = MeshLoaderLoadGlb(renderGlbOf("{}", 0xFFFFFFF0)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        break
+    }
+}
+
+test "render templates render" {
+    renderTestTemplatesRender()
+}
+
+test "render shapes render" {
+    renderTestShapesRender()
+}
+
+test "render text and autofit" {
+    renderTestTextAndAutofit()
+}
+
+test "render image filters" {
+    match renderTestImageFilters() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "render pdf png export" {
+    match renderTestPdfPngExport() {
+        Ok(_): {}
+        Err(problem): { panic(problem.Message) }
+    }
+}
+
+test "render transitions" {
+    renderTestTransitions()
+}
+
+test "render chart kind changes" {
+    renderTestChartKindChanges()
+}
+
+test "render damaged models" {
+    renderTestDamagedModels()
+}

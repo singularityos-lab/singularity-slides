@@ -43,9 +43,9 @@ fn NewFactory() Factory {
 
 fn FactoryPlaceholder(k PlaceholderKind, idx i32, x f64, y f64, w f64, h f64) ShapeElement {
     const s = NewShapeElement(ShapeKind.Rect)
-    s.base.SetPlaceholder(k)
-    s.base.SetPlaceholderIdx(idx)
-    s.base.SetGeometry(x, y, w, h)
+    s.Base.SetPlaceholder(k)
+    s.Base.SetPlaceholderIdx(idx)
+    s.Base.SetGeometry(x, y, w, h)
     s.SetText(NewTextBody())
     s.Text().Paragraphs().Add(NewParagraph(""))
     var label = "Content"
@@ -60,7 +60,7 @@ fn FactoryPlaceholder(k PlaceholderKind, idx i32, x f64, y f64, w f64, h f64) Sh
             }
         }
     }
-    s.base.SetName(strings.Copy(label))
+    s.Base.SetName(strings.Copy(label))
     return s
 }
 
@@ -137,24 +137,24 @@ fn FactoryBuildMaster(preset ThemePreset, w f64, h f64) Master {
     const title = FactoryPlaceholder(PlaceholderKind.Title, -1, mx, 30.0 * k, w - 2.0 * mx, 90.0 * k)
     title.Text().SetAnchor(TextAnchor.Middle)
     title.Text().SetAnchorSet(true)
-    m.Elements().Add(title.base.Clone())
+    m.Elements().Add(title.Base.Clone())
     const body = FactoryPlaceholder(PlaceholderKind.Body, 1, mx, 140.0 * k, w - 2.0 * mx, h - 200.0 * k)
     body.Text().SetAnchor(TextAnchor.Top)
     body.Text().SetAnchorSet(true)
-    m.Elements().Add(body.base.Clone())
+    m.Elements().Add(body.Base.Clone())
     const dt = FactoryPlaceholder(PlaceholderKind.Date, 10, mx, h - 44.0 * k, 200.0 * k, 28.0 * k)
     dt.SetListStyle(FactorySingleLevel(TextAlign.Left, BulletKind.None, numeric.Round(11.0 * k)))
     dt.ListStyle().Levels().At(0).SetColor(ColorSpecWithAlpha(text, 0.6))
-    m.Elements().Add(dt.base.Clone())
+    m.Elements().Add(dt.Base.Clone())
     const ftr = FactoryPlaceholder(PlaceholderKind.Footer, 11, w / 2.0 - 200.0 * k, h - 44.0 * k, 400.0 * k, 28.0 * k)
     ftr.SetListStyle(FactorySingleLevel(TextAlign.Center, BulletKind.None, numeric.Round(11.0 * k)))
     ftr.ListStyle().Levels().At(0).SetColor(ColorSpecWithAlpha(text, 0.6))
-    m.Elements().Add(ftr.base.Clone())
+    m.Elements().Add(ftr.Base.Clone())
     const num = FactoryPlaceholder(PlaceholderKind.SlideNumber, 12, w - mx - 120.0 * k, h - 44.0 * k, 120.0 * k, 28.0 * k)
     num.SetListStyle(FactorySingleLevel(TextAlign.Right, BulletKind.None, numeric.Round(11.0 * k)))
     num.ListStyle().Levels().At(0).SetColor(ColorSpecWithAlpha(text, 0.6))
     num.Text().Paragraphs().At(0).Runs().Add(FactoryFieldRun("slidenum", "‹#›"))
-    m.Elements().Add(num.base.Clone())
+    m.Elements().Add(num.Base.Clone())
     FactoryAddDecoration(m, preset.Decoration(), w, h)
     FactoryBuildLayouts(m, w, h, dark, "lt1" if strings.StartsWith(preset.Background(), "accent1") else "accent1")
     return m
@@ -168,9 +168,9 @@ fn FactoryFieldRun(field String, text String) TextRun {
 
 fn FactoryDeco(kind ShapeKind, x f64, y f64, w f64, h f64, color String) ShapeElement {
     const s = NewShapeElement(kind)
-    s.base.SetGeometry(x, y, w, h)
+    s.Base.SetGeometry(x, y, w, h)
     s.SetFill(NewFillSolid(color))
-    s.base.SetName("Decoration")
+    s.Base.SetName("Decoration")
     return s
 }
 
@@ -178,27 +178,27 @@ fn FactoryAddDecoration(m Master, style i32, w f64, h f64) void {
     if style == 1 {
         const glow = FactoryDeco(ShapeKind.Ellipse, w * 0.62, -h * 0.55, w * 0.7, w * 0.7, "accent1@0.18")
         glow.SetFill(NewFillGradient("accent1@0.35", "accent1@0", 0.0, true))
-        m.Elements().Add(glow.base.Clone())
+        m.Elements().Add(glow.Base.Clone())
     }
     if style == 2 {
-        m.Elements().Add(FactoryDeco(ShapeKind.Rect, 0.0, 0.0, w * 0.018, h, "accent1").base.Clone())
+        m.Elements().Add(FactoryDeco(ShapeKind.Rect, 0.0, 0.0, w * 0.018, h, "accent1").Base.Clone())
     }
     if style == 3 {
-        m.Elements().Add(FactoryDeco(ShapeKind.Rect, 0.0, h - h * 0.035, w, h * 0.035, "accent1").base.Clone())
-        m.Elements().Add(FactoryDeco(ShapeKind.Rect, 0.0, h - h * 0.035, w * 0.3, h * 0.035, "accent2").base.Clone())
+        m.Elements().Add(FactoryDeco(ShapeKind.Rect, 0.0, h - h * 0.035, w, h * 0.035, "accent1").Base.Clone())
+        m.Elements().Add(FactoryDeco(ShapeKind.Rect, 0.0, h - h * 0.035, w * 0.3, h * 0.035, "accent2").Base.Clone())
     }
     if style == 4 {
-        m.Elements().Add(FactoryDeco(ShapeKind.Rect, w * 0.0625, h * 0.04, w * 0.08, h * 0.008, "accent1").base.Clone())
+        m.Elements().Add(FactoryDeco(ShapeKind.Rect, w * 0.0625, h * 0.04, w * 0.08, h * 0.008, "accent1").Base.Clone())
     }
     if style == 5 {
-        m.Elements().Add(FactoryDeco(ShapeKind.Rect, w * 0.0625, h * 0.9, w * 0.875, 1.0, "dk1@0.35").base.Clone())
+        m.Elements().Add(FactoryDeco(ShapeKind.Rect, w * 0.0625, h * 0.9, w * 0.875, 1.0, "dk1@0.35").Base.Clone())
     }
     if style == 6 {
-        m.Elements().Add(FactoryDeco(ShapeKind.Ellipse, -w * 0.12, h * 0.55, w * 0.4, w * 0.4, "lt1@0.08").base.Clone())
-        m.Elements().Add(FactoryDeco(ShapeKind.Ellipse, w * 0.78, -h * 0.2, w * 0.32, w * 0.32, "lt1@0.1").base.Clone())
+        m.Elements().Add(FactoryDeco(ShapeKind.Ellipse, -w * 0.12, h * 0.55, w * 0.4, w * 0.4, "lt1@0.08").Base.Clone())
+        m.Elements().Add(FactoryDeco(ShapeKind.Ellipse, w * 0.78, -h * 0.2, w * 0.32, w * 0.32, "lt1@0.1").Base.Clone())
     }
     if style == 7 {
-        m.Elements().Add(FactoryDeco(ShapeKind.Rect, w * 0.0625, h * 0.235, w * 0.05, h * 0.008, "dk1").base.Clone())
+        m.Elements().Add(FactoryDeco(ShapeKind.Rect, w * 0.0625, h * 0.235, w * 0.05, h * 0.008, "dk1").Base.Clone())
     }
 }
 
@@ -215,15 +215,15 @@ fn FactoryAddMeta(m Master, l Layout) void {
     for e in m.Elements().Items() {
         if !e.Placeholder().IsMeta() continue
         const c = e.Duplicate().AsShapeElement()
-        c.base.SetInheritGeometry(true)
+        c.Base.SetInheritGeometry(true)
         c.SetListStyle(NoTextStyle())
-        l.Elements().Add(c.base.Clone())
+        l.Elements().Add(c.Base.Clone())
     }
 }
 
 fn FactoryTitleOf(m Master) ShapeElement {
     const t = m.FindPlaceholder(PlaceholderKind.Title).Duplicate().AsShapeElement()
-    t.base.SetInheritGeometry(true)
+    t.Base.SetInheritGeometry(true)
     t.SetText(NewTextBody())
     t.Text().Paragraphs().Add(NewParagraph(""))
     return t
@@ -238,52 +238,52 @@ fn FactoryBuildLayouts(m Master, w f64, h f64, dark bool, highlight String) void
     ct.Text().SetAnchor(TextAnchor.Bottom)
     ct.Text().SetAnchorSet(true)
     ct.SetListStyle(FactorySingleLevel(TextAlign.Center, BulletKind.None, numeric.Round(60.0 * k)))
-    title.Elements().Add(ct.base.Clone())
+    title.Elements().Add(ct.Base.Clone())
     const sub = FactoryPlaceholder(PlaceholderKind.Subtitle, 1, w * 0.15, h * 0.56, w * 0.7, h * 0.18)
     sub.SetListStyle(FactorySingleLevel(TextAlign.Center, BulletKind.None, numeric.Round(24.0 * k)))
     sub.ListStyle().Levels().At(0).SetSpaceBefore(0.0)
-    title.Elements().Add(sub.base.Clone())
+    title.Elements().Add(sub.Base.Clone())
     FactoryAddMeta(m, title)
     const tc = FactoryLayout(m, i18n.TrIn("singularity-slides", "Title and Content"), LayoutKind.TitleContent)
-    tc.Elements().Add(FactoryTitleOf(m).base.Clone())
+    tc.Elements().Add(FactoryTitleOf(m).Base.Clone())
     const body = FactoryPlaceholder(PlaceholderKind.Object, 1, mx, 140.0 * k, cw, h - 200.0 * k)
-    body.base.SetInheritGeometry(true)
-    tc.Elements().Add(body.base.Clone())
+    body.Base.SetInheritGeometry(true)
+    tc.Elements().Add(body.Base.Clone())
     FactoryAddMeta(m, tc)
     const sec = FactoryLayout(m, i18n.TrIn("singularity-slides", "Section Header"), LayoutKind.Section)
     const st = FactoryPlaceholder(PlaceholderKind.Title, -1, mx, h * 0.3, cw * 0.85, h * 0.3)
     st.Text().SetAnchor(TextAnchor.Bottom)
     st.Text().SetAnchorSet(true)
     st.SetListStyle(FactorySingleLevel(TextAlign.Left, BulletKind.None, numeric.Round(54.0 * k)))
-    sec.Elements().Add(st.base.Clone())
+    sec.Elements().Add(st.Base.Clone())
     const sb = FactoryPlaceholder(PlaceholderKind.Body, 1, mx, h * 0.62, cw * 0.85, h * 0.15)
     sb.SetListStyle(FactorySingleLevel(TextAlign.Left, BulletKind.None, numeric.Round(24.0 * k)))
     sb.ListStyle().Levels().At(0).SetColor(ColorSpecWithAlpha("lt1" if dark else "dk1", 0.7))
-    sec.Elements().Add(sb.base.Clone())
+    sec.Elements().Add(sb.Base.Clone())
     FactoryAddMeta(m, sec)
     const two = FactoryLayout(m, i18n.TrIn("singularity-slides", "Two Content"), LayoutKind.TwoContent)
-    two.Elements().Add(FactoryTitleOf(m).base.Clone())
+    two.Elements().Add(FactoryTitleOf(m).Base.Clone())
     const half = (cw - 30.0 * k) / 2.0
-    two.Elements().Add(FactoryPlaceholder(PlaceholderKind.Object, 1, mx, 140.0 * k, half, h - 200.0 * k).base.Clone())
-    two.Elements().Add(FactoryPlaceholder(PlaceholderKind.Object, 2, mx + half + 30.0 * k, 140.0 * k, half, h - 200.0 * k).base.Clone())
+    two.Elements().Add(FactoryPlaceholder(PlaceholderKind.Object, 1, mx, 140.0 * k, half, h - 200.0 * k).Base.Clone())
+    two.Elements().Add(FactoryPlaceholder(PlaceholderKind.Object, 2, mx + half + 30.0 * k, 140.0 * k, half, h - 200.0 * k).Base.Clone())
     FactoryAddMeta(m, two)
     const cmp = FactoryLayout(m, i18n.TrIn("singularity-slides", "Comparison"), LayoutKind.Comparison)
-    cmp.Elements().Add(FactoryTitleOf(m).base.Clone())
+    cmp.Elements().Add(FactoryTitleOf(m).Base.Clone())
     const h1 = FactoryPlaceholder(PlaceholderKind.Body, 1, mx, 135.0 * k, half, 44.0 * k)
     h1.SetListStyle(FactorySingleLevel(TextAlign.Left, BulletKind.None, numeric.Round(24.0 * k)))
     h1.ListStyle().Levels().At(0).SetBold(1)
     h1.Text().SetAnchor(TextAnchor.Bottom)
     h1.Text().SetAnchorSet(true)
-    cmp.Elements().Add(h1.base.Clone())
-    cmp.Elements().Add(FactoryPlaceholder(PlaceholderKind.Object, 2, mx, 185.0 * k, half, h - 245.0 * k).base.Clone())
+    cmp.Elements().Add(h1.Base.Clone())
+    cmp.Elements().Add(FactoryPlaceholder(PlaceholderKind.Object, 2, mx, 185.0 * k, half, h - 245.0 * k).Base.Clone())
     const h2 = h1.Duplicate().AsShapeElement()
-    h2.base.SetPlaceholderIdx(3)
-    h2.base.SetX(mx + half + 30.0 * k)
-    cmp.Elements().Add(h2.base.Clone())
-    cmp.Elements().Add(FactoryPlaceholder(PlaceholderKind.Object, 4, mx + half + 30.0 * k, 185.0 * k, half, h - 245.0 * k).base.Clone())
+    h2.Base.SetPlaceholderIdx(3)
+    h2.Base.SetX(mx + half + 30.0 * k)
+    cmp.Elements().Add(h2.Base.Clone())
+    cmp.Elements().Add(FactoryPlaceholder(PlaceholderKind.Object, 4, mx + half + 30.0 * k, 185.0 * k, half, h - 245.0 * k).Base.Clone())
     FactoryAddMeta(m, cmp)
     const to = FactoryLayout(m, i18n.TrIn("singularity-slides", "Title Only"), LayoutKind.TitleOnly)
-    to.Elements().Add(FactoryTitleOf(m).base.Clone())
+    to.Elements().Add(FactoryTitleOf(m).Base.Clone())
     FactoryAddMeta(m, to)
     const blank = FactoryLayout(m, i18n.TrIn("singularity-slides", "Blank"), LayoutKind.Blank)
     FactoryAddMeta(m, blank)
@@ -292,24 +292,24 @@ fn FactoryBuildLayouts(m Master, w f64, h f64, dark bool, highlight String) void
     cct.Text().SetAnchor(TextAnchor.Bottom)
     cct.Text().SetAnchorSet(true)
     cct.SetListStyle(FactorySingleLevel(TextAlign.Left, BulletKind.None, numeric.Round(30.0 * k)))
-    cc.Elements().Add(cct.base.Clone())
-    cc.Elements().Add(FactoryPlaceholder(PlaceholderKind.Object, 1, mx + cw * 0.42, 40.0 * k, cw * 0.58, h - 100.0 * k).base.Clone())
+    cc.Elements().Add(cct.Base.Clone())
+    cc.Elements().Add(FactoryPlaceholder(PlaceholderKind.Object, 1, mx + cw * 0.42, 40.0 * k, cw * 0.58, h - 100.0 * k).Base.Clone())
     const cap = FactoryPlaceholder(PlaceholderKind.Body, 2, mx, 165.0 * k, cw * 0.36, h - 225.0 * k)
     cap.SetListStyle(FactorySingleLevel(TextAlign.Left, BulletKind.None, numeric.Round(16.0 * k)))
-    cc.Elements().Add(cap.base.Clone())
+    cc.Elements().Add(cap.Base.Clone())
     FactoryAddMeta(m, cc)
     const pc = FactoryLayout(m, i18n.TrIn("singularity-slides", "Picture with Caption"), LayoutKind.PictureCaption)
     const pt = FactoryPlaceholder(PlaceholderKind.Title, -1, mx, 40.0 * k, cw * 0.36, 110.0 * k)
     pt.Text().SetAnchor(TextAnchor.Bottom)
     pt.Text().SetAnchorSet(true)
     pt.SetListStyle(FactorySingleLevel(TextAlign.Left, BulletKind.None, numeric.Round(30.0 * k)))
-    pc.Elements().Add(pt.base.Clone())
+    pc.Elements().Add(pt.Base.Clone())
     const pic = FactoryPlaceholder(PlaceholderKind.Picture, 1, mx + cw * 0.42, 40.0 * k, cw * 0.58, h - 100.0 * k)
     pic.SetListStyle(FactorySingleLevel(TextAlign.Center, BulletKind.None, 0.0))
-    pc.Elements().Add(pic.base.Clone())
+    pc.Elements().Add(pic.Base.Clone())
     const pcap = FactoryPlaceholder(PlaceholderKind.Body, 2, mx, 165.0 * k, cw * 0.36, h - 225.0 * k)
     pcap.SetListStyle(FactorySingleLevel(TextAlign.Left, BulletKind.None, numeric.Round(16.0 * k)))
-    pc.Elements().Add(pcap.base.Clone())
+    pc.Elements().Add(pcap.Base.Clone())
     FactoryAddMeta(m, pc)
     const quote = FactoryLayout(m, i18n.TrIn("singularity-slides", "Quote"), LayoutKind.Quote)
     const qb = FactoryPlaceholder(PlaceholderKind.Body, 1, w * 0.12, h * 0.2, w * 0.76, h * 0.45)
@@ -318,11 +318,11 @@ fn FactoryBuildLayouts(m Master, w f64, h f64, dark bool, highlight String) void
     qb.ListStyle().Levels().At(0).SetFont("+mj-lt")
     qb.Text().SetAnchor(TextAnchor.Middle)
     qb.Text().SetAnchorSet(true)
-    quote.Elements().Add(qb.base.Clone())
+    quote.Elements().Add(qb.Base.Clone())
     const qa = FactoryPlaceholder(PlaceholderKind.Body, 2, w * 0.12, h * 0.68, w * 0.76, h * 0.1)
     qa.SetListStyle(FactorySingleLevel(TextAlign.Center, BulletKind.None, numeric.Round(18.0 * k)))
     qa.ListStyle().Levels().At(0).SetColor(strings.Copy(highlight))
-    quote.Elements().Add(qa.base.Clone())
+    quote.Elements().Add(qa.Base.Clone())
     FactoryAddMeta(m, quote)
     const big = FactoryLayout(m, i18n.TrIn("singularity-slides", "Big Number"), LayoutKind.BigNumber)
     const bn = FactoryPlaceholder(PlaceholderKind.Title, -1, mx, h * 0.18, cw, h * 0.42)
@@ -330,10 +330,10 @@ fn FactoryBuildLayouts(m Master, w f64, h f64, dark bool, highlight String) void
     bn.ListStyle().Levels().At(0).SetColor(strings.Copy(highlight))
     bn.Text().SetAnchor(TextAnchor.Bottom)
     bn.Text().SetAnchorSet(true)
-    big.Elements().Add(bn.base.Clone())
+    big.Elements().Add(bn.Base.Clone())
     const bl = FactoryPlaceholder(PlaceholderKind.Body, 1, mx, h * 0.62, cw, h * 0.14)
     bl.SetListStyle(FactorySingleLevel(TextAlign.Center, BulletKind.None, numeric.Round(24.0 * k)))
-    big.Elements().Add(bl.base.Clone())
+    big.Elements().Add(bl.Base.Clone())
     FactoryAddMeta(m, big)
 }
 
@@ -500,8 +500,8 @@ fn FactoryApplyTheme(p Presentation, preset ThemePreset) void {
         }
         for e2 in m.Elements().Items() {
             const sh = e2.AsShapeElement()
-            if sh.IsNull() || !sh.base.Placeholder().IsMeta() continue
-            const fe = fresh.FindPlaceholder(sh.base.Placeholder()).AsShapeElement()
+            if sh.IsNull() || !sh.Base.Placeholder().IsMeta() continue
+            const fe = fresh.FindPlaceholder(sh.Base.Placeholder()).AsShapeElement()
             if !fe.IsNull() {
                 sh.SetListStyle(fe.ListStyle().Duplicate() if !fe.ListStyle().IsNull() else NoTextStyle())
             }
@@ -511,8 +511,8 @@ fn FactoryApplyTheme(p Presentation, preset ThemePreset) void {
             if fl.IsNull() continue
             for e3 in l.Elements().Items() {
                 const sh = e3.AsShapeElement()
-                if sh.IsNull() || sh.base.Placeholder() == PlaceholderKind.None || sh.base.Placeholder().IsMeta() continue
-                const fe = fl.FindPlaceholder(sh.base.Placeholder(), sh.base.PlaceholderIdx()).AsShapeElement()
+                if sh.IsNull() || sh.Base.Placeholder() == PlaceholderKind.None || sh.Base.Placeholder().IsMeta() continue
+                const fe = fl.FindPlaceholder(sh.Base.Placeholder(), sh.Base.PlaceholderIdx()).AsShapeElement()
                 if !fe.IsNull() {
                     sh.SetListStyle(fe.ListStyle().Duplicate() if !fe.ListStyle().IsNull() else NoTextStyle())
                 }
@@ -524,7 +524,7 @@ fn FactoryApplyTheme(p Presentation, preset ThemePreset) void {
 fn FactoryTextBox(p Presentation, x f64, y f64, w f64, text String, size f64) ShapeElement {
     const s = NewShapeElement(ShapeKind.Rect)
     s.SetTextBox(true)
-    s.base.SetGeometry(x, y, w, 40.0)
+    s.Base.SetGeometry(x, y, w, 40.0)
     s.SetText(NewTextBodyWithText(text))
     s.Text().SetAutofit(AutoFit.Resize)
     s.Text().SetAnchorSet(true)
@@ -535,16 +535,16 @@ fn FactoryTextBox(p Presentation, x f64, y f64, w f64, text String, size f64) Sh
             }
         }
     }
-    p.AssignIds(s.base)
+    p.AssignIds(s.Base)
     return s
 }
 
 fn FactoryShape(p Presentation, kind ShapeKind, x f64, y f64, w f64, h f64) ShapeElement {
     const s = NewShapeElement(kind)
-    s.base.SetGeometry(x, y, w, h)
+    s.Base.SetGeometry(x, y, w, h)
     if kind == ShapeKind.Line {
-        s.base.Line().SetColor("tx1")
-        s.base.Line().SetWidth(2.0)
+        s.Base.Line().SetColor("tx1")
+        s.Base.Line().SetWidth(2.0)
     } else {
         s.SetFill(NewFillSolid("accent1"))
         discard s.EnsureText()
@@ -554,6 +554,6 @@ fn FactoryShape(p Presentation, kind ShapeKind, x f64, y f64, w f64, h f64) Shap
         }
     }
     s.SetCorner(0.16)
-    p.AssignIds(s.base)
+    p.AssignIds(s.Base)
     return s
 }

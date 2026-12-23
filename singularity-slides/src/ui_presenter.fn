@@ -1,0 +1,2620 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.media
+import sinty.numeric
+import sinty.platform
+import sinty.streams
+import sinty.values
+import sit
+import sit.gio
+import slides as engine
+import std.format
+import std.text as strings
+
+enum BlankMode {
+    None
+    Black
+    White
+}
+
+methods BlankMode {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Black: 1
+            White: 2
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn BlankModeOf(value i32) BlankMode {
+    if value == 1 return BlankMode.Black
+    if value == 2 return BlankMode.White
+    BlankMode.None
+}
+
+enum PointerTool {
+    Arrow
+    Laser
+    Pen
+    Highlighter
+    Eraser
+}
+
+methods PointerTool {
+    fn Value(self) i32 {
+        match self {
+            Arrow: 0
+            Laser: 1
+            Pen: 2
+            Highlighter: 3
+            Eraser: 4
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn PointerToolOf(value i32) PointerTool {
+    if value == 1 return PointerTool.Laser
+    if value == 2 return PointerTool.Pen
+    if value == 3 return PointerTool.Highlighter
+    if value == 4 return PointerTool.Eraser
+    PointerTool.Arrow
+}
+
+struct entryData {
+    media engine.MediaElement
+    player media.Player
+    started bool
+    path String
+}
+
+struct Entry implements cells.Handle<Entry> {
+    cell cells.Cell<entryData>
+
+    fn Clone(self) Entry { Entry { cell = self.cell.Clone() } }
+
+    fn Same(self, other Entry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Weak(self) weakEntry { weakEntry { cell = self.cell.Weak() } }
+
+    fn Media(self) engine.MediaElement { cells.Read(self.cell, fn(data entryData) engine.MediaElement { data.media.Clone() }) }
+
+    fn SetMedia(self, value engine.MediaElement) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.media = value.Clone() }) }
+
+    fn Player(self) media.Player { cells.Read(self.cell, fn(data entryData) media.Player { data.player.Clone() }) }
+
+    fn SetPlayer(self, value media.Player) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.player = value.Clone() }) }
+
+    fn Started(self) bool { cells.Read(self.cell, fn(data entryData) bool { data.started }) }
+
+    fn SetStarted(self, value bool) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.started = value }) }
+
+    fn Path(self) String { cells.Read(self.cell, fn(data entryData) String { strings.Copy(data.path) }) }
+
+    fn SetPath(self, value String) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.path = strings.Copy(value) }) }
+}
+
+struct weakEntry {
+    cell cells.Weak<entryData>
+
+    fn Get(self) Entry { Entry { cell = self.cell.Get() } }
+}
+
+fn NoEntry() Entry { Entry { cell = cells.NullCell<entryData>() } }
+
+fn entryFields() entryData {
+
+    entryData {
+        media = engine.NoMediaElement()
+        player = media.NoPlayer()
+        started = false
+        path = ""
+    }
+}
+
+fn freshEntry() Entry {
+
+    Entry { cell = cells.NewCell(entryFields()) }
+}
+
+fn NewEntry() Entry {
+    const made = freshEntry()
+    made
+}
+
+struct mediaHostData {
+    entries cells.Map<i32, Entry>
+    dir String
+    sounds cells.List<media.Player>
+    changedEvent cells.Signal<bool>
+}
+
+struct MediaHost implements cells.Handle<MediaHost> {
+    cell cells.Cell<mediaHostData>
+
+    fn Clone(self) MediaHost { MediaHost { cell = self.cell.Clone() } }
+
+    fn Same(self, other MediaHost) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Weak(self) weakMediaHost { weakMediaHost { cell = self.cell.Weak() } }
+
+    fn Entries(self) cells.Map<i32, Entry> { cells.Read(self.cell, fn(data mediaHostData) cells.Map<i32, Entry> { data.entries.Clone() }) }
+
+    fn SetEntries(self, value cells.Map<i32, Entry>) void { self.cell.Edit(fn(&data mediaHostData) void capture(value) { data.entries = value.Clone() }) }
+
+    fn Dir(self) String { cells.Read(self.cell, fn(data mediaHostData) String { strings.Copy(data.dir) }) }
+
+    fn SetDir(self, value String) void { self.cell.Edit(fn(&data mediaHostData) void capture(value) { data.dir = strings.Copy(value) }) }
+
+    fn Sounds(self) cells.List<media.Player> { cells.Read(self.cell, fn(data mediaHostData) cells.List<media.Player> { data.sounds.Clone() }) }
+
+    fn SetSounds(self, value cells.List<media.Player>) void { self.cell.Edit(fn(&data mediaHostData) void capture(value) { data.sounds = value.Clone() }) }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data mediaHostData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data mediaHostData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data mediaHostData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data mediaHostData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn FileFor(self, m engine.MediaElement) String {
+        if m.Data().IsNull() return m.Link()
+        const name = platform.ComputeForOctets(platform.ChecksumType.Sha1, m.Data()) + "." + m.Extension()
+        const path = values.JoinPath([self.Dir(), strings.Copy(name)])
+        if !values.FileExists(path) {
+            var failure Option<values.Fault> = .None
+            while true {
+                const done = values.WriteFile(path, m.Data()) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                break
+            }
+            match failure {
+                Some(e): {
+                    values.Warn("media: " + e.Message)
+                }
+                None: {}
+            }
+        }
+        return path
+    }
+
+    fn Load(self, s engine.Slide) void {
+        self.Clear()
+        const all = cells.Handles<engine.Element>()
+        for e in s.Elements().Items() {
+            MediaHostFlatten(e, all)
+        }
+        for e2 in all.Items() {
+            const m = e2.AsMediaElement()
+            if m.IsNull() continue
+            const en = NewEntry()
+            en.SetMedia(m.Clone())
+            en.SetPlayer(media.NewPlayer())
+            if !en.Player().Available() continue
+            en.SetPath(self.FileFor(m))
+            const uri = en.Path() if strings.Contains(en.Path(), "://") else platform.FileForPath(en.Path()).GetUri()
+            en.Player().SetVolume(m.Volume())
+            en.Player().SetMuted(m.Muted())
+            en.Player().SetLoop(m.Loop())
+            const frames = self.Weak()
+            discard en.Player().OnFrame(fn() void capture($frames) {
+                const host = frames.Get()
+                if !host.IsNull() { host.EmitChanged() }
+            })
+            const host = self.Weak()
+            const ended = en.Weak()
+            discard en.Player().OnFinished(fn() void capture($host, $ended) {
+                const owner = host.Get()
+                const entry = ended.Get()
+                if owner.IsNull() || entry.IsNull() return
+                entry.SetStarted(false)
+                if entry.Media().Rewind() { entry.Player().Seek(trimStart(entry.Media())) }
+                owner.EmitChanged()
+            })
+            en.Player().Open(uri, false)
+            self.Entries().Set(m.Base.IdValue(), en.Clone())
+        }
+    }
+
+    fn Clear(self) void {
+        for en in self.Entries().Values().Items() {
+            en.Player().Stop()
+        }
+        self.Entries().Clear()
+        self.StopSounds()
+    }
+
+    fn Play(self, id i32) void {
+        if !self.Entries().Has(id) return
+        const en = values.ValueOr<Entry>(self.Entries().Get(id), NoEntry())
+        if !en.Started() {
+            en.Player().Seek(trimStart(en.Media()))
+        }
+        en.SetStarted(true)
+        en.Player().Play()
+        self.EmitChanged()
+    }
+
+    fn Toggle(self, id i32) void {
+        if !self.Entries().Has(id) return
+        const en = values.ValueOr<Entry>(self.Entries().Get(id), NoEntry())
+        if !en.Started() {
+            self.Play(id)
+            return
+        }
+        en.Player().Toggle()
+        self.EmitChanged()
+    }
+
+    fn Stop(self, id i32) void {
+        if !self.Entries().Has(id) return
+        const en = values.ValueOr<Entry>(self.Entries().Get(id), NoEntry())
+        en.Player().Pause()
+        en.Player().Seek(trimStart(en.Media()))
+        en.SetStarted(false)
+        self.EmitChanged()
+    }
+
+    fn Sound(self, data values.Octets, loop bool) void {
+        const sp = media.NewPlayer()
+        if !sp.Available() return
+        const ext = engine.MediaElementSniffExtension(data)
+        const path = values.JoinPath([self.Dir(), platform.ComputeForOctets(platform.ChecksumType.Sha1, data) + "." + ext])
+        if !values.FileExists(path) {
+            var failure Option<values.Fault> = .None
+            while true {
+                const done = values.WriteFile(path, data) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                break
+            }
+            match failure {
+                Some(e): {
+                    values.Warn("sound: " + e.Message)
+                    return
+                }
+                None: {}
+            }
+        }
+        sp.SetLoop(loop)
+        const list = self.Sounds()
+        const played = sp.Weak()
+        discard sp.OnFinished(fn() void capture($list, $played) {
+            const ended = played.Get()
+            if !ended.IsNull() { discard list.Remove(ended) }
+        })
+        sp.Open(platform.FileForPath(path).GetUri(), true)
+        self.Sounds().Add(sp)
+    }
+
+    fn StopSounds(self) void {
+        for sp in self.Sounds().Items() {
+            sp.Stop()
+        }
+        self.Sounds().Clear()
+    }
+
+    fn Has(self, id i32) bool {
+        return self.Entries().Has(id)
+    }
+
+    fn Playing(self, id i32) bool {
+        return self.Entries().Has(id) && values.ValueOr<Entry>(self.Entries().Get(id), NoEntry()).Player().Playing()
+    }
+
+    fn Started(self, id i32) bool {
+        return self.Entries().Has(id) && values.ValueOr<Entry>(self.Entries().Get(id), NoEntry()).Started()
+    }
+
+    fn Frame(self, id i32) Option<sit.LivePaintable> {
+        if !self.Entries().Has(id) return .None
+        const en = values.ValueOr<Entry>(self.Entries().Get(id), NoEntry())
+        if !en.Started() || !en.Player().HasFrame() return .None
+        return .Some(en.Player().Frames())
+    }
+
+    fn Tick(self) void {
+        for en in self.Entries().Values().Items() {
+            if !en.Player().Playing() continue
+            const m = en.Media()
+            const pos = values.RealOfI64(en.Player().Position()) / 1000000000.0
+            const dur = values.RealOfI64(en.Player().Duration()) / 1000000000.0 if en.Player().Duration() > 0 else m.Length()
+            if dur > 0.0 && m.Length() <= 0.0 {
+                m.SetLength(dur)
+            }
+            const end = dur - m.TrimEnd()
+            if m.TrimEnd() > 0.0 && pos >= end {
+                if m.Loop() {
+                    en.Player().Seek(trimStart(m))
+                } else {
+                    en.Player().Pause()
+                    en.SetStarted(!m.Rewind())
+                    if m.Rewind() {
+                        en.Player().Seek(trimStart(m))
+                    }
+                }
+                self.EmitChanged()
+                continue
+            }
+            var vol = m.Volume()
+            if m.FadeIn() > 0.0 && pos - m.TrimStart() < m.FadeIn() {
+                vol *= numeric.Clamp((pos - m.TrimStart()) / m.FadeIn(), 0.0, 1.0)
+            }
+            if m.FadeOut() > 0.0 && end - pos < m.FadeOut() {
+                vol *= numeric.Clamp((end - pos) / m.FadeOut(), 0.0, 1.0)
+            }
+            en.Player().SetVolume(vol)
+        }
+    }
+}
+
+struct weakMediaHost {
+    cell cells.Weak<mediaHostData>
+
+    fn Get(self) MediaHost { MediaHost { cell = self.cell.Get() } }
+}
+
+/// Where playing begins, in nanoseconds.
+fn trimStart(part engine.MediaElement) i64 { values.LongOfF64(part.TrimStart() * 1000000000.0) }
+
+fn NoMediaHost() MediaHost { MediaHost { cell = cells.NullCell<mediaHostData>() } }
+
+fn mediaHostFields() mediaHostData {
+
+    mediaHostData {
+        entries = cells.IntMap<Entry>(fn(value Entry) Entry { value.Clone() })
+        dir = ""
+        sounds = cells.Handles<media.Player>()
+        changedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshMediaHost() MediaHost {
+
+    MediaHost { cell = cells.NewCell(mediaHostFields()) }
+}
+
+fn NewMediaHost() MediaHost {
+    const made = freshMediaHost()
+    made.SetDir(values.JoinPath([values.UserCacheDirectory(), "singularity-slides", "media"]))
+    discard values.MakeDirectories(made.Dir())
+    made
+}
+
+fn MediaHostFlatten(e engine.Element, list cells.List<engine.Element>) void {
+    list.Add(e.Clone())
+    const g = e.AsGroupElement()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            MediaHostFlatten(c, list)
+        }
+    }
+}
+
+struct slideShowData {
+    pres engine.Presentation
+    order cells.List<i32>
+    position i32
+    step i32
+    stepTime f64
+    player engine.Player
+    inTransition bool
+    transitionTime f64
+    transitionFrom i32
+    transitionSerial i32
+    overrideTransition engine.Transition
+    ended bool
+    blank BlankMode
+    tool PointerTool
+    laserX f64
+    laserY f64
+    ink cells.Map<i32, cells.List<engine.InkStroke>>
+    laserColor engine.Rgba
+    penColor engine.Rgba
+    rehearse bool
+    rehearsed cells.Map<i32, f64>
+    total values.Stopwatch
+    onSlide values.Stopwatch
+    paused bool
+    autoplay bool
+    media MediaHost
+    history cells.List<i32>
+    returnStack cells.List<i32>
+    returnAfter i32
+    caption String
+    showCaptions bool
+    captionCommand String
+    captionProc streams.Subprocess
+    captionCancel streams.Cancellable
+    captionRec engine.AudioRecorder
+    captionTimer u32
+    previewMode bool
+    idleTime f64
+    tickId u32
+    lastTick i64
+    jump String
+    prevStepTime f64
+    changedEvent cells.Signal<bool>
+    slideChangedEvent cells.Signal<bool>
+    finishedEvent cells.Signal<bool>
+    openLinkEvent cells.Signal<String>
+    runProgramEvent cells.Signal<String>
+}
+
+struct SlideShow implements cells.Handle<SlideShow> {
+    cell cells.Cell<slideShowData>
+
+    fn Clone(self) SlideShow { SlideShow { cell = self.cell.Clone() } }
+
+    fn Same(self, other SlideShow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pres(self) engine.Presentation { cells.Read(self.cell, fn(data slideShowData) engine.Presentation { data.pres.Clone() }) }
+
+    fn SetPres(self, value engine.Presentation) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.pres = value.Clone() }) }
+
+    fn Order(self) cells.List<i32> { cells.Read(self.cell, fn(data slideShowData) cells.List<i32> { data.order.Clone() }) }
+
+    fn SetOrder(self, value cells.List<i32>) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.order = value.Clone() }) }
+
+    fn Position(self) i32 { cells.Read(self.cell, fn(data slideShowData) i32 { data.position }) }
+
+    fn SetPosition(self, value i32) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.position = value }) }
+
+    fn Step(self) i32 { cells.Read(self.cell, fn(data slideShowData) i32 { data.step }) }
+
+    fn SetStep(self, value i32) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.step = value }) }
+
+    fn StepTime(self) f64 { cells.Read(self.cell, fn(data slideShowData) f64 { data.stepTime }) }
+
+    fn SetStepTime(self, value f64) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.stepTime = value }) }
+
+    fn Player(self) engine.Player { cells.Read(self.cell, fn(data slideShowData) engine.Player { data.player.Clone() }) }
+
+    fn SetPlayer(self, value engine.Player) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.player = value.Clone() }) }
+
+    fn InTransition(self) bool { cells.Read(self.cell, fn(data slideShowData) bool { data.inTransition }) }
+
+    fn SetInTransition(self, value bool) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.inTransition = value }) }
+
+    fn TransitionTime(self) f64 { cells.Read(self.cell, fn(data slideShowData) f64 { data.transitionTime }) }
+
+    fn SetTransitionTime(self, value f64) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.transitionTime = value }) }
+
+    fn TransitionFrom(self) i32 { cells.Read(self.cell, fn(data slideShowData) i32 { data.transitionFrom }) }
+
+    fn SetTransitionFrom(self, value i32) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.transitionFrom = value }) }
+
+    fn TransitionSerial(self) i32 { cells.Read(self.cell, fn(data slideShowData) i32 { data.transitionSerial }) }
+
+    fn SetTransitionSerial(self, value i32) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.transitionSerial = value }) }
+
+    fn OverrideTransition(self) engine.Transition { cells.Read(self.cell, fn(data slideShowData) engine.Transition { data.overrideTransition.Clone() }) }
+
+    fn SetOverrideTransition(self, value engine.Transition) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.overrideTransition = value.Clone() }) }
+
+    fn Ended(self) bool { cells.Read(self.cell, fn(data slideShowData) bool { data.ended }) }
+
+    fn SetEnded(self, value bool) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.ended = value }) }
+
+    fn Blank(self) BlankMode { cells.Read(self.cell, fn(data slideShowData) BlankMode { data.blank }) }
+
+    fn SetBlank(self, value BlankMode) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.blank = value }) }
+
+    fn Tool(self) PointerTool { cells.Read(self.cell, fn(data slideShowData) PointerTool { data.tool }) }
+
+    fn SetTool(self, value PointerTool) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.tool = value }) }
+
+    fn LaserX(self) f64 { cells.Read(self.cell, fn(data slideShowData) f64 { data.laserX }) }
+
+    fn SetLaserX(self, value f64) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.laserX = value }) }
+
+    fn LaserY(self) f64 { cells.Read(self.cell, fn(data slideShowData) f64 { data.laserY }) }
+
+    fn SetLaserY(self, value f64) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.laserY = value }) }
+
+    fn Ink(self) cells.Map<i32, cells.List<engine.InkStroke>> { cells.Read(self.cell, fn(data slideShowData) cells.Map<i32, cells.List<engine.InkStroke>> { data.ink.Clone() }) }
+
+    fn SetInk(self, value cells.Map<i32, cells.List<engine.InkStroke>>) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.ink = value.Clone() }) }
+
+    fn LaserColor(self) engine.Rgba { cells.Read(self.cell, fn(data slideShowData) engine.Rgba { data.laserColor }) }
+
+    fn SetLaserColor(self, value engine.Rgba) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.laserColor = value }) }
+
+    fn PenColor(self) engine.Rgba { cells.Read(self.cell, fn(data slideShowData) engine.Rgba { data.penColor }) }
+
+    fn SetPenColor(self, value engine.Rgba) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.penColor = value }) }
+
+    fn Rehearse(self) bool { cells.Read(self.cell, fn(data slideShowData) bool { data.rehearse }) }
+
+    fn SetRehearse(self, value bool) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.rehearse = value }) }
+
+    fn Rehearsed(self) cells.Map<i32, f64> { cells.Read(self.cell, fn(data slideShowData) cells.Map<i32, f64> { data.rehearsed.Clone() }) }
+
+    fn SetRehearsed(self, value cells.Map<i32, f64>) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.rehearsed = value.Clone() }) }
+
+    fn Total(self) values.Stopwatch { cells.Read(self.cell, fn(data slideShowData) values.Stopwatch { data.total.Clone() }) }
+
+    fn SetTotal(self, value values.Stopwatch) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.total = value.Clone() }) }
+
+    fn OnSlide(self) values.Stopwatch { cells.Read(self.cell, fn(data slideShowData) values.Stopwatch { data.onSlide.Clone() }) }
+
+    fn SetOnSlide(self, value values.Stopwatch) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.onSlide = value.Clone() }) }
+
+    fn Paused(self) bool { cells.Read(self.cell, fn(data slideShowData) bool { data.paused }) }
+
+    fn SetPaused(self, value bool) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.paused = value }) }
+
+    fn Autoplay(self) bool { cells.Read(self.cell, fn(data slideShowData) bool { data.autoplay }) }
+
+    fn SetAutoplay(self, value bool) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.autoplay = value }) }
+
+    fn Media(self) MediaHost { cells.Read(self.cell, fn(data slideShowData) MediaHost { data.media.Clone() }) }
+
+    fn SetMedia(self, value MediaHost) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.media = value.Clone() }) }
+
+    fn History(self) cells.List<i32> { cells.Read(self.cell, fn(data slideShowData) cells.List<i32> { data.history.Clone() }) }
+
+    fn SetHistory(self, value cells.List<i32>) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.history = value.Clone() }) }
+
+    fn ReturnStack(self) cells.List<i32> { cells.Read(self.cell, fn(data slideShowData) cells.List<i32> { data.returnStack.Clone() }) }
+
+    fn SetReturnStack(self, value cells.List<i32>) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.returnStack = value.Clone() }) }
+
+    fn ReturnAfter(self) i32 { cells.Read(self.cell, fn(data slideShowData) i32 { data.returnAfter }) }
+
+    fn SetReturnAfter(self, value i32) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.returnAfter = value }) }
+
+    fn Caption(self) String { cells.Read(self.cell, fn(data slideShowData) String { strings.Copy(data.caption) }) }
+
+    fn SetCaption(self, value String) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.caption = strings.Copy(value) }) }
+
+    fn ShowCaptions(self) bool { cells.Read(self.cell, fn(data slideShowData) bool { data.showCaptions }) }
+
+    fn SetShowCaptions(self, value bool) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.showCaptions = value }) }
+
+    fn CaptionCommand(self) String { cells.Read(self.cell, fn(data slideShowData) String { strings.Copy(data.captionCommand) }) }
+
+    fn SetCaptionCommand(self, value String) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.captionCommand = strings.Copy(value) }) }
+
+    fn CaptionProc(self) streams.Subprocess { cells.Read(self.cell, fn(data slideShowData) streams.Subprocess { data.captionProc.Clone() }) }
+
+    fn SetCaptionProc(self, value streams.Subprocess) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.captionProc = value.Clone() }) }
+
+    fn CaptionCancel(self) streams.Cancellable { cells.Read(self.cell, fn(data slideShowData) streams.Cancellable { data.captionCancel.Clone() }) }
+
+    fn SetCaptionCancel(self, value streams.Cancellable) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.captionCancel = value.Clone() }) }
+
+    fn CaptionRec(self) engine.AudioRecorder { cells.Read(self.cell, fn(data slideShowData) engine.AudioRecorder { data.captionRec.Clone() }) }
+
+    fn SetCaptionRec(self, value engine.AudioRecorder) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.captionRec = value.Clone() }) }
+
+    fn CaptionTimer(self) u32 { cells.Read(self.cell, fn(data slideShowData) u32 { data.captionTimer }) }
+
+    fn SetCaptionTimer(self, value u32) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.captionTimer = value }) }
+
+    fn PreviewMode(self) bool { cells.Read(self.cell, fn(data slideShowData) bool { data.previewMode }) }
+
+    fn SetPreviewMode(self, value bool) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.previewMode = value }) }
+
+    fn IdleTime(self) f64 { cells.Read(self.cell, fn(data slideShowData) f64 { data.idleTime }) }
+
+    fn SetIdleTime(self, value f64) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.idleTime = value }) }
+
+    fn TickId(self) u32 { cells.Read(self.cell, fn(data slideShowData) u32 { data.tickId }) }
+
+    fn SetTickId(self, value u32) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.tickId = value }) }
+
+    fn LastTick(self) i64 { cells.Read(self.cell, fn(data slideShowData) i64 { data.lastTick }) }
+
+    fn SetLastTick(self, value i64) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.lastTick = value }) }
+
+    fn Jump(self) String { cells.Read(self.cell, fn(data slideShowData) String { strings.Copy(data.jump) }) }
+
+    fn SetJump(self, value String) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.jump = strings.Copy(value) }) }
+
+    fn PrevStepTime(self) f64 { cells.Read(self.cell, fn(data slideShowData) f64 { data.prevStepTime }) }
+
+    fn SetPrevStepTime(self, value f64) void { self.cell.Edit(fn(&data slideShowData) void capture(value) { data.prevStepTime = value }) }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn OnSlideChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.slideChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitSlideChanged(self) void { cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.slideChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetSlideChanged(self, id u64) void { cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.slideChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnFinished(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.finishedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitFinished(self) void { cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.finishedEvent.Clone() }).Emit(true) }
+
+    fn ForgetFinished(self, id u64) void { cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.finishedEvent.Clone() }).Disconnect(id) }
+
+    fn OnOpenLink(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data slideShowData) cells.Signal<String> { data.openLinkEvent.Clone() }).Connect($handler) }
+
+    fn EmitOpenLink(self, uri String) void { cells.Read(self.cell, fn(data slideShowData) cells.Signal<String> { data.openLinkEvent.Clone() }).Emit(uri) }
+
+    fn ForgetOpenLink(self, id u64) void { cells.Read(self.cell, fn(data slideShowData) cells.Signal<String> { data.openLinkEvent.Clone() }).Disconnect(id) }
+
+    fn OnRunProgram(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data slideShowData) cells.Signal<String> { data.runProgramEvent.Clone() }).Connect($handler) }
+
+    fn EmitRunProgram(self, path String) void { cells.Read(self.cell, fn(data slideShowData) cells.Signal<String> { data.runProgramEvent.Clone() }).Emit(path) }
+
+    fn ForgetRunProgram(self, id u64) void { cells.Read(self.cell, fn(data slideShowData) cells.Signal<String> { data.runProgramEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.slideChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideShowData) cells.Signal<bool> { data.finishedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideShowData) cells.Signal<String> { data.openLinkEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data slideShowData) cells.Signal<String> { data.runProgramEvent.Clone() }).Disconnect(id)
+    }
+
+    fn SlideIndex(self) i32 {
+        return self.Order().At(numeric.ClampInt(self.Position(), 0, self.Order().Size() - 1)) if self.Order().Size() > 0 else 0
+    }
+
+    fn Current(self) engine.Slide {
+        return self.Pres().Slides().At(self.SlideIndex())
+    }
+
+    fn NextSlide(self) engine.Slide {
+        return self.Pres().Slides().At(self.Order().At(self.Position() + 1)) if self.Position() + 1 < self.Order().Size() else (self.Pres().Slides().At(self.Order().At(0)) if self.Pres().Loop() && self.Order().Size() > 0 else engine.NoSlide())
+    }
+
+    fn ActiveTransition(self) engine.Transition {
+        const found = self.OverrideTransition()
+        return found.Clone() if !found.IsNull() else self.Current().Transition()
+    }
+
+    fn ToggleCaptions(self) void {
+        self.SetShowCaptions(!self.ShowCaptions())
+        if self.ShowCaptions() {
+            self.StartCaptions()
+        } else {
+            self.StopCaptions()
+        }
+        self.EmitChanged()
+    }
+
+    fn StartCaptions(self) void {
+        if !self.CaptionProc().IsNull() return
+        if cells.Strip(self.CaptionCommand()) == "" {
+            if engine.SpeechServicePresent() && engine.AudioRecorderAvailable() {
+                self.SetCaption(i18n.TrIn("singularity-slides", "Listening"))
+                self.SetCaptionCancel(streams.NewCancellable())
+                self.CaptionChunk()
+                return
+            }
+            self.SetCaption(i18n.TrIn("singularity-slides", "Live captions need speech recognition: turn on dictation in Settings"))
+            return
+        }
+        var failure Option<values.Fault> = .None
+        while true {
+            const argv = cells.Texts()
+            match gio.ShellParseArgv(self.CaptionCommand()) {
+                Ok(words): {
+                    for index in range(0, words.Len()) {
+                        const word = words.At(index, fn(value String) String { strings.Copy(value) }) else { break }
+                        argv.Add(word)
+                    }
+                }
+                Err(problem): { failure = .Some(values.NewFault("GLib.ShellError.FAILED", problem.Message)) }
+            }
+            if failure.IsSome() break
+            const got = streams.NewSubprocess(argv, 4 | 32) else fault {
+                failure = .Some(fault)
+                break
+            }
+            self.SetCaptionProc(got.Clone())
+            self.SetCaptionCancel(streams.NewCancellable())
+            self.SetCaption(i18n.TrIn("singularity-slides", "Listening"))
+            const owner = self.Clone()
+            fibers.Start(fn() void capture($owner) {
+                owner.ReadCaptions(owner.CaptionProc().StdoutPipe().Clone())
+            })
+            break
+        }
+        match failure {
+            Some(e): {
+                self.SetCaption(i18n.Fill1(i18n.TrIn("singularity-slides", "Live captions could not start: %s"), e.Message))
+                self.SetCaptionProc(streams.NoSubprocess())
+            }
+            None: {}
+        }
+    }
+
+    fn ReadCaptions(self, input streams.InputStream) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            var line Option<String> = .None
+            while true {
+                const got = input.ReadLine(self.CaptionCancel()) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                line = cells.CopyOption(got)
+                if !(!line.IsNone()) break
+                const t = cells.Strip(cells.OrEmpty(line))
+                if t == "" continue
+                self.SetCaption(cells.Substring(t, cells.Length(t) - 200, -1) if cells.Length(t) > 200 else strings.Copy(t))
+                self.EmitChanged()
+            }
+            break
+        }
+    }
+
+    fn CaptionChunk(self) void {
+        if self.CaptionCancel().IsNull() || self.CaptionCancel().IsCancelled() return
+        self.SetCaptionRec(engine.NewAudioRecorder())
+        self.CaptionRec().SetSpeechWav(true)
+        if !self.CaptionRec().Start() {
+            self.SetCaption(i18n.Fill1(i18n.TrIn("singularity-slides", "Live captions could not start: %s"), self.CaptionRec().ErrorMessage()))
+            self.SetCaptionRec(engine.NoAudioRecorder())
+            self.EmitChanged()
+            return
+        }
+        const owner2 = self.Clone()
+        self.SetCaptionTimer(sit.AddTimeout(0, 3500, fn() bool capture($owner2) {
+            owner2.SetCaptionTimer(0)
+            if owner2.CaptionRec().IsNull() return false
+            const clip = owner2.CaptionRec().Stop()
+            owner2.SetCaptionRec(engine.NoAudioRecorder())
+            const cancel = owner2.CaptionCancel()
+            owner2.CaptionChunk()
+            if !clip.IsNull() && !cancel.IsNull() {
+                const clip2 = clip.Clone()
+                const cancel2 = cancel.Clone()
+                const owner = owner2.Clone()
+                fibers.Start(fn() void capture($clip2, $cancel2, $owner) {
+                    var failure Option<values.Fault> = .None
+                    while true {
+                        const outcome = engine.SpeechServiceTranscribe(clip2, cancel2)
+                        const got = outcome else fault {
+                            failure = .Some(fault)
+                            break
+                        }
+                        const t = strings.Copy(got)
+                        if t != "" && owner.ShowCaptions() {
+                            owner.SetCaption(cells.Substring(t, cells.Length(t) - 200, -1) if cells.Length(t) > 200 else strings.Copy(t))
+                            owner.EmitChanged()
+                        }
+                        break
+                    }
+                })
+            }
+            return false
+        }))
+    }
+
+    fn StopCaptions(self) void {
+        if self.CaptionTimer() != 0 {
+            discard sit.RemoveSource(self.CaptionTimer())
+            self.SetCaptionTimer(0)
+        }
+        if !self.CaptionRec().IsNull() {
+            self.CaptionRec().Cancel()
+            self.SetCaptionRec(engine.NoAudioRecorder())
+        }
+        if !self.CaptionCancel().IsNull() {
+            self.CaptionCancel().Cancel()
+        }
+        if !self.CaptionProc().IsNull() {
+            self.CaptionProc().ForceExit()
+        }
+        self.SetCaptionProc(streams.NoSubprocess())
+        self.SetCaptionCancel(streams.NoCancellable())
+        self.SetCaption("")
+    }
+
+    fn BuildOrder(self, start i32, includeHiddenStart bool, customShow String) void {
+        self.Order().Clear()
+        const csName = strings.Copy(customShow) if customShow != "" else self.Pres().ShowCustom()
+        const cs = self.Pres().FindCustomShow(csName) if csName != "" else engine.NoCustomShow()
+        if !cs.IsNull() {
+            for uid in cs.Slides().Items() {
+                const i = self.Pres().IndexOfUid(uid)
+                if i >= 0 {
+                    self.Order().Add(i)
+                }
+            }
+        } else {
+            var from = 0
+            var to = self.Pres().Slides().Size() - 1
+            if self.Pres().ShowFrom() > 0 && self.Pres().ShowTo() >= self.Pres().ShowFrom() && customShow == "" {
+                from = numeric.ClampInt(self.Pres().ShowFrom() - 1, 0, self.Pres().Slides().Size() - 1)
+                to = numeric.ClampInt(self.Pres().ShowTo() - 1, from, self.Pres().Slides().Size() - 1)
+            }
+            for i in range(from, to + 1, 1) {
+                if !self.Pres().Slides().At(i).Hidden() || includeHiddenStart && i == start {
+                    self.Order().Add(i)
+                }
+            }
+        }
+        if self.Order().Size() == 0 {
+            for i in range(0, self.Pres().Slides().Size(), 1) {
+                self.Order().Add(i)
+            }
+        }
+    }
+
+    fn Stop(self) void {
+        self.StopCaptions()
+        if self.TickId() != 0 {
+            discard sit.RemoveSource(self.TickId())
+            self.SetTickId(0)
+        }
+        self.Media().Clear()
+    }
+
+    fn EnterSlide(self, from i32, forced engine.Transition) void {
+        self.SetPlayer(engine.NewPlayer(self.Pres(), self.Current()))
+        self.SetStep(-1)
+        self.SetStepTime(0.0)
+        self.SetPrevStepTime(0.0)
+        self.OnSlide().Start()
+        self.SetOverrideTransition(forced.Clone())
+        if !self.PreviewMode() {
+            self.Media().Load(self.Current())
+        }
+        const tr = self.ActiveTransition()
+        if !self.PreviewMode() && !tr.SoundData().IsNull() {
+            self.Media().Sound(tr.SoundData(), tr.SoundLoop())
+        }
+        if from >= 0 && tr.Kind() != engine.TransitionKind.None && self.Pres().ShowAnimation() {
+            self.SetInTransition(true)
+            self.SetTransitionTime(0.0)
+            self.SetTransitionFrom(from)
+            self.SetTransitionSerial(self.TransitionSerial() + 1)
+        } else {
+            self.SetInTransition(false)
+            self.StartAuto()
+        }
+        if self.History().Size() == 0 || self.History().At(self.History().Size() - 1) != self.SlideIndex() {
+            self.History().Add(self.SlideIndex())
+        }
+        self.EmitSlideChanged()
+        self.EmitChanged()
+    }
+
+    fn StartAuto(self) void {
+        if self.Player().AutoFirst() && self.Step() < 0 {
+            self.SetStep(0)
+            self.SetStepTime(0.0)
+            self.SetPrevStepTime(-1.0)
+        }
+    }
+
+    fn Animating(self) bool {
+        if self.InTransition() return true
+        if self.Player().IsNull() || self.Step() < 0 || self.Step() >= self.Player().StepCount() return false
+        return self.StepTime() < self.Player().StepLength(self.Step())
+    }
+
+    fn FireMedia(self, fromT f64, toT f64) void {
+        if self.Player().IsNull() || self.Step() < 0 return
+        for ta in self.Player().Timed().Items() {
+            if ta.Step() != self.Step() || ta.Anim().SoundData().IsNull() continue
+            const due = ta.Start() <= toT if fromT < 0.0 else ta.Start() > fromT && ta.Start() <= toT
+            if due {
+                self.Media().Sound(ta.Anim().SoundData(), false)
+            }
+        }
+        for ta2 in self.Player().MediaEvents(self.Step()).Items() {
+            if ta2.Start() < fromT || ta2.Start() > toT {
+                if !(fromT < 0.0 && ta2.Start() <= toT && ta2.Start() >= 0.0) continue
+            }
+            if ta2.Start() >= 0.0 && fromT >= 0.0 && ta2.Start() <= fromT continue
+            const subject = ta2.Anim().Effect()
+            match subject {
+                MediaPause: {
+                    self.Media().Toggle(ta2.Anim().Target())
+                }
+                MediaStop: {
+                    self.Media().Stop(ta2.Anim().Target())
+                }
+                _: {
+                    self.Media().Play(ta2.Anim().Target())
+                }
+            }
+        }
+    }
+
+    fn Tick(self) bool {
+        const now = values.MonotonicMicros()
+        const dt = values.RealOfI64(now - self.LastTick()) / 1000000.0 if self.LastTick() > 0 else 0.0
+        self.SetLastTick(now)
+        var redraw = false
+        self.Media().Tick()
+        if self.InTransition() {
+            self.SetTransitionTime(self.TransitionTime() + dt)
+            const dur = numeric.Max(self.ActiveTransition().Duration(), 0.05)
+            if self.TransitionTime() >= dur {
+                self.SetInTransition(false)
+                self.SetOverrideTransition(engine.NoTransition())
+                self.StartAuto()
+            }
+            redraw = true
+        } else {
+            if self.Animating() {
+                const before = self.PrevStepTime()
+                self.SetStepTime(self.StepTime() + dt)
+                self.FireMedia(before, self.StepTime())
+                self.SetPrevStepTime(self.StepTime())
+                redraw = true
+            } else {
+                if !self.Player().IsNull() && self.Step() >= 0 && self.Step() + 1 < self.Player().StepCount() && !self.Ended() {
+                    const nextA = self.FirstOfStep(self.Step() + 1)
+                    if !nextA.IsNull() && nextA.Trigger() != engine.AnimTrigger.OnClick {
+                        self.AdvanceStep()
+                        redraw = true
+                    }
+                }
+            }
+        }
+        if !self.Player().IsNull() && self.Step() >= 0 && self.PrevStepTime() < 0.0 {
+            self.FireMedia(-1.0, self.StepTime())
+            self.SetPrevStepTime(self.StepTime())
+        }
+        if !self.Player().IsNull() && self.Player().TriggerElapsed().Size() > 0 {
+            for k in self.Player().TriggerElapsed().Keys().Items() {
+                const el = values.ValueOr<f64>(self.Player().TriggerElapsed().Get(k), values.Gap())
+                if el <= self.Player().TriggerLength(k) + 0.1 {
+                    self.Player().TriggerElapsed().Set(strings.Copy(k), el + dt)
+                    redraw = true
+                }
+            }
+        }
+        if !self.Ended() && !self.Paused() && !self.Rehearse() && self.Pres().UseTimings() && !self.Animating() && !self.PreviewMode() {
+            const adv = self.Current().Transition().AdvanceAfter()
+            if adv >= 0.0 && self.OnSlide().Elapsed() >= adv {
+                self.Next()
+            }
+        }
+        if self.Autoplay() && !self.InTransition() && !self.Animating() {
+            if !self.Player().IsNull() && self.Step() + 1 < self.Player().StepCount() {
+                self.AdvanceStep()
+                self.SetIdleTime(0.0)
+                redraw = true
+            } else {
+                self.SetIdleTime(self.IdleTime() + dt)
+                if self.IdleTime() > 0.6 {
+                    self.SetAutoplay(false)
+                    self.EmitFinished()
+                }
+            }
+        }
+        if self.Tool() == PointerTool.Laser {
+            redraw = true
+        }
+        if redraw {
+            self.EmitChanged()
+        }
+        return true
+    }
+
+    fn AdvanceStep(self) void {
+        self.SetStep(self.Step() + 1)
+        self.SetStepTime(0.0)
+        self.SetPrevStepTime(-1.0)
+    }
+
+    fn FirstOfStep(self, s i32) engine.Animation {
+        if self.Player().IsNull() return engine.NoAnimation()
+        for ta in self.Player().Timed().Items() {
+            if ta.Step() == s return ta.Anim()
+        }
+        return engine.NoAnimation()
+    }
+
+    fn Next(self) void {
+        if self.Blank() != BlankMode.None {
+            self.SetBlank(BlankMode.None)
+            self.EmitChanged()
+            return
+        }
+        if self.Ended() {
+            self.EmitFinished()
+            return
+        }
+        if self.InTransition() {
+            self.SetInTransition(false)
+            self.SetTransitionTime(0.0)
+            self.SetOverrideTransition(engine.NoTransition())
+            self.StartAuto()
+            self.EmitChanged()
+            return
+        }
+        if self.Animating() {
+            const before = self.StepTime()
+            self.SetStepTime(self.Player().StepLength(self.Step()))
+            self.FireMedia(before, self.StepTime())
+            self.SetPrevStepTime(self.StepTime())
+            self.EmitChanged()
+            return
+        }
+        if !self.Player().IsNull() && self.Step() + 1 < self.Player().StepCount() {
+            self.AdvanceStep()
+            self.EmitChanged()
+            return
+        }
+        self.RecordRehearsal()
+        if self.ReturnAfter() >= 0 && self.SlideIndex() == self.ReturnAfter() && self.ReturnStack().Size() > 0 {
+            const back = self.ReturnStack().RemoveAt(self.ReturnStack().Size() - 1)
+            self.SetReturnAfter(-1)
+            const from = self.SlideIndex()
+            self.SetPosition(back)
+            self.EnterSlide(from, self.ZoomTransition())
+            return
+        }
+        if self.Position() + 1 < self.Order().Size() {
+            const from = self.SlideIndex()
+            self.SetPosition(self.Position() + 1)
+            self.EnterSlide(from, engine.NoTransition())
+        } else {
+            if self.Pres().Loop() && !self.Rehearse() {
+                const from = self.SlideIndex()
+                self.SetPosition(0)
+                self.EnterSlide(from, engine.NoTransition())
+            } else {
+                self.SetEnded(true)
+                self.EmitChanged()
+            }
+        }
+    }
+
+    fn ZoomTransition(self) engine.Transition {
+        const t = engine.NewTransition()
+        t.SetKind(engine.TransitionKind.Zoom)
+        t.SetDuration(0.8)
+        return t
+    }
+
+    fn Previous(self) void {
+        if self.Ended() {
+            self.SetEnded(false)
+            self.EmitChanged()
+            return
+        }
+        if !self.Player().IsNull() && self.Step() >= 0 && !(self.Step() == 0 && self.Player().AutoFirst()) {
+            self.SetStep(self.Step() - 1)
+            self.SetStepTime(self.Player().StepLength(self.Step()) if self.Step() >= 0 else 0.0)
+            self.SetPrevStepTime(self.StepTime())
+            self.EmitChanged()
+            return
+        }
+        if self.Position() > 0 {
+            self.SetPosition(self.Position() - 1)
+            self.SetPlayer(engine.NewPlayer(self.Pres(), self.Current()))
+            self.SetStep(self.Player().StepCount() - 1)
+            self.SetStepTime(self.Player().StepLength(self.Step()) if self.Step() >= 0 else 0.0)
+            self.SetPrevStepTime(self.StepTime())
+            self.SetInTransition(false)
+            self.OnSlide().Start()
+            if !self.PreviewMode() {
+                self.Media().Load(self.Current())
+            }
+            self.EmitSlideChanged()
+            self.EmitChanged()
+        }
+    }
+
+    fn GoTo(self, pos i32) void {
+        if pos < 0 || pos >= self.Order().Size() return
+        self.RecordRehearsal()
+        self.SetEnded(false)
+        const from = self.SlideIndex()
+        self.SetPosition(pos)
+        self.EnterSlide(-1 if from == self.SlideIndex() else from, engine.NoTransition())
+    }
+
+    fn GoToSlideIndex(self, index i32, forced engine.Transition) void {
+        var pos = self.Order().IndexOf(index)
+        if pos < 0 {
+            self.Order().Insert(self.Position() + 1, index)
+            pos = self.Position() + 1
+        }
+        self.RecordRehearsal()
+        self.SetEnded(false)
+        const from = self.SlideIndex()
+        self.SetPosition(pos)
+        self.EnterSlide(from, forced)
+    }
+
+    fn RunAction(self, a engine.ClickAction) void {
+        const subject = a.Kind()
+        if subject == engine.ActionKind.NextSlide {
+            if self.Position() + 1 < self.Order().Size() {
+                self.GoTo(self.Position() + 1)
+            }
+        }
+        if subject == engine.ActionKind.PreviousSlide {
+            if self.Position() > 0 {
+                self.GoTo(self.Position() - 1)
+            }
+        }
+        if subject == engine.ActionKind.FirstSlide {
+            self.GoTo(0)
+        }
+        if subject == engine.ActionKind.LastSlide {
+            self.GoTo(self.Order().Size() - 1)
+        }
+        if subject == engine.ActionKind.LastViewed {
+            if self.History().Size() >= 2 {
+                self.GoToSlideIndex(self.History().At(self.History().Size() - 2), engine.NoTransition())
+            }
+        }
+        if subject == engine.ActionKind.EndShow {
+            self.EmitFinished()
+        }
+        if subject == engine.ActionKind.Slide {
+            const i = self.Pres().IndexOfUid(a.SlideUid())
+            if i >= 0 {
+                self.GoToSlideIndex(i, engine.NoTransition())
+            }
+        }
+        if subject == engine.ActionKind.Url || subject == engine.ActionKind.File {
+            if a.Target() != "" {
+                self.EmitOpenLink(a.Target())
+            }
+        }
+        if subject == engine.ActionKind.Program {
+            if a.Target() != "" {
+                self.EmitRunProgram(a.Target())
+            }
+        }
+        if subject == engine.ActionKind.CustomShow {
+            while true {
+                const cs = self.Pres().FindCustomShow(a.Target())
+                if cs.IsNull() || cs.Slides().Size() == 0 break
+                const back = self.Position()
+                const sub = cells.Ints()
+                for uid in cs.Slides().Items() {
+                    const idx = self.Pres().IndexOfUid(uid)
+                    if idx >= 0 {
+                        sub.Add(idx)
+                    }
+                }
+                if sub.Size() == 0 break
+                for k in range(0, sub.Size(), 1) {
+                    self.Order().Insert(self.Position() + 1 + k, sub.At(k))
+                }
+                if a.ShowAndReturn() {
+                    self.ReturnStack().Add(back)
+                    self.SetReturnAfter(sub.At(sub.Size() - 1))
+                }
+                self.GoTo(self.Position() + 1)
+                break
+            }
+        }
+    }
+
+    fn OpenZoom(self, z engine.ZoomElement) void {
+        const target = z.Target(self.Pres())
+        if target.IsNull() return
+        const idx = self.Pres().Slides().IndexOf(target)
+        const back = self.Position()
+        if z.ReturnToZoom() {
+            self.ReturnStack().Add(back)
+            if z.Zoom() == engine.ZoomKind.Slide {
+                self.SetReturnAfter(idx)
+            } else {
+                const end = self.Pres().SectionEnd(idx) - 1
+                self.SetReturnAfter(end)
+                var k = self.Position() + 1
+                for i in range(idx, end + 1, 1) {
+                    if self.Pres().Slides().At(i).Hidden() continue
+                    if self.Order().IndexOf(i) > self.Position() continue
+                    const before = k
+                    k += 1
+                    self.Order().Insert(before, i)
+                }
+            }
+        }
+        self.GoToSlideIndex(idx, self.ZoomTransition() if z.ZoomTransition() else engine.NoTransition())
+    }
+
+    fn Trigger(self, shape i32) bool {
+        if self.Player().IsNull() return false
+        const keys = self.Player().TriggerKeysFor(shape)
+        if keys.Size() == 0 return false
+        for k in keys.Items() {
+            self.Player().TriggerElapsed().Set(strings.Copy(k), 0.0)
+            for ta in values.ValueOr<cells.List<engine.TimedAnimation>>(self.Player().Triggers().Get(k), cells.NullList<engine.TimedAnimation>()).Items() {
+                if ta.Anim().AnimClass() != engine.AnimClass.Media continue
+                const subject = ta.Anim().Effect()
+                match subject {
+                    MediaPause: {
+                        self.Media().Toggle(ta.Anim().Target())
+                    }
+                    MediaStop: {
+                        self.Media().Stop(ta.Anim().Target())
+                    }
+                    _: {
+                        self.Media().Play(ta.Anim().Target())
+                    }
+                }
+            }
+        }
+        self.EmitChanged()
+        return true
+    }
+
+    fn RecordRehearsal(self) void {
+        if !self.Rehearse() return
+        const prev = values.ValueOr<f64>(self.Rehearsed().Get(self.SlideIndex()), values.Gap()) if self.Rehearsed().Has(self.SlideIndex()) else 0.0
+        self.Rehearsed().Set(self.SlideIndex(), prev + self.OnSlide().Elapsed())
+        self.OnSlide().Start()
+    }
+
+    fn FinishRehearsal(self) void {
+        self.RecordRehearsal()
+    }
+
+    fn States(self) cells.Map<i32, engine.ElementState> {
+        if self.Player().IsNull() || !self.Pres().ShowAnimation() return cells.IntMap<engine.ElementState>(fn(value engine.ElementState) engine.ElementState { value.Clone() })
+        if self.Step() < 0 return self.Player().InitialStates()
+        return self.Player().StatesAt(self.Step(), self.StepTime())
+    }
+
+    fn ToggleBlank(self, m BlankMode) void {
+        self.SetBlank(BlankMode.None if self.Blank() == m else m)
+        self.EmitChanged()
+    }
+
+    fn ApplyTool(self, t PointerTool) void {
+        self.SetTool(PointerTool.Arrow if self.Tool() == t else t)
+        if self.Tool() != PointerTool.Laser {
+            self.SetLaserX(-1.0)
+        }
+        self.EmitChanged()
+    }
+
+    fn Strokes(self) cells.List<engine.InkStroke> {
+        if !self.Ink().Has(self.SlideIndex()) {
+            self.Ink().Set(self.SlideIndex(), cells.Handles<engine.InkStroke>())
+        }
+        return values.ValueOr<cells.List<engine.InkStroke>>(self.Ink().Get(self.SlideIndex()), cells.NullList<engine.InkStroke>())
+    }
+
+    fn HasInk(self) bool {
+        for list in self.Ink().Values().Items() {
+            if list.Size() > 0 return true
+        }
+        return false
+    }
+
+    fn Erase(self) void {
+        discard self.Ink().Unset(self.SlideIndex())
+        self.EmitChanged()
+    }
+
+    fn EraseAt(self, x f64, y f64, radius f64) void {
+        const list = self.Strokes()
+        for i in range(list.Size() - 1, 0 - 1, -1) {
+            const s = list.At(i)
+            var k = 0
+            while k + 1 < s.Pts().Size() {
+                if numeric.Hypot(s.Pts().At(k) - x, s.Pts().At(k + 1) - y) <= radius + s.Width() / 2.0 {
+                    discard list.RemoveAt(i)
+                    self.EmitChanged()
+                    break
+                }
+                k += 2
+            }
+        }
+    }
+
+    fn HandleKey(self, keyval u32, stateValue u32) bool {
+        const ctrl = (stateValue & sit.ModifierTypeControlMask()) != 0
+        if ctrl {
+            if keyval == sit.Keyl() {
+                self.ApplyTool(PointerTool.Laser)
+                return true
+            }
+            if keyval == sit.Keyp() {
+                self.ApplyTool(PointerTool.Pen)
+                return true
+            }
+            if keyval == sit.Keyi() {
+                self.ApplyTool(PointerTool.Highlighter)
+                return true
+            }
+            if keyval == sit.Keye() {
+                self.ApplyTool(PointerTool.Eraser)
+                return true
+            }
+            if keyval == sit.Keya() {
+                self.SetTool(PointerTool.Arrow)
+                self.EmitChanged()
+                return true
+            }
+            return false
+        }
+        if keyval >= sit.Key0() && keyval <= sit.Key9() {
+            self.SetJump(self.Jump() + values.ByteText(values.ByteOfU32(values.AddU32(u32.From(48), values.SubU32(keyval, sit.Key0())))))
+            return true
+        }
+        if keyval == sit.KeyRight() || keyval == sit.KeyDown() || keyval == sit.Keyspace() || keyval == sit.KeyPage_Down() || keyval == sit.Keyn() {
+            self.Next()
+            return true
+        }
+        if keyval == sit.KeyReturn() || keyval == sit.KeyKP_Enter() {
+            if self.Jump() != "" {
+                const n = numeric.ParseInt(self.Jump())
+                self.SetJump("")
+                if n >= 1 && n <= self.Pres().Slides().Size() {
+                    self.GoToSlideIndex(n - 1, engine.NoTransition())
+                }
+                return true
+            }
+            self.Next()
+            return true
+        }
+        if keyval == sit.KeyLeft() || keyval == sit.KeyUp() || keyval == sit.KeyPage_Up() || keyval == sit.KeyBackSpace() || keyval == sit.Keyp() {
+            self.Previous()
+            return true
+        }
+        if keyval == sit.KeyHome() {
+            self.GoTo(0)
+            return true
+        }
+        if keyval == sit.KeyEnd() {
+            self.GoTo(self.Order().Size() - 1)
+            return true
+        }
+        if keyval == sit.Keyh() {
+            var i = self.SlideIndex() + 1
+            while i < self.Pres().Slides().Size() {
+                if self.Pres().Slides().At(i).Hidden() {
+                    self.GoToSlideIndex(i, engine.NoTransition())
+                    return true
+                }
+                i += 1
+            }
+            self.Next()
+            return true
+        }
+        if keyval == sit.Keyb() || keyval == sit.Keyperiod() {
+            self.ToggleBlank(BlankMode.Black)
+            return true
+        }
+        if keyval == sit.Keyw() || keyval == sit.Keycomma() {
+            self.ToggleBlank(BlankMode.White)
+            return true
+        }
+        if keyval == sit.Keye() {
+            self.Erase()
+            return true
+        }
+        if keyval == sit.Keyj() {
+            self.ToggleCaptions()
+            return true
+        }
+        if keyval == sit.KeyEscape() {
+            if self.Tool() != PointerTool.Arrow {
+                self.SetTool(PointerTool.Arrow)
+                self.EmitChanged()
+                return true
+            }
+            self.EmitFinished()
+            return true
+        }
+        return false
+    }
+}
+
+fn NoSlideShow() SlideShow { SlideShow { cell = cells.NullCell<slideShowData>() } }
+
+fn slideShowFields() slideShowData {
+
+    slideShowData {
+        pres = engine.NoPresentation()
+        order = cells.Ints()
+        position = 0
+        step = -1
+        stepTime = 0.0
+        player = engine.NoPlayer()
+        inTransition = false
+        transitionTime = 0.0
+        transitionFrom = -1
+        transitionSerial = 0
+        overrideTransition = engine.NoTransition()
+        ended = false
+        blank = BlankMode.None
+        tool = PointerTool.Arrow
+        laserX = -1.0
+        laserY = -1.0
+        ink = cells.IntMap<cells.List<engine.InkStroke>>(fn(value cells.List<engine.InkStroke>) cells.List<engine.InkStroke> { value.Clone() })
+        laserColor = engine.NewRgba(1.0, 0.23, 0.19, 1.0)
+        penColor = engine.NewRgba(1.0, 0.8, 0.0, 1.0)
+        rehearse = false
+        rehearsed = cells.IntMap<f64>(fn(value f64) f64 { value })
+        total = values.NewStopwatch()
+        onSlide = values.NewStopwatch()
+        paused = false
+        autoplay = false
+        media = NewMediaHost()
+        history = cells.Ints()
+        returnStack = cells.Ints()
+        returnAfter = -1
+        caption = ""
+        showCaptions = false
+        captionCommand = ""
+        captionProc = streams.NoSubprocess()
+        captionCancel = streams.NoCancellable()
+        captionRec = engine.NoAudioRecorder()
+        captionTimer = 0
+        previewMode = false
+        idleTime = 0.0
+        tickId = 0
+        lastTick = 0
+        jump = ""
+        prevStepTime = 0.0
+        changedEvent = cells.NewSignal<bool>()
+        slideChangedEvent = cells.NewSignal<bool>()
+        finishedEvent = cells.NewSignal<bool>()
+        openLinkEvent = cells.NewSignal<String>()
+        runProgramEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshSlideShow() SlideShow {
+
+    SlideShow { cell = cells.NewCell(slideShowFields()) }
+}
+
+fn NewSlideShow(pres engine.Presentation, start i32, includeHiddenStart bool, customShow String) SlideShow {
+    const made = freshSlideShow()
+    made.SetPres(pres.Clone())
+    made.BuildOrder(start, includeHiddenStart, customShow)
+    made.SetPosition(numeric.MaxInt(0, made.Order().IndexOf(start)))
+    const owner = made.Clone()
+    discard made.Media().OnChanged(fn() void capture($owner) {
+        owner.EmitChanged()
+    })
+    made.EnterSlide(-1, engine.NoTransition())
+    const owner2 = made.Clone()
+    made.SetTickId(sit.AddTimeout(0, 16, fn() bool capture($owner2) { owner2.Tick() }))
+    made
+}
+
+fn NewSlideShowPreview(pres engine.Presentation, index i32, transition bool, fromAnimation i32) SlideShow {
+    const made = freshSlideShow()
+    made.SetPres(pres.Clone())
+    made.SetPreviewMode(true)
+    made.Order().Add(index)
+    made.SetPosition(0)
+    made.SetAutoplay(true)
+    made.SetPlayer(engine.NewPlayer(pres, made.Current()))
+    const owner = made.Clone()
+    discard made.Media().OnChanged(fn() void capture($owner) {
+        owner.EmitChanged()
+    })
+    made.OnSlide().Start()
+    if transition && made.Current().Transition().Kind() != engine.TransitionKind.None {
+        made.SetInTransition(true)
+        made.SetTransitionTime(0.0)
+        made.SetTransitionFrom(index - 1 if index > 0 else index)
+        made.SetTransitionSerial(made.TransitionSerial() + 1)
+        made.SetStep(-1)
+    } else {
+        made.SetStep(-1)
+        if fromAnimation > 0 {
+            var k = 0
+            for ta in made.Player().Timed().Items() {
+                const before = k
+                k += 1
+                if before == fromAnimation {
+                    made.SetStep(ta.Step() - 1)
+                    break
+                }
+            }
+        }
+        made.SetStepTime(0.0)
+    }
+    const owner2 = made.Clone()
+    made.SetTickId(sit.AddTimeout(0, 16, fn() bool capture($owner2) { owner2.Tick() }))
+    made
+}
+
+struct showStageData {
+    slideshow SlideShow
+    interactive bool
+    mirror bool
+    renderer engine.Renderer
+    fromSurf drawing.Picture
+    toSurf drawing.Picture
+    cachedSerial i32
+    cachedW i32
+    cachedH i32
+    drawing engine.InkStroke
+    ox f64
+    oy f64
+    sc f64
+    hoverEl engine.Element
+    hoverRun engine.TextRun
+    clickedNextEvent cells.Signal<bool>
+}
+
+struct ShowStage implements cells.Handle<ShowStage> {
+    Base sit.WidgetRef
+    cell cells.Cell<showStageData>
+
+    fn Clone(self) ShowStage { ShowStage { Base = self.Base cell = self.cell.Clone() } }
+
+    fn Same(self, other ShowStage) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Slideshow(self) SlideShow { cells.Read(self.cell, fn(data showStageData) SlideShow { data.slideshow.Clone() }) }
+
+    fn SetSlideshow(self, value SlideShow) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.slideshow = value.Clone() }) }
+
+    fn Interactive(self) bool { cells.Read(self.cell, fn(data showStageData) bool { data.interactive }) }
+
+    fn SetInteractive(self, value bool) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.interactive = value }) }
+
+    fn Mirror(self) bool { cells.Read(self.cell, fn(data showStageData) bool { data.mirror }) }
+
+    fn SetMirror(self, value bool) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.mirror = value }) }
+
+    fn Renderer(self) engine.Renderer { cells.Read(self.cell, fn(data showStageData) engine.Renderer { data.renderer.Clone() }) }
+
+    fn SetRenderer(self, value engine.Renderer) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.renderer = value.Clone() }) }
+
+    fn FromSurf(self) drawing.Picture { cells.Read(self.cell, fn(data showStageData) drawing.Picture { data.fromSurf.Clone() }) }
+
+    fn SetFromSurf(self, value drawing.Picture) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.fromSurf = value.Clone() }) }
+
+    fn ToSurf(self) drawing.Picture { cells.Read(self.cell, fn(data showStageData) drawing.Picture { data.toSurf.Clone() }) }
+
+    fn SetToSurf(self, value drawing.Picture) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.toSurf = value.Clone() }) }
+
+    fn CachedSerial(self) i32 { cells.Read(self.cell, fn(data showStageData) i32 { data.cachedSerial }) }
+
+    fn SetCachedSerial(self, value i32) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.cachedSerial = value }) }
+
+    fn CachedW(self) i32 { cells.Read(self.cell, fn(data showStageData) i32 { data.cachedW }) }
+
+    fn SetCachedW(self, value i32) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.cachedW = value }) }
+
+    fn CachedH(self) i32 { cells.Read(self.cell, fn(data showStageData) i32 { data.cachedH }) }
+
+    fn SetCachedH(self, value i32) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.cachedH = value }) }
+
+    fn Drawing(self) engine.InkStroke { cells.Read(self.cell, fn(data showStageData) engine.InkStroke { data.drawing.Clone() }) }
+
+    fn SetDrawing(self, value engine.InkStroke) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.drawing = value.Clone() }) }
+
+    fn Ox(self) f64 { cells.Read(self.cell, fn(data showStageData) f64 { data.ox }) }
+
+    fn SetOx(self, value f64) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.ox = value }) }
+
+    fn Oy(self) f64 { cells.Read(self.cell, fn(data showStageData) f64 { data.oy }) }
+
+    fn SetOy(self, value f64) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.oy = value }) }
+
+    fn Sc(self) f64 { cells.Read(self.cell, fn(data showStageData) f64 { data.sc }) }
+
+    fn SetSc(self, value f64) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.sc = value }) }
+
+    fn HoverEl(self) engine.Element { cells.Read(self.cell, fn(data showStageData) engine.Element { data.hoverEl.Clone() }) }
+
+    fn SetHoverEl(self, value engine.Element) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.hoverEl = value.Clone() }) }
+
+    fn HoverRun(self) engine.TextRun { cells.Read(self.cell, fn(data showStageData) engine.TextRun { data.hoverRun.Clone() }) }
+
+    fn SetHoverRun(self, value engine.TextRun) void { self.cell.Edit(fn(&data showStageData) void capture(value) { data.hoverRun = value.Clone() }) }
+
+    fn OnClickedNext(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data showStageData) cells.Signal<bool> { data.clickedNextEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitClickedNext(self) void { cells.Read(self.cell, fn(data showStageData) cells.Signal<bool> { data.clickedNextEvent.Clone() }).Emit(true) }
+
+    fn ForgetClickedNext(self, id u64) void { cells.Read(self.cell, fn(data showStageData) cells.Signal<bool> { data.clickedNextEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data showStageData) cells.Signal<bool> { data.clickedNextEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Context(self) engine.RenderContext {
+        const s = self.Slideshow().Current()
+        return engine.NewRenderContext(self.Slideshow().Pres(), s, self.Slideshow().Pres().LayoutFor(s), self.Slideshow().Pres().MasterFor(s))
+    }
+
+    fn Hit(self, x f64, y f64, &run engine.TextRun) engine.Element {
+        run = engine.NoTextRun()
+        const s = self.Slideshow().Current()
+        const states = self.Slideshow().States()
+        for i in range(s.Elements().Size() - 1, 0 - 1, -1) {
+            const e = s.Elements().At(i)
+            if states.Has(e.IdValue()) && !values.ValueOr<engine.ElementState>(states.Get(e.IdValue()), engine.NoElementState()).Visible() continue
+            if !e.Contains(x, y, 2.0) continue
+            run = self.Renderer().RunAt(self.Context(), e, x, y)
+            return e.Clone()
+        }
+        return engine.NoElement()
+    }
+
+    fn Clickable(self, e engine.Element, run engine.TextRun) bool {
+        if !run.IsNull() && run.Link() != "" return true
+        if !e.Click().IsNull() && e.Click().Kind() != engine.ActionKind.None return true
+        if e.IsZoomElement() return true
+        if e.IsMediaElement() && self.Slideshow().Media().Has(e.IdValue()) return true
+        if !self.Slideshow().Player().IsNull() && self.Slideshow().Player().TriggerKeysFor(e.IdValue()).Size() > 0 return true
+        return false
+    }
+
+    fn UpdateHover(self, x f64, y f64) void {
+        if !self.Interactive() return
+        var run = engine.NoTextRun()
+        const e = self.Hit(x, y, &run)
+        self.SetHoverRun(run.Clone())
+        if !e.Same(self.HoverEl()) {
+            self.SetHoverEl(e.Clone())
+            if !e.IsNull() && !e.Hover().IsNull() {
+                self.Slideshow().RunAction(e.Hover())
+            }
+        }
+    }
+
+    fn HandleClick(self, x f64, y f64) bool {
+        var run = engine.NoTextRun()
+        const e = self.Hit(x, y, &run)
+        if e.IsNull() return false
+        if !run.IsNull() && run.Link() != "" {
+            const a = engine.LinkTargetToAction(run.Link())
+            if !a.IsNull() {
+                self.Slideshow().RunAction(a)
+                return true
+            }
+        }
+        if self.Slideshow().Trigger(e.IdValue()) return true
+        const z = e.AsZoomElement()
+        if !z.IsNull() {
+            self.Slideshow().OpenZoom(z)
+            return true
+        }
+        if !e.Click().IsNull() && e.Click().Kind() != engine.ActionKind.None {
+            if e.Click().Kind() == engine.ActionKind.PlayMedia {
+                self.Slideshow().Media().Toggle(e.IdValue())
+            } else {
+                self.Slideshow().RunAction(e.Click())
+            }
+            return true
+        }
+        if e.IsMediaElement() && self.Slideshow().Media().Has(e.IdValue()) {
+            self.Slideshow().Media().Toggle(e.IdValue())
+            return true
+        }
+        return false
+    }
+
+    fn UpdateCursor(self) void {
+        const subject = self.Slideshow().Tool()
+        if subject == PointerTool.Laser {
+            self.Base.SetCursorFromName("none")
+        }
+        if subject == PointerTool.Pen || subject == PointerTool.Highlighter {
+            self.Base.SetCursorFromName("crosshair")
+        }
+        if subject == PointerTool.Eraser {
+            self.Base.SetCursorFromName("cell")
+        }
+        if subject != PointerTool.Laser && subject != PointerTool.Pen && subject != PointerTool.Highlighter && subject != PointerTool.Eraser {
+            const link = !self.HoverEl().IsNull() && self.Interactive() && self.Clickable(self.HoverEl(), self.HoverRun())
+            self.Base.SetCursorFromName("pointer" if link else "default")
+        }
+    }
+
+    fn Fit(self, w i32, h i32) void {
+        const p = self.Slideshow().Pres()
+        self.SetSc(numeric.Min(f64.From(w) / p.Width(), f64.From(h) / p.Height()))
+        self.SetOx((f64.From(w) - p.Width() * self.Sc()) / 2.0)
+        self.SetOy((f64.From(h) - p.Height() * self.Sc()) / 2.0)
+    }
+
+    fn ToSlide(self, x f64, y f64, &sx f64, &sy f64) void {
+        self.Fit(self.Base.GetWidth(), self.Base.GetHeight())
+        sx = (x - self.Ox()) / self.Sc()
+        sy = (y - self.Oy()) / self.Sc()
+    }
+
+    fn HiddenMedia(self) cells.Set<i32> {
+        const set = cells.IntSet()
+        for e in self.Slideshow().Current().Elements().Items() {
+            const m = e.AsMediaElement()
+            if m.IsNull() continue
+            const shown = self.Slideshow().Media().Started(m.Base.IdValue())
+            if m.HideWhenStopped() && !shown {
+                discard set.Add(m.Base.IdValue())
+            }
+            if shown && !self.Slideshow().Media().Frame(m.Base.IdValue()).IsNone() {
+                discard set.Add(m.Base.IdValue())
+            }
+        }
+        return set
+    }
+
+    fn Render(self, s engine.Slide, states cells.Map<i32, engine.ElementState>, w i32, h i32) drawing.Picture {
+        const surf = drawing.NewPicture(w, h)
+        const cr = surf.Canvas()
+        cr.Scale(f64.From(w) / self.Slideshow().Pres().Width(), f64.From(h) / self.Slideshow().Pres().Height())
+        self.Renderer().SetStates(states.Clone())
+        self.Renderer().DrawSlide(cr, self.Slideshow().Pres(), s)
+        self.Renderer().SetStates(cells.NullMap<i32, engine.ElementState>())
+        return surf
+    }
+
+    fn Snapshot(self, snap sit.Snapshot) void {
+        const w = self.Base.GetWidth()
+        const h = self.Base.GetHeight()
+        const under = self.Clone()
+        snap.AppendCairo(0.0, 0.0, f64.From(w), f64.From(h), fn(cr sit.Canvas) void capture($under, w, h) { under.paintSlide(cr, w, h) })
+        const show = self.Slideshow()
+        if show.Pres().Slides().Size() == 0 || show.Ended() || show.Blank() != BlankMode.None return
+        self.Fit(w, h)
+        const transitioning = show.InTransition() && show.TransitionFrom() >= 0
+        if !transitioning {
+            for e in self.Slideshow().Current().Elements().Items() {
+                const m = e.AsMediaElement()
+                if m.IsNull() || !m.IsVideo() continue
+                const frame = self.Slideshow().Media().Frame(m.Base.IdValue()) else { continue }
+                snap.Save()
+                var fx = self.Ox() + m.Base.X() * self.Sc()
+                var fy = self.Oy() + m.Base.Y() * self.Sc()
+                var fw = m.Base.W() * self.Sc()
+                var fh = m.Base.H() * self.Sc()
+                if m.FullScreen() && self.Slideshow().Media().Playing(m.Base.IdValue()) {
+                    fx = 0.0
+                    fy = 0.0
+                    fw = f64.From(w)
+                    fh = f64.From(h)
+                    snap.AppendColor(sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 1.0 }, 0.0, 0.0, f64.From(w), f64.From(h))
+                }
+                snap.Translate(fx, fy)
+                snap.AppendPaintable(frame, fw, fh)
+                snap.Restore()
+            }
+        }
+        const over = self.Clone()
+        snap.AppendCairo(0.0, 0.0, f64.From(w), f64.From(h), fn(cr sit.Canvas) void capture($over, w, h) { over.paintMarks(cr, w, h) })
+    }
+
+    /// Draws the slide, its transition or the blank screen.
+    fn paintSlide(self, cr sit.Canvas, w i32, h i32) void {
+        cr.SetSourceRgb(0.0, 0.0, 0.0)
+        cr.Paint()
+        if self.Slideshow().Pres().Slides().Size() == 0 return
+        self.Fit(w, h)
+        if self.Slideshow().Ended() {
+            const layout = drawing.WidgetTextLayout(self.Base, i18n.TrIn("singularity-slides", "End of slideshow. Click or press a key to exit."))
+            var lw = 0
+            var lh = 0
+            const size = layout.PixelSize()
+            lw = size.Width
+            lh = size.Height
+            cr.SetSourceRgba(1.0, 1.0, 1.0, 0.7)
+            cr.MoveTo(f64.From((w - lw) / 2), f64.From((h - lh) / 2))
+            layout.Show(cr)
+            return
+        }
+        if self.Slideshow().Blank() != BlankMode.None {
+            if self.Slideshow().Blank() == BlankMode.White {
+                cr.SetSourceRgb(1.0, 1.0, 1.0)
+                cr.Paint()
+            }
+            return
+        }
+        const sw = values.IntOfF64(numeric.Round(self.Slideshow().Pres().Width() * self.Sc()))
+        const sh = values.IntOfF64(numeric.Round(self.Slideshow().Pres().Height() * self.Sc()))
+        const tr = self.Slideshow().ActiveTransition()
+        const transitioning = self.Slideshow().InTransition() && self.Slideshow().TransitionFrom() >= 0
+        if transitioning && tr.Kind() == engine.TransitionKind.Morph {
+            cr.Save()
+            cr.Translate(self.Ox(), self.Oy())
+            cr.Scale(self.Sc(), self.Sc())
+            const fromSlide = self.Slideshow().Pres().Slides().At(self.Slideshow().TransitionFrom())
+            engine.MorphDraw(cr, self.Slideshow().Pres(), fromSlide, self.Slideshow().Current(), self.Slideshow().TransitionTime() / numeric.Max(tr.Duration(), 0.05))
+            cr.Restore()
+        } else {
+            if transitioning {
+                if self.CachedSerial() != self.Slideshow().TransitionSerial() || self.CachedW() != sw || self.CachedH() != sh {
+                    const fromSlide = self.Slideshow().Pres().Slides().At(self.Slideshow().TransitionFrom())
+                    const fp = engine.NewPlayer(self.Slideshow().Pres(), fromSlide)
+                    self.SetFromSurf(self.Render(fromSlide, fp.FinalStates(), sw, sh))
+                    self.SetToSurf(self.Render(self.Slideshow().Current(), self.Slideshow().Player().InitialStates(), sw, sh))
+                    self.SetCachedSerial(self.Slideshow().TransitionSerial())
+                    self.SetCachedW(sw)
+                    self.SetCachedH(sh)
+                }
+                cr.Save()
+                cr.Translate(self.Ox(), self.Oy())
+                cr.Rectangle(0.0, 0.0, f64.From(sw), f64.From(sh))
+                cr.Clip()
+                engine.TransitionsDrawFull(cr, tr, self.Slideshow().TransitionTime() / numeric.Max(tr.Duration(), 0.05), self.FromSurf(), self.ToSurf(), f64.From(sw), f64.From(sh))
+                cr.Restore()
+            } else {
+                cr.Save()
+                cr.Translate(self.Ox(), self.Oy())
+                cr.Scale(self.Sc(), self.Sc())
+                self.Renderer().SetStates(self.Slideshow().States())
+                self.Renderer().SetHidden(self.HiddenMedia())
+                self.Renderer().DrawSlide(cr, self.Slideshow().Pres(), self.Slideshow().Current())
+                self.Renderer().SetStates(cells.NullMap<i32, engine.ElementState>())
+                self.Renderer().SetHidden(cells.NullSet<i32>())
+                cr.Restore()
+            }
+        }
+    }
+
+    /// Draws the ink, the laser pointer and the captions.
+    fn paintMarks(self, cr sit.Canvas, w i32, h i32) void {
+        cr.Save()
+        cr.Translate(self.Ox(), self.Oy())
+        cr.Scale(self.Sc(), self.Sc())
+        for st in self.Slideshow().Strokes().Items() {
+            engine.RendererStrokeInk(cr, engine.NoRenderContext(), st)
+        }
+        if self.Slideshow().Tool() == PointerTool.Laser && self.Slideshow().LaserX() >= 0.0 {
+            const c = self.Slideshow().LaserColor()
+            const r = self.Slideshow().Pres().Height() * 0.012
+            const pat = drawing.RadialInk(self.Slideshow().LaserX(), self.Slideshow().LaserY(), 0.0, self.Slideshow().LaserX(), self.Slideshow().LaserY(), r * 3.0)
+            pat.AddStop(0.0, c.R, c.G, c.B, 0.55)
+            pat.AddStop(1.0, c.R, c.G, c.B, 0.0)
+            pat.Apply(cr)
+            cr.Arc(self.Slideshow().LaserX(), self.Slideshow().LaserY(), r * 3.0, 0.0, 2.0 * numeric.Pi())
+            cr.Fill()
+            cr.SetSourceRgba(c.R, c.G, c.B, 1.0)
+            cr.Arc(self.Slideshow().LaserX(), self.Slideshow().LaserY(), r, 0.0, 2.0 * numeric.Pi())
+            cr.Fill()
+            cr.SetSourceRgba(1.0, 1.0, 1.0, 0.8)
+            cr.Arc(self.Slideshow().LaserX(), self.Slideshow().LaserY(), r * 0.35, 0.0, 2.0 * numeric.Pi())
+            cr.Fill()
+        }
+        cr.Restore()
+        if self.Slideshow().ShowCaptions() && self.Slideshow().Caption() != "" {
+            self.DrawCaption(cr, w, h)
+        }
+    }
+
+    fn DrawCaption(self, cr sit.Canvas, w i32, h i32) void {
+        const layout = drawing.WidgetTextLayout(self.Base, self.Slideshow().Caption())
+        const fd = drawing.ParseFontSpec("Inter 22")
+        fd.SetAbsoluteSize(numeric.Max(f64.From(h) * 0.035, 12.0) * f64.From(1024))
+        layout.SetFont(fd)
+        layout.SetWidth(values.IntOfF64(f64.From(w) * 0.8 * f64.From(1024)))
+        layout.SetAlignment(sit.LayoutAlignment.Center)
+        layout.SetWrap(sit.WrapMode.Word)
+        var lw = 0
+        var lh = 0
+        const size = layout.PixelSize()
+        lw = size.Width
+        lh = size.Height
+        const bx = (f64.From(w) - f64.From(w) * 0.8) / 2.0
+        const by = f64.From(h - lh) - f64.From(h) * 0.06
+        cr.Save()
+        cr.Rectangle(bx - 12.0, by - 8.0, f64.From(w) * 0.8 + 24.0, f64.From(lh + 16))
+        cr.SetSourceRgba(0.0, 0.0, 0.0, 0.72)
+        cr.Fill()
+        cr.SetSourceRgb(1.0, 1.0, 1.0)
+        cr.MoveTo(bx, by)
+        layout.Show(cr)
+        cr.Restore()
+    }
+}
+
+fn NoShowStage() ShowStage { ShowStage { Base = sit.NoWidget() cell = cells.NullCell<showStageData>() } }
+
+fn showStageFields() showStageData {
+
+    showStageData {
+        slideshow = NoSlideShow()
+        interactive = true
+        mirror = false
+        renderer = engine.NewRenderer()
+        fromSurf = drawing.NoPicture()
+        toSurf = drawing.NoPicture()
+        cachedSerial = -1
+        cachedW = 0
+        cachedH = 0
+        drawing = engine.NoInkStroke()
+        ox = 0.0
+        oy = 0.0
+        sc = 1.0
+        hoverEl = engine.NoElement()
+        hoverRun = engine.NoTextRun()
+        clickedNextEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshShowStage() ShowStage {
+    const custom = sit.NewCustomWidget("widget")
+    const made = ShowStage { Base = custom.AsWidget() cell = cells.NewCell(showStageFields()) }
+    custom.OnMeasure(fn(orientation sit.Orientation, forSize i32) sit.CustomMeasure { sit.CustomMeasure { Minimum = 0 Natural = 0 MinimumBaseline = -1 NaturalBaseline = -1 } })
+    const drawn = made.Clone()
+    custom.OnDraw(fn(snap sit.Snapshot, width i32, height i32) void capture($drawn) { drawn.Snapshot(snap) })
+    made
+}
+
+fn NewShowStage(slideshow SlideShow) ShowStage {
+    const made = freshShowStage()
+    made.SetSlideshow(slideshow.Clone())
+    made.Base.SetHexpand(true)
+    made.Base.SetVexpand(true)
+    made.Base.SetFocusable(true)
+    const owner = made.Clone()
+    discard slideshow.OnChanged(fn() void capture($owner) {
+        owner.Base.QueueDraw()
+    })
+    const click = sit.NewGestureClick()
+    click.SetButton(0)
+    const owner2 = made.Clone()
+    const slideshow2 = slideshow.Clone()
+    discard click.OnReleased(fn(n i32, x f64, y f64) void capture($owner2, $slideshow2, click) {
+        if !owner2.Interactive() return
+        if slideshow2.Tool() == PointerTool.Pen || slideshow2.Tool() == PointerTool.Highlighter || slideshow2.Tool() == PointerTool.Eraser return
+        if click.GetCurrentButton() == 3 {
+            slideshow2.Previous()
+            return
+        }
+        var sx = 0.0
+        var sy = 0.0
+        owner2.ToSlide(x, y, &sx, &sy)
+        if owner2.HandleClick(sx, sy) return
+        slideshow2.Next()
+    })
+    made.Base.AddController(click)
+    const drag = sit.NewGestureDrag()
+    const owner3 = made.Clone()
+    const slideshow3 = slideshow.Clone()
+    discard drag.OnDragBegin(fn(x f64, y f64) void capture($owner3, $slideshow3) {
+        var sx = 0.0
+        var sy = 0.0
+        owner3.ToSlide(x, y, &sx, &sy)
+        if slideshow3.Tool() == PointerTool.Eraser {
+            slideshow3.EraseAt(sx, sy, 8.0)
+            return
+        }
+        if slideshow3.Tool() != PointerTool.Pen && slideshow3.Tool() != PointerTool.Highlighter return
+        owner3.SetDrawing(engine.NewInkStroke())
+        const hl = slideshow3.Tool() == PointerTool.Highlighter
+        const pc = slideshow3.PenColor()
+        owner3.Drawing().SetColor("#ffeb33" if hl else pc.ToHex())
+        owner3.Drawing().SetHighlighter(hl)
+        owner3.Drawing().SetWidth(18.0 if hl else 4.0)
+        owner3.Drawing().Pts().Add(sx)
+        owner3.Drawing().Pts().Add(sy)
+        slideshow3.Strokes().Add(owner3.Drawing())
+    })
+    const owner4 = made.Clone()
+    const slideshow4 = slideshow.Clone()
+    discard drag.OnDragUpdate(fn(dx f64, dy f64) void capture(drag, $owner4, $slideshow4) {
+        var bx = 0.0
+        var by = 0.0
+        const found = drag.GetStartPoint()
+        match found {
+            Some(place): {
+                bx = place[0]
+                by = place[1]
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        var sx = 0.0
+        var sy = 0.0
+        owner4.ToSlide(bx + dx, by + dy, &sx, &sy)
+        if slideshow4.Tool() == PointerTool.Eraser {
+            slideshow4.EraseAt(sx, sy, 8.0)
+            return
+        }
+        if owner4.Drawing().IsNull() return
+        owner4.Drawing().Pts().Add(sx)
+        owner4.Drawing().Pts().Add(sy)
+        slideshow4.EmitChanged()
+    })
+    const owner5 = made.Clone()
+    discard drag.OnDragEnd(fn(valueValue f64, valueValue2 f64) void capture($owner5) {
+        owner5.SetDrawing(engine.NoInkStroke())
+    })
+    made.Base.AddController(drag)
+    const motion = sit.NewEventControllerMotion()
+    const owner6 = made.Clone()
+    const slideshow5 = slideshow.Clone()
+    discard motion.OnMotion(fn(x f64, y f64) void capture($owner6, $slideshow5) {
+        var sx = 0.0
+        var sy = 0.0
+        owner6.ToSlide(x, y, &sx, &sy)
+        if slideshow5.Tool() == PointerTool.Laser {
+            slideshow5.SetLaserX(sx)
+            slideshow5.SetLaserY(sy)
+        }
+        owner6.UpdateHover(sx, sy)
+        owner6.UpdateCursor()
+    })
+    const slideshow6 = slideshow.Clone()
+    discard motion.OnLeave(fn() void capture($slideshow6) {
+        if slideshow6.Tool() == PointerTool.Laser {
+            slideshow6.SetLaserX(-1.0)
+            slideshow6.EmitChanged()
+        }
+    })
+    made.Base.AddController(motion)
+    made
+}
+
+struct showWindowData {
+    slideshow SlideShow
+    stage ShowStage
+    hideCursorId u32
+}
+
+struct ShowWindow implements cells.Handle<ShowWindow> {
+    native Option<sit.Window>
+    cell cells.Cell<showWindowData>
+
+    fn Clone(self) ShowWindow { ShowWindow { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other ShowWindow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Window { values.Must(self.native) }
+
+    fn Slideshow(self) SlideShow { cells.Read(self.cell, fn(data showWindowData) SlideShow { data.slideshow.Clone() }) }
+
+    fn SetSlideshow(self, value SlideShow) void { self.cell.Edit(fn(&data showWindowData) void capture(value) { data.slideshow = value.Clone() }) }
+
+    fn Stage(self) ShowStage { cells.Read(self.cell, fn(data showWindowData) ShowStage { data.stage.Clone() }) }
+
+    fn SetStage(self, value ShowStage) void { self.cell.Edit(fn(&data showWindowData) void capture(value) { data.stage = value.Clone() }) }
+
+    fn HideCursorId(self) u32 { cells.Read(self.cell, fn(data showWindowData) u32 { data.hideCursorId }) }
+
+    fn SetHideCursorId(self, value u32) void { self.cell.Edit(fn(&data showWindowData) void capture(value) { data.hideCursorId = value }) }
+}
+
+fn NoShowWindow() ShowWindow { ShowWindow { native = .None cell = cells.NullCell<showWindowData>() } }
+
+fn showWindowFields() showWindowData {
+
+    showWindowData {
+        slideshow = NoSlideShow()
+        stage = NoShowStage()
+        hideCursorId = 0
+    }
+}
+
+fn freshShowWindow() ShowWindow {
+    const base = sit.NewWindow()
+    ShowWindow { native = .Some(base) cell = cells.NewCell(showWindowFields()) }
+}
+
+fn NewShowWindow(app SlidesApp, slideshow SlideShow) ShowWindow {
+    const made = freshShowWindow()
+    made.base().SetApplication(app.base().Native)
+    made.SetSlideshow(slideshow.Clone())
+    made.base().SetTitle(i18n.TrIn("singularity-slides", "Slideshow"))
+    made.base().AddCssClass("slides-show")
+    made.base().SetDecorated(false)
+    made.SetStage(NewShowStage(slideshow))
+    made.base().SetChild(made.Stage().Base)
+    made.base().SetDefaultSize(960, 540)
+    const keys = sit.NewEventControllerKey()
+    const slideshow2 = slideshow.Clone()
+    discard keys.OnKeyPressed(fn(keyval u32, code u32, stateValue u32) bool capture($slideshow2) {
+        slideshow2.HandleKey(keyval, stateValue)
+    })
+    made.base().AddController(keys)
+    const motion = sit.NewEventControllerMotion()
+    const slideshow4 = slideshow.Clone()
+    const owner2 = made.Clone()
+    discard motion.OnMotion(fn(valueValue f64, valueValue2 f64) void capture($slideshow4, $owner2) {
+        if slideshow4.Tool() != PointerTool.Arrow return
+        if owner2.HideCursorId() != 0 {
+            discard sit.RemoveSource(owner2.HideCursorId())
+        }
+        const owner = owner2.Clone()
+        const slideshow3 = slideshow4.Clone()
+        owner2.SetHideCursorId(sit.AddTimeout(0, 2000, fn() bool capture($owner, $slideshow3) {
+            owner.SetHideCursorId(0)
+            if slideshow3.Tool() == PointerTool.Arrow {
+                owner.Stage().Base.SetCursorFromName("none")
+            }
+            return false
+        }))
+    })
+    made.base().AddController(motion)
+    const owner3 = made.Clone()
+    discard made.base().OnCloseRequest(fn() bool capture($owner3) {
+        if owner3.HideCursorId() != 0 {
+            discard sit.RemoveSource(owner3.HideCursorId())
+        }
+        return false
+    })
+    made
+}
+
+struct presenterWindowData {
+    slideshow SlideShow
+    stage ShowStage
+    nextPic Option<sit.Picture>
+    nextLabel Option<sit.Label>
+    notes Option<sit.TextView>
+    timerLabel Option<sit.Label>
+    clockLabel Option<sit.Label>
+    counter Option<sit.Label>
+    slideTimer Option<sit.Label>
+    clockId u32
+    notesSize f64
+    renderer engine.Renderer
+    penBubble Option<sit.Button>
+    laserBubble Option<sit.Button>
+    eraserBubble Option<sit.Button>
+    mainStack Option<sit.Stack>
+    grid Option<sit.FlowBox>
+}
+
+struct PresenterWindow implements cells.Handle<PresenterWindow> {
+    native Option<sinty.AppWindow>
+    cell cells.Cell<presenterWindowData>
+
+    fn Clone(self) PresenterWindow { PresenterWindow { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other PresenterWindow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppWindow { values.Must(self.native) }
+
+    fn Slideshow(self) SlideShow { cells.Read(self.cell, fn(data presenterWindowData) SlideShow { data.slideshow.Clone() }) }
+
+    fn SetSlideshow(self, value SlideShow) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.slideshow = value.Clone() }) }
+
+    fn Stage(self) ShowStage { cells.Read(self.cell, fn(data presenterWindowData) ShowStage { data.stage.Clone() }) }
+
+    fn SetStage(self, value ShowStage) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.stage = value.Clone() }) }
+
+    fn NextPic(self) sit.Picture { cells.Read(self.cell, fn(data presenterWindowData) sit.Picture { values.Must(data.nextPic) }) }
+
+    fn SetNextPic(self, value sit.Picture) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.nextPic = .Some(value) }) }
+
+    fn NextLabel(self) sit.Label { cells.Read(self.cell, fn(data presenterWindowData) sit.Label { values.Must(data.nextLabel) }) }
+
+    fn SetNextLabel(self, value sit.Label) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.nextLabel = .Some(value) }) }
+
+    fn Notes(self) sit.TextView { cells.Read(self.cell, fn(data presenterWindowData) sit.TextView { values.Must(data.notes) }) }
+
+    fn SetNotes(self, value sit.TextView) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.notes = .Some(value) }) }
+
+    fn TimerLabel(self) sit.Label { cells.Read(self.cell, fn(data presenterWindowData) sit.Label { values.Must(data.timerLabel) }) }
+
+    fn SetTimerLabel(self, value sit.Label) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.timerLabel = .Some(value) }) }
+
+    fn ClockLabel(self) sit.Label { cells.Read(self.cell, fn(data presenterWindowData) sit.Label { values.Must(data.clockLabel) }) }
+
+    fn SetClockLabel(self, value sit.Label) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.clockLabel = .Some(value) }) }
+
+    fn Counter(self) sit.Label { cells.Read(self.cell, fn(data presenterWindowData) sit.Label { values.Must(data.counter) }) }
+
+    fn SetCounter(self, value sit.Label) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.counter = .Some(value) }) }
+
+    fn SlideTimer(self) sit.Label { cells.Read(self.cell, fn(data presenterWindowData) sit.Label { values.Must(data.slideTimer) }) }
+
+    fn SetSlideTimer(self, value sit.Label) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.slideTimer = .Some(value) }) }
+
+    fn ClockId(self) u32 { cells.Read(self.cell, fn(data presenterWindowData) u32 { data.clockId }) }
+
+    fn SetClockId(self, value u32) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.clockId = value }) }
+
+    fn NotesSize(self) f64 { cells.Read(self.cell, fn(data presenterWindowData) f64 { data.notesSize }) }
+
+    fn SetNotesSize(self, value f64) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.notesSize = value }) }
+
+    fn Renderer(self) engine.Renderer { cells.Read(self.cell, fn(data presenterWindowData) engine.Renderer { data.renderer.Clone() }) }
+
+    fn SetRenderer(self, value engine.Renderer) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.renderer = value.Clone() }) }
+
+    fn PenBubble(self) sit.Button { cells.Read(self.cell, fn(data presenterWindowData) sit.Button { values.Must(data.penBubble) }) }
+
+    fn SetPenBubble(self, value sit.Button) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.penBubble = .Some(value) }) }
+
+    fn LaserBubble(self) sit.Button { cells.Read(self.cell, fn(data presenterWindowData) sit.Button { values.Must(data.laserBubble) }) }
+
+    fn SetLaserBubble(self, value sit.Button) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.laserBubble = .Some(value) }) }
+
+    fn EraserBubble(self) sit.Button { cells.Read(self.cell, fn(data presenterWindowData) sit.Button { values.Must(data.eraserBubble) }) }
+
+    fn SetEraserBubble(self, value sit.Button) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.eraserBubble = .Some(value) }) }
+
+    fn MainStack(self) sit.Stack { cells.Read(self.cell, fn(data presenterWindowData) sit.Stack { values.Must(data.mainStack) }) }
+
+    fn SetMainStack(self, value sit.Stack) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.mainStack = .Some(value) }) }
+
+    fn Grid(self) sit.FlowBox { cells.Read(self.cell, fn(data presenterWindowData) sit.FlowBox { values.Must(data.grid) }) }
+
+    fn SetGrid(self, value sit.FlowBox) void { self.cell.Edit(fn(&data presenterWindowData) void capture(value) { data.grid = .Some(value) }) }
+
+    fn ToggleGrid(self) void {
+        if self.MainStack().GetVisibleChildName() == "grid" {
+            self.MainStack().SetVisibleChildName("stage")
+            return
+        }
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Grid().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Grid().Remove(values.Must(child))
+        }
+        const pres = self.Slideshow().Pres()
+        var i = 0
+        while i < pres.Slides().Size() {
+            const s = pres.Slides().At(i)
+            const surf = self.Renderer().Thumbnail(pres, s, 220)
+            const pic = sit.NewPictureForPaintable(ThumbCacheTextureOf(surf))
+            pic.SetCanShrink(true)
+            pic.SetSizeRequest(200, values.IntOfF64(200.0 * pres.Height() / pres.Width()))
+            const btn = sit.NewButton()
+            btn.AddCssClass("flat")
+            const box = sit.NewBox(sit.Orientation.Vertical, 4)
+            box.Append(pic)
+            const title = s.Title()
+            const sec = s.Section().Name() + ": " if !s.Section().IsNull() else ""
+            const lbl = sit.NewLabel(format.I32(i + 1) + "  " + sec + title)
+            lbl.SetEllipsize(sit.EllipsizeMode.End)
+            lbl.SetMaxWidthChars(24)
+            if s.Hidden() {
+                lbl.AddCssClass("dim-label")
+            }
+            box.Append(lbl)
+            btn.SetChild(box)
+            const idx = i
+            const owner = self.Clone()
+            discard btn.OnClicked(fn() void capture($owner, idx) {
+                owner.Slideshow().GoToSlideIndex(idx, engine.NoTransition())
+                owner.MainStack().SetVisibleChildName("stage")
+            })
+            self.Grid().Append(btn)
+            i += 1
+        }
+        self.MainStack().SetVisibleChildName("grid")
+    }
+
+    fn ApplyNotesSize(self, s f64) void {
+        self.SetNotesSize(numeric.Clamp(s, 10.0, 48.0))
+        self.resizeNotes()
+    }
+
+    fn resizeNotes(self) void {
+        var tag = self.Notes().GetBuffer().GetTagTable().Lookup("size")
+        if tag.IsNone() {
+            tag = .Some(sit.NewTextTag("size"))
+            discard self.Notes().GetBuffer().GetTagTable().Add(values.Must(tag))
+        }
+        values.Must(tag).SetNumberProperty("size-points", self.NotesSize() * 0.75)
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        a = sit.TextBufferIterAtOffset(self.Notes().GetBuffer(), 0)
+        b = sit.TextBufferIterAtOffset(self.Notes().GetBuffer(), -1)
+        sit.TextBufferApplyTag(self.Notes().GetBuffer(), tag, a, b)
+    }
+
+    fn UpdateTools(self) void {
+        if self.Slideshow().Tool() == PointerTool.Laser {
+            self.LaserBubble().AddCssClass("suggested-action")
+        } else {
+            self.LaserBubble().RemoveCssClass("suggested-action")
+        }
+        if self.Slideshow().Tool() == PointerTool.Pen {
+            self.PenBubble().AddCssClass("suggested-action")
+        } else {
+            self.PenBubble().RemoveCssClass("suggested-action")
+        }
+        if self.Slideshow().Tool() == PointerTool.Eraser {
+            self.EraserBubble().AddCssClass("suggested-action")
+        } else {
+            self.EraserBubble().RemoveCssClass("suggested-action")
+        }
+        self.Counter().SetLabel(i18n.Fill2(i18n.TrIn("singularity-slides", "Slide %d of %d"), format.I32(self.Slideshow().Position() + 1), format.I32(self.Slideshow().Order().Size())))
+    }
+
+    fn UpdateClock(self) void {
+        self.TimerLabel().SetLabel(PresenterWindowFmtTime(self.Slideshow().Total().Elapsed()))
+        self.SlideTimer().SetLabel(PresenterWindowFmtTime(self.Slideshow().OnSlide().Elapsed()))
+        self.ClockLabel().SetLabel(platform.DateTimeNowLocal().Format("%H:%M"))
+    }
+
+    fn UpdateSlide(self) void {
+        const next = self.Slideshow().NextSlide()
+        if !next.IsNull() {
+            const fp = engine.NewPlayer(self.Slideshow().Pres(), next)
+            const tw = 380 * numeric.MaxInt(1, self.base().Window.GetScaleFactor())
+            const surf = drawing.NewPicture(tw, values.IntOfF64(f64.From(tw) * self.Slideshow().Pres().Height() / self.Slideshow().Pres().Width()))
+            const cr = surf.Canvas()
+            cr.Scale(f64.From(tw) / self.Slideshow().Pres().Width(), f64.From(tw) / self.Slideshow().Pres().Width())
+            self.Renderer().SetStates(fp.FinalStates())
+            self.Renderer().DrawSlide(cr, self.Slideshow().Pres(), next)
+            self.Renderer().SetStates(cells.NullMap<i32, engine.ElementState>())
+            self.NextPic().SetPaintable(ThumbCacheTextureOf(surf))
+            const title = next.Title()
+            self.NextLabel().SetLabel(strings.Copy(title) if title != "" else i18n.Fill1(i18n.TrIn("singularity-slides", "Slide %d"), format.I32(self.Slideshow().Pres().Slides().IndexOf(next) + 1)))
+        } else {
+            self.NextPic().UnsetPaintable()
+            self.NextLabel().SetLabel(i18n.TrIn("singularity-slides", "End of slideshow"))
+        }
+        self.Notes().GetBuffer().SetText(self.Slideshow().Current().Notes() if self.Slideshow().Current().Notes() != "" else i18n.TrIn("singularity-slides", "No notes for this slide."), -1)
+        self.resizeNotes()
+        self.UpdateTools()
+    }
+}
+
+fn NoPresenterWindow() PresenterWindow { PresenterWindow { native = .None cell = cells.NullCell<presenterWindowData>() } }
+
+fn presenterWindowFields() presenterWindowData {
+
+    presenterWindowData {
+        slideshow = NoSlideShow()
+        stage = NoShowStage()
+        nextPic = .None
+        nextLabel = .None
+        notes = .None
+        timerLabel = .None
+        clockLabel = .None
+        counter = .None
+        slideTimer = .None
+        clockId = 0
+        notesSize = 20.0
+        renderer = engine.NewRenderer()
+        penBubble = .None
+        laserBubble = .None
+        eraserBubble = .None
+        mainStack = .None
+        grid = .None
+    }
+}
+
+fn NewPresenterWindow(app SlidesApp, slideshow SlideShow) PresenterWindow {
+    const base = sinty.NewHostWindow(app.base().Native, "", 1280, 760)
+    const made = PresenterWindow { native = .Some(base) cell = cells.NewCell(presenterWindowFields()) }
+    made.SetSlideshow(slideshow.Clone())
+    made.base().SetTitle(i18n.TrIn("singularity-slides", "Rehearse Timings") if slideshow.Rehearse() else i18n.TrIn("singularity-slides", "Presenter View"))
+    made.base().Window.SetDefaultSize(1280, 760)
+    const root = sit.NewBox(sit.Orientation.Horizontal, 16)
+    sinty.ApplyBubbleInset(root, 56, 16)
+    root.SetMarginBottom(16)
+    root.SetMarginStart(16)
+    root.SetMarginEnd(16)
+    const left = sit.NewBox(sit.Orientation.Vertical, 10)
+    left.SetHexpand(true)
+    const curTitle = sit.NewLabel(i18n.TrIn("singularity-slides", "Current Slide"))
+    curTitle.AddCssClass("heading")
+    curTitle.SetXalign(0)
+    left.Append(curTitle)
+    made.SetStage(NewShowStage(slideshow))
+    made.Stage().Base.AddCssClass("slides-presenter-slide")
+    made.Stage().Base.SetOverflow(sit.Overflow.Hidden)
+    made.SetGrid(sit.NewFlowBox())
+    made.Grid().SetSelectionMode(sit.SelectionMode.None)
+    made.Grid().SetMaxChildrenPerLine(6)
+    made.Grid().SetMinChildrenPerLine(3)
+    made.Grid().SetRowSpacing(12)
+    made.Grid().SetColumnSpacing(12)
+    const gridScroll = sit.NewScrolledWindow()
+    gridScroll.SetChild(made.Grid())
+    gridScroll.SetVexpand(true)
+    made.SetMainStack(sit.NewStack())
+    made.MainStack().SetVexpand(true)
+    discard made.MainStack().AddNamed(made.Stage().Base, "stage")
+    discard made.MainStack().AddNamed(gridScroll, "grid")
+    left.Append(made.MainStack())
+    const info = sit.NewBox(sit.Orientation.Horizontal, 18)
+    made.SetTimerLabel(sit.NewLabel("00:00:00"))
+    made.TimerLabel().AddCssClass("slides-timer")
+    made.TimerLabel().SetTooltipText(i18n.TrIn("singularity-slides", "Elapsed time"))
+    info.Append(made.TimerLabel())
+    made.SetSlideTimer(sit.NewLabel(""))
+    made.SlideTimer().AddCssClass("title-3")
+    made.SlideTimer().AddCssClass("dim-label")
+    made.SlideTimer().SetTooltipText(i18n.TrIn("singularity-slides", "Time on this slide"))
+    info.Append(made.SlideTimer())
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    info.Append(spacer)
+    made.SetCounter(sit.NewLabel(""))
+    made.Counter().AddCssClass("title-3")
+    info.Append(made.Counter())
+    made.SetClockLabel(sit.NewLabel(""))
+    made.ClockLabel().AddCssClass("title-3")
+    made.ClockLabel().AddCssClass("dim-label")
+    made.ClockLabel().SetTooltipText(i18n.TrIn("singularity-slides", "Current time"))
+    info.Append(made.ClockLabel())
+    left.Append(info)
+    root.Append(left)
+    const right = sit.NewBox(sit.Orientation.Vertical, 10)
+    right.SetSizeRequest(380, -1)
+    right.SetHexpand(false)
+    const nextTitle = sit.NewLabel(i18n.TrIn("singularity-slides", "Next"))
+    nextTitle.AddCssClass("heading")
+    nextTitle.SetXalign(0)
+    right.Append(nextTitle)
+    made.SetNextPic(sit.NewPicture())
+    made.NextPic().AddCssClass("slides-thumb")
+    made.NextPic().SetCanShrink(true)
+    made.NextPic().SetContentFit(sit.ContentFit.Contain)
+    made.NextPic().SetSizeRequest(380, values.IntOfF64(380.0 * slideshow.Pres().Height() / slideshow.Pres().Width()))
+    made.NextPic().SetHexpand(false)
+    made.NextPic().SetHalign(sit.Align.Start)
+    right.Append(made.NextPic())
+    made.SetNextLabel(sit.NewLabel(""))
+    made.NextLabel().AddCssClass("dim-label")
+    made.NextLabel().SetXalign(0)
+    made.NextLabel().SetEllipsize(sit.EllipsizeMode.End)
+    right.Append(made.NextLabel())
+    const notesHead = sit.NewBox(sit.Orientation.Horizontal, 6)
+    const notesTitle = sit.NewLabel(i18n.TrIn("singularity-slides", "Notes"))
+    notesTitle.AddCssClass("heading")
+    notesTitle.SetXalign(0)
+    notesTitle.SetHexpand(true)
+    notesHead.Append(notesTitle)
+    const smaller = sit.NewButtonFromIconName("zoom-out-symbolic")
+    smaller.AddCssClass("flat")
+    smaller.SetTooltipText(i18n.TrIn("singularity-slides", "Smaller Notes"))
+    const owner = made.Clone()
+    discard smaller.OnClicked(fn() void capture($owner) {
+        owner.ApplyNotesSize(owner.NotesSize() - 2.0)
+    })
+    notesHead.Append(smaller)
+    const bigger = sit.NewButtonFromIconName("zoom-in-symbolic")
+    bigger.AddCssClass("flat")
+    bigger.SetTooltipText(i18n.TrIn("singularity-slides", "Larger Notes"))
+    const owner2 = made.Clone()
+    discard bigger.OnClicked(fn() void capture($owner2) {
+        owner2.ApplyNotesSize(owner2.NotesSize() + 2.0)
+    })
+    notesHead.Append(bigger)
+    right.Append(notesHead)
+    made.SetNotes(sit.NewTextView())
+    made.Notes().SetEditable(false)
+    made.Notes().SetCursorVisible(false)
+    made.Notes().SetWrapMode(sit.WrapMode.WordChar)
+    made.Notes().AddCssClass("slides-presenter-notes")
+    made.Notes().SetLeftMargin(8)
+    made.Notes().SetRightMargin(8)
+    const ns = sit.NewScrolledWindow()
+    ns.SetVexpand(true)
+    ns.SetChild(made.Notes())
+    ns.AddCssClass("slides-notes")
+    right.Append(ns)
+    root.Append(right)
+    made.base().SetContent(root)
+    const slideshow2 = slideshow.Clone()
+    discard made.base().AddBubbleIcon("go-previous-symbolic", i18n.TrIn("singularity-slides", "Previous (Left)"), fn() void capture($slideshow2) {
+        slideshow2.Previous()
+    })
+    const slideshow3 = slideshow.Clone()
+    discard made.base().AddBubbleIcon("go-next-symbolic", i18n.TrIn("singularity-slides", "Next (Right)"), fn() void capture($slideshow3) {
+        slideshow3.Next()
+    })
+    const owner3 = made.Clone()
+    discard made.base().AddBubbleIcon("view-grid-symbolic", i18n.TrIn("singularity-slides", "See All Slides"), fn() void capture($owner3) {
+        owner3.ToggleGrid()
+    })
+    const slideshow4 = slideshow.Clone()
+    made.SetLaserBubble(made.base().AddBubbleIcon("slides-laser-symbolic", i18n.TrIn("singularity-slides", "Laser Pointer (Ctrl+L)"), fn() void capture($slideshow4) {
+        slideshow4.ApplyTool(PointerTool.Laser)
+    }))
+    const slideshow5 = slideshow.Clone()
+    made.SetPenBubble(made.base().AddBubbleIcon("slides-pen-symbolic", i18n.TrIn("singularity-slides", "Pen (Ctrl+P)"), fn() void capture($slideshow5) {
+        slideshow5.ApplyTool(PointerTool.Pen)
+    }))
+    const slideshow6 = slideshow.Clone()
+    discard made.base().AddBubbleIcon("slides-highlighter-symbolic", i18n.TrIn("singularity-slides", "Highlighter (Ctrl+I)"), fn() void capture($slideshow6) {
+        slideshow6.ApplyTool(PointerTool.Highlighter)
+    })
+    const slideshow7 = slideshow.Clone()
+    made.SetEraserBubble(made.base().AddBubbleIcon("edit-clear-symbolic", i18n.TrIn("singularity-slides", "Eraser (Ctrl+E)"), fn() void capture($slideshow7) {
+        slideshow7.ApplyTool(PointerTool.Eraser)
+    }))
+    const slideshow8 = slideshow.Clone()
+    discard made.base().AddBubbleIcon("edit-clear-all-symbolic", i18n.TrIn("singularity-slides", "Erase All Drawings (E)"), fn() void capture($slideshow8) {
+        slideshow8.Erase()
+    })
+    const slideshow9 = slideshow.Clone()
+    discard made.base().AddBubbleIcon("slides-black-screen-symbolic", i18n.TrIn("singularity-slides", "Black Screen (B)"), fn() void capture($slideshow9) {
+        slideshow9.ToggleBlank(BlankMode.Black)
+    })
+    const slideshow10 = slideshow.Clone()
+    discard made.base().AddBubbleIcon("media-view-subtitles-symbolic", i18n.TrIn("singularity-slides", "Subtitles (J)"), fn() void capture($slideshow10) {
+        slideshow10.ToggleCaptions()
+    })
+    const slideshow11 = slideshow.Clone()
+    discard made.base().AddBubbleIcon("media-playback-pause-symbolic", i18n.TrIn("singularity-slides", "Pause Timer"), fn() void capture($slideshow11) {
+        slideshow11.SetPaused(!slideshow11.Paused())
+        if slideshow11.Paused() {
+            slideshow11.Total().Stop()
+        } else {
+            slideshow11.Total().Continue()
+        }
+    })
+    const slideshow12 = slideshow.Clone()
+    discard made.base().AddBubbleIcon("view-refresh-symbolic", i18n.TrIn("singularity-slides", "Reset Timer"), fn() void capture($slideshow12) {
+        slideshow12.Total().Start()
+        slideshow12.OnSlide().Start()
+    })
+    const shown = slideshow.Clone()
+    discard made.base().AddBubbleAction(i18n.TrIn("singularity-slides", "End Show"), fn() void capture($shown) { shown.EmitFinished() })
+    const keys = sit.NewEventControllerKey()
+    const owner4 = made.Clone()
+    const slideshow13 = slideshow.Clone()
+    discard keys.OnKeyPressed(fn(keyval u32, code u32, stateValue u32) bool capture($owner4, $slideshow13) {
+        if keyval == sit.Keyg() && (stateValue & sit.ModifierTypeControlMask()) == 0 {
+            owner4.ToggleGrid()
+            return true
+        }
+        return slideshow13.HandleKey(keyval, stateValue)
+    })
+    made.base().Window.AddController(keys)
+    const owner5 = made.Clone()
+    discard slideshow.OnSlideChanged(fn() void capture($owner5) { discard owner5.UpdateSlide() })
+    const owner6 = made.Clone()
+    discard slideshow.OnChanged(fn() void capture($owner6) { discard owner6.UpdateTools() })
+    made.UpdateSlide()
+    const owner7 = made.Clone()
+    made.SetClockId(sit.AddTimeout(0, 250, fn() bool capture($owner7) {
+        owner7.UpdateClock()
+        return true
+    }))
+    const owner8 = made.Clone()
+    const slideshow14 = slideshow.Clone()
+    discard made.base().Window.OnCloseRequest(fn() bool capture($owner8, $slideshow14) {
+        if owner8.ClockId() != 0 {
+            discard sit.RemoveSource(owner8.ClockId())
+        }
+        owner8.SetClockId(0)
+        slideshow14.EmitFinished()
+        return false
+    })
+    made
+}
+
+fn PresenterWindowFmtTime(secs f64) String {
+    const s = values.IntOfF64(secs)
+    return values.PadZero(format.I32(s / 3600), 2) + ":" + values.PadZero(format.I32(s / 60 % 60), 2) + ":" + values.PadZero(format.I32(s % 60), 2)
+}

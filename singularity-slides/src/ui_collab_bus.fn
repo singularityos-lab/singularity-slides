@@ -1,0 +1,100 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.values
+
+struct slidesCollabBusData {
+    app weakSlidesApp
+}
+
+struct SlidesCollabBus implements cells.Handle<SlidesCollabBus> {
+    cell cells.Cell<slidesCollabBusData>
+
+    fn Clone(self) SlidesCollabBus { SlidesCollabBus { cell = self.cell.Clone() } }
+
+    fn Same(self, other SlidesCollabBus) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn App(self) SlidesApp { cells.Read(self.cell, fn(data slidesCollabBusData) SlidesApp { data.app.Get() }) }
+
+    fn SetApp(self, value SlidesApp) void { self.cell.Edit(fn(&data slidesCollabBusData) void capture(value) { data.app = value.Weak() }) }
+
+    fn Receive(self, title String, payload String, from String) Result<bool, values.Fault> {
+        return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", "presentations are shared through a session"))
+    }
+
+    fn Join(self, session String, title String, snapshot String, role String, from String) Result<bool, values.Fault> {
+        const w = NewSlidesWindow(self.App())
+        w.base().Present()
+        w.NewPresentation()
+        w.JoinLiveCollab(session, snapshot, from)
+        .Ok(true)
+    }
+}
+
+fn NoSlidesCollabBus() SlidesCollabBus { SlidesCollabBus { cell = cells.NullCell<slidesCollabBusData>() } }
+
+fn slidesCollabBusFields() slidesCollabBusData {
+
+    slidesCollabBusData {
+        app = NoSlidesApp().Weak()
+    }
+}
+
+fn freshSlidesCollabBus() SlidesCollabBus {
+
+    SlidesCollabBus { cell = cells.NewCell(slidesCollabBusFields()) }
+}
+
+fn NewSlidesCollabBus(app SlidesApp) SlidesCollabBus {
+    const made = freshSlidesCollabBus()
+    made.SetApp(app.Clone())
+    made
+}
+
+@threadlocal
+var slidesCollabServed Option<own sinty.Export> = .None
+
+fn slidesCollabName() String { "dev.sinty.Collab.Presentation1" }
+
+fn slidesCollabXml() String {
+    "<node><interface name='" + slidesCollabName() + "'>" +
+        "<method name='Receive'><arg type='s' name='title' direction='in'/><arg type='s' name='payload' direction='in'/>" +
+        "<arg type='s' name='from' direction='in'/></method>" +
+        "<method name='Join'><arg type='s' name='session' direction='in'/><arg type='s' name='title' direction='in'/>" +
+        "<arg type='s' name='snapshot' direction='in'/><arg type='s' name='role' direction='in'/>" +
+        "<arg type='s' name='from' direction='in'/></method></interface></node>"
+}
+
+/// Serves the object that takes presentations other people share.
+fn ServeSlidesCollab(host sinty.AppHost) void {
+    const bus = host.Application.Bus() else { return }
+    match sinty.ExportCalls(bus, "/dev/sinty/slides/Collab", slidesCollabXml(), slidesCollabName(), host.Emitter(), collabBusCode()) {
+        Ok(held): {
+            var pending Option<own sinty.Export> = .Some($held)
+            slidesCollabServed.Edit(fn(&kept Option<own sinty.Export>) void capture(&pending) { kept = replace pending with .None })
+        }
+        Err(problem): { values.Warn("slides collab: " + problem) }
+    }
+}
+
+fn CloseSlidesCollab() void { slidesCollabServed.Edit(fn(&kept Option<own sinty.Export>) void { kept = .None }) }
+
+fn AnswerSlidesCollab(app SlidesApp, $call sinty.Call) void {
+    const bus = NewSlidesCollabBus(app)
+    const parts = call.Parameters
+    const done = if call.Invocation.Method == "Join" {
+        bus.Join(parts.At(0).Text(), parts.At(1).Text(), parts.At(2).Text(), parts.At(3).Text(), parts.At(4).Text())
+    } else { bus.Receive(parts.At(0).Text(), parts.At(1).Text(), parts.At(2).Text()) }
+    match done {
+        Ok(joined): {
+            discard joined
+            call.Invocation.ReturnEmpty()
+        }
+        Err(fault): { call.Invocation.Fail("org.gtk.GDBus.UnmappedGError.Quark._g_2dio_2derror_2dquark.Code15", fault.Message) }
+    }
+}

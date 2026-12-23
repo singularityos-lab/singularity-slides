@@ -1,0 +1,2867 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import slides as engine
+import std.format
+import std.text as strings
+
+struct colorButtonData {
+    spec String
+    allowNone bool
+    theme engine.Theme
+    swatch Option<sit.DrawingArea>
+    chosenEvent cells.Signal<String>
+}
+
+struct ColorButton implements cells.Handle<ColorButton> {
+    native Option<sit.Button>
+    cell cells.Cell<colorButtonData>
+
+    fn Clone(self) ColorButton { ColorButton { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other ColorButton) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Button { values.Must(self.native) }
+
+    fn Spec(self) String { cells.Read(self.cell, fn(data colorButtonData) String { strings.Copy(data.spec) }) }
+
+    fn SetSpec(self, value String) void { self.cell.Edit(fn(&data colorButtonData) void capture(value) { data.spec = strings.Copy(value) }) }
+
+    fn AllowNone(self) bool { cells.Read(self.cell, fn(data colorButtonData) bool { data.allowNone }) }
+
+    fn SetAllowNone(self, value bool) void { self.cell.Edit(fn(&data colorButtonData) void capture(value) { data.allowNone = value }) }
+
+    fn Theme(self) engine.Theme { cells.Read(self.cell, fn(data colorButtonData) engine.Theme { data.theme.Clone() }) }
+
+    fn SetTheme(self, value engine.Theme) void { self.cell.Edit(fn(&data colorButtonData) void capture(value) { data.theme = value.Clone() }) }
+
+    fn Swatch(self) sit.DrawingArea { cells.Read(self.cell, fn(data colorButtonData) sit.DrawingArea { values.Must(data.swatch) }) }
+
+    fn SetSwatch(self, value sit.DrawingArea) void { self.cell.Edit(fn(&data colorButtonData) void capture(value) { data.swatch = .Some(value) }) }
+
+    fn OnChosen(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.chosenEvent.Clone() }).Connect($handler) }
+
+    fn EmitChosen(self, spec String) void { cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.chosenEvent.Clone() }).Emit(spec) }
+
+    fn ForgetChosen(self, id u64) void { cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.chosenEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.chosenEvent.Clone() }).Disconnect(id)
+    }
+
+    fn ApplySpec(self, s String) void {
+        self.SetSpec(strings.Copy(s))
+        self.Swatch().QueueDraw()
+    }
+
+    fn SwatchButton(self, s String, tip String) sit.Button {
+        const b = sit.NewButton()
+        b.AddCssClass("flat")
+        b.AddCssClass("slides-swatch")
+        b.SetTooltipText(tip)
+        const da = sit.NewDrawingArea()
+        da.SetSizeRequest(20, 20)
+        const owner = self.Clone()
+        const s2 = strings.Copy(s)
+        da.SetDrawFunc(fn(d sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($owner, $s2) {
+            const c = owner.Theme().Resolve(s2)
+            cr.Arc(f64.From(w) / 2.0, f64.From(h) / 2.0, f64.From(w) / 2.0 - 1.0, 0.0, 2.0 * numeric.Pi())
+            cr.SetSourceRgba(c.R, c.G, c.B, c.A)
+            cr.FillPreserve()
+            cr.SetSourceRgba(0.5, 0.5, 0.5, 0.35)
+            cr.SetLineWidth(1.0)
+            cr.Stroke()
+        })
+        b.SetChild(da)
+        return b
+    }
+
+    fn OpenPalette(self) void {
+        const pop = sit.NewPopover()
+        pop.SetParent(self.base())
+        const box = sit.NewBox(sit.Orientation.Vertical, 8)
+        box.SetMarginTop(10)
+        box.SetMarginBottom(10)
+        box.SetMarginStart(10)
+        box.SetMarginEnd(10)
+        const title = sit.NewLabel(i18n.TrIn("singularity-slides", "Theme Colors"))
+        title.AddCssClass("caption")
+        title.AddCssClass("dim-label")
+        title.SetXalign(0)
+        box.Append(title)
+        const grid = sit.NewGrid()
+        grid.SetRowSpacing(4)
+        grid.SetColumnSpacing(4)
+        const keys = cells.TextsOf(["lt1", "dk1", "lt2", "dk2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6"])
+        const names = cells.TextsOf([i18n.TrIn("singularity-slides", "Background 1"), i18n.TrIn("singularity-slides", "Text 1"), i18n.TrIn("singularity-slides", "Background 2"), i18n.TrIn("singularity-slides", "Text 2"), i18n.TrIn("singularity-slides", "Accent 1"), i18n.TrIn("singularity-slides", "Accent 2"), i18n.TrIn("singularity-slides", "Accent 3"), i18n.TrIn("singularity-slides", "Accent 4"), i18n.TrIn("singularity-slides", "Accent 5"), i18n.TrIn("singularity-slides", "Accent 6")])
+        const mods = values.GridOf<f64>(cells.RealsOf([1.0, 0.0, 0.2, 0.8, 0.4, 0.6, 0.6, 0.4, 0.75, 0.0, 0.5, 0.0]), 2)
+        for c in range(0, keys.Size(), 1) {
+            for r in range(0, 6, 1) {
+                const s = keys.At(c) if r == 0 else engine.ColorSpecTint(keys.At(c), mods.At(r, 0), mods.At(r, 1))
+                const b = self.SwatchButton(s, names.At(c) if r == 0 else names.At(c) + ", " + format.I32(values.IntOfF64(numeric.Round((mods.At(r, 0) + mods.At(r, 1)) * 100.0))) + "%")
+                const owner = self.Clone()
+                const s2 = strings.Copy(s)
+                discard b.OnClicked(fn() void capture(pop, $owner, $s2) {
+                    pop.Popdown()
+                    owner.ApplySpec(s2)
+                    owner.EmitChosen(s2)
+                })
+                grid.Attach(b, c, r + 1 if r > 0 else 0, 1, 1)
+            }
+        }
+        box.Append(grid)
+        const stdTitle = sit.NewLabel(i18n.TrIn("singularity-slides", "Standard Colors"))
+        stdTitle.AddCssClass("caption")
+        stdTitle.AddCssClass("dim-label")
+        stdTitle.SetXalign(0)
+        box.Append(stdTitle)
+        const std = sit.NewBox(sit.Orientation.Horizontal, 4)
+        for hex in cells.TextsOf(["#000000", "#ffffff", "#e01b24", "#ff7800", "#f6d32d", "#33d17a", "#2ec27e", "#3584e4", "#1c71d8", "#9141ac"]).Items() {
+            const h = strings.Copy(hex)
+            const b = self.SwatchButton(h, h)
+            const owner = self.Clone()
+            const h2 = strings.Copy(h)
+            discard b.OnClicked(fn() void capture(pop, $owner, $h2) {
+                pop.Popdown()
+                owner.ApplySpec(h2)
+                owner.EmitChosen(h2)
+            })
+            std.Append(b)
+        }
+        box.Append(std)
+        const recent = sinty.NewRecentColorsRow(10)
+        const owner = self.Clone()
+        discard recent.OnPicked(fn(h String) void capture(pop, $owner) {
+            pop.Popdown()
+            owner.ApplySpec(h)
+            owner.EmitChosen(h)
+        })
+        box.Append(recent.Root)
+        const actions = sit.NewBox(sit.Orientation.Horizontal, 6)
+        if self.AllowNone() {
+            const none = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "No Color"))
+            const owner2 = self.Clone()
+            discard none.OnClicked(fn() void capture(pop, $owner2) {
+                pop.Popdown()
+                owner2.ApplySpec("")
+                owner2.EmitChosen("")
+            })
+            actions.Append(none)
+        }
+        const custom = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Custom…"))
+        custom.SetHexpand(true)
+        const owner3 = self.Clone()
+        discard custom.OnClicked(fn() void capture(pop, $owner3) {
+            pop.Popdown()
+            const dlg = sit.NewColorDialog()
+            dlg.SetWithAlpha(true)
+            dlg.SetTitle(i18n.TrIn("singularity-slides", "Custom Color"))
+            const initial = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
+            const cur = owner3.Theme().Resolve("#3584e4" if owner3.Spec() == "" else owner3.Spec())
+            initial.Red = values.Single(cur.R)
+            initial.Green = values.Single(cur.G)
+            initial.Blue = values.Single(cur.B)
+            initial.Alpha = values.Single(cur.A)
+            const owner2 = owner3.Clone()
+            fibers.Start(fn() void capture(dlg, $owner2, initial) {
+                const outcome = dlg.ChooseRgba(values.Must(owner2.base().GetRoot()).AsWindow(), .Some(initial), .None)
+                var failure Option<values.Fault> = .None
+                while true {
+                    const rgba Option<sit.Rgba> = .Some(outcome)
+                    const c = engine.NewRgba(values.Must(rgba).Red, values.Must(rgba).Green, values.Must(rgba).Blue, values.Must(rgba).Alpha)
+                    var s = c.ToHex()
+                    if values.Must(rgba).Alpha < 0.999 {
+                        s = engine.ColorSpecWithAlpha(s, numeric.Round(values.Must(rgba).Alpha * 100.0) / 100.0)
+                    }
+                    owner2.ApplySpec(s)
+                    owner2.EmitChosen(s)
+                    break
+                }
+            })
+        })
+        actions.Append(custom)
+        box.Append(actions)
+        pop.SetChild(box)
+        discard pop.OnClosed(fn() void capture(pop) {
+            discard sit.AddIdle(200, fn() bool capture(pop) {
+                pop.Unparent()
+                return false
+            })
+        })
+        pop.Popup()
+    }
+}
+
+fn NoColorButton() ColorButton { ColorButton { native = .None cell = cells.NullCell<colorButtonData>() } }
+
+fn colorButtonFields() colorButtonData {
+
+    colorButtonData {
+        spec = ""
+        allowNone = true
+        theme = engine.NoTheme()
+        swatch = .None
+        chosenEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshColorButton() ColorButton {
+    const base = sit.NewButton()
+    ColorButton { native = .Some(base) cell = cells.NewCell(colorButtonFields()) }
+}
+
+fn NewColorButton(theme engine.Theme, spec String, allowNone bool) ColorButton {
+    const made = freshColorButton()
+    made.SetTheme(theme.Clone())
+    made.SetSpec(strings.Copy(spec))
+    made.SetAllowNone(allowNone)
+    made.base().AddCssClass("flat")
+    made.base().SetValign(sit.Align.Center)
+    made.base().SetTooltipText(i18n.TrIn("singularity-slides", "Choose a Color"))
+    made.SetSwatch(sit.NewDrawingArea())
+    made.Swatch().SetSizeRequest(26, 18)
+    const owner = made.Clone()
+    made.Swatch().SetDrawFunc(fn(da sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($owner) {
+        if owner.Spec() == "" {
+            cr.SetSourceRgba(0.5, 0.5, 0.5, 0.25)
+            engine.GeometryRoundRect(cr, 1.0, 1.0, f64.From(w - 2), f64.From(h - 2), 4.0)
+            cr.Fill()
+            cr.SetSourceRgba(0.85, 0.2, 0.2, 1.0)
+            cr.SetLineWidth(1.5)
+            cr.MoveTo(3.0, f64.From(h - 3))
+            cr.LineTo(f64.From(w - 3), 3.0)
+            cr.Stroke()
+            return
+        }
+        const c = owner.Theme().Resolve(owner.Spec())
+        engine.GeometryRoundRect(cr, 1.0, 1.0, f64.From(w - 2), f64.From(h - 2), 4.0)
+        cr.SetSourceRgba(c.R, c.G, c.B, c.A)
+        cr.FillPreserve()
+        cr.SetSourceRgba(0.0, 0.0, 0.0, 0.25)
+        cr.SetLineWidth(1.0)
+        cr.Stroke()
+    })
+    made.base().SetChild(made.Swatch())
+    const owner2 = made.Clone()
+    discard made.base().OnClicked(fn() void capture($owner2) { discard owner2.OpenPalette() })
+    made
+}
+
+struct spinApplyData {
+    run fn(f64) void
+}
+
+struct SpinApply implements cells.Handle<SpinApply> {
+    cell cells.Cell<spinApplyData>
+
+    fn Clone(self) SpinApply { SpinApply { cell = self.cell.Clone() } }
+
+    fn Same(self, other SpinApply) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, v f64) void { self.cell.With(fn(data spinApplyData) void capture(v) { runSpinApply(data.run, v) }) }
+}
+
+fn NoSpinApply() SpinApply { SpinApply { cell = cells.NullCell<spinApplyData>() } }
+
+fn NewSpinApply($run fn(f64) void) SpinApply { SpinApply { cell = cells.NewCell<spinApplyData>(spinApplyData { run = run }) } }
+
+fn runSpinApply(call fn(f64) void, v f64) void { call(v) }
+
+struct boolApplyData {
+    run fn(bool) void
+}
+
+struct BoolApply implements cells.Handle<BoolApply> {
+    cell cells.Cell<boolApplyData>
+
+    fn Clone(self) BoolApply { BoolApply { cell = self.cell.Clone() } }
+
+    fn Same(self, other BoolApply) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, v bool) void { self.cell.With(fn(data boolApplyData) void capture(v) { runBoolApply(data.run, v) }) }
+}
+
+fn NoBoolApply() BoolApply { BoolApply { cell = cells.NullCell<boolApplyData>() } }
+
+fn NewBoolApply($run fn(bool) void) BoolApply { BoolApply { cell = cells.NewCell<boolApplyData>(boolApplyData { run = run }) } }
+
+fn runBoolApply(call fn(bool) void, v bool) void { call(v) }
+
+struct stringApplyData {
+    run fn(String) void
+}
+
+struct StringApply implements cells.Handle<StringApply> {
+    cell cells.Cell<stringApplyData>
+
+    fn Clone(self) StringApply { StringApply { cell = self.cell.Clone() } }
+
+    fn Same(self, other StringApply) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, v String) void { self.cell.With(fn(data stringApplyData) void capture(v) { runStringApply(data.run, v) }) }
+}
+
+fn NoStringApply() StringApply { StringApply { cell = cells.NullCell<stringApplyData>() } }
+
+fn NewStringApply($run fn(String) void) StringApply { StringApply { cell = cells.NewCell<stringApplyData>(stringApplyData { run = run }) } }
+
+fn runStringApply(call fn(String) void, v String) void { call(v) }
+
+struct fillApplyData {
+    run fn(engine.Fill) void
+}
+
+struct FillApply implements cells.Handle<FillApply> {
+    cell cells.Cell<fillApplyData>
+
+    fn Clone(self) FillApply { FillApply { cell = self.cell.Clone() } }
+
+    fn Same(self, other FillApply) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, f engine.Fill) void { self.cell.With(fn(data fillApplyData) void capture(f) { runFillApply(data.run, f) }) }
+}
+
+fn NoFillApply() FillApply { FillApply { cell = cells.NullCell<fillApplyData>() } }
+
+fn NewFillApply($run fn(engine.Fill) void) FillApply { FillApply { cell = cells.NewCell<fillApplyData>(fillApplyData { run = run }) } }
+
+fn runFillApply(call fn(engine.Fill) void, f engine.Fill) void { call(f) }
+
+struct actionApplyData {
+    run fn(engine.ClickAction) void
+}
+
+struct ActionApply implements cells.Handle<ActionApply> {
+    cell cells.Cell<actionApplyData>
+
+    fn Clone(self) ActionApply { ActionApply { cell = self.cell.Clone() } }
+
+    fn Same(self, other ActionApply) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, a engine.ClickAction) void { self.cell.With(fn(data actionApplyData) void capture(a) { runActionApply(data.run, a) }) }
+}
+
+fn NoActionApply() ActionApply { ActionApply { cell = cells.NullCell<actionApplyData>() } }
+
+fn NewActionApply($run fn(engine.ClickAction) void) ActionApply { ActionApply { cell = cells.NewCell<actionApplyData>(actionApplyData { run = run }) } }
+
+fn runActionApply(call fn(engine.ClickAction) void, a engine.ClickAction) void { call(a) }
+
+struct inspectorData {
+    win SlidesWindow
+    content Option<sit.Box>
+    syncing bool
+    xRow Option<sinty.SpinRow>
+    yRow Option<sinty.SpinRow>
+    wRow Option<sinty.SpinRow>
+    hRow Option<sinty.SpinRow>
+    rRow Option<sinty.SpinRow>
+    fillEditors cells.List<FillEditor>
+}
+
+struct Inspector implements cells.Handle<Inspector> {
+    native Option<sit.Box>
+    cell cells.Cell<inspectorData>
+
+    fn Clone(self) Inspector { Inspector { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other Inspector) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data inspectorData) SlidesWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Content(self) sit.Box { cells.Read(self.cell, fn(data inspectorData) sit.Box { values.Must(data.content) }) }
+
+    fn SetContent(self, value sit.Box) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.content = .Some(value) }) }
+
+    fn Syncing(self) bool { cells.Read(self.cell, fn(data inspectorData) bool { data.syncing }) }
+
+    fn SetSyncing(self, value bool) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.syncing = value }) }
+
+    fn XRow(self) Option<sinty.SpinRow> { cells.Read(self.cell, fn(data inspectorData) Option<sinty.SpinRow> { data.xRow }) }
+
+    fn SetXRow(self, value Option<sinty.SpinRow>) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.xRow = value }) }
+
+    fn YRow(self) Option<sinty.SpinRow> { cells.Read(self.cell, fn(data inspectorData) Option<sinty.SpinRow> { data.yRow }) }
+
+    fn SetYRow(self, value Option<sinty.SpinRow>) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.yRow = value }) }
+
+    fn WRow(self) Option<sinty.SpinRow> { cells.Read(self.cell, fn(data inspectorData) Option<sinty.SpinRow> { data.wRow }) }
+
+    fn SetWRow(self, value Option<sinty.SpinRow>) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.wRow = value }) }
+
+    fn HRow(self) Option<sinty.SpinRow> { cells.Read(self.cell, fn(data inspectorData) Option<sinty.SpinRow> { data.hRow }) }
+
+    fn SetHRow(self, value Option<sinty.SpinRow>) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.hRow = value }) }
+
+    fn RRow(self) Option<sinty.SpinRow> { cells.Read(self.cell, fn(data inspectorData) Option<sinty.SpinRow> { data.rRow }) }
+
+    fn SetRRow(self, value Option<sinty.SpinRow>) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.rRow = value }) }
+
+    fn FillEditors(self) cells.List<FillEditor> { cells.Read(self.cell, fn(data inspectorData) cells.List<FillEditor> { data.fillEditors.Clone() }) }
+
+    fn SetFillEditors(self, value cells.List<FillEditor>) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.fillEditors = value.Clone() }) }
+
+    fn Doc(self) engine.Document {
+        return self.Win().Doc()
+    }
+
+    fn Canvas(self) SlideCanvas {
+        return self.Win().Canvas()
+    }
+
+    fn Theme(self) engine.Theme {
+        if !self.Canvas().Slide().IsNull() return self.Doc().Pres().MasterFor(self.Canvas().Slide()).Theme()
+        if !self.Canvas().Master().IsNull() return self.Canvas().Master().Theme()
+        return self.Doc().Pres().Theme()
+    }
+
+    fn Edit(self, label String, f engine.EditFunc, key String) void {
+        if self.Syncing() return
+        self.Doc().Checkpoint(label, key)
+        f.Call()
+        self.Doc().Touch()
+        self.Canvas().Base.QueueDraw()
+        self.Win().ContentEdited()
+    }
+
+    fn Group(self, title String, desc Option<String>) sinty.PreferencesGroup {
+        const g = sinty.NewDescribedPreferencesGroup(title, cells.OrEmpty(desc))
+        self.Content().Append(g.AsWidget())
+        return g
+    }
+
+    fn Spin(self, g sinty.PreferencesGroup, title String, min f64, max f64, step f64, valueValue f64, digits i32, apply SpinApply, key String) sinty.SpinRow {
+        const row = sinty.NewSpinRow(title, "", min, max, step, valueValue)
+        row.Spin.SetDigits(values.UintOfI32(digits))
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const apply3 = apply.Clone()
+        const key2 = strings.Copy(key)
+        discard row.Spin.OnValueChanged(fn() void capture(row, $owner, $title2, $apply3, $key2) {
+            const v = row.Spin.GetValue()
+            const apply2 = apply3.Clone()
+            owner.Edit(title2, engine.NewEditFunc(fn() void capture(v, $apply2) {
+                apply2.Call(v)
+            }), key2)
+        })
+        g.AddRow(row.AsWidget())
+        return row
+    }
+
+    fn Toggle(self, g sinty.PreferencesGroup, title String, subtitle Option<String>, valueValue bool, apply BoolApply) sinty.SwitchRow {
+        const row = sinty.NewSwitchRow(title, cells.OrEmpty(subtitle), valueValue)
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const apply3 = apply.Clone()
+        discard row.Switch.OnNotify("active", fn() void capture(row, $owner, $title2, $apply3) {
+            const v = row.Switch.GetActive()
+            const apply2 = apply3.Clone()
+            owner.Edit(title2, engine.NewEditFunc(fn() void capture(v, $apply2) {
+                apply2.Call(v)
+            }), "")
+        })
+        g.AddRow(row.AsWidget())
+        return row
+    }
+
+    fn Choice(self, g sinty.PreferencesGroup, title String, labels cells.List<String>, current i32, apply SpinApply) sinty.SelectionRow {
+        const row = sinty.NewSelectionRow(title, values.PlainTexts(labels), labels.At(current) if current >= 0 && current < labels.Size() else "")
+        const labels2 = labels.Clone()
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const apply3 = apply.Clone()
+        discard row.OnSelected(fn(item String) void capture($labels2, $owner, $title2, $apply3) {
+            for i in range(0, labels2.Size(), 1) {
+                if strings.Equal(labels2.At(i), item) {
+                    const v = i
+                    const apply2 = apply3.Clone()
+                    owner.Edit(title2, engine.NewEditFunc(fn() void capture(v, $apply2) {
+                        apply2.Call(f64.From(v))
+                    }), "")
+                    break
+                }
+            }
+        })
+        g.AddRow(row.AsWidget())
+        return row
+    }
+
+    fn Color(self, g sinty.PreferencesGroup, title String, spec String, allowNone bool, apply StringApply) ColorButton {
+        const row = sinty.NewActionRow(title, "")
+        const b = NewColorButton(self.Theme(), spec, allowNone)
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const apply3 = apply.Clone()
+        discard b.OnChosen(fn(s String) void capture($owner, $title2, $apply3) {
+            const s2 = strings.Copy(s)
+            const apply2 = apply3.Clone()
+            owner.Edit(title2, engine.NewEditFunc(fn() void capture($s2, $apply2) {
+                apply2.Call(s2)
+            }), "")
+        })
+        row.AddSuffix(b.base())
+        g.AddRow(row.AsWidget())
+        return b
+    }
+
+    fn ButtonRow(self, g sinty.PreferencesGroup, title String, subtitle Option<String>, icon String, f engine.EditFunc) sinty.ActionRow {
+        const row = sinty.NewActionRow(title, cells.OrEmpty(subtitle))
+        const b = sit.NewButtonFromIconName(icon)
+        b.SetValign(sit.Align.Center)
+        b.SetTooltipText(title)
+        const f2 = f.Clone()
+        discard b.OnClicked(fn() void capture($f2) {
+            f2.Call()
+        })
+        row.AddSuffix(b)
+        const f3 = f.Clone()
+        discard row.OnActivated(fn() void capture($f3) {
+            f3.Call()
+        })
+        g.AddRow(row.AsWidget())
+        return row
+    }
+
+    fn ToolRow(self, g sinty.PreferencesGroup, title String) sit.Box {
+        const row = sinty.NewActionRow(title, "")
+        const box = sit.NewBox(sit.Orientation.Horizontal, 2)
+        box.SetValign(sit.Align.Center)
+        row.AddSuffix(box)
+        g.AddRow(row.AsWidget())
+        return box
+    }
+
+    fn Tool(self, box sit.Box, icon String, tip String, actionValue String) sit.Button {
+        const b = sit.NewButtonFromIconName(icon)
+        b.AddCssClass("flat")
+        b.SetTooltipText(tip)
+        b.SetActionName(actionValue)
+        box.Append(b)
+        return b
+    }
+
+    fn Rebuild(self) void {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Content().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Content().Remove(values.Must(child))
+        }
+        self.FillEditors().Clear()
+        self.SetRRow(.None)
+        self.SetHRow(self.RRow())
+        self.SetWRow(self.HRow())
+        self.SetYRow(self.WRow())
+        self.SetXRow(self.YRow())
+        if self.Doc().IsNull() return
+        self.SetSyncing(true)
+        const sel = self.Canvas().Selection()
+        if sel.Size() == 0 {
+            if !self.Canvas().Slide().IsNull() {
+                self.BuildSlide()
+            } else {
+                self.BuildMaster()
+            }
+        } else {
+            if sel.Size() == 1 {
+                const e = sel.At(0)
+                const subject = e.Kind()
+                match subject {
+                    Shape: {
+                        self.BuildShape(e.AsShapeElement())
+                    }
+                    Image: {
+                        self.BuildImage(e.AsImageElement())
+                    }
+                    Table: {
+                        self.BuildTable(e.AsTableElement())
+                    }
+                    Chart: {
+                        self.BuildChart(e.AsChartElement())
+                    }
+                    Group: {
+                        self.BuildGroup(e.AsGroupElement())
+                    }
+                    Media: {
+                        self.BuildMedia(e.AsMediaElement())
+                    }
+                    Diagram: {
+                        self.BuildDiagram(e.AsDiagramElement())
+                    }
+                    Zoom: {
+                        self.BuildZoom(e.AsZoomElement())
+                    }
+                    Equation: {
+                        self.BuildEquation(e.AsEquationElement())
+                    }
+                    Ink: {
+                        self.BuildInk(e.AsInkElement())
+                    }
+                    Foreign: {
+                        self.BuildForeign(e.AsForeignElement())
+                    }
+                    Model3d: {
+                        self.BuildModel(e.AsModel3DElement())
+                    }
+                }
+            } else {
+                self.BuildMulti()
+            }
+        }
+        self.SetSyncing(false)
+    }
+
+    fn SyncGeometry(self) void {
+        if self.Canvas().Selection().Size() != 1 || self.XRow().IsNone() return
+        const e = self.Canvas().Selection().At(0)
+        self.SetSyncing(true)
+        values.Must(self.XRow()).Spin.SetValue(numeric.Round(e.X() * 10.0) / 10.0)
+        values.Must(self.YRow()).Spin.SetValue(numeric.Round(e.Y() * 10.0) / 10.0)
+        values.Must(self.WRow()).Spin.SetValue(numeric.Round(e.W() * 10.0) / 10.0)
+        values.Must(self.HRow()).Spin.SetValue(numeric.Round(e.H() * 10.0) / 10.0)
+        if !self.RRow().IsNone() {
+            values.Must(self.RRow()).Spin.SetValue(e.Rotation())
+        }
+        self.SetSyncing(false)
+    }
+
+    fn BuildSlide(self) void {
+        const s = self.Canvas().Slide()
+        const p = self.Doc().Pres()
+        const lg = self.Group(i18n.TrIn("singularity-slides", "Layout"), .Some(i18n.TrIn("singularity-slides", "Placeholders and their positions")))
+        const layouts = p.MasterFor(s).Layouts()
+        const names = values.TextsFilled(layouts.Size(), "")
+        var cur = -1
+        for i in range(0, layouts.Size(), 1) {
+            names.Set(i, layouts.At(i).Name())
+            if layouts.At(i).IdValue() == s.LayoutId() {
+                cur = i
+            }
+        }
+        const p2 = p.Clone()
+        const s2 = s.Clone()
+        const layouts2 = layouts.Clone()
+        const owner = self.Clone()
+        discard self.Choice(lg, i18n.TrIn("singularity-slides", "Slide Layout"), names.Copy(), cur, NewSpinApply(fn(v f64) void capture($p2, $s2, $layouts2, $owner) {
+            engine.FactoryApplyLayout(p2, s2, layouts2.At(values.IntOfF64(v)))
+            owner.Canvas().ClearSelection()
+        }))
+        const s3 = s.Clone()
+        discard self.Toggle(lg, i18n.TrIn("singularity-slides", "Hide Slide"), .Some(i18n.TrIn("singularity-slides", "Skip this slide while presenting")), s.Hidden(), NewBoolApply(fn(v bool) void capture($s3) {
+            s3.SetHidden(v)
+        }))
+        const s4 = s.Clone()
+        discard self.Toggle(lg, i18n.TrIn("singularity-slides", "Show Theme Decorations"), .None, s.ShowMasterShapes(), NewBoolApply(fn(v bool) void capture($s4) {
+            s4.SetShowMasterShapes(v)
+        }))
+        const bg = self.Group(i18n.TrIn("singularity-slides", "Background"), .None)
+        const found = s.Background()
+        const s5 = s.Clone()
+        self.FillEditor(bg, found.Clone() if !found.IsNull() else p.BackgroundFor(s).Duplicate(), true, s.Background().IsNull(), NewFillApply(fn(f engine.Fill) void capture($s5) {
+            s5.SetBackground(f.Clone())
+        }))
+        const owner2 = self.Clone()
+        const p4 = p.Clone()
+        const s7 = s.Clone()
+        discard self.ButtonRow(bg, i18n.TrIn("singularity-slides", "Apply to All Slides"), .None, "edit-copy-symbolic", engine.NewEditFunc(fn() void capture($owner2, $p4, $s7) {
+            const p3 = p4.Clone()
+            const s6 = s7.Clone()
+            owner2.Edit(i18n.TrIn("singularity-slides", "Background"), engine.NewEditFunc(fn() void capture($p3, $s6) {
+                for o in p3.Slides().Items() {
+                    o.SetBackground(s6.Background().Duplicate() if !s6.Background().IsNull() else engine.NoFill())
+                }
+            }), "")
+            owner2.Win().RefreshThumbnails()
+        }))
+        const tg = self.Group(i18n.TrIn("singularity-slides", "Theme"), .Some(i18n.TrIn("singularity-slides", "Colors, fonts and backgrounds for the whole presentation")))
+        const flow = sit.NewFlowBox()
+        flow.SetSelectionMode(sit.SelectionMode.None)
+        flow.SetMaxChildrenPerLine(2)
+        flow.SetMinChildrenPerLine(2)
+        flow.SetColumnSpacing(6)
+        flow.SetRowSpacing(6)
+        flow.SetMarginTop(6)
+        flow.SetMarginBottom(6)
+        flow.SetMarginStart(6)
+        flow.SetMarginEnd(6)
+        for preset in engine.ThemePresetAll().Items() {
+            const b = sit.NewToggleButton()
+            b.AddCssClass("flat")
+            b.AddCssClass("slides-theme-card")
+            b.SetActive(p.Theme().IdValue() == preset.IdValue())
+            b.SetTooltipText(preset.Name())
+            const vb = sit.NewBox(sit.Orientation.Vertical, 4)
+            const pic = sit.NewPicture()
+            pic.SetPaintable(self.ThemePreview(preset))
+            pic.SetCanShrink(true)
+            pic.SetSizeRequest(120, 68)
+            vb.Append(pic)
+            const l = sit.NewLabel(preset.Name())
+            l.AddCssClass("caption")
+            vb.Append(l)
+            b.SetChild(vb)
+            const pr = preset.Clone()
+            const owner3 = self.Clone()
+            const pr2 = pr.Clone()
+            discard b.OnClicked(fn() void capture($owner3, $pr2) {
+                if owner3.Syncing() return
+                owner3.Win().ApplyTheme(pr2)
+            })
+            flow.Append(b)
+        }
+        tg.AddRow(flow)
+        const hf = self.Group(i18n.TrIn("singularity-slides", "Header and Footer"), .Some(i18n.TrIn("singularity-slides", "Shown on every slide")))
+        var hasNum = false
+        var hasFtr = false
+        var hasDt = false
+        for o in p.Slides().Items() {
+            for e in o.Elements().Items() {
+                if e.Placeholder() == engine.PlaceholderKind.SlideNumber {
+                    hasNum = true
+                }
+                if e.Placeholder() == engine.PlaceholderKind.Footer {
+                    hasFtr = true
+                }
+                if e.Placeholder() == engine.PlaceholderKind.Date {
+                    hasDt = true
+                }
+            }
+        }
+        const p5 = p.Clone()
+        discard self.Toggle(hf, i18n.TrIn("singularity-slides", "Slide Number"), .None, hasNum, NewBoolApply(fn(v bool) void capture($p5) {
+            engine.HeaderFooterSetMeta(p5, engine.PlaceholderKind.SlideNumber, v, "")
+        }))
+        const p6 = p.Clone()
+        discard self.Toggle(hf, i18n.TrIn("singularity-slides", "Date"), .None, hasDt, NewBoolApply(fn(v bool) void capture($p6) {
+            engine.HeaderFooterSetMeta(p6, engine.PlaceholderKind.Date, v, "")
+        }))
+        const ftr = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Footer"), "")
+        ftr.Entry.SetText(p.FooterText())
+        const owner3 = self.Clone()
+        const p8 = p.Clone()
+        discard ftr.OnChanged(fn() void capture(ftr, $owner3, $p8) {
+            const t = ftr.Entry.GetText()
+            const p7 = p8.Clone()
+            const t2 = strings.Copy(t)
+            owner3.Edit(i18n.TrIn("singularity-slides", "Footer"), engine.NewEditFunc(fn() void capture($p7, $t2) {
+                p7.SetFooterText(strings.Copy(t2))
+                engine.HeaderFooterSetMeta(p7, engine.PlaceholderKind.Footer, t2 != "", t2)
+            }), "footer")
+            owner3.Win().RefreshThumbnails()
+        })
+        hf.AddRow(ftr.AsWidget())
+    }
+
+    fn ThemePreview(self, preset engine.ThemePreset) sit.Texture {
+        const p = engine.FactoryNewPresentation(preset, 960.0, 540.0)
+        const s = p.Slides().At(0)
+        s.Elements().At(0).AsShapeElement().Text().SetPlain(preset.Name())
+        s.Elements().At(1).AsShapeElement().Text().SetPlain(i18n.TrIn("singularity-slides", "Aa Bb Cc"))
+        const r = engine.NewRenderer()
+        const surf = r.Thumbnail(p, s, 240)
+        return ThumbCacheTextureOf(surf)
+    }
+
+    fn BuildMaster(self) void {
+        const p = self.Doc().Pres()
+        const found = self.Canvas().Master()
+        const m = found.Clone() if !found.IsNull() else p.Master()
+        if !self.Canvas().Layout().IsNull() {
+            const l = self.Canvas().Layout()
+            const lg = self.Group(i18n.TrIn("singularity-slides", "Layout"), .None)
+            const name = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Name"), "")
+            name.Entry.SetText(l.Name())
+            const owner = self.Clone()
+            const l3 = l.Clone()
+            discard name.OnChanged(fn() void capture(name, $owner, $l3) {
+                const t = name.Entry.GetText()
+                const l2 = l3.Clone()
+                const t2 = strings.Copy(t)
+                owner.Edit(i18n.TrIn("singularity-slides", "Rename Layout"), engine.NewEditFunc(fn() void capture($l2, $t2) {
+                    l2.SetName(strings.Copy(t2))
+                }), "layout-name")
+            })
+            lg.AddRow(name.AsWidget())
+            const l4 = l.Clone()
+            discard self.Toggle(lg, i18n.TrIn("singularity-slides", "Show Master Decorations"), .None, l.ShowMasterShapes(), NewBoolApply(fn(v bool) void capture($l4) {
+                l4.SetShowMasterShapes(v)
+            }))
+            const bg = self.Group(i18n.TrIn("singularity-slides", "Background"), .None)
+            const found2 = l.Background()
+            const l5 = l.Clone()
+            self.FillEditor(bg, found2.Clone() if !found2.IsNull() else m.Background().Duplicate(), true, l.Background().IsNull(), NewFillApply(fn(f engine.Fill) void capture($l5) {
+                l5.SetBackground(f.Clone())
+            }))
+            return
+        }
+        const bg = self.Group(i18n.TrIn("singularity-slides", "Background"), .None)
+        const m2 = m.Clone()
+        self.FillEditor(bg, m.Background(), false, false, NewFillApply(fn(f engine.Fill) void capture($m2) {
+            m2.SetBackground(f.Clone())
+        }))
+        const cg = self.Group(i18n.TrIn("singularity-slides", "Theme Colors"), .Some(i18n.TrIn("singularity-slides", "Every object that uses a theme color follows these")))
+        const keys = cells.TextsOf(["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"])
+        const names = cells.TextsOf([i18n.TrIn("singularity-slides", "Text 1"), i18n.TrIn("singularity-slides", "Background 1"), i18n.TrIn("singularity-slides", "Text 2"), i18n.TrIn("singularity-slides", "Background 2"), i18n.TrIn("singularity-slides", "Accent 1"), i18n.TrIn("singularity-slides", "Accent 2"), i18n.TrIn("singularity-slides", "Accent 3"), i18n.TrIn("singularity-slides", "Accent 4"), i18n.TrIn("singularity-slides", "Accent 5"), i18n.TrIn("singularity-slides", "Accent 6"), i18n.TrIn("singularity-slides", "Hyperlink"), i18n.TrIn("singularity-slides", "Followed Hyperlink")])
+        for i in range(0, keys.Size(), 1) {
+            const k = keys.At(i)
+            const row = sinty.NewActionRow(names.At(i), "")
+            const b = NewColorButton(m.Theme(), cells.OrEmpty(m.Theme().Colors().Get(k)), false)
+            const m4 = m.Clone()
+            const owner = self.Clone()
+            const k3 = strings.Copy(k)
+            discard b.OnChosen(fn(s String) void capture($m4, $owner, $k3) {
+                const c = m4.Theme().Resolve(s)
+                const m3 = m4.Clone()
+                const k2 = strings.Copy(k3)
+                owner.Edit(i18n.TrIn("singularity-slides", "Theme Color"), engine.NewEditFunc(fn() void capture($m3, $k2, c) {
+                    m3.Theme().Colors().Set(strings.Copy(k2), c.ToHex())
+                }), "")
+                owner.Win().RefreshThumbnails()
+            })
+            row.AddSuffix(b.base())
+            cg.AddRow(row.AsWidget())
+        }
+        const fg = self.Group(i18n.TrIn("singularity-slides", "Theme Fonts"), .None)
+        const major = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Headings"), "")
+        major.Entry.SetText(m.Theme().MajorFont())
+        const owner = self.Clone()
+        const m4 = m.Clone()
+        discard major.OnChanged(fn() void capture(major, $owner, $m4) {
+            const t = major.Entry.GetText()
+            if cells.Strip(t) != "" {
+                const m3 = m4.Clone()
+                const t2 = strings.Copy(t)
+                owner.Edit(i18n.TrIn("singularity-slides", "Theme Font"), engine.NewEditFunc(fn() void capture($m3, $t2) {
+                    m3.Theme().SetMajorFont(cells.Strip(t2))
+                }), "major")
+            }
+        })
+        fg.AddRow(major.AsWidget())
+        const minor = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Body"), "")
+        minor.Entry.SetText(m.Theme().MinorFont())
+        const owner2 = self.Clone()
+        const m6 = m.Clone()
+        discard minor.OnChanged(fn() void capture(minor, $owner2, $m6) {
+            const t = minor.Entry.GetText()
+            if cells.Strip(t) != "" {
+                const m5 = m6.Clone()
+                const t2 = strings.Copy(t)
+                owner2.Edit(i18n.TrIn("singularity-slides", "Theme Font"), engine.NewEditFunc(fn() void capture($m5, $t2) {
+                    m5.Theme().SetMinorFont(cells.Strip(t2))
+                }), "minor")
+            }
+        })
+        fg.AddRow(minor.AsWidget())
+        const ts = self.Group(i18n.TrIn("singularity-slides", "Text Styles"), .Some(i18n.TrIn("singularity-slides", "Default sizes for titles and body levels")))
+        const m7 = m.Clone()
+        discard self.Spin(ts, i18n.TrIn("singularity-slides", "Title Size"), 8.0, 200.0, 1.0, m.TitleStyle().Levels().At(0).Size(), 0, NewSpinApply(fn(v f64) void capture($m7) {
+            m7.TitleStyle().Levels().At(0).SetSize(v)
+        }), "title-size")
+        for i in range(0, 3, 1) {
+            const lv = i
+            const m8 = m.Clone()
+            discard self.Spin(ts, i18n.Fill1(i18n.TrIn("singularity-slides", "Body Level %d Size"), format.I32(i + 1)), 6.0, 120.0, 1.0, m.BodyStyle().Levels().At(i).Size(), 0, NewSpinApply(fn(v f64) void capture($m8, lv) {
+                m8.BodyStyle().Levels().At(lv).SetSize(v)
+            }), "body-size-" + format.I32(i))
+        }
+    }
+
+    fn FillEditor(self, g sinty.PreferencesGroup, initial engine.Fill, canInherit bool, inherited bool, apply FillApply) void {
+        const fe = NewFillEditor(self, self.Win(), self.Theme(), g, initial, canInherit, inherited, apply)
+        self.FillEditors().Add(fe.Clone())
+    }
+
+    fn RunEdit(self, label String, f engine.EditFunc, key String) void {
+        self.Edit(label, f, key)
+    }
+
+    fn BuildShape(self, s engine.ShapeElement) void {
+        const isLine = s.Shape() == engine.ShapeKind.Line
+        if !isLine {
+            self.BuildText(s)
+        }
+        if !isLine {
+            const fg = self.Group(i18n.TrIn("singularity-slides", "Fill"), .None)
+            const s2 = s.Clone()
+            self.FillEditor(fg, s.Fill(), false, false, NewFillApply(fn(f engine.Fill) void capture($s2) {
+                const found = f.Clone()
+                s2.SetFill(found.Clone() if !found.IsNull() else engine.NewFillNone())
+            }))
+            const alpha = engine.ColorSpecParse(s.Fill().Color()).Alpha() if s.Fill().Kind() == engine.FillKind.Solid else 1.0
+            const s3 = s.Clone()
+            discard self.Spin(fg, i18n.TrIn("singularity-slides", "Opacity"), 0.0, 100.0, 5.0, numeric.Round(alpha * 100.0), 0, NewSpinApply(fn(v f64) void capture($s3) {
+                if s3.Fill().Kind() == engine.FillKind.Solid {
+                    s3.Fill().SetColor(engine.ColorSpecWithAlpha(s3.Fill().Color(), v / 100.0))
+                }
+            }), "opacity")
+        }
+        self.BuildLine(s.Base, isLine)
+        self.BuildShadow(s.Base)
+        if !isLine {
+            self.BuildShapeKind(s)
+            self.BuildEffects(s)
+        }
+        if !s.Text().IsNull() && !s.Text().IsEmpty() {
+            self.BuildWordart(s)
+        }
+        self.BuildAction(s.Base)
+        self.BuildPosition(s.Base)
+        self.BuildAccessibility(s.Base)
+    }
+
+    fn BuildLine(self, e engine.Element, isLine bool) void {
+        const lg = self.Group(i18n.TrIn("singularity-slides", "Line") if isLine else i18n.TrIn("singularity-slides", "Border"), .None)
+        const e2 = e.Clone()
+        discard self.Color(lg, i18n.TrIn("singularity-slides", "Color"), e.Line().Color(), !isLine, NewStringApply(fn(v String) void capture($e2) {
+            e2.Line().SetColor(strings.Copy(v))
+            if v != "" && e2.Line().Width() <= 0.0 {
+                e2.Line().SetWidth(1.0)
+            }
+        }))
+        const e3 = e.Clone()
+        discard self.Spin(lg, i18n.TrIn("singularity-slides", "Width"), 0.0, 50.0, 0.5, e.Line().Width(), 1, NewSpinApply(fn(v f64) void capture($e3) {
+            e3.Line().SetWidth(v)
+        }), "line-width")
+        const dashes = cells.TextsOf([i18n.TrIn("singularity-slides", "Solid"), i18n.TrIn("singularity-slides", "Dashed"), i18n.TrIn("singularity-slides", "Dotted"), i18n.TrIn("singularity-slides", "Dash Dot"), i18n.TrIn("singularity-slides", "Long Dash")])
+        const e4 = e.Clone()
+        discard self.Choice(lg, i18n.TrIn("singularity-slides", "Style"), dashes.Copy(), e.Line().Dash().Value(), NewSpinApply(fn(v f64) void capture($e4) {
+            e4.Line().SetDash(engine.DashKindOf(values.IntOfF64(v)))
+        }))
+        if isLine {
+            const arrows = cells.TextsOf([i18n.TrIn("singularity-slides", "None"), i18n.TrIn("singularity-slides", "Triangle"), i18n.TrIn("singularity-slides", "Arrow"), i18n.TrIn("singularity-slides", "Circle"), i18n.TrIn("singularity-slides", "Diamond")])
+            const e5 = e.Clone()
+            discard self.Choice(lg, i18n.TrIn("singularity-slides", "Start"), arrows.Copy(), e.Line().Head().Value(), NewSpinApply(fn(v f64) void capture($e5) {
+                e5.Line().SetHead(engine.ArrowKindOf(values.IntOfF64(v)))
+            }))
+            const e6 = e.Clone()
+            discard self.Choice(lg, i18n.TrIn("singularity-slides", "End"), arrows.Copy(), e.Line().Tail().Value(), NewSpinApply(fn(v f64) void capture($e6) {
+                e6.Line().SetTail(engine.ArrowKindOf(values.IntOfF64(v)))
+            }))
+        }
+    }
+
+    fn BuildShadow(self, e engine.Element) void {
+        const sg = self.Group(i18n.TrIn("singularity-slides", "Shadow"), .None)
+        const e2 = e.Clone()
+        discard self.Toggle(sg, i18n.TrIn("singularity-slides", "Drop Shadow"), .None, e.Shadow().Enabled(), NewBoolApply(fn(v bool) void capture($e2) {
+            e2.Shadow().SetEnabled(v)
+        }))
+        const e3 = e.Clone()
+        discard self.Color(sg, i18n.TrIn("singularity-slides", "Color"), e.Shadow().Color(), false, NewStringApply(fn(v String) void capture($e3) {
+            e3.Shadow().SetColor(strings.Copy(v))
+        }))
+        const e4 = e.Clone()
+        discard self.Spin(sg, i18n.TrIn("singularity-slides", "Opacity"), 0.0, 100.0, 5.0, numeric.Round(e.Shadow().Opacity() * 100.0), 0, NewSpinApply(fn(v f64) void capture($e4) {
+            e4.Shadow().SetOpacity(v / 100.0)
+        }), "shadow-opacity")
+        const e5 = e.Clone()
+        discard self.Spin(sg, i18n.TrIn("singularity-slides", "Blur"), 0.0, 100.0, 1.0, e.Shadow().Blur(), 0, NewSpinApply(fn(v f64) void capture($e5) {
+            e5.Shadow().SetBlur(v)
+        }), "shadow-blur")
+        const e6 = e.Clone()
+        discard self.Spin(sg, i18n.TrIn("singularity-slides", "Distance"), 0.0, 100.0, 1.0, e.Shadow().Distance(), 0, NewSpinApply(fn(v f64) void capture($e6) {
+            e6.Shadow().SetDistance(v)
+        }), "shadow-distance")
+        const e7 = e.Clone()
+        discard self.Spin(sg, i18n.TrIn("singularity-slides", "Angle"), 0.0, 359.0, 15.0, e.Shadow().Angle(), 0, NewSpinApply(fn(v f64) void capture($e7) {
+            e7.Shadow().SetAngle(v)
+        }), "shadow-angle")
+    }
+
+    fn BuildText(self, s engine.ShapeElement) void {
+        const tg = self.Group(i18n.TrIn("singularity-slides", "Text"), .None)
+        const ctx = self.Canvas().Context()
+        var probe = engine.NewTextRun("")
+        if !self.Canvas().Editor().IsNull() {
+            probe = self.Canvas().Editor().CurrentFormat()
+        } else {
+            if !s.Text().IsNull() {
+                s.Text().FirstRunFormat(probe)
+            }
+        }
+        const level = self.Doc().Pres().LevelStyle(ctx.Slide(), ctx.Layout(), ctx.Master(), s.Base, 0)
+        const dc = self.Canvas().Renderer().DefaultTextColor(ctx, s.Base)
+        if dc != "" {
+            level.SetColor(strings.Copy(dc))
+        }
+        const rs = self.Doc().Pres().RunStyle(level, probe, ctx.Theme())
+        const fontRow = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Font"), "")
+        const fontBtn = sit.NewButtonWithLabel(rs.Font())
+        fontBtn.SetValign(sit.Align.Center)
+        const owner2 = self.Clone()
+        discard fontBtn.OnClicked(fn() void capture(fontBtn, $owner2) {
+            const dlg = sit.NewFontDialog()
+            dlg.SetTitle(i18n.TrIn("singularity-slides", "Choose a Font"))
+            const owner = owner2.Clone()
+            dlg.Choose(.Some(owner.Win().base().Window), .Family, .None, fn(chosen Result<sit.FontDescription, sit.DialogError>) void capture(fontBtn, $owner) {
+                const family = chosen else { return }
+                const name = family.GetFamily()
+                fontBtn.SetLabel(name)
+                owner.Win().FormatRuns(i18n.TrIn("singularity-slides", "Font"), engine.NewRunEdit(fn(r engine.TextRun) void capture($name) { r.SetFont(strings.Copy(name)) }), "")
+            })
+        })
+        fontRow.AddSuffix(fontBtn)
+        tg.AddRow(fontRow.AsWidget())
+        const size = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Size"), "", 4.0, 400.0, 1.0, rs.Size())
+        const owner3 = self.Clone()
+        discard size.Spin.OnValueChanged(fn() void capture($owner3, size) {
+            if owner3.Syncing() return
+            const v = size.Spin.GetValue()
+            owner3.Win().FormatRuns(i18n.TrIn("singularity-slides", "Font Size"), engine.NewRunEdit(fn(r engine.TextRun) void capture(v) {
+                r.SetSize(v)
+            }), "font-size")
+        })
+        tg.AddRow(size.AsWidget())
+        const styles = self.ToolRow(tg, i18n.TrIn("singularity-slides", "Style"))
+        discard self.Tool(styles, "format-text-bold-symbolic", i18n.TrIn("singularity-slides", "Bold (Ctrl+B)"), "win.bold")
+        discard self.Tool(styles, "format-text-italic-symbolic", i18n.TrIn("singularity-slides", "Italic (Ctrl+I)"), "win.italic")
+        discard self.Tool(styles, "format-text-underline-symbolic", i18n.TrIn("singularity-slides", "Underline (Ctrl+U)"), "win.underline")
+        discard self.Tool(styles, "format-text-strikethrough-symbolic", i18n.TrIn("singularity-slides", "Strikethrough"), "win.strike")
+        const crow = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Color"), "")
+        const cb = NewColorButton(self.Theme(), probe.Color() if probe.Color() != "" else (level.Color() if level.Color() != "" else "tx1"), false)
+        const owner4 = self.Clone()
+        discard cb.OnChosen(fn(v String) void capture($owner4) {
+            const v2 = strings.Copy(v)
+            owner4.Win().FormatRuns(i18n.TrIn("singularity-slides", "Text Color"), engine.NewRunEdit(fn(r engine.TextRun) void capture($v2) {
+                r.SetColor(strings.Copy(v2))
+            }), "")
+        })
+        crow.AddSuffix(cb.base())
+        tg.AddRow(crow.AsWidget())
+        const hrow = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Highlight"), "")
+        const hb = NewColorButton(self.Theme(), probe.Highlight(), true)
+        const owner5 = self.Clone()
+        discard hb.OnChosen(fn(v String) void capture($owner5) {
+            const v2 = strings.Copy(v)
+            owner5.Win().FormatRuns(i18n.TrIn("singularity-slides", "Highlight"), engine.NewRunEdit(fn(r engine.TextRun) void capture($v2) {
+                r.SetHighlight(strings.Copy(v2))
+            }), "")
+        })
+        hrow.AddSuffix(hb.base())
+        tg.AddRow(hrow.AsWidget())
+        const aligns = self.ToolRow(tg, i18n.TrIn("singularity-slides", "Alignment"))
+        discard self.Tool(aligns, "format-justify-left-symbolic", i18n.TrIn("singularity-slides", "Align Left (Ctrl+L)"), "win.align-left")
+        discard self.Tool(aligns, "format-justify-center-symbolic", i18n.TrIn("singularity-slides", "Center (Ctrl+E)"), "win.align-center")
+        discard self.Tool(aligns, "format-justify-right-symbolic", i18n.TrIn("singularity-slides", "Align Right (Ctrl+R)"), "win.align-right")
+        discard self.Tool(aligns, "format-justify-fill-symbolic", i18n.TrIn("singularity-slides", "Justify (Ctrl+J)"), "win.align-justify")
+        const lists = self.ToolRow(tg, i18n.TrIn("singularity-slides", "Lists"))
+        discard self.Tool(lists, "slides-bullets-symbolic", i18n.TrIn("singularity-slides", "Bullets"), "win.bullets")
+        discard self.Tool(lists, "slides-numbering-symbolic", i18n.TrIn("singularity-slides", "Numbering"), "win.numbering")
+        discard self.Tool(lists, "format-indent-less-symbolic", i18n.TrIn("singularity-slides", "Decrease Indent (Alt+Shift+Left)"), "win.indent-less")
+        discard self.Tool(lists, "format-indent-more-symbolic", i18n.TrIn("singularity-slides", "Increase Indent (Alt+Shift+Right)"), "win.indent-more")
+        var para = s.Text().Paragraphs().At(0) if !s.Text().IsNull() && s.Text().Paragraphs().Size() > 0 else engine.NewParagraph("")
+        if !self.Canvas().Editor().IsNull() {
+            para = self.Canvas().Editor().CurrentParagraph()
+        }
+        const ps = self.Doc().Pres().ParaStyle(level, para, ctx.Theme())
+        const spacing = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Line Spacing"), "", 0.5, 4.0, 0.1, ps.LineSpacing())
+        spacing.Spin.SetDigits(1)
+        const owner6 = self.Clone()
+        discard spacing.Spin.OnValueChanged(fn() void capture($owner6, spacing) {
+            if owner6.Syncing() return
+            const v = spacing.Spin.GetValue()
+            owner6.Win().FormatParagraphs(i18n.TrIn("singularity-slides", "Line Spacing"), engine.NewParagraphEdit(fn(p engine.Paragraph) void capture(v) {
+                p.SetLineSpacing(v)
+            }), "line-spacing")
+        })
+        tg.AddRow(spacing.AsWidget())
+        const before = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Space Before"), "", 0.0, 200.0, 1.0, ps.SpaceBefore())
+        const owner7 = self.Clone()
+        discard before.Spin.OnValueChanged(fn() void capture($owner7, before) {
+            if owner7.Syncing() return
+            const v = before.Spin.GetValue()
+            owner7.Win().FormatParagraphs(i18n.TrIn("singularity-slides", "Spacing"), engine.NewParagraphEdit(fn(p engine.Paragraph) void capture(v) {
+                p.SetSpaceBefore(v)
+            }), "space-before")
+        })
+        tg.AddRow(before.AsWidget())
+        const after = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Space After"), "", 0.0, 200.0, 1.0, ps.SpaceAfter())
+        const owner8 = self.Clone()
+        discard after.Spin.OnValueChanged(fn() void capture($owner8, after) {
+            if owner8.Syncing() return
+            const v = after.Spin.GetValue()
+            owner8.Win().FormatParagraphs(i18n.TrIn("singularity-slides", "Spacing"), engine.NewParagraphEdit(fn(p engine.Paragraph) void capture(v) {
+                p.SetSpaceAfter(v)
+            }), "space-after")
+        })
+        tg.AddRow(after.AsWidget())
+        const bg = self.Group(i18n.TrIn("singularity-slides", "Text Box"), .None)
+        const body = s.EnsureText()
+        const anchors = cells.TextsOf([i18n.TrIn("singularity-slides", "Top"), i18n.TrIn("singularity-slides", "Middle"), i18n.TrIn("singularity-slides", "Bottom")])
+        const anchor = self.Doc().Pres().EffectiveAnchor(ctx.Slide(), ctx.Layout(), ctx.Master(), s.Base, body)
+        const body2 = body.Clone()
+        discard self.Choice(bg, i18n.TrIn("singularity-slides", "Vertical Alignment"), anchors.Copy(), anchor.Value(), NewSpinApply(fn(v f64) void capture($body2) {
+            body2.SetAnchor(engine.TextAnchorOf(values.IntOfF64(v)))
+            body2.SetAnchorSet(true)
+        }))
+        const fits = cells.TextsOf([i18n.TrIn("singularity-slides", "Do Not Fit"), i18n.TrIn("singularity-slides", "Shrink Text on Overflow"), i18n.TrIn("singularity-slides", "Resize Shape to Fit Text")])
+        const body3 = body.Clone()
+        const owner9 = self.Clone()
+        const s2 = s.Clone()
+        discard self.Choice(bg, i18n.TrIn("singularity-slides", "Autofit"), fits.Copy(), body.Autofit().Value(), NewSpinApply(fn(v f64) void capture($body3, $owner9, $s2) {
+            body3.SetAutofit(engine.AutoFitOf(values.IntOfF64(v)))
+            if body3.Autofit() != engine.AutoFit.Shrink {
+                body3.SetFontScale(1.0)
+            }
+            owner9.Canvas().FitTextBox(s2.Base)
+        }))
+        const body4 = body.Clone()
+        discard self.Toggle(bg, i18n.TrIn("singularity-slides", "Wrap Text"), .None, body.Wrap(), NewBoolApply(fn(v bool) void capture($body4) {
+            body4.SetWrap(v)
+        }))
+        const body5 = body.Clone()
+        discard self.Spin(bg, i18n.TrIn("singularity-slides", "Left Margin"), 0.0, 200.0, 1.0, body.InsetLeft(), 1, NewSpinApply(fn(v f64) void capture($body5) {
+            body5.SetInsetLeft(v)
+        }), "inset-l")
+        const body6 = body.Clone()
+        discard self.Spin(bg, i18n.TrIn("singularity-slides", "Right Margin"), 0.0, 200.0, 1.0, body.InsetRight(), 1, NewSpinApply(fn(v f64) void capture($body6) {
+            body6.SetInsetRight(v)
+        }), "inset-r")
+        const body7 = body.Clone()
+        discard self.Spin(bg, i18n.TrIn("singularity-slides", "Top Margin"), 0.0, 200.0, 1.0, body.InsetTop(), 1, NewSpinApply(fn(v f64) void capture($body7) {
+            body7.SetInsetTop(v)
+        }), "inset-t")
+        const body8 = body.Clone()
+        discard self.Spin(bg, i18n.TrIn("singularity-slides", "Bottom Margin"), 0.0, 200.0, 1.0, body.InsetBottom(), 1, NewSpinApply(fn(v f64) void capture($body8) {
+            body8.SetInsetBottom(v)
+        }), "inset-b")
+    }
+
+    fn BuildPosition(self, e engine.Element) void {
+        const pg = self.Group(i18n.TrIn("singularity-slides", "Arrange"), .None)
+        const e2 = e.Clone()
+        self.SetXRow(.Some(self.Spin(pg, i18n.TrIn("singularity-slides", "X"), -10000.0, 10000.0, 1.0, numeric.Round(e.X() * 10.0) / 10.0, 1, NewSpinApply(fn(v f64) void capture($e2) {
+            e2.SetInheritGeometry(false)
+            e2.MoveBy(v - e2.X(), 0.0)
+        }), "x")))
+        const e3 = e.Clone()
+        self.SetYRow(.Some(self.Spin(pg, i18n.TrIn("singularity-slides", "Y"), -10000.0, 10000.0, 1.0, numeric.Round(e.Y() * 10.0) / 10.0, 1, NewSpinApply(fn(v f64) void capture($e3) {
+            e3.SetInheritGeometry(false)
+            e3.MoveBy(0.0, v - e3.Y())
+        }), "y")))
+        const e4 = e.Clone()
+        const owner = self.Clone()
+        self.SetWRow(.Some(self.Spin(pg, i18n.TrIn("singularity-slides", "Width"), 1.0, 20000.0, 1.0, numeric.Round(e.W() * 10.0) / 10.0, 1, NewSpinApply(fn(v f64) void capture($e4, $owner) {
+            e4.SetInheritGeometry(false)
+            e4.ScaleInto(e4.X(), e4.Y(), v, e4.H())
+            owner.Canvas().FitTextBox(e4)
+        }), "w")))
+        const e5 = e.Clone()
+        self.SetHRow(.Some(self.Spin(pg, i18n.TrIn("singularity-slides", "Height"), 1.0, 20000.0, 1.0, numeric.Round(e.H() * 10.0) / 10.0, 1, NewSpinApply(fn(v f64) void capture($e5) {
+            e5.SetInheritGeometry(false)
+            e5.ScaleInto(e5.X(), e5.Y(), e5.W(), v)
+        }), "h")))
+        const e6 = e.Clone()
+        self.SetRRow(.Some(self.Spin(pg, i18n.TrIn("singularity-slides", "Rotation"), 0.0, 359.0, 1.0, e.Rotation(), 0, NewSpinApply(fn(v f64) void capture($e6) {
+            e6.SetRotation(v)
+        }), "rot")))
+        const order = self.ToolRow(pg, i18n.TrIn("singularity-slides", "Order"))
+        discard self.Tool(order, "slides-bring-front-symbolic", i18n.TrIn("singularity-slides", "Bring to Front"), "win.bring-front")
+        discard self.Tool(order, "slides-bring-forward-symbolic", i18n.TrIn("singularity-slides", "Bring Forward"), "win.bring-forward")
+        discard self.Tool(order, "slides-send-backward-symbolic", i18n.TrIn("singularity-slides", "Send Backward"), "win.send-backward")
+        discard self.Tool(order, "slides-send-back-symbolic", i18n.TrIn("singularity-slides", "Send to Back"), "win.send-back")
+        const flips = self.ToolRow(pg, i18n.TrIn("singularity-slides", "Flip and Rotate"))
+        discard self.Tool(flips, "object-flip-horizontal-symbolic", i18n.TrIn("singularity-slides", "Flip Horizontally"), "win.flip-h")
+        discard self.Tool(flips, "object-flip-vertical-symbolic", i18n.TrIn("singularity-slides", "Flip Vertically"), "win.flip-v")
+        discard self.Tool(flips, "object-rotate-left-symbolic", i18n.TrIn("singularity-slides", "Rotate Left"), "win.rotate-left")
+        discard self.Tool(flips, "object-rotate-right-symbolic", i18n.TrIn("singularity-slides", "Rotate Right"), "win.rotate-right")
+        self.BuildAlign(pg)
+        const e7 = e.Clone()
+        discard self.Toggle(pg, i18n.TrIn("singularity-slides", "Lock"), .Some(i18n.TrIn("singularity-slides", "Prevent moving and resizing")), e.Locked(), NewBoolApply(fn(v bool) void capture($e7) {
+            e7.SetLocked(v)
+        }))
+    }
+
+    fn BuildAlign(self, pg sinty.PreferencesGroup) void {
+        const al = self.ToolRow(pg, i18n.TrIn("singularity-slides", "Align Objects") if self.Canvas().Selection().Size() > 1 else i18n.TrIn("singularity-slides", "Align to Slide"))
+        discard self.Tool(al, "slides-align-left-symbolic", i18n.TrIn("singularity-slides", "Align Left"), "win.arrange-left")
+        discard self.Tool(al, "slides-align-center-symbolic", i18n.TrIn("singularity-slides", "Align Center"), "win.arrange-center")
+        discard self.Tool(al, "slides-align-right-symbolic", i18n.TrIn("singularity-slides", "Align Right"), "win.arrange-right")
+        discard self.Tool(al, "slides-align-top-symbolic", i18n.TrIn("singularity-slides", "Align Top"), "win.arrange-top")
+        discard self.Tool(al, "slides-align-middle-symbolic", i18n.TrIn("singularity-slides", "Align Middle"), "win.arrange-middle")
+        discard self.Tool(al, "slides-align-bottom-symbolic", i18n.TrIn("singularity-slides", "Align Bottom"), "win.arrange-bottom")
+        if self.Canvas().Selection().Size() > 2 {
+            const dist = self.ToolRow(pg, i18n.TrIn("singularity-slides", "Distribute"))
+            discard self.Tool(dist, "slides-distribute-h-symbolic", i18n.TrIn("singularity-slides", "Distribute Horizontally"), "win.distribute-h")
+            discard self.Tool(dist, "slides-distribute-v-symbolic", i18n.TrIn("singularity-slides", "Distribute Vertically"), "win.distribute-v")
+        }
+    }
+
+    fn BuildAccessibility(self, e engine.Element) void {
+        const ag = self.Group(i18n.TrIn("singularity-slides", "Accessibility"), .None)
+        const alt = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Alternative Text"), "")
+        alt.Entry.SetText(e.Description())
+        const owner = self.Clone()
+        const e3 = e.Clone()
+        discard alt.OnChanged(fn() void capture(alt, $owner, $e3) {
+            const t = alt.Entry.GetText()
+            const e2 = e3.Clone()
+            const t2 = strings.Copy(t)
+            owner.Edit(i18n.TrIn("singularity-slides", "Alternative Text"), engine.NewEditFunc(fn() void capture($e2, $t2) {
+                e2.SetDescription(strings.Copy(t2))
+            }), "alt")
+        })
+        ag.AddRow(alt.AsWidget())
+    }
+
+    fn BuildImage(self, img engine.ImageElement) void {
+        const ig = self.Group(i18n.TrIn("singularity-slides", "Image"), .None)
+        const img2 = img.Clone()
+        discard self.Spin(ig, i18n.TrIn("singularity-slides", "Brightness"), -100.0, 100.0, 5.0, numeric.Round(img.Brightness() * 100.0), 0, NewSpinApply(fn(v f64) void capture($img2) {
+            img2.SetBrightness(v / 100.0)
+        }), "bright")
+        const img3 = img.Clone()
+        discard self.Spin(ig, i18n.TrIn("singularity-slides", "Contrast"), -100.0, 100.0, 5.0, numeric.Round(img.Contrast() * 100.0), 0, NewSpinApply(fn(v f64) void capture($img3) {
+            img3.SetContrast(v / 100.0)
+        }), "contrast")
+        const img4 = img.Clone()
+        discard self.Spin(ig, i18n.TrIn("singularity-slides", "Saturation"), 0.0, 200.0, 5.0, numeric.Round(img.Saturation() * 100.0), 0, NewSpinApply(fn(v f64) void capture($img4) {
+            img4.SetSaturation(v / 100.0)
+        }), "sat")
+        const img5 = img.Clone()
+        discard self.Spin(ig, i18n.TrIn("singularity-slides", "Blur"), 0.0, 50.0, 1.0, img.Blur(), 0, NewSpinApply(fn(v f64) void capture($img5) {
+            img5.SetBlur(v)
+        }), "blur")
+        const img6 = img.Clone()
+        discard self.Toggle(ig, i18n.TrIn("singularity-slides", "Sepia"), .None, img.Sepia(), NewBoolApply(fn(v bool) void capture($img6) {
+            img6.SetSepia(v)
+        }))
+        const img7 = img.Clone()
+        discard self.Spin(ig, i18n.TrIn("singularity-slides", "Opacity"), 0.0, 100.0, 5.0, numeric.Round(img.Opacity() * 100.0), 0, NewSpinApply(fn(v f64) void capture($img7) {
+            img7.SetOpacity(v / 100.0)
+        }), "img-opacity")
+        const img8 = img.Clone()
+        discard self.Spin(ig, i18n.TrIn("singularity-slides", "Rounded Corners"), 0.0, 50.0, 1.0, numeric.Round(img.Corner() * 100.0), 0, NewSpinApply(fn(v f64) void capture($img8) {
+            img8.SetCorner(v / 100.0)
+        }), "img-corner")
+        const labels = cells.TextsOf([i18n.TrIn("singularity-slides", "Custom"), i18n.TrIn("singularity-slides", "Original"), i18n.TrIn("singularity-slides", "Black and White"), i18n.TrIn("singularity-slides", "Sepia"), i18n.TrIn("singularity-slides", "Vivid"), i18n.TrIn("singularity-slides", "Faded")])
+        const img9 = img.Clone()
+        const owner2 = self.Clone()
+        discard self.Choice(ig, i18n.TrIn("singularity-slides", "Preset"), labels.Copy(), 0, NewSpinApply(fn(v f64) void capture($img9, $owner2) {
+            const k = values.IntOfF64(v)
+            if k == 0 return
+            img9.SetBrightness(0.0)
+            img9.SetContrast(0.0)
+            img9.SetSaturation(1.0)
+            img9.SetSepia(false)
+            img9.SetBlur(0.0)
+            if k == 2 {
+                img9.SetSaturation(0.0)
+            }
+            if k == 3 {
+                img9.SetSepia(true)
+            }
+            if k == 4 {
+                img9.SetSaturation(1.5)
+                img9.SetContrast(0.15)
+            }
+            if k == 5 {
+                img9.SetSaturation(0.6)
+                img9.SetBrightness(0.12)
+                img9.SetContrast(-0.2)
+            }
+            const owner = owner2.Clone()
+            discard sit.AddIdle(200, fn() bool capture($owner) {
+                owner.Rebuild()
+                return false
+            })
+        }))
+        const cg = self.Group(i18n.TrIn("singularity-slides", "Crop"), .Some(i18n.TrIn("singularity-slides", "Double-click the picture to crop it on the slide")))
+        const owner3 = self.Clone()
+        const img10 = img.Clone()
+        discard self.Spin(cg, i18n.TrIn("singularity-slides", "Left"), 0.0, 95.0, 1.0, numeric.Round(img.CropLeft() * 100.0), 0, NewSpinApply(fn(v f64) void capture($owner3, $img10) {
+            owner3.SetCrop(img10, v / 100.0, img10.CropTop(), img10.CropRight(), img10.CropBottom())
+        }), "crop-l")
+        const owner4 = self.Clone()
+        const img11 = img.Clone()
+        discard self.Spin(cg, i18n.TrIn("singularity-slides", "Top"), 0.0, 95.0, 1.0, numeric.Round(img.CropTop() * 100.0), 0, NewSpinApply(fn(v f64) void capture($owner4, $img11) {
+            owner4.SetCrop(img11, img11.CropLeft(), v / 100.0, img11.CropRight(), img11.CropBottom())
+        }), "crop-t")
+        const owner5 = self.Clone()
+        const img12 = img.Clone()
+        discard self.Spin(cg, i18n.TrIn("singularity-slides", "Right"), 0.0, 95.0, 1.0, numeric.Round(img.CropRight() * 100.0), 0, NewSpinApply(fn(v f64) void capture($owner5, $img12) {
+            owner5.SetCrop(img12, img12.CropLeft(), img12.CropTop(), v / 100.0, img12.CropBottom())
+        }), "crop-r")
+        const owner6 = self.Clone()
+        const img13 = img.Clone()
+        discard self.Spin(cg, i18n.TrIn("singularity-slides", "Bottom"), 0.0, 95.0, 1.0, numeric.Round(img.CropBottom() * 100.0), 0, NewSpinApply(fn(v f64) void capture($owner6, $img13) {
+            owner6.SetCrop(img13, img13.CropLeft(), img13.CropTop(), img13.CropRight(), v / 100.0)
+        }), "crop-b")
+        const owner7 = self.Clone()
+        discard self.ButtonRow(cg, i18n.TrIn("singularity-slides", "Crop on Slide"), .None, "slides-crop-symbolic", engine.NewEditFunc(fn() void capture($owner7) {
+            owner7.Canvas().SetCropMode(true)
+            owner7.Canvas().Base.QueueDraw()
+        }))
+        const owner9 = self.Clone()
+        const img15 = img.Clone()
+        discard self.ButtonRow(cg, i18n.TrIn("singularity-slides", "Reset Picture"), .Some(i18n.TrIn("singularity-slides", "Remove crop and adjustments")), "edit-undo-symbolic", engine.NewEditFunc(fn() void capture($owner9, $img15) {
+            const owner8 = owner9.Clone()
+            const img14 = img15.Clone()
+            owner9.Edit(i18n.TrIn("singularity-slides", "Reset Picture"), engine.NewEditFunc(fn() void capture($owner8, $img14) {
+                owner8.SetCrop(img14, 0.0, 0.0, 0.0, 0.0)
+                img14.SetBrightness(0.0)
+                img14.SetContrast(0.0)
+                img14.SetSaturation(1.0)
+                img14.SetSepia(false)
+                img14.SetBlur(0.0)
+                img14.SetOpacity(1.0)
+                var pw = 0
+                var ph = 0
+                if engine.ImageCacheSizeOf(img14.Data(), &pw, &ph) && pw > 0 {
+                    img14.Base.SetH(img14.Base.W() * f64.From(ph) / f64.From(pw))
+                }
+            }), "")
+            owner9.Rebuild()
+        }))
+        const owner10 = self.Clone()
+        const img16 = img.Clone()
+        discard self.ButtonRow(cg, i18n.TrIn("singularity-slides", "Replace Picture…"), .None, "document-open-symbolic", engine.NewEditFunc(fn() void capture($owner10, $img16) {
+            owner10.Win().ReplaceImage(img16)
+        }))
+        const owner11 = self.Clone()
+        const img17 = img.Clone()
+        discard self.ButtonRow(cg, i18n.TrIn("singularity-slides", "Remove Background…"), .Some(i18n.TrIn("singularity-slides", "Makes the area around the subject transparent")), "slides-remove-background-symbolic", engine.NewEditFunc(fn() void capture($owner11, $img17) {
+            DialogsRemoveBackground(owner11.Win(), img17)
+        }))
+        self.BuildLine(img.Base, false)
+        self.BuildShadow(img.Base)
+        self.BuildAction(img.Base)
+        self.BuildPosition(img.Base)
+        self.BuildAccessibility(img.Base)
+    }
+
+    fn SetCrop(self, img engine.ImageElement, l f64, t f64, r f64, b f64) void {
+        var r2 = r
+        var b2 = b
+        const fw = img.Base.W() / numeric.Max(1.0 - img.CropLeft() - img.CropRight(), 0.01)
+        const fh = img.Base.H() / numeric.Max(1.0 - img.CropTop() - img.CropBottom(), 0.01)
+        const fx = img.Base.X() - img.CropLeft() * fw
+        const fy = img.Base.Y() - img.CropTop() * fh
+        if l + r2 > 0.95 {
+            r2 = 0.95 - l
+        }
+        if t + b2 > 0.95 {
+            b2 = 0.95 - t
+        }
+        img.SetCropLeft(l)
+        img.SetCropTop(t)
+        img.SetCropRight(r2)
+        img.SetCropBottom(b2)
+        img.Base.SetGeometry(fx + l * fw, fy + t * fh, fw * (1.0 - l - r2), fh * (1.0 - t - b2))
+    }
+
+    fn BuildTable(self, t engine.TableElement) void {
+        const tg = self.Group(i18n.TrIn("singularity-slides", "Table Style"), .None)
+        const t2 = t.Clone()
+        discard self.Color(tg, i18n.TrIn("singularity-slides", "Style Color"), t.StyleColor(), false, NewStringApply(fn(v String) void capture($t2) {
+            t2.SetStyleColor(strings.Copy(v))
+        }))
+        const t3 = t.Clone()
+        discard self.Toggle(tg, i18n.TrIn("singularity-slides", "Header Row"), .None, t.FirstRow(), NewBoolApply(fn(v bool) void capture($t3) {
+            t3.SetFirstRow(v)
+        }))
+        const t4 = t.Clone()
+        discard self.Toggle(tg, i18n.TrIn("singularity-slides", "Total Row"), .None, t.LastRow(), NewBoolApply(fn(v bool) void capture($t4) {
+            t4.SetLastRow(v)
+        }))
+        const t5 = t.Clone()
+        discard self.Toggle(tg, i18n.TrIn("singularity-slides", "First Column"), .None, t.FirstCol(), NewBoolApply(fn(v bool) void capture($t5) {
+            t5.SetFirstCol(v)
+        }))
+        const t6 = t.Clone()
+        discard self.Toggle(tg, i18n.TrIn("singularity-slides", "Banded Rows"), .None, t.BandedRows(), NewBoolApply(fn(v bool) void capture($t6) {
+            t6.SetBandedRows(v)
+        }))
+        const t7 = t.Clone()
+        discard self.Toggle(tg, i18n.TrIn("singularity-slides", "Banded Columns"), .None, t.BandedCols(), NewBoolApply(fn(v bool) void capture($t7) {
+            t7.SetBandedCols(v)
+        }))
+        const t8 = t.Clone()
+        discard self.Color(tg, i18n.TrIn("singularity-slides", "Border Color"), t.Border().Color(), true, NewStringApply(fn(v String) void capture($t8) {
+            t8.Border().SetColor(strings.Copy(v))
+        }))
+        const t9 = t.Clone()
+        discard self.Spin(tg, i18n.TrIn("singularity-slides", "Border Width"), 0.0, 20.0, 0.5, t.Border().Width(), 1, NewSpinApply(fn(v f64) void capture($t9) {
+            t9.Border().SetWidth(v)
+        }), "tborder")
+        const rc = self.Group(i18n.TrIn("singularity-slides", "Rows and Columns"), .Some(i18n.TrIn("singularity-slides", "Click a cell to choose where; Tab in the last cell adds a row")))
+        const rows = self.ToolRow(rc, i18n.TrIn("singularity-slides", "Rows"))
+        discard self.Tool(rows, "slides-row-above-symbolic", i18n.TrIn("singularity-slides", "Insert Row Above"), "win.table-row-above")
+        discard self.Tool(rows, "slides-row-below-symbolic", i18n.TrIn("singularity-slides", "Insert Row Below"), "win.table-row-below")
+        discard self.Tool(rows, "list-remove-symbolic", i18n.TrIn("singularity-slides", "Delete Row"), "win.table-row-delete")
+        const cols = self.ToolRow(rc, i18n.TrIn("singularity-slides", "Columns"))
+        discard self.Tool(cols, "slides-col-left-symbolic", i18n.TrIn("singularity-slides", "Insert Column Left"), "win.table-col-left")
+        discard self.Tool(cols, "slides-col-right-symbolic", i18n.TrIn("singularity-slides", "Insert Column Right"), "win.table-col-right")
+        discard self.Tool(cols, "list-remove-symbolic", i18n.TrIn("singularity-slides", "Delete Column"), "win.table-col-delete")
+        const cellsValue = self.ToolRow(rc, i18n.TrIn("singularity-slides", "Cells"))
+        discard self.Tool(cellsValue, "slides-merge-symbolic", i18n.TrIn("singularity-slides", "Merge Cells"), "win.table-merge")
+        discard self.Tool(cellsValue, "slides-split-symbolic", i18n.TrIn("singularity-slides", "Split Cell"), "win.table-split")
+        discard self.Tool(cellsValue, "slides-distribute-v-symbolic", i18n.TrIn("singularity-slides", "Distribute Rows"), "win.table-distribute")
+        if self.Canvas().CellR1() >= 0 {
+            const cg = self.Group(i18n.TrIn("singularity-slides", "Selected Cells"), .None)
+            const r1 = numeric.MinInt(self.Canvas().CellR1(), self.Canvas().CellR2())
+            const r2 = numeric.MaxInt(self.Canvas().CellR1(), self.Canvas().CellR2())
+            const c1 = numeric.MinInt(self.Canvas().CellC1(), self.Canvas().CellC2())
+            const c2 = numeric.MaxInt(self.Canvas().CellC1(), self.Canvas().CellC2())
+            const t10 = t.Clone()
+            discard self.Color(cg, i18n.TrIn("singularity-slides", "Cell Fill"), t.Cells().At(r1).At(c1).Fill(), true, NewStringApply(fn(v String) void capture(r1, r2, c1, c2, $t10) {
+                for r in range(r1, r2 + 1, 1) {
+                    for c in range(c1, c2 + 1, 1) {
+                        t10.Cells().At(r).At(c).SetFill(strings.Copy(v))
+                    }
+                }
+            }))
+            const anchors = cells.TextsOf([i18n.TrIn("singularity-slides", "Top"), i18n.TrIn("singularity-slides", "Middle"), i18n.TrIn("singularity-slides", "Bottom")])
+            const t11 = t.Clone()
+            discard self.Choice(cg, i18n.TrIn("singularity-slides", "Vertical Alignment"), anchors.Copy(), t.Cells().At(r1).At(c1).Anchor().Value(), NewSpinApply(fn(v f64) void capture(r1, r2, c1, c2, $t11) {
+                for r in range(r1, r2 + 1, 1) {
+                    for c in range(c1, c2 + 1, 1) {
+                        t11.Cells().At(r).At(c).SetAnchor(engine.TextAnchorOf(values.IntOfF64(v)))
+                    }
+                }
+            }))
+        }
+        const txt = self.Group(i18n.TrIn("singularity-slides", "Text"), .None)
+        const styles = self.ToolRow(txt, i18n.TrIn("singularity-slides", "Style"))
+        discard self.Tool(styles, "format-text-bold-symbolic", i18n.TrIn("singularity-slides", "Bold (Ctrl+B)"), "win.bold")
+        discard self.Tool(styles, "format-text-italic-symbolic", i18n.TrIn("singularity-slides", "Italic (Ctrl+I)"), "win.italic")
+        discard self.Tool(styles, "format-text-underline-symbolic", i18n.TrIn("singularity-slides", "Underline (Ctrl+U)"), "win.underline")
+        const aligns = self.ToolRow(txt, i18n.TrIn("singularity-slides", "Alignment"))
+        discard self.Tool(aligns, "format-justify-left-symbolic", i18n.TrIn("singularity-slides", "Align Left (Ctrl+L)"), "win.align-left")
+        discard self.Tool(aligns, "format-justify-center-symbolic", i18n.TrIn("singularity-slides", "Center (Ctrl+E)"), "win.align-center")
+        discard self.Tool(aligns, "format-justify-right-symbolic", i18n.TrIn("singularity-slides", "Align Right (Ctrl+R)"), "win.align-right")
+        const size = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Size"), "", 4.0, 200.0, 1.0, 18.0)
+        const owner = self.Clone()
+        discard size.Spin.OnValueChanged(fn() void capture($owner, size) {
+            if owner.Syncing() return
+            const v = size.Spin.GetValue()
+            owner.Win().FormatRuns(i18n.TrIn("singularity-slides", "Font Size"), engine.NewRunEdit(fn(r engine.TextRun) void capture(v) {
+                r.SetSize(v)
+            }), "font-size")
+        })
+        txt.AddRow(size.AsWidget())
+        const crow = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Color"), "")
+        const cb = NewColorButton(self.Theme(), "tx1", false)
+        const owner2 = self.Clone()
+        discard cb.OnChosen(fn(v String) void capture($owner2) {
+            const v2 = strings.Copy(v)
+            owner2.Win().FormatRuns(i18n.TrIn("singularity-slides", "Text Color"), engine.NewRunEdit(fn(r engine.TextRun) void capture($v2) {
+                r.SetColor(strings.Copy(v2))
+            }), "")
+        })
+        crow.AddSuffix(cb.base())
+        txt.AddRow(crow.AsWidget())
+        self.BuildPosition(t.Base)
+        self.BuildAccessibility(t.Base)
+    }
+
+    fn BuildChart(self, ch engine.ChartElement) void {
+        const cg = self.Group(i18n.TrIn("singularity-slides", "Chart"), .None)
+        const items = cells.NewList<engine.ChartKind>(fn(value engine.ChartKind) engine.ChartKind { value }, fn(left engine.ChartKind, right engine.ChartKind) bool { left == right })
+        items.Add(engine.ChartKind.Column)
+        items.Add(engine.ChartKind.Bar)
+        items.Add(engine.ChartKind.Line)
+        items.Add(engine.ChartKind.Area)
+        items.Add(engine.ChartKind.Pie)
+        items.Add(engine.ChartKind.Doughnut)
+        items.Add(engine.ChartKind.Scatter)
+        items.Add(engine.ChartKind.Bubble)
+        items.Add(engine.ChartKind.Radar)
+        items.Add(engine.ChartKind.Stock)
+        items.Add(engine.ChartKind.Histogram)
+        items.Add(engine.ChartKind.Pareto)
+        items.Add(engine.ChartKind.BoxWhisker)
+        items.Add(engine.ChartKind.Waterfall)
+        items.Add(engine.ChartKind.Funnel)
+        items.Add(engine.ChartKind.Treemap)
+        items.Add(engine.ChartKind.Sunburst)
+        const kinds = items.Clone()
+        const labels = values.TextsFilled(kinds.Size(), "")
+        var cur = 0
+        for i in range(0, kinds.Size(), 1) {
+            labels.Set(i, kinds.At(i).Label())
+            if kinds.At(i) == ch.Chart() {
+                cur = i
+            }
+        }
+        const kinds2 = kinds.Clone()
+        const ch2 = ch.Clone()
+        const owner = self.Clone()
+        discard self.Choice(cg, i18n.TrIn("singularity-slides", "Type"), labels.Copy(), cur, NewSpinApply(fn(v f64) void capture($kinds2, $ch2, $owner) {
+            const k = kinds2.At(values.IntOfF64(v))
+            ch2.SetChart(k)
+            if k == engine.ChartKind.Bubble {
+                for se in ch2.Series().Items() {
+                    if se.Sizes().Size() > 0 continue
+                    for val in se.Values().Items() {
+                        se.Sizes().Add(numeric.Abs(val) if !values.IsGap(val) else 1.0)
+                    }
+                }
+            }
+            owner.LaterRebuild()
+        }))
+        const xy = ch.Chart() == engine.ChartKind.Scatter || ch.Chart() == engine.ChartKind.Bubble
+        if !ch.Chart().IsRadial() && !xy && ch.Chart() != engine.ChartKind.Radar {
+            const groups = cells.TextsOf([i18n.TrIn("singularity-slides", "Clustered"), i18n.TrIn("singularity-slides", "Stacked"), i18n.TrIn("singularity-slides", "100% Stacked")])
+            const ch3 = ch.Clone()
+            discard self.Choice(cg, i18n.TrIn("singularity-slides", "Grouping"), groups.Copy(), ch.Grouping().Value(), NewSpinApply(fn(v f64) void capture($ch3) {
+                ch3.SetGrouping(engine.ChartGroupingOf(values.IntOfF64(v)))
+            }))
+        }
+        if ch.Chart() == engine.ChartKind.Radar {
+            const ch3 = ch.Clone()
+            discard self.Toggle(cg, i18n.TrIn("singularity-slides", "Filled"), .None, ch.Grouping() == engine.ChartGrouping.Stacked, NewBoolApply(fn(v bool) void capture($ch3) {
+                ch3.SetGrouping(engine.ChartGrouping.Stacked if v else engine.ChartGrouping.Clustered)
+            }))
+        }
+        const title = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Title"), "")
+        title.Entry.SetText(ch.Title())
+        const owner2 = self.Clone()
+        const ch4 = ch.Clone()
+        discard title.OnChanged(fn() void capture(title, $owner2, $ch4) {
+            const t = title.Entry.GetText()
+            const ch3 = ch4.Clone()
+            const t2 = strings.Copy(t)
+            owner2.Edit(i18n.TrIn("singularity-slides", "Chart Title"), engine.NewEditFunc(fn() void capture($ch3, $t2) {
+                ch3.SetTitle(strings.Copy(t2))
+            }), "chart-title")
+        })
+        cg.AddRow(title.AsWidget())
+        const legends = cells.TextsOf([i18n.TrIn("singularity-slides", "None"), i18n.TrIn("singularity-slides", "Bottom"), i18n.TrIn("singularity-slides", "Right"), i18n.TrIn("singularity-slides", "Top"), i18n.TrIn("singularity-slides", "Left")])
+        const ch5 = ch.Clone()
+        discard self.Choice(cg, i18n.TrIn("singularity-slides", "Legend"), legends.Copy(), ch.Legend().Value(), NewSpinApply(fn(v f64) void capture($ch5) {
+            ch5.SetLegend(engine.LegendPositionOf(values.IntOfF64(v)))
+        }))
+        const ch6 = ch.Clone()
+        discard self.Toggle(cg, i18n.TrIn("singularity-slides", "Data Labels"), .None, ch.DataLabels(), NewBoolApply(fn(v bool) void capture($ch6) {
+            ch6.SetDataLabels(v)
+        }))
+        if !ch.Chart().IsRadial() {
+            const ch7 = ch.Clone()
+            discard self.Toggle(cg, i18n.TrIn("singularity-slides", "Gridlines"), .None, ch.Gridlines(), NewBoolApply(fn(v bool) void capture($ch7) {
+                ch7.SetGridlines(v)
+            }))
+        }
+        if ch.Chart() == engine.ChartKind.Line || ch.Chart() == engine.ChartKind.Scatter {
+            const ch7 = ch.Clone()
+            discard self.Toggle(cg, i18n.TrIn("singularity-slides", "Smooth Lines"), .None, ch.Smooth(), NewBoolApply(fn(v bool) void capture($ch7) {
+                ch7.SetSmooth(v)
+            }))
+        }
+        const ch7 = ch.Clone()
+        discard self.Color(cg, i18n.TrIn("singularity-slides", "Text Color"), ch.TextColor(), true, NewStringApply(fn(v String) void capture($ch7) {
+            ch7.SetTextColor(strings.Copy(v))
+        }))
+        const owner3 = self.Clone()
+        const ch8 = ch.Clone()
+        discard self.ButtonRow(cg, i18n.TrIn("singularity-slides", "Edit Data…"), .Some(i18n.TrIn("singularity-slides", "Categories, series and values")), "document-edit-symbolic", engine.NewEditFunc(fn() void capture($owner3, $ch8) {
+            owner3.Win().EditChartData(ch8)
+        }))
+        if !ch.Chart().IsRadial() && !ch.Chart().IsChartex() && ch.Series().Size() > 0 {
+            const sg = self.Group(i18n.TrIn("singularity-slides", "Series"), .Some(i18n.TrIn("singularity-slides", "Chart type, axis and trendline for each series")))
+            var i = 0
+            while i < ch.Series().Size() {
+                const s = ch.Series().At(i)
+                const row = sinty.NewExpanderRow(s.Name(), cells.OrEmpty(.Some(i18n.Fill1(i18n.TrIn("singularity-slides", "Trendline: %s"), s.Trend().Label())) if s.Trend() != engine.TrendKind.None else .None), "")
+                const cb = NewColorButton(self.Theme(), engine.ChartPainterSeriesColor(ch, i), false)
+                cb.base().SetValign(sit.Align.Center)
+                const owner4 = self.Clone()
+                const s3 = s.Clone()
+                discard cb.OnChosen(fn(v String) void capture($owner4, $s3) {
+                    const s2 = s3.Clone()
+                    const v2 = strings.Copy(v)
+                    owner4.Edit(i18n.TrIn("singularity-slides", "Series Color"), engine.NewEditFunc(fn() void capture($s2, $v2) {
+                        s2.SetColor(strings.Copy(v2))
+                    }), "")
+                })
+                row.Action.AddSuffix(cb.base())
+                const combo = !xy && ch.Chart() != engine.ChartKind.Radar && ch.Chart() != engine.ChartKind.Bar
+                if combo {
+                    const items2 = cells.NewList<engine.SeriesKind>(fn(value engine.SeriesKind) engine.SeriesKind { value }, fn(left engine.SeriesKind, right engine.SeriesKind) bool { left == right })
+                    items2.Add(engine.SeriesKind.Auto)
+                    items2.Add(engine.SeriesKind.Column)
+                    items2.Add(engine.SeriesKind.Line)
+                    items2.Add(engine.SeriesKind.Area)
+                    const sk = items2.Clone()
+                    const sl = values.TextsFilled(sk.Size(), "")
+                    for k in range(0, sk.Size(), 1) {
+                        sl.Set(k, sk.At(k).Label())
+                    }
+                    const s4 = s.Clone()
+                    const sk2 = sk.Clone()
+                    row.AddRow(self.SubChoice(i18n.TrIn("singularity-slides", "Chart Type"), sl.Copy(), s.Kind().Value(), NewSpinApply(fn(v f64) void capture($s4, $sk2) {
+                        s4.SetKind(sk2.At(values.IntOfF64(v)))
+                    })).AsWidget())
+                    const s5 = s.Clone()
+                    const owner5 = self.Clone()
+                    row.AddRow(self.SubToggle(i18n.TrIn("singularity-slides", "Secondary Axis"), s.Secondary(), NewBoolApply(fn(v bool) void capture($s5, $owner5) {
+                        s5.SetSecondary(v)
+                        owner5.LaterRebuild()
+                    })).AsWidget())
+                }
+                if ch.Chart() != engine.ChartKind.Radar {
+                    const items2 = cells.NewList<engine.TrendKind>(fn(value engine.TrendKind) engine.TrendKind { value }, fn(left engine.TrendKind, right engine.TrendKind) bool { left == right })
+                    items2.Add(engine.TrendKind.None)
+                    items2.Add(engine.TrendKind.Linear)
+                    items2.Add(engine.TrendKind.Exponential)
+                    items2.Add(engine.TrendKind.Logarithmic)
+                    items2.Add(engine.TrendKind.Polynomial)
+                    items2.Add(engine.TrendKind.Power)
+                    items2.Add(engine.TrendKind.MovingAverage)
+                    const tk = items2.Clone()
+                    const tl = values.TextsFilled(tk.Size(), "")
+                    for k in range(0, tk.Size(), 1) {
+                        tl.Set(k, tk.At(k).Label())
+                    }
+                    const s4 = s.Clone()
+                    const tk2 = tk.Clone()
+                    const owner5 = self.Clone()
+                    row.AddRow(self.SubChoice(i18n.TrIn("singularity-slides", "Trendline"), tl.Copy(), s.Trend().Value(), NewSpinApply(fn(v f64) void capture($s4, $tk2, $owner5) {
+                        s4.SetTrend(tk2.At(values.IntOfF64(v)))
+                        owner5.LaterRebuild()
+                    })).AsWidget())
+                    if s.Trend() == engine.TrendKind.Polynomial {
+                        const s5 = s.Clone()
+                        row.AddRow(self.SubSpin(i18n.TrIn("singularity-slides", "Order"), 2.0, 6.0, 1.0, f64.From(s.TrendOrder()), NewSpinApply(fn(v f64) void capture($s5) {
+                            s5.SetTrendOrder(values.IntOfF64(v))
+                        }), "trend-order-" + format.I32(i)).AsWidget())
+                    }
+                    if s.Trend() == engine.TrendKind.MovingAverage {
+                        const s5 = s.Clone()
+                        row.AddRow(self.SubSpin(i18n.TrIn("singularity-slides", "Period"), 2.0, 50.0, 1.0, f64.From(s.TrendPeriod()), NewSpinApply(fn(v f64) void capture($s5) {
+                            s5.SetTrendPeriod(values.IntOfF64(v))
+                        }), "trend-period-" + format.I32(i)).AsWidget())
+                    }
+                    if s.Trend() != engine.TrendKind.None && s.Trend() != engine.TrendKind.MovingAverage {
+                        const s5 = s.Clone()
+                        row.AddRow(self.SubToggle(i18n.TrIn("singularity-slides", "Display Equation"), s.TrendEquation(), NewBoolApply(fn(v bool) void capture($s5) {
+                            s5.SetTrendEquation(v)
+                        })).AsWidget())
+                        const s6 = s.Clone()
+                        row.AddRow(self.SubToggle(i18n.TrIn("singularity-slides", "Display R-squared Value"), s.TrendR2(), NewBoolApply(fn(v bool) void capture($s6) {
+                            s6.SetTrendR2(v)
+                        })).AsWidget())
+                    }
+                }
+                sg.AddRow(row.AsWidget())
+                i += 1
+            }
+            self.BuildChartAxis(i18n.TrIn("singularity-slides", "Horizontal Axis") if ch.Chart() == engine.ChartKind.Bar else i18n.TrIn("singularity-slides", "Vertical Axis"), ch.ValAxis(), true)
+            if ch.Chart() != engine.ChartKind.Radar {
+                self.BuildChartAxis(i18n.TrIn("singularity-slides", "Horizontal Axis") if xy else (i18n.TrIn("singularity-slides", "Vertical Axis") if ch.Chart() == engine.ChartKind.Bar else i18n.TrIn("singularity-slides", "Horizontal Axis")), ch.CatAxis(), xy)
+            }
+            if ch.HasSecondary() {
+                self.BuildChartAxis(i18n.TrIn("singularity-slides", "Secondary Vertical Axis"), ch.SecAxis(), true)
+            }
+        }
+        self.BuildPosition(ch.Base)
+        self.BuildAccessibility(ch.Base)
+    }
+
+    fn BuildChartAxis(self, title String, ax engine.ChartAxis, valuesValue bool) void {
+        const g = self.Group(title, .None)
+        const t = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Axis Title"), "")
+        t.Entry.SetText(ax.Title())
+        const owner = self.Clone()
+        const ax3 = ax.Clone()
+        const title2 = strings.Copy(title)
+        discard t.OnChanged(fn() void capture(t, $owner, $ax3, $title2) {
+            const v = t.Entry.GetText()
+            const ax2 = ax3.Clone()
+            const v2 = strings.Copy(v)
+            owner.Edit(i18n.TrIn("singularity-slides", "Axis Title"), engine.NewEditFunc(fn() void capture($ax2, $v2) {
+                ax2.SetTitle(strings.Copy(v2))
+            }), "axis-title-" + title2)
+        })
+        g.AddRow(t.AsWidget())
+        const ax4 = ax.Clone()
+        discard self.Toggle(g, i18n.TrIn("singularity-slides", "Show Axis"), .None, ax.Visible(), NewBoolApply(fn(v bool) void capture($ax4) {
+            ax4.SetVisible(v)
+        }))
+        const ax5 = ax.Clone()
+        discard self.Toggle(g, i18n.TrIn("singularity-slides", "Values in Reverse Order"), .None, ax.Reverse(), NewBoolApply(fn(v bool) void capture($ax5) {
+            ax5.SetReverse(v)
+        }))
+        if !valuesValue return
+        const ax6 = ax.Clone()
+        const owner2 = self.Clone()
+        discard self.Toggle(g, i18n.TrIn("singularity-slides", "Fixed Minimum"), .None, !numeric.IsNaN(ax.Min()), NewBoolApply(fn(v bool) void capture($ax6, $owner2) {
+            ax6.SetMin(0.0 if v else values.Gap())
+            owner2.LaterRebuild()
+        }))
+        if !numeric.IsNaN(ax.Min()) {
+            const ax7 = ax.Clone()
+            discard self.Spin(g, i18n.TrIn("singularity-slides", "Minimum"), -1e9, 1e9, 1.0, ax.Min(), 2, NewSpinApply(fn(v f64) void capture($ax7) {
+                ax7.SetMin(v)
+            }), "axis-min-" + title)
+        }
+        const ax7 = ax.Clone()
+        const owner3 = self.Clone()
+        discard self.Toggle(g, i18n.TrIn("singularity-slides", "Fixed Maximum"), .None, !numeric.IsNaN(ax.Max()), NewBoolApply(fn(v bool) void capture($ax7, $owner3) {
+            ax7.SetMax(100.0 if v else values.Gap())
+            owner3.LaterRebuild()
+        }))
+        if !numeric.IsNaN(ax.Max()) {
+            const ax8 = ax.Clone()
+            discard self.Spin(g, i18n.TrIn("singularity-slides", "Maximum"), -1e9, 1e9, 1.0, ax.Max(), 2, NewSpinApply(fn(v f64) void capture($ax8) {
+                ax8.SetMax(v)
+            }), "axis-max-" + title)
+        }
+        const ax8 = ax.Clone()
+        discard self.Spin(g, i18n.TrIn("singularity-slides", "Major Unit (0 for Automatic)"), 0.0, 1e9, 1.0, ax.Major(), 2, NewSpinApply(fn(v f64) void capture($ax8) {
+            ax8.SetMajor(v)
+        }), "axis-major-" + title)
+        const ax9 = ax.Clone()
+        discard self.Toggle(g, i18n.TrIn("singularity-slides", "Logarithmic Scale"), .None, ax.LogBase() > 1.0, NewBoolApply(fn(v bool) void capture($ax9) {
+            ax9.SetLogBase(10.0 if v else 0.0)
+        }))
+        const fmts = cells.TextsOf(["", "0", "0.0", "0.00", "#,##0", "#,##0.00", "0%", "0.0%", "\"$\"#,##0", "#,##0\" €\""])
+        const fl = cells.TextsOf([i18n.TrIn("singularity-slides", "General"), "0", "0.0", "0.00", "1,234", "1,234.00", "0%", "0.0%", "$1,234", "1,234 €"])
+        var fc = 0
+        for k in range(0, fmts.Size(), 1) {
+            if fmts.At(k) == ax.Format() {
+                fc = k
+            }
+        }
+        const ax10 = ax.Clone()
+        const fmts2 = fmts.Clone()
+        discard self.Choice(g, i18n.TrIn("singularity-slides", "Number Format"), fl.Copy(), fc, NewSpinApply(fn(v f64) void capture($ax10, $fmts2) {
+            ax10.SetFormat(fmts2.At(values.IntOfF64(v)))
+        }))
+    }
+
+    fn SubChoice(self, title String, labels cells.List<String>, current i32, apply SpinApply) sinty.SelectionRow {
+        const row = sinty.NewSelectionRow(title, values.PlainTexts(labels), labels.At(current) if current >= 0 && current < labels.Size() else "")
+        const labels2 = labels.Clone()
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const apply3 = apply.Clone()
+        discard row.OnSelected(fn(item String) void capture($labels2, $owner, $title2, $apply3) {
+            for i in range(0, labels2.Size(), 1) {
+                if strings.Equal(labels2.At(i), item) {
+                    const v = i
+                    const apply2 = apply3.Clone()
+                    owner.Edit(title2, engine.NewEditFunc(fn() void capture(v, $apply2) {
+                        apply2.Call(f64.From(v))
+                    }), "")
+                    break
+                }
+            }
+        })
+        return row
+    }
+
+    fn SubToggle(self, title String, valueValue bool, apply BoolApply) sinty.SwitchRow {
+        const row = sinty.NewSwitchRow(title, "", valueValue)
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const apply3 = apply.Clone()
+        discard row.Switch.OnNotify("active", fn() void capture(row, $owner, $title2, $apply3) {
+            const v = row.Switch.GetActive()
+            const apply2 = apply3.Clone()
+            owner.Edit(title2, engine.NewEditFunc(fn() void capture(v, $apply2) {
+                apply2.Call(v)
+            }), "")
+        })
+        return row
+    }
+
+    fn SubSpin(self, title String, min f64, max f64, step f64, valueValue f64, apply SpinApply, key String) sinty.SpinRow {
+        const row = sinty.NewSpinRow(title, "", min, max, step, valueValue)
+        const owner = self.Clone()
+        const title2 = strings.Copy(title)
+        const apply3 = apply.Clone()
+        const key2 = strings.Copy(key)
+        discard row.Spin.OnValueChanged(fn() void capture(row, $owner, $title2, $apply3, $key2) {
+            const v = row.Spin.GetValue()
+            const apply2 = apply3.Clone()
+            owner.Edit(title2, engine.NewEditFunc(fn() void capture(v, $apply2) {
+                apply2.Call(v)
+            }), key2)
+        })
+        return row
+    }
+
+    fn BuildGroup(self, g engine.GroupElement) void {
+        const gg = self.Group(i18n.TrIn("singularity-slides", "Group"), .Some(i18n.Fill1(i18n.TrIn("singularity-slides", "%d objects"), format.I32(g.Children().Size()))))
+        const owner = self.Clone()
+        discard self.ButtonRow(gg, i18n.TrIn("singularity-slides", "Ungroup"), .None, "slides-ungroup-symbolic", engine.NewEditFunc(fn() void capture($owner) {
+            owner.Win().Run("ungroup")
+        }))
+        self.BuildShadow(g.Base)
+        self.BuildPosition(g.Base)
+    }
+
+    fn BuildMulti(self) void {
+        const sel = self.Canvas().Selection()
+        const mg = self.Group(i18n.TrIn("singularity-slides", "Selection"), .Some(i18n.Fill1(i18n.TrIn("singularity-slides", "%d objects"), format.I32(sel.Size()))))
+        const owner = self.Clone()
+        discard self.ButtonRow(mg, i18n.TrIn("singularity-slides", "Group"), .None, "slides-group-symbolic", engine.NewEditFunc(fn() void capture($owner) {
+            owner.Win().Run("group")
+        }))
+        const first = sel.At(0).AsShapeElement()
+        if !first.IsNull() && first.Shape() != engine.ShapeKind.Line {
+            const fg = self.Group(i18n.TrIn("singularity-slides", "Fill"), .None)
+            const sel2 = sel.Clone()
+            discard self.Color(fg, i18n.TrIn("singularity-slides", "Color"), first.Fill().FirstColor(), true, NewStringApply(fn(v String) void capture($sel2) {
+                for e in sel2.Items() {
+                    const s = e.AsShapeElement()
+                    if !s.IsNull() && s.Shape() != engine.ShapeKind.Line {
+                        s.SetFill(engine.NewFillNone() if v == "" else engine.NewFillSolid(v))
+                    }
+                }
+            }))
+        }
+        const lg = self.Group(i18n.TrIn("singularity-slides", "Border"), .None)
+        const sel2 = sel.Clone()
+        discard self.Color(lg, i18n.TrIn("singularity-slides", "Color"), sel.At(0).Line().Color(), true, NewStringApply(fn(v String) void capture($sel2) {
+            for e in sel2.Items() {
+                e.Line().SetColor(strings.Copy(v))
+                if v != "" && e.Line().Width() <= 0.0 {
+                    e.Line().SetWidth(1.0)
+                }
+            }
+        }))
+        const sg = self.Group(i18n.TrIn("singularity-slides", "Shadow"), .None)
+        const sel3 = sel.Clone()
+        discard self.Toggle(sg, i18n.TrIn("singularity-slides", "Drop Shadow"), .None, sel.At(0).Shadow().Enabled(), NewBoolApply(fn(v bool) void capture($sel3) {
+            for e in sel3.Items() {
+                e.Shadow().SetEnabled(v)
+            }
+        }))
+        self.BuildMerge()
+        const pg = self.Group(i18n.TrIn("singularity-slides", "Arrange"), .None)
+        const order = self.ToolRow(pg, i18n.TrIn("singularity-slides", "Order"))
+        discard self.Tool(order, "slides-bring-front-symbolic", i18n.TrIn("singularity-slides", "Bring to Front"), "win.bring-front")
+        discard self.Tool(order, "slides-send-back-symbolic", i18n.TrIn("singularity-slides", "Send to Back"), "win.send-back")
+        self.BuildAlign(pg)
+    }
+
+    fn BuildShapeKind(self, s engine.ShapeElement) void {
+        const sg = self.Group(i18n.TrIn("singularity-slides", "Shape"), .None)
+        const change = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Change Shape"), i18n.TrIn("singularity-slides", "Freeform") if s.Shape() == engine.ShapeKind.Custom else engine.PresetLabelsLabel(s.PresetName()))
+        const cbtn = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Choose…"))
+        cbtn.SetValign(sit.Align.Center)
+        const owner2 = self.Clone()
+        const s4 = s.Clone()
+        discard cbtn.OnClicked(fn() void capture($owner2, $s4) {
+            const owner = owner2.Clone()
+            const s3 = s4.Clone()
+            GalleriesShapes(owner2.Win(), i18n.TrIn("singularity-slides", "Change Shape"), NewPresetChosen(fn(name String) void capture($owner, $s3) {
+                const name2 = strings.Copy(name)
+                const s2 = s3.Clone()
+                owner.Edit(i18n.TrIn("singularity-slides", "Change Shape"), engine.NewEditFunc(fn() void capture($name2, $s2) {
+                    if engine.ShapeKindIsNative(name2) {
+                        s2.SetShape(engine.ShapeKindFromOoxml(name2))
+                        s2.SetPreset("")
+                    } else {
+                        s2.SetShape(engine.ShapeKind.Preset)
+                        s2.SetPreset(strings.Copy(name2))
+                    }
+                    s2.AdjustValues().Clear()
+                    s2.Path().Clear()
+                }), "")
+                owner.Rebuild()
+            }))
+        })
+        change.AddSuffix(cbtn)
+        sg.AddRow(change.AsWidget())
+        if s.Shape() == engine.ShapeKind.Rect || s.Shape() == engine.ShapeKind.RoundRect {
+            const s5 = s.Clone()
+            discard self.Spin(sg, i18n.TrIn("singularity-slides", "Rounded Corners"), 0.0, 50.0, 1.0, numeric.Round(s.Corner() * 100.0) if s.Shape() == engine.ShapeKind.RoundRect else 0.0, 0, NewSpinApply(fn(v f64) void capture($s5) {
+                s5.SetCorner(v / 100.0)
+                s5.SetShape(engine.ShapeKind.RoundRect if v > 0.0 else engine.ShapeKind.Rect)
+            }), "corner")
+        } else {
+            if engine.GeometryUsesPreset(s) {
+                const defs = engine.PresetGeometryDefaults(s.PresetName())
+                const keys = cells.Texts()
+                keys.AddAll(defs.Keys())
+                keys.Sort(strings.Compare)
+                var n = 0
+                for k in keys.Items() {
+                    const kk = strings.Copy(k)
+                    const cur = values.ValueOr<f64>(s.AdjustValues().Get(k), values.Gap()) if s.AdjustValues().Has(k) else values.ValueOr<f64>(defs.Get(k), values.Gap())
+                    var chosen String = ""
+                    if keys.Size() == 1 {
+                        chosen = i18n.TrIn("singularity-slides", "Adjustment")
+                    } else {
+                        n += 1
+                        chosen = i18n.Fill1(i18n.TrIn("singularity-slides", "Adjustment %d"), format.I32(n))
+                    }
+                    const s5 = s.Clone()
+                    const kk2 = strings.Copy(kk)
+                    discard self.Spin(sg, chosen, -200000.0, 200000.0, 1000.0, cur, 0, NewSpinApply(fn(v f64) void capture($s5, $kk2) {
+                        s5.AdjustValues().Set(strings.Copy(kk2), v)
+                    }), "adj-" + k)
+                }
+            }
+        }
+        if s.Shape() == engine.ShapeKind.Custom {
+            const owner3 = self.Clone()
+            discard self.Toggle(sg, i18n.TrIn("singularity-slides", "Edit Points"), .Some(i18n.TrIn("singularity-slides", "Drag points; double-click a line to add one, right-click a point to remove it")), self.Canvas().PointsMode(), NewBoolApply(fn(v bool) void capture($owner3) {
+                owner3.Canvas().SetPointsMode(v)
+                owner3.Canvas().Base.QueueDraw()
+            }))
+        } else {
+            const owner3 = self.Clone()
+            discard self.ButtonRow(sg, i18n.TrIn("singularity-slides", "Convert to Freeform"), .Some(i18n.TrIn("singularity-slides", "Lets you edit the points of this shape")), "slides-shape-symbolic", engine.NewEditFunc(fn() void capture($owner3) {
+                owner3.Win().Run("convert-freeform")
+            }))
+        }
+    }
+
+    fn BuildEffects(self, s engine.ShapeElement) void {
+        const fx = s.Effects()
+        const eg = self.Group(i18n.TrIn("singularity-slides", "Effects"), .None)
+        const fx2 = fx.Clone()
+        discard self.Color(eg, i18n.TrIn("singularity-slides", "Glow"), fx.GlowColor(), true, NewStringApply(fn(v String) void capture($fx2) {
+            fx2.SetGlowColor(strings.Copy(v))
+            if v != "" && fx2.GlowRadius() <= 0.0 {
+                fx2.SetGlowRadius(8.0)
+            }
+        }))
+        const fx3 = fx.Clone()
+        discard self.Spin(eg, i18n.TrIn("singularity-slides", "Glow Size"), 0.0, 100.0, 1.0, fx.GlowRadius(), 0, NewSpinApply(fn(v f64) void capture($fx3) {
+            fx3.SetGlowRadius(v)
+        }), "glow")
+        const fx4 = fx.Clone()
+        discard self.Spin(eg, i18n.TrIn("singularity-slides", "Soft Edges"), 0.0, 100.0, 1.0, fx.SoftEdge(), 0, NewSpinApply(fn(v f64) void capture($fx4) {
+            fx4.SetSoftEdge(v)
+        }), "soft")
+        const fx5 = fx.Clone()
+        discard self.Toggle(eg, i18n.TrIn("singularity-slides", "Reflection"), .None, fx.Reflection(), NewBoolApply(fn(v bool) void capture($fx5) {
+            fx5.SetReflection(v)
+        }))
+        const fx6 = fx.Clone()
+        discard self.Spin(eg, i18n.TrIn("singularity-slides", "Reflection Size"), 5.0, 100.0, 5.0, numeric.Round(fx.ReflectionSize() * 100.0), 0, NewSpinApply(fn(v f64) void capture($fx6) {
+            fx6.SetReflectionSize(v / 100.0)
+        }), "refl-size")
+        const bevels = cells.TextsOf([i18n.TrIn("singularity-slides", "None"), i18n.TrIn("singularity-slides", "Circle"), i18n.TrIn("singularity-slides", "Relaxed Inset"), i18n.TrIn("singularity-slides", "Cross"), i18n.TrIn("singularity-slides", "Cool Slant"), i18n.TrIn("singularity-slides", "Angle"), i18n.TrIn("singularity-slides", "Soft Round"), i18n.TrIn("singularity-slides", "Convex"), i18n.TrIn("singularity-slides", "Slope"), i18n.TrIn("singularity-slides", "Divot"), i18n.TrIn("singularity-slides", "Riblet"), i18n.TrIn("singularity-slides", "Hard Edge"), i18n.TrIn("singularity-slides", "Art Deco")])
+        var bcur = 0
+        for i in range(0, engine.ShapeEffectsBevels().Size(), 1) {
+            if engine.ShapeEffectsBevels().At(i) == fx.Bevel() {
+                bcur = i + 1
+            }
+        }
+        const fx7 = fx.Clone()
+        discard self.Choice(eg, i18n.TrIn("singularity-slides", "Bevel"), bevels.Copy(), bcur, NewSpinApply(fn(v f64) void capture($fx7) {
+            fx7.SetBevel(engine.ShapeEffectsBevels().At(values.IntOfF64(v) - 1) if v > 0.0 else "")
+        }))
+        const fx8 = fx.Clone()
+        discard self.Spin(eg, i18n.TrIn("singularity-slides", "3-D Rotation X"), -80.0, 80.0, 5.0, fx.RotY(), 0, NewSpinApply(fn(v f64) void capture($fx8) {
+            fx8.SetRotY(v)
+        }), "rot3dx")
+        const fx9 = fx.Clone()
+        discard self.Spin(eg, i18n.TrIn("singularity-slides", "3-D Rotation Y"), -80.0, 80.0, 5.0, fx.RotX(), 0, NewSpinApply(fn(v f64) void capture($fx9) {
+            fx9.SetRotX(v)
+        }), "rot3dy")
+    }
+
+    fn BuildWordart(self, s engine.ShapeElement) void {
+        const fx = s.Effects()
+        const wg = self.Group(i18n.TrIn("singularity-slides", "Text Effects"), .None)
+        const fx2 = fx.Clone()
+        discard self.Color(wg, i18n.TrIn("singularity-slides", "Text Outline"), fx.TextOutline(), true, NewStringApply(fn(v String) void capture($fx2) {
+            fx2.SetTextOutline(strings.Copy(v))
+        }))
+        const fx3 = fx.Clone()
+        discard self.Spin(wg, i18n.TrIn("singularity-slides", "Outline Width"), 0.25, 20.0, 0.25, fx.TextOutlineWidth(), 2, NewSpinApply(fn(v f64) void capture($fx3) {
+            fx3.SetTextOutlineWidth(v)
+        }), "to-width")
+        var gradA = ""
+        if strings.Contains(fx.TextFill(), ">") {
+            const stops = cells.Split(fx.TextFill(), ">", 0)
+            gradA = stops.At(0)
+        }
+        const fx4 = fx.Clone()
+        discard self.Color(wg, i18n.TrIn("singularity-slides", "Gradient Text"), gradA, true, NewStringApply(fn(v String) void capture($fx4) {
+            fx4.SetTextFill("" if v == "" else v + ">" + engine.ColorSpecTint(v, 0.55, 0.0))
+        }))
+        const fx5 = fx.Clone()
+        discard self.Color(wg, i18n.TrIn("singularity-slides", "Text Glow"), fx.TextGlow(), true, NewStringApply(fn(v String) void capture($fx5) {
+            fx5.SetTextGlow(strings.Copy(v))
+            if v != "" && fx5.TextGlowRadius() <= 0.0 {
+                fx5.SetTextGlowRadius(5.0)
+            }
+        }))
+        const fx6 = fx.Clone()
+        discard self.Toggle(wg, i18n.TrIn("singularity-slides", "Text Shadow"), .None, fx.TextShadow(), NewBoolApply(fn(v bool) void capture($fx6) {
+            fx6.SetTextShadow(v)
+        }))
+        const fx7 = fx.Clone()
+        discard self.Toggle(wg, i18n.TrIn("singularity-slides", "Text Reflection"), .None, fx.TextReflection(), NewBoolApply(fn(v bool) void capture($fx7) {
+            fx7.SetTextReflection(v)
+        }))
+        const warps = cells.TextsOf([i18n.TrIn("singularity-slides", "None"), i18n.TrIn("singularity-slides", "Arch Up"), i18n.TrIn("singularity-slides", "Arch Down"), i18n.TrIn("singularity-slides", "Circle"), i18n.TrIn("singularity-slides", "Button"), i18n.TrIn("singularity-slides", "Wave 1"), i18n.TrIn("singularity-slides", "Wave 2"), i18n.TrIn("singularity-slides", "Double Wave"), i18n.TrIn("singularity-slides", "Inflate"), i18n.TrIn("singularity-slides", "Deflate"), i18n.TrIn("singularity-slides", "Slant Up"), i18n.TrIn("singularity-slides", "Slant Down"), i18n.TrIn("singularity-slides", "Triangle Up"), i18n.TrIn("singularity-slides", "Triangle Down"), i18n.TrIn("singularity-slides", "Chevron Up"), i18n.TrIn("singularity-slides", "Chevron Down"), i18n.TrIn("singularity-slides", "Fade Right"), i18n.TrIn("singularity-slides", "Fade Left"), i18n.TrIn("singularity-slides", "Fade Up"), i18n.TrIn("singularity-slides", "Fade Down"), i18n.TrIn("singularity-slides", "Curve Up"), i18n.TrIn("singularity-slides", "Curve Down"), i18n.TrIn("singularity-slides", "Can Up"), i18n.TrIn("singularity-slides", "Can Down"), i18n.TrIn("singularity-slides", "Stop")])
+        var wcur = 0
+        for i in range(0, engine.ShapeEffectsWarps().Size() - 1, 1) {
+            if engine.ShapeEffectsWarps().At(i) == fx.TextWarp() {
+                wcur = i + 1
+            }
+        }
+        const fx8 = fx.Clone()
+        discard self.Choice(wg, i18n.TrIn("singularity-slides", "Transform"), warps.Copy(), wcur, NewSpinApply(fn(v f64) void capture($fx8) {
+            fx8.SetTextWarp(engine.ShapeEffectsWarps().At(values.IntOfF64(v) - 1) if v > 0.0 else "")
+        }))
+    }
+
+    fn BuildAction(self, e engine.Element) void {
+        const ag = self.Group(i18n.TrIn("singularity-slides", "Action"), .Some(i18n.TrIn("singularity-slides", "What happens during the slideshow")))
+        const e2 = e.Clone()
+        self.ActionRows(ag, i18n.TrIn("singularity-slides", "On Click"), e.Click(), NewActionApply(fn(a engine.ClickAction) void capture($e2) {
+            e2.SetClick(a.Clone())
+        }))
+        const e3 = e.Clone()
+        self.ActionRows(ag, i18n.TrIn("singularity-slides", "On Mouse Over"), e.Hover(), NewActionApply(fn(a engine.ClickAction) void capture($e3) {
+            e3.SetHover(a.Clone())
+        }))
+    }
+
+    fn ActionRows(self, g sinty.PreferencesGroup, title String, current engine.ClickAction, apply ActionApply) void {
+        const kinds = engine.ActionKindAll().Copy()
+        var labels = cells.Texts()
+        var cur = 0
+        for i in range(0, kinds.Size(), 1) {
+            labels.Add(kinds.At(i).Label())
+            if !current.IsNull() && current.Kind() == kinds.At(i) {
+                cur = i
+            }
+        }
+        const p = self.Doc().Pres()
+        const kinds2 = kinds.Clone()
+        const apply2 = apply.Clone()
+        const p2 = p.Clone()
+        const owner = self.Clone()
+        discard self.Choice(g, title, labels.Copy(), cur, NewSpinApply(fn(v f64) void capture($kinds2, $apply2, $p2, $owner) {
+            const k = kinds2.At(values.IntOfF64(v))
+            if k == engine.ActionKind.None {
+                apply2.Call(engine.NoClickAction())
+            } else {
+                const a = engine.NewClickAction(k)
+                if k == engine.ActionKind.Slide && p2.Slides().Size() > 0 {
+                    a.SetSlideUid(p2.Slides().At(0).Uid())
+                }
+                if k == engine.ActionKind.CustomShow && p2.CustomShows().Size() > 0 {
+                    a.SetTarget(p2.CustomShows().At(0).Name())
+                }
+                apply2.Call(a)
+            }
+            owner.LaterRebuild()
+        }))
+        if current.IsNull() return
+        if current.Kind() == engine.ActionKind.Slide {
+            var names = cells.Texts()
+            var sc = 0
+            var i = 0
+            while i < p.Slides().Size() {
+                const t = p.Slides().At(i).Title()
+                names.Add(i18n.Fill2(i18n.TrIn("singularity-slides", "%d. %s"), format.I32(i + 1), t) if t != "" else i18n.Fill1(i18n.TrIn("singularity-slides", "Slide %d"), format.I32(i + 1)))
+                if p.Slides().At(i).Uid() == current.SlideUid() {
+                    sc = i
+                }
+                i += 1
+            }
+            const current2 = current.Clone()
+            const p3 = p.Clone()
+            discard self.Choice(g, i18n.TrIn("singularity-slides", "Slide"), names.Copy(), sc, NewSpinApply(fn(v f64) void capture($current2, $p3) {
+                current2.SetSlideUid(p3.Slides().At(values.IntOfF64(v)).Uid())
+            }))
+        } else {
+            if current.Kind() == engine.ActionKind.Url || current.Kind() == engine.ActionKind.File || current.Kind() == engine.ActionKind.Program {
+                const entry = sinty.NewEntryRow(i18n.TrIn("singularity-slides", "Address") if current.Kind() == engine.ActionKind.Url else i18n.TrIn("singularity-slides", "File"), "")
+                entry.Entry.SetText(current.Target())
+                const owner2 = self.Clone()
+                const current3 = current.Clone()
+                discard entry.OnChanged(fn() void capture(entry, $owner2, $current3) {
+                    const t = entry.Entry.GetText()
+                    const current2 = current3.Clone()
+                    const t2 = strings.Copy(t)
+                    owner2.Edit(i18n.TrIn("singularity-slides", "Action"), engine.NewEditFunc(fn() void capture($current2, $t2) {
+                        current2.SetTarget(strings.Copy(t2))
+                    }), "action-target")
+                })
+                g.AddRow(entry.AsWidget())
+            } else {
+                if current.Kind() == engine.ActionKind.CustomShow {
+                    var shows = cells.Texts()
+                    var ci = 0
+                    for i in range(0, p.CustomShows().Size(), 1) {
+                        shows.Add(p.CustomShows().At(i).Name())
+                        if p.CustomShows().At(i).Name() == current.Target() {
+                            ci = i
+                        }
+                    }
+                    if shows.Size() > 0 {
+                        const current2 = current.Clone()
+                        const p3 = p.Clone()
+                        discard self.Choice(g, i18n.TrIn("singularity-slides", "Custom Show"), shows.Copy(), ci, NewSpinApply(fn(v f64) void capture($current2, $p3) {
+                            current2.SetTarget(p3.CustomShows().At(values.IntOfF64(v)).Name())
+                        }))
+                    }
+                    const current2 = current.Clone()
+                    discard self.Toggle(g, i18n.TrIn("singularity-slides", "Show and Return"), .None, current.ShowAndReturn(), NewBoolApply(fn(v bool) void capture($current2) {
+                        current2.SetShowAndReturn(v)
+                    }))
+                }
+            }
+        }
+        if current.Kind() != engine.ActionKind.None {
+            const current2 = current.Clone()
+            discard self.Toggle(g, i18n.TrIn("singularity-slides", "Highlight When Clicked"), .None, current.Highlight(), NewBoolApply(fn(v bool) void capture($current2) {
+                current2.SetHighlight(v)
+            }))
+        }
+    }
+
+    fn LaterRebuild(self) void {
+        const owner = self.Clone()
+        discard sit.AddIdle(200, fn() bool capture($owner) {
+            owner.Rebuild()
+            return false
+        })
+    }
+
+    fn BuildMedia(self, m engine.MediaElement) void {
+        const mg = self.Group(i18n.TrIn("singularity-slides", "Video") if m.IsVideo() else i18n.TrIn("singularity-slides", "Audio"), .Some(i18n.Fill1(i18n.TrIn("singularity-slides", "%s long"), InspectorFmtTime(m.Length()))) if m.Length() > 0.0 else .None)
+        const starts = cells.TextsOf([engine.MediaStart.InSequence.Label(), engine.MediaStart.Automatic.Label(), engine.MediaStart.OnClick.Label()])
+        const m2 = m.Clone()
+        discard self.Choice(mg, i18n.TrIn("singularity-slides", "Start"), starts.Copy(), m.Start().Value(), NewSpinApply(fn(v f64) void capture($m2) {
+            m2.SetStart(engine.MediaStartOf(values.IntOfF64(v)))
+        }))
+        const m3 = m.Clone()
+        discard self.Spin(mg, i18n.TrIn("singularity-slides", "Volume"), 0.0, 100.0, 5.0, numeric.Round(m.Volume() * 100.0), 0, NewSpinApply(fn(v f64) void capture($m3) {
+            m3.SetVolume(v / 100.0)
+        }), "volume")
+        const m4 = m.Clone()
+        discard self.Toggle(mg, i18n.TrIn("singularity-slides", "Mute"), .None, m.Muted(), NewBoolApply(fn(v bool) void capture($m4) {
+            m4.SetMuted(v)
+        }))
+        const m5 = m.Clone()
+        discard self.Toggle(mg, i18n.TrIn("singularity-slides", "Loop Until Stopped"), .None, m.Loop(), NewBoolApply(fn(v bool) void capture($m5) {
+            m5.SetLoop(v)
+        }))
+        const m6 = m.Clone()
+        discard self.Toggle(mg, i18n.TrIn("singularity-slides", "Rewind After Playing"), .None, m.Rewind(), NewBoolApply(fn(v bool) void capture($m6) {
+            m6.SetRewind(v)
+        }))
+        const m7 = m.Clone()
+        discard self.Toggle(mg, i18n.TrIn("singularity-slides", "Hide While Not Playing"), .None, m.HideWhenStopped(), NewBoolApply(fn(v bool) void capture($m7) {
+            m7.SetHideWhenStopped(v)
+        }))
+        if m.IsVideo() {
+            const m8 = m.Clone()
+            discard self.Toggle(mg, i18n.TrIn("singularity-slides", "Play Full Screen"), .None, m.FullScreen(), NewBoolApply(fn(v bool) void capture($m8) {
+                m8.SetFullScreen(v)
+            }))
+        }
+        const m8 = m.Clone()
+        discard self.Toggle(mg, i18n.TrIn("singularity-slides", "Play Across Slides"), .None, m.AcrossSlides(), NewBoolApply(fn(v bool) void capture($m8) {
+            m8.SetAcrossSlides(v)
+        }))
+        const tg = self.Group(i18n.TrIn("singularity-slides", "Trim and Fade"), .None)
+        const len = m.Length() if m.Length() > 0.0 else 3600.0
+        const m9 = m.Clone()
+        discard self.Spin(tg, i18n.TrIn("singularity-slides", "Start Time (seconds)"), 0.0, len, 0.1, m.TrimStart(), 1, NewSpinApply(fn(v f64) void capture($m9) {
+            m9.SetTrimStart(v)
+        }), "trim-start")
+        const m10 = m.Clone()
+        discard self.Spin(tg, i18n.TrIn("singularity-slides", "End Time (seconds)"), 0.0, len, 0.1, m.Length() - m.TrimEnd() if m.Length() > 0.0 else 0.0, 1, NewSpinApply(fn(v f64) void capture($m10) {
+            m10.SetTrimEnd(numeric.Max(m10.Length() - v, 0.0) if m10.Length() > 0.0 else 0.0)
+        }), "trim-end")
+        const m11 = m.Clone()
+        discard self.Spin(tg, i18n.TrIn("singularity-slides", "Fade In (seconds)"), 0.0, 30.0, 0.25, m.FadeIn(), 2, NewSpinApply(fn(v f64) void capture($m11) {
+            m11.SetFadeIn(v)
+        }), "fade-in")
+        const m12 = m.Clone()
+        discard self.Spin(tg, i18n.TrIn("singularity-slides", "Fade Out (seconds)"), 0.0, 30.0, 0.25, m.FadeOut(), 2, NewSpinApply(fn(v f64) void capture($m12) {
+            m12.SetFadeOut(v)
+        }), "fade-out")
+        const bg = self.Group(i18n.TrIn("singularity-slides", "Bookmarks"), .Some(i18n.TrIn("singularity-slides", "Points you can trigger animations from")))
+        for b in m.Bookmarks().Items() {
+            const row = sinty.NewActionRow(b.Name(), InspectorFmtTime(b.Time()))
+            const del = sit.NewButtonFromIconName("user-trash-symbolic")
+            del.AddCssClass("flat")
+            del.SetValign(sit.Align.Center)
+            del.SetTooltipText(i18n.TrIn("singularity-slides", "Remove Bookmark"))
+            const bb = b.Clone()
+            const owner = self.Clone()
+            const m14 = m.Clone()
+            const bb3 = bb.Clone()
+            discard del.OnClicked(fn() void capture($owner, $m14, $bb3) {
+                const m13 = m14.Clone()
+                const bb2 = bb3.Clone()
+                owner.Edit(i18n.TrIn("singularity-slides", "Remove Bookmark"), engine.NewEditFunc(fn() void capture($m13, $bb2) {
+                    discard m13.Bookmarks().Remove(bb2)
+                }), "")
+                owner.LaterRebuild()
+            })
+            row.AddSuffix(del)
+            bg.AddRow(row.AsWidget())
+        }
+        const add = sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Add at (seconds)"), "", 0.0, len, 0.5, m.TrimStart())
+        const addBtn = sit.NewButtonFromIconName("list-add-symbolic")
+        addBtn.SetValign(sit.Align.Center)
+        addBtn.SetTooltipText(i18n.TrIn("singularity-slides", "Add Bookmark"))
+        const owner = self.Clone()
+        const m14 = m.Clone()
+        discard addBtn.OnClicked(fn() void capture(add, $owner, $m14) {
+            const t = add.Spin.GetValue()
+            const m13 = m14.Clone()
+            owner.Edit(i18n.TrIn("singularity-slides", "Add Bookmark"), engine.NewEditFunc(fn() void capture($m13, t) {
+                m13.Bookmarks().Add(engine.NewMediaBookmark(i18n.Fill1(i18n.TrIn("singularity-slides", "Bookmark %d"), format.I32(m13.Bookmarks().Size() + 1)), t))
+            }), "")
+            owner.LaterRebuild()
+        })
+        add.Action.AddSuffix(addBtn)
+        bg.AddRow(add.AsWidget())
+        if m.IsVideo() {
+            const pg = self.Group(i18n.TrIn("singularity-slides", "Poster Frame"), .None)
+            const m17 = m.Clone()
+            const owner3 = self.Clone()
+            discard self.ButtonRow(pg, i18n.TrIn("singularity-slides", "Choose Image…"), .Some(i18n.TrIn("singularity-slides", "Shown before the video plays")), "insert-image-symbolic", engine.NewEditFunc(fn() void capture($m17, $owner3) {
+                const owner2 = owner3.Clone()
+                const m16 = m17.Clone()
+                fibers.Start(fn() void capture($owner2, $m16) {
+                    const outcome = owner2.Win().ChooseImage()
+                    const mime Option<String> = .None
+                    const data = outcome.Clone()
+                    if data.IsNull() return
+                    const m15 = m16.Clone()
+                    const data2 = data.Clone()
+                    const mime2 = cells.CopyOption(mime)
+                    owner2.Edit(i18n.TrIn("singularity-slides", "Poster Frame"), engine.NewEditFunc(fn() void capture($m15, $data2, $mime2) {
+                        m15.SetPoster(data2.Clone())
+                        m15.SetPosterMime(cells.OrEmpty(mime2))
+                    }), "")
+                })
+            }))
+        }
+        self.BuildPosition(m.Base)
+        self.BuildAccessibility(m.Base)
+    }
+
+    fn BuildDiagram(self, d engine.DiagramElement) void {
+        const lg = self.Group(i18n.TrIn("singularity-slides", "SmartArt"), .Some(d.Layout().Label()))
+        const change = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Layout"), d.Layout().Category().Label())
+        const cbtn = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Change…"))
+        cbtn.SetValign(sit.Align.Center)
+        const owner2 = self.Clone()
+        const d4 = d.Clone()
+        discard cbtn.OnClicked(fn() void capture($owner2, $d4) {
+            const owner = owner2.Clone()
+            const d3 = d4.Clone()
+            GalleriesSmartart(owner2.Win(), NewLayoutChosen(fn(l engine.DiagramLayout) void capture($owner, $d3) {
+                const d2 = d3.Clone()
+                owner.Edit(i18n.TrIn("singularity-slides", "SmartArt Layout"), engine.NewEditFunc(fn() void capture($d2, l) {
+                    d2.SetLayout(l)
+                }), "")
+                owner.Rebuild()
+            }))
+        })
+        change.AddSuffix(cbtn)
+        lg.AddRow(change.AsWidget())
+        var colors = cells.Texts()
+        for c in engine.DiagramColorsAll().Items() {
+            colors.Add(c.Label())
+        }
+        const d5 = d.Clone()
+        discard self.Choice(lg, i18n.TrIn("singularity-slides", "Colors"), colors.Copy(), d.Colors().Value(), NewSpinApply(fn(v f64) void capture($d5) {
+            d5.SetColors(engine.DiagramColorsOf(values.IntOfF64(v)))
+        }))
+        var styles = cells.Texts()
+        for st in engine.DiagramStyleAll().Items() {
+            styles.Add(st.Label())
+        }
+        const d6 = d.Clone()
+        discard self.Choice(lg, i18n.TrIn("singularity-slides", "Style"), styles.Copy(), d.Style().Value(), NewSpinApply(fn(v f64) void capture($d6) {
+            d6.SetStyle(engine.DiagramStyleOf(values.IntOfF64(v)))
+        }))
+        const tg = self.Group(i18n.TrIn("singularity-slides", "Text Pane"), .Some(i18n.TrIn("singularity-slides", "Each row is a shape; indent to make a bullet under the one above")))
+        for n in d.Flat().Items() {
+            var depth = 0
+            var p = d.ParentOf(n)
+            while !p.IsNull() && depth < 10 {
+                depth += 1
+                p = d.ParentOf(p)
+            }
+            const row = sinty.NewEntryRow((values.RepeatText(32, depth * 2) + "• " if depth > 0 else "") + i18n.TrIn("singularity-slides", "Text"), "")
+            row.Entry.SetText(n.Plain())
+            const nn = n.Clone()
+            const owner3 = self.Clone()
+            const nn3 = nn.Clone()
+            discard row.OnChanged(fn() void capture(row, $owner3, $nn3) {
+                const t = row.Entry.GetText()
+                const nn2 = nn3.Clone()
+                const t2 = strings.Copy(t)
+                owner3.Edit(i18n.TrIn("singularity-slides", "SmartArt Text"), engine.NewEditFunc(fn() void capture($nn2, $t2) {
+                    nn2.SetPlain(t2)
+                }), "dg-" + format.U64(nn3.Id()))
+            })
+            const box = sit.NewBox(sit.Orientation.Horizontal, 0)
+            box.SetValign(sit.Align.Center)
+            const icons = cells.TextsOf(["format-indent-less-symbolic", "format-indent-more-symbolic", "go-up-symbolic", "go-down-symbolic", "list-add-symbolic", "user-trash-symbolic"])
+            const tips = cells.TextsOf([i18n.TrIn("singularity-slides", "Promote"), i18n.TrIn("singularity-slides", "Demote"), i18n.TrIn("singularity-slides", "Move Up"), i18n.TrIn("singularity-slides", "Move Down"), i18n.TrIn("singularity-slides", "Add Shape After"), i18n.TrIn("singularity-slides", "Remove")])
+            for k in range(0, icons.Size(), 1) {
+                const b = sit.NewButtonFromIconName(icons.At(k))
+                b.AddCssClass("flat")
+                b.SetTooltipText(tips.At(k))
+                const op = k
+                const owner4 = self.Clone()
+                const tips2 = tips.Clone()
+                const d8 = d.Clone()
+                const nn5 = nn.Clone()
+                discard b.OnClicked(fn() void capture($owner4, $tips2, op, $d8, $nn5) {
+                    const d7 = d8.Clone()
+                    const nn4 = nn5.Clone()
+                    owner4.Edit(tips2.At(op), engine.NewEditFunc(fn() void capture(op, $d7, $nn4) {
+                        if op == 0 {
+                            discard d7.Promote(nn4)
+                        }
+                        if op == 1 {
+                            discard d7.Demote(nn4)
+                        }
+                        if op == 2 {
+                            discard d7.Move(nn4, -1)
+                        }
+                        if op == 3 {
+                            discard d7.Move(nn4, 1)
+                        }
+                        if op == 4 {
+                            d7.AddAfter(nn4, engine.NewDiagramNode(i18n.TrIn("singularity-slides", "Text")))
+                        }
+                        if op != 0 && op != 1 && op != 2 && op != 3 && op != 4 {
+                            d7.Remove(nn4)
+                        }
+                    }), "")
+                    owner4.LaterRebuild()
+                })
+                box.Append(b)
+            }
+            row.AddSuffix(box)
+            tg.AddRow(row.AsWidget())
+        }
+        const owner3 = self.Clone()
+        const d8 = d.Clone()
+        discard self.ButtonRow(tg, i18n.TrIn("singularity-slides", "Add Shape"), .None, "list-add-symbolic", engine.NewEditFunc(fn() void capture($owner3, $d8) {
+            const d7 = d8.Clone()
+            owner3.Edit(i18n.TrIn("singularity-slides", "Add Shape"), engine.NewEditFunc(fn() void capture($d7) {
+                d7.Nodes().Add(engine.NewDiagramNode(i18n.TrIn("singularity-slides", "Text")))
+            }), "")
+            owner3.LaterRebuild()
+        }))
+        if !d.Original().IsNull() && d.Pristine() {
+            const note = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Original PowerPoint Graphic"), i18n.TrIn("singularity-slides", "Kept exactly as it came until you edit it"))
+            tg.AddRow(note.AsWidget())
+        }
+        const cg = self.Group(i18n.TrIn("singularity-slides", "Convert"), .None)
+        const owner4 = self.Clone()
+        discard self.ButtonRow(cg, i18n.TrIn("singularity-slides", "Convert to Shapes"), .Some(i18n.TrIn("singularity-slides", "Turns the graphic into a group you can edit freely")), "slides-ungroup-symbolic", engine.NewEditFunc(fn() void capture($owner4) {
+            owner4.Win().Run("diagram-to-shapes")
+        }))
+        self.BuildPosition(d.Base)
+        self.BuildAccessibility(d.Base)
+    }
+
+    fn BuildZoom(self, z engine.ZoomElement) void {
+        const p = self.Doc().Pres()
+        const zg = self.Group(i18n.TrIn("singularity-slides", "Slide Zoom") if z.Zoom() == engine.ZoomKind.Slide else i18n.TrIn("singularity-slides", "Section Zoom"), .Some(i18n.TrIn("singularity-slides", "Click it during the slideshow to jump there")))
+        var names = cells.Texts()
+        var cur = 0
+        var i = 0
+        while i < p.Slides().Size() {
+            const t = p.Slides().At(i).Title()
+            const sec = p.Slides().At(i).Section().Name() + ": " if !p.Slides().At(i).Section().IsNull() else ""
+            names.Add(format.I32(i + 1) + ". " + sec + t)
+            if p.Slides().At(i).Uid() == z.TargetUid() {
+                cur = i
+            }
+            i += 1
+        }
+        const p2 = p.Clone()
+        const z2 = z.Clone()
+        discard self.Choice(zg, i18n.TrIn("singularity-slides", "Go To"), names.Copy(), cur, NewSpinApply(fn(v f64) void capture($p2, $z2) {
+            const s = p2.Slides().At(values.IntOfF64(v))
+            z2.SetTargetUid(s.Uid())
+            if z2.Zoom() != engine.ZoomKind.Slide {
+                const st = p2.SectionStart(values.IntOfF64(v))
+                if st >= 0 {
+                    z2.SetSectionId(p2.Slides().At(st).Section().IdValue())
+                }
+            }
+        }))
+        const z3 = z.Clone()
+        discard self.Toggle(zg, i18n.TrIn("singularity-slides", "Return to Zoom"), .Some(i18n.TrIn("singularity-slides", "Come back here when the slide or section ends")), z.ReturnToZoom(), NewBoolApply(fn(v bool) void capture($z3) {
+            z3.SetReturnToZoom(v)
+        }))
+        const z4 = z.Clone()
+        discard self.Toggle(zg, i18n.TrIn("singularity-slides", "Zoom Transition"), .None, z.ZoomTransition(), NewBoolApply(fn(v bool) void capture($z4) {
+            z4.SetZoomTransition(v)
+        }))
+        const z5 = z.Clone()
+        discard self.Spin(zg, i18n.TrIn("singularity-slides", "Duration (seconds)"), 0.1, 10.0, 0.1, z.TransitionDuration(), 1, NewSpinApply(fn(v f64) void capture($z5) {
+            z5.SetTransitionDuration(v)
+        }), "zoom-dur")
+        const z8 = z.Clone()
+        const owner2 = self.Clone()
+        discard self.ButtonRow(zg, i18n.TrIn("singularity-slides", "Change Image…"), .Some(i18n.TrIn("singularity-slides", "Shows a picture instead of the live slide")), "insert-image-symbolic", engine.NewEditFunc(fn() void capture($z8, $owner2) {
+            const owner = owner2.Clone()
+            const z7 = z8.Clone()
+            fibers.Start(fn() void capture($owner, $z7) {
+                const outcome = owner.Win().ChooseImage()
+                const mime Option<String> = .None
+                const data = outcome.Clone()
+                if data.IsNull() return
+                const z6 = z7.Clone()
+                const data2 = data.Clone()
+                const mime2 = cells.CopyOption(mime)
+                owner.Edit(i18n.TrIn("singularity-slides", "Zoom Image"), engine.NewEditFunc(fn() void capture($z6, $data2, $mime2) {
+                    z6.SetImage(data2.Clone())
+                    z6.SetImageMime(cells.OrEmpty(mime2))
+                }), "")
+            })
+        }))
+        if !z.Image().IsNull() {
+            const owner3 = self.Clone()
+            const z10 = z.Clone()
+            discard self.ButtonRow(zg, i18n.TrIn("singularity-slides", "Use the Slide Again"), .None, "edit-undo-symbolic", engine.NewEditFunc(fn() void capture($owner3, $z10) {
+                const z9 = z10.Clone()
+                owner3.Edit(i18n.TrIn("singularity-slides", "Zoom Image"), engine.NewEditFunc(fn() void capture($z9) {
+                    z9.SetImage(values.NoOctets())
+                }), "")
+            }))
+        }
+        self.BuildPosition(z.Base)
+    }
+
+    fn BuildEquation(self, q engine.EquationElement) void {
+        const eg = self.Group(i18n.TrIn("singularity-slides", "Equation"), .Some(q.Latex()) if q.Latex() != "" else .None)
+        const q3 = q.Clone()
+        const owner2 = self.Clone()
+        discard self.ButtonRow(eg, i18n.TrIn("singularity-slides", "Edit Equation…"), .Some(i18n.TrIn("singularity-slides", "Opens Formula")), "document-edit-symbolic", engine.NewEditFunc(fn() void capture($q3, $owner2) {
+            const owner = owner2.Clone()
+            const q2 = q3.Clone()
+            fibers.Start(fn() void capture($owner, $q2) {
+                owner.Win().EditEquation(q2)
+            })
+        }))
+        const q4 = q.Clone()
+        discard self.Color(eg, i18n.TrIn("singularity-slides", "Color"), q.Color(), true, NewStringApply(fn(v String) void capture($q4) {
+            q4.SetColor(strings.Copy(v))
+        }))
+        self.BuildPosition(q.Base)
+        self.BuildAccessibility(q.Base)
+    }
+
+    fn BuildInk(self, ink engine.InkElement) void {
+        const ig = self.Group(i18n.TrIn("singularity-slides", "Ink"), .Some(i18n.Fill1(i18n.TrNIn("singularity-slides", "%d stroke", "%d strokes", ink.Strokes().Size()), format.I32(ink.Strokes().Size()))))
+        const owner = self.Clone()
+        const ink2 = ink.Clone()
+        discard self.Color(ig, i18n.TrIn("singularity-slides", "Color"), ink.Strokes().At(0).Color() if ink.Strokes().Size() > 0 else "#000000", false, NewStringApply(fn(v String) void capture($owner, $ink2) {
+            const c = owner.Theme().Resolve(v)
+            for st in ink2.Strokes().Items() {
+                st.SetColor(c.ToHex())
+            }
+        }))
+        const ink3 = ink.Clone()
+        discard self.Spin(ig, i18n.TrIn("singularity-slides", "Thickness"), 0.5, 60.0, 0.5, ink.Strokes().At(0).Width() if ink.Strokes().Size() > 0 else 2.0, 1, NewSpinApply(fn(v f64) void capture($ink3) {
+            for st in ink3.Strokes().Items() {
+                st.SetWidth(v)
+            }
+        }), "ink-width")
+        const owner2 = self.Clone()
+        discard self.ButtonRow(ig, i18n.TrIn("singularity-slides", "Convert to Shape"), .Some(i18n.TrIn("singularity-slides", "Turns the strokes into a freeform line")), "slides-shape-symbolic", engine.NewEditFunc(fn() void capture($owner2) {
+            owner2.Win().Run("ink-to-shape")
+        }))
+        self.BuildPosition(ink.Base)
+    }
+
+    fn BuildModel(self, m engine.Model3DElement) void {
+        const mg = self.Group(i18n.TrIn("singularity-slides", "3D Model"), .Some(i18n.TrIn("singularity-slides", "The model file is missing; the saved picture is shown")) if m.Data().IsNull() else .None)
+        const views = cells.TextsOf([i18n.TrIn("singularity-slides", "Front"), i18n.TrIn("singularity-slides", "Back"), i18n.TrIn("singularity-slides", "Left"), i18n.TrIn("singularity-slides", "Right"), i18n.TrIn("singularity-slides", "Top"), i18n.TrIn("singularity-slides", "Bottom"), i18n.TrIn("singularity-slides", "Above Front Left"), i18n.TrIn("singularity-slides", "Above Front Right")])
+        const rots = values.GridOf<f64>(cells.RealsOf([0.0, 0.0, 0.0, 180.0, 0.0, 90.0, 0.0, -90.0, 90.0, 0.0, -90.0, 0.0, 25.0, 35.0, 25.0, -35.0]), 2)
+        const m2 = m.Clone()
+        const rots2 = rots.Clone()
+        const owner = self.Clone()
+        discard self.Choice(mg, i18n.TrIn("singularity-slides", "View"), views.Copy(), -1, NewSpinApply(fn(v f64) void capture($m2, $rots2, $owner) {
+            m2.SetRotX(rots2.At(values.IntOfF64(v), 0))
+            m2.SetRotY(rots2.At(values.IntOfF64(v), 1))
+            m2.SetRotZ(0.0)
+            owner.LaterRebuild()
+        }))
+        const m3 = m.Clone()
+        discard self.Spin(mg, i18n.TrIn("singularity-slides", "Rotation X"), -360.0, 360.0, 5.0, m.RotX(), 0, NewSpinApply(fn(v f64) void capture($m3) {
+            m3.SetRotX(v)
+        }), "m3d-x")
+        const m4 = m.Clone()
+        discard self.Spin(mg, i18n.TrIn("singularity-slides", "Rotation Y"), -360.0, 360.0, 5.0, m.RotY(), 0, NewSpinApply(fn(v f64) void capture($m4) {
+            m4.SetRotY(v)
+        }), "m3d-y")
+        const m5 = m.Clone()
+        discard self.Spin(mg, i18n.TrIn("singularity-slides", "Rotation Z"), -360.0, 360.0, 5.0, m.RotZ(), 0, NewSpinApply(fn(v f64) void capture($m5) {
+            m5.SetRotZ(v)
+        }), "m3d-z")
+        const m6 = m.Clone()
+        discard self.Spin(mg, i18n.TrIn("singularity-slides", "Zoom"), 0.2, 5.0, 0.1, m.Zoom(), 1, NewSpinApply(fn(v f64) void capture($m6) {
+            m6.SetZoom(v)
+        }), "m3d-zoom")
+        const m7 = m.Clone()
+        const owner2 = self.Clone()
+        discard self.ButtonRow(mg, i18n.TrIn("singularity-slides", "Reset 3D Model"), .None, "edit-undo-symbolic", engine.NewEditFunc(fn() void capture($m7, $owner2) {
+            m7.SetRotZ(0.0)
+            m7.SetRotY(m7.RotZ())
+            m7.SetRotX(m7.RotY())
+            m7.SetZoom(1.0)
+            owner2.LaterRebuild()
+        }))
+        self.BuildPosition(m.Base)
+        self.BuildAccessibility(m.Base)
+    }
+
+    fn BuildForeign(self, f engine.ForeignElement) void {
+        const fg = self.Group(f.DisplayName(), .Some(i18n.TrIn("singularity-slides", "This object is kept exactly as it came so other apps can still edit it")))
+        fg.AddRow(sinty.NewActionRow(i18n.TrIn("singularity-slides", "Editable Here"), i18n.TrIn("singularity-slides", "Move, resize, animate or delete it")).AsWidget())
+        self.BuildPosition(f.Base)
+        self.BuildAccessibility(f.Base)
+    }
+
+    fn BuildMerge(self) void {
+        var shapes = 0
+        for e in self.Canvas().Selection().Items() {
+            const s = e.AsShapeElement()
+            if !s.IsNull() && s.Shape() != engine.ShapeKind.Line {
+                shapes += 1
+            }
+        }
+        if shapes < 2 return
+        const mg = self.Group(i18n.TrIn("singularity-slides", "Merge Shapes"), .Some(i18n.TrIn("singularity-slides", "The first selected shape gives the style")))
+        const toolsBox = self.ToolRow(mg, i18n.TrIn("singularity-slides", "Merge"))
+        discard self.Tool(toolsBox, "slides-merge-union-symbolic", i18n.TrIn("singularity-slides", "Union"), "win.merge-union")
+        discard self.Tool(toolsBox, "slides-merge-combine-symbolic", i18n.TrIn("singularity-slides", "Combine"), "win.merge-combine")
+        discard self.Tool(toolsBox, "slides-merge-fragment-symbolic", i18n.TrIn("singularity-slides", "Fragment"), "win.merge-fragment")
+        discard self.Tool(toolsBox, "slides-merge-intersect-symbolic", i18n.TrIn("singularity-slides", "Intersect"), "win.merge-intersect")
+        discard self.Tool(toolsBox, "slides-merge-subtract-symbolic", i18n.TrIn("singularity-slides", "Subtract"), "win.merge-subtract")
+    }
+}
+
+fn NoInspector() Inspector { Inspector { native = .None cell = cells.NullCell<inspectorData>() } }
+
+fn inspectorFields() inspectorData {
+
+    inspectorData {
+        win = NoSlidesWindow()
+        content = .None
+        syncing = false
+        xRow = .None
+        yRow = .None
+        wRow = .None
+        hRow = .None
+        rRow = .None
+        fillEditors = cells.Handles<FillEditor>()
+    }
+}
+
+fn freshInspector() Inspector {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    Inspector { native = .Some(base) cell = cells.NewCell(inspectorFields()) }
+}
+
+fn NewInspector(win SlidesWindow) Inspector {
+    const made = freshInspector()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.SetWin(win.Clone())
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetVexpand(true)
+    scroll.AddCssClass("slides-inspector-scroll")
+    scroll.SetMinContentWidth(330)
+    scroll.SetMaxContentWidth(330)
+    scroll.SetPropagateNaturalWidth(false)
+    made.base().SetHexpand(false)
+    made.SetContent(sit.NewBox(sit.Orientation.Vertical, 18))
+    made.Content().AddCssClass("slides-inspector")
+    scroll.SetChild(made.Content())
+    made.base().Append(scroll)
+    made
+}
+
+fn InspectorFmtTime(secs f64) String {
+    const s = values.IntOfF64(numeric.Round(secs))
+    return format.I32(s / 60) + ":" + values.PadZero(format.I32(s % 60), 2)
+}
+
+struct fillEditorData {
+    owner Inspector
+    win SlidesWindow
+    f engine.Fill
+    canInherit bool
+    labels cells.List<String>
+    typeValue Option<sinty.SelectionRow>
+    c1row Option<sinty.ActionRow>
+    c1 ColorButton
+    c2row Option<sinty.ActionRow>
+    c2 ColorButton
+    angle Option<sinty.SpinRow>
+    radial Option<sinty.SwitchRow>
+    pick Option<sinty.ActionRow>
+    pickBtn Option<sit.Button>
+    apply FillApply
+}
+
+struct FillEditor implements cells.Handle<FillEditor> {
+    cell cells.Cell<fillEditorData>
+
+    fn Clone(self) FillEditor { FillEditor { cell = self.cell.Clone() } }
+
+    fn Same(self, other FillEditor) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Owner(self) Inspector { cells.Read(self.cell, fn(data fillEditorData) Inspector { data.owner.Clone() }) }
+
+    fn SetOwner(self, value Inspector) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.owner = value.Clone() }) }
+
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data fillEditorData) SlidesWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.win = value.Clone() }) }
+
+    fn F(self) engine.Fill { cells.Read(self.cell, fn(data fillEditorData) engine.Fill { data.f.Clone() }) }
+
+    fn SetF(self, value engine.Fill) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.f = value.Clone() }) }
+
+    fn CanInherit(self) bool { cells.Read(self.cell, fn(data fillEditorData) bool { data.canInherit }) }
+
+    fn SetCanInherit(self, value bool) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.canInherit = value }) }
+
+    fn Labels(self) cells.List<String> { cells.Read(self.cell, fn(data fillEditorData) cells.List<String> { data.labels.Clone() }) }
+
+    fn SetLabels(self, value cells.List<String>) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.labels = value.Clone() }) }
+
+    fn Type(self) sinty.SelectionRow { cells.Read(self.cell, fn(data fillEditorData) sinty.SelectionRow { values.Must(data.typeValue) }) }
+
+    fn SetType(self, value sinty.SelectionRow) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.typeValue = .Some(value) }) }
+
+    fn C1row(self) sinty.ActionRow { cells.Read(self.cell, fn(data fillEditorData) sinty.ActionRow { values.Must(data.c1row) }) }
+
+    fn SetC1row(self, value sinty.ActionRow) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.c1row = .Some(value) }) }
+
+    fn C1(self) ColorButton { cells.Read(self.cell, fn(data fillEditorData) ColorButton { data.c1.Clone() }) }
+
+    fn SetC1(self, value ColorButton) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.c1 = value.Clone() }) }
+
+    fn C2row(self) sinty.ActionRow { cells.Read(self.cell, fn(data fillEditorData) sinty.ActionRow { values.Must(data.c2row) }) }
+
+    fn SetC2row(self, value sinty.ActionRow) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.c2row = .Some(value) }) }
+
+    fn C2(self) ColorButton { cells.Read(self.cell, fn(data fillEditorData) ColorButton { data.c2.Clone() }) }
+
+    fn SetC2(self, value ColorButton) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.c2 = value.Clone() }) }
+
+    fn Angle(self) sinty.SpinRow { cells.Read(self.cell, fn(data fillEditorData) sinty.SpinRow { values.Must(data.angle) }) }
+
+    fn SetAngle(self, value sinty.SpinRow) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.angle = .Some(value) }) }
+
+    fn Radial(self) sinty.SwitchRow { cells.Read(self.cell, fn(data fillEditorData) sinty.SwitchRow { values.Must(data.radial) }) }
+
+    fn SetRadial(self, value sinty.SwitchRow) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.radial = .Some(value) }) }
+
+    fn Pick(self) sinty.ActionRow { cells.Read(self.cell, fn(data fillEditorData) sinty.ActionRow { values.Must(data.pick) }) }
+
+    fn SetPick(self, value sinty.ActionRow) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.pick = .Some(value) }) }
+
+    fn PickBtn(self) sit.Button { cells.Read(self.cell, fn(data fillEditorData) sit.Button { values.Must(data.pickBtn) }) }
+
+    fn SetPickBtn(self, value sit.Button) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.pickBtn = .Some(value) }) }
+
+    fn Apply(self) FillApply { cells.Read(self.cell, fn(data fillEditorData) FillApply { data.apply.Clone() }) }
+
+    fn SetApply(self, value FillApply) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.apply = value.Clone() }) }
+
+    fn KindIndex(self, item String) i32 {
+        for i in range(0, self.Labels().Size(), 1) {
+            if self.Labels().At(i) == item return i
+        }
+        return 0
+    }
+
+    fn UpdateVisibility(self, k i32) void {
+        self.C1row().Row.SetVisible(k == 1 || k == 2)
+        self.C2row().Row.SetVisible(k == 2)
+        self.Angle().Row.SetVisible(k == 2 && !self.Radial().GetActive())
+        self.Radial().Action.Row.SetVisible(k == 2)
+        self.Pick().Row.SetVisible(k == 3)
+    }
+
+    fn ChoosePicture(self) void {
+        const owner = self.Clone()
+        fibers.Start(fn() void capture($owner) {
+            const outcome = owner.Win().ChooseImage()
+            const mime Option<String> = .None
+            const data = outcome.Clone()
+            if data.IsNull() return
+            owner.SetF(engine.NewFillPicture(data, cells.OrEmpty(mime)))
+            owner.Type().SetCurrentValue(owner.Labels().At(3))
+            owner.UpdateVisibility(3)
+            owner.Changed("")
+        })
+    }
+
+    fn Changed(self, key String) void {
+        const k = self.KindIndex(self.Type().CurrentValue())
+        const nf = values.NewVar<engine.Fill>(engine.NoFill(), fn(value engine.Fill) engine.Fill { value.Clone() })
+        if k == 1 {
+            nf.Set(engine.NewFillSolid(self.C1().Spec()))
+        } else {
+            if k == 2 {
+                nf.Set(engine.NewFillGradient(self.C1().Spec(), self.C2().Spec(), self.Angle().Spin.GetValue(), self.Radial().GetActive()))
+            } else {
+                if k == 3 {
+                    nf.Set(self.F().Duplicate() if self.F().Kind() == engine.FillKind.Image else engine.NoFill())
+                } else {
+                    if !self.CanInherit() {
+                        nf.Set(engine.NewFillNone())
+                    }
+                }
+            }
+        }
+        if k == 3 && nf.Get().IsNull() return
+        const nf2 = nf.Clone()
+        const owner = self.Clone()
+        self.Owner().RunEdit(i18n.TrIn("singularity-slides", "Fill"), engine.NewEditFunc(fn() void capture($nf2, $owner) {
+            owner.Apply().Call(nf2.Get())
+        }), key)
+        self.Win().RefreshCurrentThumbnail()
+    }
+}
+
+fn NoFillEditor() FillEditor { FillEditor { cell = cells.NullCell<fillEditorData>() } }
+
+fn fillEditorFields() fillEditorData {
+
+    fillEditorData {
+        owner = NoInspector()
+        win = NoSlidesWindow()
+        f = engine.NoFill()
+        canInherit = false
+        labels = cells.NullList<String>()
+        typeValue = .None
+        c1row = .None
+        c1 = NoColorButton()
+        c2row = .None
+        c2 = NoColorButton()
+        angle = .None
+        radial = .None
+        pick = .None
+        pickBtn = .None
+        apply = NoFillApply()
+    }
+}
+
+fn freshFillEditor() FillEditor {
+
+    FillEditor { cell = cells.NewCell(fillEditorFields()) }
+}
+
+fn NewFillEditor(owner Inspector, win SlidesWindow, theme engine.Theme, g sinty.PreferencesGroup, initial engine.Fill, canInherit bool, inherited bool, apply FillApply) FillEditor {
+    const made = freshFillEditor()
+    made.SetOwner(owner.Clone())
+    made.SetWin(win.Clone())
+    made.SetApply(apply.Clone())
+    made.SetCanInherit(canInherit)
+    made.SetF(initial.Duplicate())
+    made.SetLabels(cells.TextsOf([i18n.TrIn("singularity-slides", "Same as Layout"), i18n.TrIn("singularity-slides", "Solid Color"), i18n.TrIn("singularity-slides", "Gradient"), i18n.TrIn("singularity-slides", "Picture")]) if canInherit else cells.TextsOf([i18n.TrIn("singularity-slides", "None"), i18n.TrIn("singularity-slides", "Solid Color"), i18n.TrIn("singularity-slides", "Gradient"), i18n.TrIn("singularity-slides", "Picture")]))
+    const cur = 0 if inherited else (1 if made.F().Kind() == engine.FillKind.Solid else (2 if made.F().Kind() == engine.FillKind.Gradient else (3 if made.F().Kind() == engine.FillKind.Image else 0)))
+    made.SetType(sinty.NewSelectionRow(i18n.TrIn("singularity-slides", "Type"), values.PlainTexts(made.Labels()), made.Labels().At(cur)))
+    g.AddRow(made.Type().AsWidget())
+    made.SetC1row(sinty.NewActionRow(i18n.TrIn("singularity-slides", "Color"), ""))
+    made.SetC1(NewColorButton(theme, made.F().FirstColor() if made.F().FirstColor() != "" else "accent1", false))
+    made.C1row().AddSuffix(made.C1().base())
+    g.AddRow(made.C1row().AsWidget())
+    made.SetC2row(sinty.NewActionRow(i18n.TrIn("singularity-slides", "Second Color"), ""))
+    const second = made.F().Stops().At(made.F().Stops().Size() - 1).Color() if made.F().Kind() == engine.FillKind.Gradient && made.F().Stops().Size() > 1 else engine.ColorSpecTint(made.C1().Spec(), 0.6, 0.0)
+    made.SetC2(NewColorButton(theme, second, false))
+    made.C2row().AddSuffix(made.C2().base())
+    g.AddRow(made.C2row().AsWidget())
+    made.SetAngle(sinty.NewSpinRow(i18n.TrIn("singularity-slides", "Angle"), "", 0.0, 359.0, 5.0, made.F().Angle()))
+    g.AddRow(made.Angle().AsWidget())
+    made.SetRadial(sinty.NewSwitchRow(i18n.TrIn("singularity-slides", "Radial"), "", made.F().Radial()))
+    g.AddRow(made.Radial().AsWidget())
+    made.SetPick(sinty.NewActionRow(i18n.TrIn("singularity-slides", "Picture"), i18n.TrIn("singularity-slides", "Fills the area, keeping the proportions")))
+    made.SetPickBtn(sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Choose…")))
+    made.PickBtn().SetValign(sit.Align.Center)
+    made.Pick().AddSuffix(made.PickBtn())
+    g.AddRow(made.Pick().AsWidget())
+    made.UpdateVisibility(cur)
+    const owner2 = made.Clone()
+    discard made.Type().OnSelected(fn(item String) void capture($owner2) {
+        const k = owner2.KindIndex(item)
+        owner2.UpdateVisibility(k)
+        if k == 3 && owner2.F().Kind() != engine.FillKind.Image {
+            owner2.ChoosePicture()
+            return
+        }
+        owner2.Changed("")
+    })
+    const owner3 = made.Clone()
+    discard made.C1().OnChosen(fn(spec String) void capture($owner3) {
+        owner3.Changed("")
+    })
+    const owner4 = made.Clone()
+    discard made.C2().OnChosen(fn(spec String) void capture($owner4) {
+        owner4.Changed("")
+    })
+    const owner5 = made.Clone()
+    discard made.Angle().Spin.OnValueChanged(fn() void capture($owner5) {
+        owner5.Changed("fill-angle")
+    })
+    const owner6 = made.Clone()
+    discard made.Radial().Switch.OnNotify("active", fn() void capture($owner6) {
+        owner6.UpdateVisibility(2)
+        owner6.Changed("")
+    })
+    const owner7 = made.Clone()
+    discard made.PickBtn().OnClicked(fn() void capture($owner7) { discard owner7.ChoosePicture() })
+    made
+}

@@ -1,0 +1,466 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+struct ooxmlData {
+    made bool
+}
+
+struct Ooxml implements cells.Handle<Ooxml> {
+    cell cells.Cell<ooxmlData>
+
+    fn Clone(self) Ooxml { Ooxml { cell = self.cell.Clone() } }
+
+    fn Same(self, other Ooxml) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoOoxml() Ooxml { Ooxml { cell = cells.NullCell<ooxmlData>() } }
+
+fn ooxmlFields() ooxmlData {
+
+    ooxmlData {
+        made = true
+    }
+}
+
+fn freshOoxml() Ooxml {
+
+    Ooxml { cell = cells.NewCell(ooxmlFields()) }
+}
+
+fn NewOoxml() Ooxml {
+    const made = freshOoxml()
+    made
+}
+
+fn OoxmlNsA() String { "http://schemas.openxmlformats.org/drawingml/2006/main" }
+
+fn OoxmlNsR() String { "http://schemas.openxmlformats.org/officeDocument/2006/relationships" }
+
+fn OoxmlNsP() String { "http://schemas.openxmlformats.org/presentationml/2006/main" }
+
+fn OoxmlNsC() String { "http://schemas.openxmlformats.org/drawingml/2006/chart" }
+
+fn OoxmlNsMc() String { "http://schemas.openxmlformats.org/markup-compatibility/2006" }
+
+fn OoxmlNsP14() String { "http://schemas.microsoft.com/office/powerpoint/2010/main" }
+
+fn OoxmlNsPkgRels() String { "http://schemas.openxmlformats.org/package/2006/relationships" }
+
+fn OoxmlNsCt() String { "http://schemas.openxmlformats.org/package/2006/content-types" }
+
+fn OoxmlNsSg() String { "urn:singularity:slides:pptx" }
+
+fn OoxmlExtUri() String { "{9B0C3E5A-6F2D-4A1B-8C7E-3D5F1A2B4C6E}" }
+
+fn OoxmlUriTable() String { "http://schemas.openxmlformats.org/drawingml/2006/table" }
+
+fn OoxmlUriChart() String { "http://schemas.openxmlformats.org/drawingml/2006/chart" }
+
+fn OoxmlUriDiagram() String { "http://schemas.openxmlformats.org/drawingml/2006/diagram" }
+
+fn OoxmlUriOle() String { "http://schemas.openxmlformats.org/presentationml/2006/ole" }
+
+fn OoxmlUriSlideZoom() String { "http://schemas.microsoft.com/office/powerpoint/2016/slidezoom" }
+
+fn OoxmlUriSectionZoom() String { "http://schemas.microsoft.com/office/powerpoint/2016/sectionzoom" }
+
+fn OoxmlUriSummaryZoom() String { "http://schemas.microsoft.com/office/powerpoint/2016/summaryzoom" }
+
+fn OoxmlNsP15() String { "http://schemas.microsoft.com/office/powerpoint/2012/main" }
+
+fn OoxmlNsP159() String { "http://schemas.microsoft.com/office/powerpoint/2015/09/main" }
+
+fn OoxmlNsP166() String { "http://schemas.microsoft.com/office/powerpoint/2016/6/main" }
+
+fn OoxmlNsP188() String { "http://schemas.microsoft.com/office/powerpoint/2018/8/main" }
+
+fn OoxmlNsA14() String { "http://schemas.microsoft.com/office/drawing/2010/main" }
+
+fn OoxmlNsDgm() String { "http://schemas.openxmlformats.org/drawingml/2006/diagram" }
+
+fn OoxmlNsDsp() String { "http://schemas.microsoft.com/office/drawing/2008/diagram" }
+
+fn OoxmlNsInkml() String { "http://www.w3.org/2003/InkML" }
+
+fn OoxmlNsPslz() String { "http://schemas.microsoft.com/office/powerpoint/2016/slidezoom" }
+
+fn OoxmlNsPsez() String { "http://schemas.microsoft.com/office/powerpoint/2016/sectionzoom" }
+
+fn OoxmlNsM() String { "http://schemas.openxmlformats.org/officeDocument/2006/math" }
+
+fn OoxmlExtSections() String { "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}" }
+
+fn OoxmlExtMedia() String { "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}" }
+
+fn OoxmlExtThreading() String { "{C676402C-5697-4E1C-873F-D02D1690AC5C}" }
+
+fn OoxmlExtEquation() String { "{4A2B7C1E-3F5D-4E6A-9B8C-7D6E5F4A3B2C}" }
+
+fn OoxmlRel() String { "http://schemas.openxmlformats.org/officeDocument/2006/relationships/" }
+
+fn OoxmlRelOfficeDocument() String { OoxmlRel() + "officeDocument" }
+
+fn OoxmlRelCore() String { "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" }
+
+fn OoxmlRelApp() String { OoxmlRel() + "extended-properties" }
+
+fn OoxmlRelMaster() String { OoxmlRel() + "slideMaster" }
+
+fn OoxmlRelLayout() String { OoxmlRel() + "slideLayout" }
+
+fn OoxmlRelSlide() String { OoxmlRel() + "slide" }
+
+fn OoxmlRelTheme() String { OoxmlRel() + "theme" }
+
+fn OoxmlRelNotesMaster() String { OoxmlRel() + "notesMaster" }
+
+fn OoxmlRelNotesSlide() String { OoxmlRel() + "notesSlide" }
+
+fn OoxmlRelPresProps() String { OoxmlRel() + "presProps" }
+
+fn OoxmlRelViewProps() String { OoxmlRel() + "viewProps" }
+
+fn OoxmlRelTableStyles() String { OoxmlRel() + "tableStyles" }
+
+fn OoxmlRelImage() String { OoxmlRel() + "image" }
+
+fn OoxmlRelChart() String { OoxmlRel() + "chart" }
+
+fn OoxmlRelHyperlink() String { OoxmlRel() + "hyperlink" }
+
+fn OoxmlRelVideo() String { OoxmlRel() + "video" }
+
+fn OoxmlRelAudio() String { OoxmlRel() + "audio" }
+
+fn OoxmlRelMedia() String { "http://schemas.microsoft.com/office/2007/relationships/media" }
+
+fn OoxmlRelComments() String { OoxmlRel() + "comments" }
+
+fn OoxmlRelCommentAuthors() String { OoxmlRel() + "commentAuthors" }
+
+fn OoxmlRelModernComments() String { "http://schemas.microsoft.com/office/2018/10/relationships/comments" }
+
+fn OoxmlRelModernAuthors() String { "http://schemas.microsoft.com/office/2018/10/relationships/authors" }
+
+fn OoxmlRelDiagramData() String { OoxmlRel() + "diagramData" }
+
+fn OoxmlRelDiagramLayout() String { OoxmlRel() + "diagramLayout" }
+
+fn OoxmlRelDiagramStyle() String { OoxmlRel() + "diagramQuickStyle" }
+
+fn OoxmlRelDiagramColors() String { OoxmlRel() + "diagramColors" }
+
+fn OoxmlRelDiagramDrawing() String { "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing" }
+
+fn OoxmlRelInk() String { "http://schemas.microsoft.com/office/2011/relationships/inkAction" }
+
+fn OoxmlRelCustomXml() String { OoxmlRel() + "customXml" }
+
+fn OoxmlRelPackage() String { OoxmlRel() + "package" }
+
+fn OoxmlRelFont() String { OoxmlRel() + "font" }
+
+fn OoxmlRelTags() String { OoxmlRel() + "tags" }
+
+fn OoxmlRelThumbnail() String { "http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail" }
+
+fn OoxmlCtBase() String { "application/vnd.openxmlformats-officedocument.presentationml." }
+
+fn OoxmlCtPresentation() String { OoxmlCtBase() + "presentation.main+xml" }
+
+fn OoxmlCtSlide() String { OoxmlCtBase() + "slide+xml" }
+
+fn OoxmlCtSlideshow() String { OoxmlCtBase() + "slideshow.main+xml" }
+
+fn OoxmlCtTemplate() String { OoxmlCtBase() + "template.main+xml" }
+
+fn OoxmlCtLayout() String { OoxmlCtBase() + "slideLayout+xml" }
+
+fn OoxmlCtMaster() String { OoxmlCtBase() + "slideMaster+xml" }
+
+fn OoxmlCtNotesMaster() String { OoxmlCtBase() + "notesMaster+xml" }
+
+fn OoxmlCtNotesSlide() String { OoxmlCtBase() + "notesSlide+xml" }
+
+fn OoxmlCtPresProps() String { OoxmlCtBase() + "presProps+xml" }
+
+fn OoxmlCtViewProps() String { OoxmlCtBase() + "viewProps+xml" }
+
+fn OoxmlCtTableStyles() String { OoxmlCtBase() + "tableStyles+xml" }
+
+fn OoxmlCtTheme() String { "application/vnd.openxmlformats-officedocument.theme+xml" }
+
+fn OoxmlUriChartex() String { "http://schemas.microsoft.com/office/drawing/2014/chartex" }
+
+fn OoxmlNsCx1() String { "http://schemas.microsoft.com/office/drawing/2015/9/8/chartex" }
+
+fn OoxmlCtGlb() String { "model/gltf-binary" }
+
+fn OoxmlNsAm3d() String { "http://schemas.microsoft.com/office/drawing/2017/model3d" }
+
+fn OoxmlUriModel3d() String { "http://schemas.microsoft.com/office/drawing/2017/model3d" }
+
+fn OoxmlRelModel3d() String { "http://schemas.microsoft.com/office/2017/06/relationships/model3d" }
+
+fn OoxmlCtChart() String { "application/vnd.openxmlformats-officedocument.drawingml.chart+xml" }
+
+fn OoxmlCtCore() String { "application/vnd.openxmlformats-package.core-properties+xml" }
+
+fn OoxmlCtApp() String { "application/vnd.openxmlformats-officedocument.extended-properties+xml" }
+
+fn OoxmlCtRels() String { "application/vnd.openxmlformats-package.relationships+xml" }
+
+fn OoxmlCtComments() String { OoxmlCtBase() + "comments+xml" }
+
+fn OoxmlCtCommentAuthors() String { OoxmlCtBase() + "commentAuthors+xml" }
+
+fn OoxmlCtInk() String { "application/inkml+xml" }
+
+fn OoxmlCtXlsx() String { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }
+
+@threadlocal
+var ooxmlTableStylesKept cells.List<String> = cells.TextsOf(["{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}", "{21E4AEA4-8DFA-4A89-87EB-49C32662AFE8}", "{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}", "{00A15C55-8517-42AA-B614-E9B94910E393}", "{7DF18680-E054-41AD-8BC1-D1AEF772440D}", "{93296810-A885-4BE3-A3E7-6D5BEEA58F35}"])
+
+fn OoxmlTableStyles() cells.List<String> { ooxmlTableStylesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn OoxmlEmu(pt f64) i64 {
+    return values.LongOfF64(numeric.Round(pt * 12700.0))
+}
+
+fn OoxmlPt(emu i64) f64 {
+    return values.RealOfI64(emu) / 12700.0
+}
+
+fn OoxmlPct(v f64) String {
+    return format.I64(values.LongOfF64(numeric.Round(v * 100000.0)))
+}
+
+fn OoxmlMimeForExt(ext String) String {
+    const subject = values.Down(ext)
+    if subject == "jpg" || subject == "jpeg" return "image/jpeg"
+    if subject == "gif" return "image/gif"
+    if subject == "svg" return "image/svg+xml"
+    if subject == "bmp" return "image/bmp"
+    if subject == "tif" || subject == "tiff" return "image/tiff"
+    if subject == "webp" return "image/webp"
+    if subject == "emf" return "image/x-emf"
+    if subject == "wmf" return "image/x-wmf"
+    return "image/png"
+}
+
+fn OoxmlExtForMime(mime String) String {
+    if mime == "image/jpeg" return "jpeg"
+    if mime == "image/gif" return "gif"
+    if mime == "image/svg+xml" return "svg"
+    if mime == "image/bmp" return "bmp"
+    if mime == "image/tiff" return "tiff"
+    if mime == "image/webp" return "webp"
+    return "png"
+}
+
+fn OoxmlTableStyleFor(color String) String {
+    const c = ColorSpecParse(color).BaseName()
+    if strings.StartsWith(c, "accent") && cells.Length(c) == 7 {
+        const n = numeric.ParseInt(cells.Substring(c, 6, -1))
+        if n >= 1 && n <= 6 return OoxmlTableStyles().At(n - 1)
+    }
+    return OoxmlTableStyles().At(0)
+}
+
+fn OoxmlColorForTableStyle(id String) Option<String> {
+    for i in range(0, OoxmlTableStyles().Size(), 1) {
+        if values.Up(OoxmlTableStyles().At(i)) == values.Up(id) return .Some("accent" + format.I32(i + 1))
+    }
+    return .None
+}
+
+fn OoxmlSubtypeFor(d Direction) i32 {
+    match d {
+        FromTop: {
+            return 1
+        }
+        FromRight: {
+            return 2
+        }
+        FromLeft: {
+            return 8
+        }
+        _: {
+            return 4
+        }
+    }
+}
+
+fn OoxmlDirectionFor(subtype i32, fallback Direction) Direction {
+    if subtype == 1 return Direction.FromTop
+    if subtype == 2 return Direction.FromRight
+    if subtype == 4 return Direction.FromBottom
+    if subtype == 8 return Direction.FromLeft
+    return fallback
+}
+
+struct relData {
+    id String
+    typeValue String
+    target String
+    external bool
+}
+
+struct Rel implements cells.Handle<Rel> {
+    cell cells.Cell<relData>
+
+    fn Clone(self) Rel { Rel { cell = self.cell.Clone() } }
+
+    fn Same(self, other Rel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data relData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data relData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Type(self) String { cells.Read(self.cell, fn(data relData) String { strings.Copy(data.typeValue) }) }
+
+    fn SetType(self, value String) void { self.cell.Edit(fn(&data relData) void capture(value) { data.typeValue = strings.Copy(value) }) }
+
+    fn Target(self) String { cells.Read(self.cell, fn(data relData) String { strings.Copy(data.target) }) }
+
+    fn SetTarget(self, value String) void { self.cell.Edit(fn(&data relData) void capture(value) { data.target = strings.Copy(value) }) }
+
+    fn External(self) bool { cells.Read(self.cell, fn(data relData) bool { data.external }) }
+
+    fn SetExternal(self, value bool) void { self.cell.Edit(fn(&data relData) void capture(value) { data.external = value }) }
+}
+
+fn NoRel() Rel { Rel { cell = cells.NullCell<relData>() } }
+
+fn relFields() relData {
+
+    relData {
+        id = ""
+        typeValue = ""
+        target = ""
+        external = false
+    }
+}
+
+fn freshRel() Rel {
+
+    Rel { cell = cells.NewCell(relFields()) }
+}
+
+fn NewRel() Rel {
+    const made = freshRel()
+    made
+}
+
+struct ooxmlRelsData {
+    rels cells.List<Rel>
+}
+
+struct OoxmlRels implements cells.Handle<OoxmlRels> {
+    cell cells.Cell<ooxmlRelsData>
+
+    fn Clone(self) OoxmlRels { OoxmlRels { cell = self.cell.Clone() } }
+
+    fn Same(self, other OoxmlRels) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Rels(self) cells.List<Rel> { cells.Read(self.cell, fn(data ooxmlRelsData) cells.List<Rel> { data.rels.Clone() }) }
+
+    fn SetRels(self, value cells.List<Rel>) void { self.cell.Edit(fn(&data ooxmlRelsData) void capture(value) { data.rels = value.Clone() }) }
+
+    fn Add(self, typeValue String, target String, external bool) String {
+        for r in self.Rels().Items() {
+            if r.Type() == typeValue && r.Target() == target && r.External() == external return r.IdValue()
+        }
+        const r2 = NewRel()
+        r2.SetIdValue("rId" + format.I32(self.Rels().Size() + 1))
+        r2.SetType(strings.Copy(typeValue))
+        r2.SetTarget(strings.Copy(target))
+        r2.SetExternal(external)
+        self.Rels().Add(r2.Clone())
+        return r2.IdValue()
+    }
+
+    fn IsEmpty(self) bool {
+        return self.Rels().Size() == 0
+    }
+
+    fn ToXml(self) String {
+        const x = NewXmlOut(true)
+        discard x.Start("Relationships").A("xmlns", OoxmlNsPkgRels())
+        for r in self.Rels().Items() {
+            discard x.Start("Relationship").A("Id", r.IdValue()).A("Type", r.Type()).A("Target", r.Target())
+            if r.External() {
+                discard x.A("TargetMode", "External")
+            }
+            discard x.End()
+        }
+        discard x.End()
+        return x.Finish()
+    }
+}
+
+fn NoOoxmlRels() OoxmlRels { OoxmlRels { cell = cells.NullCell<ooxmlRelsData>() } }
+
+fn ooxmlRelsFields() ooxmlRelsData {
+
+    ooxmlRelsData {
+        rels = cells.Handles<Rel>()
+    }
+}
+
+fn freshOoxmlRels() OoxmlRels {
+
+    OoxmlRels { cell = cells.NewCell(ooxmlRelsFields()) }
+}
+
+fn NewOoxmlRels() OoxmlRels {
+    const made = freshOoxmlRels()
+    made
+}
+
+fn OoxmlRelsRelsPath(part String) String {
+    const slash = values.LastIndexOf(part, "/", 0)
+    const dir = cells.Substring(part, 0, slash + 1) if slash >= 0 else ""
+    const name = cells.Substring(part, slash + 1, -1) if slash >= 0 else strings.Copy(part)
+    return dir + "_rels/" + name + ".rels"
+}
+
+fn OoxmlRelsResolve(part String, target String) String {
+    if strings.StartsWith(target, "/") return cells.Substring(target, 1, -1)
+    const slash = values.LastIndexOf(part, "/", 0)
+    const dir = cells.Substring(part, 0, slash) if slash >= 0 else ""
+    const parts = cells.Texts()
+    if dir != "" {
+        for s in cells.Split(dir, "/", 0).Items() {
+            parts.Add(strings.Copy(s))
+        }
+    }
+    for s in cells.Split(target, "/", 0).Items() {
+        if s == "" || s == "." continue
+        if s == ".." {
+            if parts.Size() > 0 {
+                discard parts.RemoveAt(parts.Size() - 1)
+            }
+            continue
+        }
+        parts.Add(strings.Copy(s))
+    }
+    return cells.Join("/", parts.Copy())
+}

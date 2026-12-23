@@ -1,0 +1,2036 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+enum DiagramCategory {
+    List
+    Process
+    Cycle
+    Hierarchy
+    Relationship
+    Matrix
+    Pyramid
+    Picture
+}
+
+methods DiagramCategory {
+    fn Value(self) i32 {
+        match self {
+            List: 0
+            Process: 1
+            Cycle: 2
+            Hierarchy: 3
+            Relationship: 4
+            Matrix: 5
+            Pyramid: 6
+            Picture: 7
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Process: {
+                return i18n.TrIn("singularity-slides", "Process")
+            }
+            Cycle: {
+                return i18n.TrIn("singularity-slides", "Cycle")
+            }
+            Hierarchy: {
+                return i18n.TrIn("singularity-slides", "Hierarchy")
+            }
+            Relationship: {
+                return i18n.TrIn("singularity-slides", "Relationship")
+            }
+            Matrix: {
+                return i18n.TrIn("singularity-slides", "Matrix")
+            }
+            Pyramid: {
+                return i18n.TrIn("singularity-slides", "Pyramid")
+            }
+            Picture: {
+                return i18n.TrIn("singularity-slides", "Picture")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "List")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn DiagramCategoryOf(value i32) DiagramCategory {
+    if value == 1 return DiagramCategory.Process
+    if value == 2 return DiagramCategory.Cycle
+    if value == 3 return DiagramCategory.Hierarchy
+    if value == 4 return DiagramCategory.Relationship
+    if value == 5 return DiagramCategory.Matrix
+    if value == 6 return DiagramCategory.Pyramid
+    if value == 7 return DiagramCategory.Picture
+    DiagramCategory.List
+}
+
+fn diagramCategoryAllMade() cells.List<DiagramCategory> {
+    const items = cells.NewList<DiagramCategory>(fn(value DiagramCategory) DiagramCategory { value }, fn(left DiagramCategory, right DiagramCategory) bool { left == right })
+    items.Add(DiagramCategory.List)
+    items.Add(DiagramCategory.Process)
+    items.Add(DiagramCategory.Cycle)
+    items.Add(DiagramCategory.Hierarchy)
+    items.Add(DiagramCategory.Relationship)
+    items.Add(DiagramCategory.Matrix)
+    items.Add(DiagramCategory.Pyramid)
+    items.Add(DiagramCategory.Picture)
+    items.Clone()
+}
+
+@threadlocal
+var diagramCategoryAllKept cells.List<DiagramCategory> = diagramCategoryAllMade()
+
+fn DiagramCategoryAll() cells.List<DiagramCategory> { diagramCategoryAllKept.With(fn(value cells.List<DiagramCategory>) cells.List<DiagramCategory> { value.Clone() }) }
+
+enum DiagramLayout {
+    BlockList
+    VerticalBulletList
+    HorizontalBulletList
+    VerticalBoxList
+    BasicProcess
+    AccentProcess
+    ChevronProcess
+    ContinuousArrow
+    VerticalProcess
+    BendingProcess
+    StepUp
+    Timeline
+    Funnel
+    BasicCycle
+    TextCycle
+    ContinuousCycle
+    SegmentedCycle
+    RadialCycle
+    Gear
+    OrgChart
+    Hierarchy
+    HorizontalHierarchy
+    BasicVenn
+    LinearVenn
+    StackedVenn
+    BasicRadial
+    Target
+    BasicMatrix
+    TitledMatrix
+    BasicPyramid
+    InvertedPyramid
+    PyramidList
+    PictureCaption
+}
+
+methods DiagramLayout {
+    fn Value(self) i32 {
+        match self {
+            BlockList: 0
+            VerticalBulletList: 1
+            HorizontalBulletList: 2
+            VerticalBoxList: 3
+            BasicProcess: 4
+            AccentProcess: 5
+            ChevronProcess: 6
+            ContinuousArrow: 7
+            VerticalProcess: 8
+            BendingProcess: 9
+            StepUp: 10
+            Timeline: 11
+            Funnel: 12
+            BasicCycle: 13
+            TextCycle: 14
+            ContinuousCycle: 15
+            SegmentedCycle: 16
+            RadialCycle: 17
+            Gear: 18
+            OrgChart: 19
+            Hierarchy: 20
+            HorizontalHierarchy: 21
+            BasicVenn: 22
+            LinearVenn: 23
+            StackedVenn: 24
+            BasicRadial: 25
+            Target: 26
+            BasicMatrix: 27
+            TitledMatrix: 28
+            BasicPyramid: 29
+            InvertedPyramid: 30
+            PyramidList: 31
+            PictureCaption: 32
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            VerticalBulletList: {
+                return i18n.TrIn("singularity-slides", "Vertical Bullet List")
+            }
+            HorizontalBulletList: {
+                return i18n.TrIn("singularity-slides", "Horizontal Bullet List")
+            }
+            VerticalBoxList: {
+                return i18n.TrIn("singularity-slides", "Vertical Box List")
+            }
+            BasicProcess: {
+                return i18n.TrIn("singularity-slides", "Basic Process")
+            }
+            AccentProcess: {
+                return i18n.TrIn("singularity-slides", "Accent Process")
+            }
+            ChevronProcess: {
+                return i18n.TrIn("singularity-slides", "Basic Chevron Process")
+            }
+            ContinuousArrow: {
+                return i18n.TrIn("singularity-slides", "Continuous Arrow Process")
+            }
+            VerticalProcess: {
+                return i18n.TrIn("singularity-slides", "Vertical Process")
+            }
+            BendingProcess: {
+                return i18n.TrIn("singularity-slides", "Basic Bending Process")
+            }
+            StepUp: {
+                return i18n.TrIn("singularity-slides", "Step Up Process")
+            }
+            Timeline: {
+                return i18n.TrIn("singularity-slides", "Basic Timeline")
+            }
+            Funnel: {
+                return i18n.TrIn("singularity-slides", "Funnel")
+            }
+            BasicCycle: {
+                return i18n.TrIn("singularity-slides", "Basic Cycle")
+            }
+            TextCycle: {
+                return i18n.TrIn("singularity-slides", "Text Cycle")
+            }
+            ContinuousCycle: {
+                return i18n.TrIn("singularity-slides", "Continuous Cycle")
+            }
+            SegmentedCycle: {
+                return i18n.TrIn("singularity-slides", "Segmented Cycle")
+            }
+            RadialCycle: {
+                return i18n.TrIn("singularity-slides", "Radial Cycle")
+            }
+            Gear: {
+                return i18n.TrIn("singularity-slides", "Gear")
+            }
+            OrgChart: {
+                return i18n.TrIn("singularity-slides", "Organization Chart")
+            }
+            Hierarchy: {
+                return i18n.TrIn("singularity-slides", "Hierarchy")
+            }
+            HorizontalHierarchy: {
+                return i18n.TrIn("singularity-slides", "Horizontal Hierarchy")
+            }
+            BasicVenn: {
+                return i18n.TrIn("singularity-slides", "Basic Venn")
+            }
+            LinearVenn: {
+                return i18n.TrIn("singularity-slides", "Linear Venn")
+            }
+            StackedVenn: {
+                return i18n.TrIn("singularity-slides", "Stacked Venn")
+            }
+            BasicRadial: {
+                return i18n.TrIn("singularity-slides", "Basic Radial")
+            }
+            Target: {
+                return i18n.TrIn("singularity-slides", "Basic Target")
+            }
+            BasicMatrix: {
+                return i18n.TrIn("singularity-slides", "Basic Matrix")
+            }
+            TitledMatrix: {
+                return i18n.TrIn("singularity-slides", "Titled Matrix")
+            }
+            BasicPyramid: {
+                return i18n.TrIn("singularity-slides", "Basic Pyramid")
+            }
+            InvertedPyramid: {
+                return i18n.TrIn("singularity-slides", "Inverted Pyramid")
+            }
+            PyramidList: {
+                return i18n.TrIn("singularity-slides", "Pyramid List")
+            }
+            PictureCaption: {
+                return i18n.TrIn("singularity-slides", "Picture Caption List")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "Basic Block List")
+            }
+        }
+    }
+
+    fn Category(self) DiagramCategory {
+        if self == DiagramLayout.BasicProcess || self == DiagramLayout.AccentProcess || self == DiagramLayout.ChevronProcess || self == DiagramLayout.ContinuousArrow || self == DiagramLayout.VerticalProcess || self == DiagramLayout.BendingProcess || self == DiagramLayout.StepUp || self == DiagramLayout.Timeline || self == DiagramLayout.Funnel {
+            return DiagramCategory.Process
+        }
+        if self == DiagramLayout.BasicCycle || self == DiagramLayout.TextCycle || self == DiagramLayout.ContinuousCycle || self == DiagramLayout.SegmentedCycle || self == DiagramLayout.RadialCycle || self == DiagramLayout.Gear {
+            return DiagramCategory.Cycle
+        }
+        if self == DiagramLayout.OrgChart || self == DiagramLayout.Hierarchy || self == DiagramLayout.HorizontalHierarchy {
+            return DiagramCategory.Hierarchy
+        }
+        if self == DiagramLayout.BasicVenn || self == DiagramLayout.LinearVenn || self == DiagramLayout.StackedVenn || self == DiagramLayout.BasicRadial || self == DiagramLayout.Target {
+            return DiagramCategory.Relationship
+        }
+        if self == DiagramLayout.BasicMatrix || self == DiagramLayout.TitledMatrix {
+            return DiagramCategory.Matrix
+        }
+        if self == DiagramLayout.BasicPyramid || self == DiagramLayout.InvertedPyramid || self == DiagramLayout.PyramidList {
+            return DiagramCategory.Pyramid
+        }
+        if self == DiagramLayout.PictureCaption return DiagramCategory.Picture
+        return DiagramCategory.List
+    }
+
+    fn OoxmlId(self) String {
+        var n Option<String> = .None
+        match self {
+            VerticalBulletList: {
+                n = .Some("vList2")
+            }
+            HorizontalBulletList: {
+                n = .Some("hList1")
+            }
+            VerticalBoxList: {
+                n = .Some("vList5")
+            }
+            BasicProcess: {
+                n = .Some("process1")
+            }
+            AccentProcess: {
+                n = .Some("process3")
+            }
+            ChevronProcess: {
+                n = .Some("chevron1")
+            }
+            ContinuousArrow: {
+                n = .Some("hProcess9")
+            }
+            VerticalProcess: {
+                n = .Some("process2")
+            }
+            BendingProcess: {
+                n = .Some("process5")
+            }
+            StepUp: {
+                n = .Some("StepUpProcess")
+            }
+            Timeline: {
+                n = .Some("hProcess11")
+            }
+            Funnel: {
+                n = .Some("funnel1")
+            }
+            BasicCycle: {
+                n = .Some("cycle2")
+            }
+            TextCycle: {
+                n = .Some("cycle1")
+            }
+            ContinuousCycle: {
+                n = .Some("cycle3")
+            }
+            SegmentedCycle: {
+                n = .Some("cycle8")
+            }
+            RadialCycle: {
+                n = .Some("radial6")
+            }
+            Gear: {
+                n = .Some("gear1")
+            }
+            OrgChart: {
+                n = .Some("orgChart1")
+            }
+            Hierarchy: {
+                n = .Some("hierarchy1")
+            }
+            HorizontalHierarchy: {
+                n = .Some("hierarchy2")
+            }
+            BasicVenn: {
+                n = .Some("venn1")
+            }
+            LinearVenn: {
+                n = .Some("venn3")
+            }
+            StackedVenn: {
+                n = .Some("venn2")
+            }
+            BasicRadial: {
+                n = .Some("radial1")
+            }
+            Target: {
+                n = .Some("target1")
+            }
+            BasicMatrix: {
+                n = .Some("matrix3")
+            }
+            TitledMatrix: {
+                n = .Some("matrix1")
+            }
+            BasicPyramid: {
+                n = .Some("pyramid1")
+            }
+            InvertedPyramid: {
+                n = .Some("pyramid3")
+            }
+            PyramidList: {
+                n = .Some("pyramid2")
+            }
+            PictureCaption: {
+                n = .Some("pList1")
+            }
+            _: {
+                n = .Some("default")
+            }
+        }
+        return "urn:microsoft.com/office/officeart/2005/8/layout/" + cells.OrEmpty(n)
+    }
+
+    fn CategoryId(self) String {
+        const subject = self.Category()
+        match subject {
+            Process: {
+                return "process"
+            }
+            Cycle: {
+                return "cycle"
+            }
+            Hierarchy: {
+                return "hierarchy"
+            }
+            Relationship: {
+                return "relationship"
+            }
+            Matrix: {
+                return "matrix"
+            }
+            Pyramid: {
+                return "pyramid"
+            }
+            Picture: {
+                return "picture"
+            }
+            _: {
+                return "list"
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn DiagramLayoutOf(value i32) DiagramLayout {
+    if value == 1 return DiagramLayout.VerticalBulletList
+    if value == 2 return DiagramLayout.HorizontalBulletList
+    if value == 3 return DiagramLayout.VerticalBoxList
+    if value == 4 return DiagramLayout.BasicProcess
+    if value == 5 return DiagramLayout.AccentProcess
+    if value == 6 return DiagramLayout.ChevronProcess
+    if value == 7 return DiagramLayout.ContinuousArrow
+    if value == 8 return DiagramLayout.VerticalProcess
+    if value == 9 return DiagramLayout.BendingProcess
+    if value == 10 return DiagramLayout.StepUp
+    if value == 11 return DiagramLayout.Timeline
+    if value == 12 return DiagramLayout.Funnel
+    if value == 13 return DiagramLayout.BasicCycle
+    if value == 14 return DiagramLayout.TextCycle
+    if value == 15 return DiagramLayout.ContinuousCycle
+    if value == 16 return DiagramLayout.SegmentedCycle
+    if value == 17 return DiagramLayout.RadialCycle
+    if value == 18 return DiagramLayout.Gear
+    if value == 19 return DiagramLayout.OrgChart
+    if value == 20 return DiagramLayout.Hierarchy
+    if value == 21 return DiagramLayout.HorizontalHierarchy
+    if value == 22 return DiagramLayout.BasicVenn
+    if value == 23 return DiagramLayout.LinearVenn
+    if value == 24 return DiagramLayout.StackedVenn
+    if value == 25 return DiagramLayout.BasicRadial
+    if value == 26 return DiagramLayout.Target
+    if value == 27 return DiagramLayout.BasicMatrix
+    if value == 28 return DiagramLayout.TitledMatrix
+    if value == 29 return DiagramLayout.BasicPyramid
+    if value == 30 return DiagramLayout.InvertedPyramid
+    if value == 31 return DiagramLayout.PyramidList
+    if value == 32 return DiagramLayout.PictureCaption
+    DiagramLayout.BlockList
+}
+
+fn DiagramLayoutFromOoxml(id Option<String>, category Option<String>) DiagramLayout {
+    const s = cells.Or(id, "")
+    for l in DiagramLayoutAll().Items() {
+        if l.OoxmlId() == s return l
+    }
+    var n = values.Down(s)
+    const slash = values.LastIndexOf(n, "/", 0)
+    if slash >= 0 {
+        n = cells.Substring(n, slash + 1, -1)
+    }
+    if strings.StartsWith(n, "orgchart") return DiagramLayout.OrgChart
+    if strings.StartsWith(n, "hierarchy") {
+        return DiagramLayout.HorizontalHierarchy if strings.EndsWith(n, "2") || strings.EndsWith(n, "4") else DiagramLayout.Hierarchy
+    }
+    if strings.StartsWith(n, "venn") return DiagramLayout.BasicVenn
+    if strings.StartsWith(n, "pyramid") return DiagramLayout.BasicPyramid
+    if strings.StartsWith(n, "matrix") return DiagramLayout.BasicMatrix
+    if strings.StartsWith(n, "radial") return DiagramLayout.BasicRadial
+    if strings.StartsWith(n, "target") return DiagramLayout.Target
+    if strings.StartsWith(n, "gear") return DiagramLayout.Gear
+    if strings.StartsWith(n, "funnel") return DiagramLayout.Funnel
+    if strings.Contains(n, "chevron") return DiagramLayout.ChevronProcess
+    if strings.StartsWith(n, "cycle") return DiagramLayout.BasicCycle
+    if strings.Contains(n, "process") || strings.StartsWith(n, "arrow") return DiagramLayout.BasicProcess
+    if strings.StartsWith(n, "vlist") return DiagramLayout.VerticalBulletList
+    if strings.StartsWith(n, "hlist") return DiagramLayout.HorizontalBulletList
+    if strings.StartsWith(n, "plist") || strings.Contains(n, "picture") return DiagramLayout.PictureCaption
+    const subject = cells.Or(category, "")
+    if subject == "process" return DiagramLayout.BasicProcess
+    if subject == "cycle" return DiagramLayout.BasicCycle
+    if subject == "hierarchy" return DiagramLayout.OrgChart
+    if subject == "relationship" return DiagramLayout.BasicVenn
+    if subject == "matrix" return DiagramLayout.BasicMatrix
+    if subject == "pyramid" return DiagramLayout.BasicPyramid
+    if subject == "picture" return DiagramLayout.PictureCaption
+    return DiagramLayout.BlockList
+}
+
+fn diagramLayoutAllMade() cells.List<DiagramLayout> {
+    const items = cells.NewList<DiagramLayout>(fn(value DiagramLayout) DiagramLayout { value }, fn(left DiagramLayout, right DiagramLayout) bool { left == right })
+    items.Add(DiagramLayout.BlockList)
+    items.Add(DiagramLayout.VerticalBulletList)
+    items.Add(DiagramLayout.HorizontalBulletList)
+    items.Add(DiagramLayout.VerticalBoxList)
+    items.Add(DiagramLayout.BasicProcess)
+    items.Add(DiagramLayout.AccentProcess)
+    items.Add(DiagramLayout.ChevronProcess)
+    items.Add(DiagramLayout.ContinuousArrow)
+    items.Add(DiagramLayout.VerticalProcess)
+    items.Add(DiagramLayout.BendingProcess)
+    items.Add(DiagramLayout.StepUp)
+    items.Add(DiagramLayout.Timeline)
+    items.Add(DiagramLayout.Funnel)
+    items.Add(DiagramLayout.BasicCycle)
+    items.Add(DiagramLayout.TextCycle)
+    items.Add(DiagramLayout.ContinuousCycle)
+    items.Add(DiagramLayout.SegmentedCycle)
+    items.Add(DiagramLayout.RadialCycle)
+    items.Add(DiagramLayout.Gear)
+    items.Add(DiagramLayout.OrgChart)
+    items.Add(DiagramLayout.Hierarchy)
+    items.Add(DiagramLayout.HorizontalHierarchy)
+    items.Add(DiagramLayout.BasicVenn)
+    items.Add(DiagramLayout.LinearVenn)
+    items.Add(DiagramLayout.StackedVenn)
+    items.Add(DiagramLayout.BasicRadial)
+    items.Add(DiagramLayout.Target)
+    items.Add(DiagramLayout.BasicMatrix)
+    items.Add(DiagramLayout.TitledMatrix)
+    items.Add(DiagramLayout.BasicPyramid)
+    items.Add(DiagramLayout.InvertedPyramid)
+    items.Add(DiagramLayout.PyramidList)
+    items.Add(DiagramLayout.PictureCaption)
+    items.Clone()
+}
+
+@threadlocal
+var diagramLayoutAllKept cells.List<DiagramLayout> = diagramLayoutAllMade()
+
+fn DiagramLayoutAll() cells.List<DiagramLayout> { diagramLayoutAllKept.With(fn(value cells.List<DiagramLayout>) cells.List<DiagramLayout> { value.Clone() }) }
+
+enum DiagramColors {
+    Primary
+    Colorful
+    Gradient
+    Outline
+    Dark
+}
+
+methods DiagramColors {
+    fn Value(self) i32 {
+        match self {
+            Primary: 0
+            Colorful: 1
+            Gradient: 2
+            Outline: 3
+            Dark: 4
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Colorful: {
+                return i18n.TrIn("singularity-slides", "Colorful")
+            }
+            Gradient: {
+                return i18n.TrIn("singularity-slides", "Gradient Range")
+            }
+            Outline: {
+                return i18n.TrIn("singularity-slides", "Transparent Outline")
+            }
+            Dark: {
+                return i18n.TrIn("singularity-slides", "Dark")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "Primary Theme Color")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn DiagramColorsOf(value i32) DiagramColors {
+    if value == 1 return DiagramColors.Colorful
+    if value == 2 return DiagramColors.Gradient
+    if value == 3 return DiagramColors.Outline
+    if value == 4 return DiagramColors.Dark
+    DiagramColors.Primary
+}
+
+fn diagramColorsAllMade() cells.List<DiagramColors> {
+    const items = cells.NewList<DiagramColors>(fn(value DiagramColors) DiagramColors { value }, fn(left DiagramColors, right DiagramColors) bool { left == right })
+    items.Add(DiagramColors.Primary)
+    items.Add(DiagramColors.Colorful)
+    items.Add(DiagramColors.Gradient)
+    items.Add(DiagramColors.Outline)
+    items.Add(DiagramColors.Dark)
+    items.Clone()
+}
+
+@threadlocal
+var diagramColorsAllKept cells.List<DiagramColors> = diagramColorsAllMade()
+
+fn DiagramColorsAll() cells.List<DiagramColors> { diagramColorsAllKept.With(fn(value cells.List<DiagramColors>) cells.List<DiagramColors> { value.Clone() }) }
+
+enum DiagramStyle {
+    Flat
+    Subtle
+    Intense
+    Outlined
+}
+
+methods DiagramStyle {
+    fn Value(self) i32 {
+        match self {
+            Flat: 0
+            Subtle: 1
+            Intense: 2
+            Outlined: 3
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Subtle: {
+                return i18n.TrIn("singularity-slides", "Subtle Effect")
+            }
+            Intense: {
+                return i18n.TrIn("singularity-slides", "Intense Effect")
+            }
+            Outlined: {
+                return i18n.TrIn("singularity-slides", "Outlined")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "Simple Fill")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn DiagramStyleOf(value i32) DiagramStyle {
+    if value == 1 return DiagramStyle.Subtle
+    if value == 2 return DiagramStyle.Intense
+    if value == 3 return DiagramStyle.Outlined
+    DiagramStyle.Flat
+}
+
+fn diagramStyleAllMade() cells.List<DiagramStyle> {
+    const items = cells.NewList<DiagramStyle>(fn(value DiagramStyle) DiagramStyle { value }, fn(left DiagramStyle, right DiagramStyle) bool { left == right })
+    items.Add(DiagramStyle.Flat)
+    items.Add(DiagramStyle.Subtle)
+    items.Add(DiagramStyle.Intense)
+    items.Add(DiagramStyle.Outlined)
+    items.Clone()
+}
+
+@threadlocal
+var diagramStyleAllKept cells.List<DiagramStyle> = diagramStyleAllMade()
+
+fn DiagramStyleAll() cells.List<DiagramStyle> { diagramStyleAllKept.With(fn(value cells.List<DiagramStyle>) cells.List<DiagramStyle> { value.Clone() }) }
+
+struct diagramNodeData {
+    text TextBody
+    children cells.List<DiagramNode>
+    color String
+    image values.Octets
+    imageMime String
+}
+
+struct DiagramNode implements cells.Handle<DiagramNode> {
+    cell cells.Cell<diagramNodeData>
+
+    fn Clone(self) DiagramNode { DiagramNode { cell = self.cell.Clone() } }
+
+    fn Same(self, other DiagramNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Text(self) TextBody { cells.Read(self.cell, fn(data diagramNodeData) TextBody { data.text.Clone() }) }
+
+    fn SetText(self, value TextBody) void { self.cell.Edit(fn(&data diagramNodeData) void capture(value) { data.text = value.Clone() }) }
+
+    fn Children(self) cells.List<DiagramNode> { cells.Read(self.cell, fn(data diagramNodeData) cells.List<DiagramNode> { data.children.Clone() }) }
+
+    fn SetChildren(self, value cells.List<DiagramNode>) void { self.cell.Edit(fn(&data diagramNodeData) void capture(value) { data.children = value.Clone() }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data diagramNodeData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data diagramNodeData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Image(self) values.Octets { cells.Read(self.cell, fn(data diagramNodeData) values.Octets { data.image.Clone() }) }
+
+    fn SetImage(self, value values.Octets) void { self.cell.Edit(fn(&data diagramNodeData) void capture(value) { data.image = value.Clone() }) }
+
+    fn ImageMime(self) String { cells.Read(self.cell, fn(data diagramNodeData) String { strings.Copy(data.imageMime) }) }
+
+    fn SetImageMime(self, value String) void { self.cell.Edit(fn(&data diagramNodeData) void capture(value) { data.imageMime = strings.Copy(value) }) }
+
+    fn Duplicate(self) DiagramNode {
+        const n = NewDiagramNode("")
+        n.SetText(self.Text().Duplicate())
+        for c in self.Children().Items() {
+            n.Children().Add(c.Duplicate())
+        }
+        n.SetColor(self.Color())
+        n.SetImage(self.Image())
+        n.SetImageMime(self.ImageMime())
+        return n
+    }
+
+    fn Plain(self) String {
+        return cells.Strip(values.Replaced(self.Text().PlainText(), "\n", " "))
+    }
+
+    fn SetPlain(self, s String) void {
+        self.Text().SetPlain(s)
+    }
+
+    fn Count(self) i32 {
+        var n = 1
+        for c in self.Children().Items() {
+            n += c.Count()
+        }
+        return n
+    }
+
+    fn Depth(self) i32 {
+        var d = 0
+        for c in self.Children().Items() {
+            d = numeric.MaxInt(d, c.Depth())
+        }
+        return d + 1
+    }
+
+    fn Leaves(self) i32 {
+        if self.Children().Size() == 0 return 1
+        var n = 0
+        for c in self.Children().Items() {
+            n += c.Leaves()
+        }
+        return n
+    }
+}
+
+fn NoDiagramNode() DiagramNode { DiagramNode { cell = cells.NullCell<diagramNodeData>() } }
+
+fn diagramNodeFields() diagramNodeData {
+
+    diagramNodeData {
+        text = NewTextBody()
+        children = cells.Handles<DiagramNode>()
+        color = ""
+        image = values.NoOctets()
+        imageMime = "image/png"
+    }
+}
+
+fn freshDiagramNode() DiagramNode {
+
+    DiagramNode { cell = cells.NewCell(diagramNodeFields()) }
+}
+
+fn NewDiagramNode(plain String) DiagramNode {
+    const made = freshDiagramNode()
+    made.Text().SetPlain(plain)
+    made
+}
+
+struct diagramElementData {
+    layout DiagramLayout
+    colors DiagramColors
+    style DiagramStyle
+    nodes cells.List<DiagramNode>
+    original ForeignElement
+    originalSig String
+    drawing Element
+    layoutId String
+}
+
+struct DiagramElement implements cells.Handle<DiagramElement> {
+    base Element
+    cell cells.Cell<diagramElementData>
+
+    fn Clone(self) DiagramElement { DiagramElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other DiagramElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Layout(self) DiagramLayout { cells.Read(self.cell, fn(data diagramElementData) DiagramLayout { data.layout }) }
+
+    fn SetLayout(self, value DiagramLayout) void { self.cell.Edit(fn(&data diagramElementData) void capture(value) { data.layout = value }) }
+
+    fn Colors(self) DiagramColors { cells.Read(self.cell, fn(data diagramElementData) DiagramColors { data.colors }) }
+
+    fn SetColors(self, value DiagramColors) void { self.cell.Edit(fn(&data diagramElementData) void capture(value) { data.colors = value }) }
+
+    fn Style(self) DiagramStyle { cells.Read(self.cell, fn(data diagramElementData) DiagramStyle { data.style }) }
+
+    fn SetStyle(self, value DiagramStyle) void { self.cell.Edit(fn(&data diagramElementData) void capture(value) { data.style = value }) }
+
+    fn Nodes(self) cells.List<DiagramNode> { cells.Read(self.cell, fn(data diagramElementData) cells.List<DiagramNode> { data.nodes.Clone() }) }
+
+    fn SetNodes(self, value cells.List<DiagramNode>) void { self.cell.Edit(fn(&data diagramElementData) void capture(value) { data.nodes = value.Clone() }) }
+
+    fn Original(self) ForeignElement { cells.Read(self.cell, fn(data diagramElementData) ForeignElement { data.original.Clone() }) }
+
+    fn SetOriginal(self, value ForeignElement) void { self.cell.Edit(fn(&data diagramElementData) void capture(value) { data.original = value.Clone() }) }
+
+    fn OriginalSig(self) String { cells.Read(self.cell, fn(data diagramElementData) String { strings.Copy(data.originalSig) }) }
+
+    fn SetOriginalSig(self, value String) void { self.cell.Edit(fn(&data diagramElementData) void capture(value) { data.originalSig = strings.Copy(value) }) }
+
+    fn Drawing(self) Element { cells.Read(self.cell, fn(data diagramElementData) Element { data.drawing.Clone() }) }
+
+    fn SetDrawing(self, value Element) void { self.cell.Edit(fn(&data diagramElementData) void capture(value) { data.drawing = value.Clone() }) }
+
+    fn LayoutId(self) String { cells.Read(self.cell, fn(data diagramElementData) String { strings.Copy(data.layoutId) }) }
+
+    fn SetLayoutId(self, value String) void { self.cell.Edit(fn(&data diagramElementData) void capture(value) { data.layoutId = strings.Copy(value) }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Diagram
+    }
+
+    fn Duplicate(self) Element {
+        const d = NewDiagramElement()
+        self.base.CopyBase(d.base)
+        d.SetLayout(self.Layout())
+        d.SetColors(self.Colors())
+        d.SetStyle(self.Style())
+        for n in self.Nodes().Items() {
+            d.Nodes().Add(n.Duplicate())
+        }
+        d.SetOriginal(self.Original().Duplicate().AsForeignElement() if !self.Original().IsNull() else NoForeignElement())
+        d.SetOriginalSig(self.OriginalSig())
+        d.SetDrawing(self.Drawing().Duplicate() if !self.Drawing().IsNull() else NoElement())
+        d.SetLayoutId(self.LayoutId())
+        return d.base.Clone()
+    }
+
+    fn Signature(self) String {
+        const sb = cells.NewWriter()
+        sb.Append(format.I32(self.Layout().Value()) + "|" + format.I32(self.Colors().Value()) + "|" + format.I32(self.Style().Value()) + "|" + values.Fixed(self.base.X(), 2) + "|" + values.Fixed(self.base.Y(), 2) + "|" + values.Fixed(self.base.W(), 2) + "|" + values.Fixed(self.base.H(), 2) + "|" + values.Fixed(self.base.Rotation(), 2))
+        for n in self.Nodes().Items() {
+            DiagramElementSigNode(sb, n)
+        }
+        return sb.Text()
+    }
+
+    fn Pristine(self) bool {
+        return !self.Original().IsNull() && self.OriginalSig() != "" && self.OriginalSig() == self.Signature()
+    }
+
+    fn MarkPristine(self) void {
+        self.SetOriginalSig(self.Signature())
+    }
+
+    fn MoveBy(self, dx f64, dy f64) void {
+        const was = self.Pristine()
+        self.base.ownMoveBy(dx, dy)
+        if !self.Drawing().IsNull() {
+            self.Drawing().MoveBy(dx, dy)
+        }
+        if was {
+            self.MarkPristine()
+        }
+    }
+
+    fn ScaleInto(self, nx f64, ny f64, nw f64, nh f64) void {
+        if !self.Drawing().IsNull() {
+            const sx = nw / self.base.W() if self.base.W() > 0.0 else 1.0
+            const sy = nh / self.base.H() if self.base.H() > 0.0 else 1.0
+            self.Drawing().ScaleInto(nx + (self.Drawing().X() - self.base.X()) * sx, ny + (self.Drawing().Y() - self.base.Y()) * sy, self.Drawing().W() * sx, self.Drawing().H() * sy)
+        }
+        self.base.SetGeometry(nx, ny, nw, nh)
+        self.SetDrawing(NoElement())
+    }
+
+    fn Build(self) cells.List<Element> {
+        return NewDiagramEngine(self).Run()
+    }
+
+    fn Sample(self, count i32) void {
+        self.Nodes().Clear()
+        for i in range(0, count, 1) {
+            self.Nodes().Add(NewDiagramNode(i18n.TrIn("singularity-slides", "Text")))
+        }
+        if self.Layout().Category() == DiagramCategory.Hierarchy {
+            const root = NewDiagramNode(i18n.TrIn("singularity-slides", "Text"))
+            for i in range(0, 3, 1) {
+                root.Children().Add(NewDiagramNode(i18n.TrIn("singularity-slides", "Text")))
+            }
+            self.Nodes().Clear()
+            self.Nodes().Add(root.Clone())
+        }
+    }
+
+    fn Flat(self) cells.List<DiagramNode> {
+        const list = cells.Handles<DiagramNode>()
+        for n in self.Nodes().Items() {
+            DiagramElementCollect(n, list)
+        }
+        return list
+    }
+
+    fn ParentOf(self, target DiagramNode) DiagramNode {
+        for n in self.Nodes().Items() {
+            const p = DiagramElementFindParent(n, target)
+            if !p.IsNull() return p.Clone()
+        }
+        return NoDiagramNode()
+    }
+
+    fn SiblingsOf(self, n DiagramNode) cells.List<DiagramNode> {
+        const p = self.ParentOf(n)
+        return p.Children() if !p.IsNull() else self.Nodes()
+    }
+
+    fn AddAfter(self, n DiagramNode, added DiagramNode) void {
+        const list = self.SiblingsOf(n)
+        list.Insert(list.IndexOf(n) + 1, added.Clone())
+    }
+
+    fn AddBefore(self, n DiagramNode, added DiagramNode) void {
+        const list = self.SiblingsOf(n)
+        list.Insert(list.IndexOf(n), added.Clone())
+    }
+
+    fn Demote(self, n DiagramNode) bool {
+        const list = self.SiblingsOf(n)
+        const i = list.IndexOf(n)
+        if i <= 0 return false
+        discard list.RemoveAt(i)
+        list.At(i - 1).Children().Add(n.Clone())
+        return true
+    }
+
+    fn Promote(self, n DiagramNode) bool {
+        const p = self.ParentOf(n)
+        if p.IsNull() return false
+        const outer = self.SiblingsOf(p)
+        const pi = outer.IndexOf(p)
+        const ci = p.Children().IndexOf(n)
+        const tail = cells.Handles<DiagramNode>()
+        for k in range(ci + 1, p.Children().Size(), 1) {
+            tail.Add(p.Children().At(k))
+        }
+        while p.Children().Size() > ci {
+            discard p.Children().RemoveAt(p.Children().Size() - 1)
+        }
+        n.Children().AddAll(tail)
+        outer.Insert(pi + 1, n.Clone())
+        return true
+    }
+
+    fn Move(self, n DiagramNode, delta i32) bool {
+        const list = self.SiblingsOf(n)
+        const i = list.IndexOf(n)
+        const j = i + delta
+        if i < 0 || j < 0 || j >= list.Size() return false
+        discard list.RemoveAt(i)
+        list.Insert(j, n.Clone())
+        return true
+    }
+
+    fn Remove(self, n DiagramNode) void {
+        const list = self.SiblingsOf(n)
+        const i = list.IndexOf(n)
+        if i < 0 return
+        discard list.RemoveAt(i)
+        for k in range(n.Children().Size() - 1, 0 - 1, -1) {
+            list.Insert(i, n.Children().At(k))
+        }
+    }
+
+    fn DisplayName(self) String {
+        return self.base.Name() if self.base.Name() != "" else i18n.Fill1(i18n.TrIn("singularity-slides", "SmartArt: %s"), self.Layout().Label())
+    }
+}
+
+fn NoDiagramElement() DiagramElement { DiagramElement { base = NoElement() cell = cells.NullCell<diagramElementData>() } }
+
+fn diagramElementFields() diagramElementData {
+
+    diagramElementData {
+        layout = DiagramLayout.BlockList
+        colors = DiagramColors.Primary
+        style = DiagramStyle.Flat
+        nodes = cells.Handles<DiagramNode>()
+        original = NoForeignElement()
+        originalSig = ""
+        drawing = NoElement()
+        layoutId = ""
+    }
+}
+
+fn freshDiagramElement() DiagramElement {
+    const cell0 = cells.NewCell(diagramElementFields())
+    DiagramElement { base = Element { cell = cells.NewCell(elementFields()) sort = .DiagramElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewDiagramElement() DiagramElement {
+    const made = freshDiagramElement()
+    made
+}
+
+fn DiagramElementSigNode(sb cells.Writer, n DiagramNode) void {
+    sb.Append("[")
+    sb.Append(n.Plain())
+    for p in n.Text().Paragraphs().Items() {
+        for r in p.Runs().Items() {
+            sb.Append(format.I32(r.Bold()) + format.I32(r.Italic()) + values.General(r.Size(), 6) + r.Color() + r.Font())
+        }
+    }
+    sb.Append(n.Color())
+    if !n.Image().IsNull() {
+        sb.Append(format.U32(n.Image().Hash()))
+    }
+    for c in n.Children().Items() {
+        DiagramElementSigNode(sb, c)
+    }
+    sb.Append("]")
+}
+
+fn DiagramElementCollect(n DiagramNode, list cells.List<DiagramNode>) void {
+    list.Add(n.Clone())
+    for c in n.Children().Items() {
+        DiagramElementCollect(c, list)
+    }
+}
+
+fn DiagramElementFindParent(n DiagramNode, target DiagramNode) DiagramNode {
+    for c in n.Children().Items() {
+        if c.Same(target) return n.Clone()
+        const p = DiagramElementFindParent(c, target)
+        if !p.IsNull() return p.Clone()
+    }
+    return NoDiagramNode()
+}
+
+struct placedData {
+    node DiagramNode
+    cx f64
+    depth i32
+    kids cells.List<Placed>
+}
+
+struct Placed implements cells.Handle<Placed> {
+    cell cells.Cell<placedData>
+
+    fn Clone(self) Placed { Placed { cell = self.cell.Clone() } }
+
+    fn Same(self, other Placed) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Node(self) DiagramNode { cells.Read(self.cell, fn(data placedData) DiagramNode { data.node.Clone() }) }
+
+    fn SetNode(self, value DiagramNode) void { self.cell.Edit(fn(&data placedData) void capture(value) { data.node = value.Clone() }) }
+
+    fn Cx(self) f64 { cells.Read(self.cell, fn(data placedData) f64 { data.cx }) }
+
+    fn SetCx(self, value f64) void { self.cell.Edit(fn(&data placedData) void capture(value) { data.cx = value }) }
+
+    fn Depth(self) i32 { cells.Read(self.cell, fn(data placedData) i32 { data.depth }) }
+
+    fn SetDepth(self, value i32) void { self.cell.Edit(fn(&data placedData) void capture(value) { data.depth = value }) }
+
+    fn Kids(self) cells.List<Placed> { cells.Read(self.cell, fn(data placedData) cells.List<Placed> { data.kids.Clone() }) }
+
+    fn SetKids(self, value cells.List<Placed>) void { self.cell.Edit(fn(&data placedData) void capture(value) { data.kids = value.Clone() }) }
+}
+
+fn NoPlaced() Placed { Placed { cell = cells.NullCell<placedData>() } }
+
+fn placedFields() placedData {
+
+    placedData {
+        node = NoDiagramNode()
+        cx = 0.0
+        depth = 0
+        kids = cells.Handles<Placed>()
+    }
+}
+
+fn freshPlaced() Placed {
+
+    Placed { cell = cells.NewCell(placedFields()) }
+}
+
+fn NewPlaced() Placed {
+    const made = freshPlaced()
+    made
+}
+
+struct diagramEngineData {
+    d DiagramElement
+    result cells.List<Element>
+    x f64
+    y f64
+    w f64
+    h f64
+    total i32
+    cursor f64
+}
+
+struct DiagramEngine implements cells.Handle<DiagramEngine> {
+    cell cells.Cell<diagramEngineData>
+
+    fn Clone(self) DiagramEngine { DiagramEngine { cell = self.cell.Clone() } }
+
+    fn Same(self, other DiagramEngine) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn D(self) DiagramElement { cells.Read(self.cell, fn(data diagramEngineData) DiagramElement { data.d.Clone() }) }
+
+    fn SetD(self, value DiagramElement) void { self.cell.Edit(fn(&data diagramEngineData) void capture(value) { data.d = value.Clone() }) }
+
+    fn Result(self) cells.List<Element> { cells.Read(self.cell, fn(data diagramEngineData) cells.List<Element> { data.result.Clone() }) }
+
+    fn SetResult(self, value cells.List<Element>) void { self.cell.Edit(fn(&data diagramEngineData) void capture(value) { data.result = value.Clone() }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data diagramEngineData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data diagramEngineData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data diagramEngineData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data diagramEngineData) void capture(value) { data.y = value }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data diagramEngineData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data diagramEngineData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data diagramEngineData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data diagramEngineData) void capture(value) { data.h = value }) }
+
+    fn Total(self) i32 { cells.Read(self.cell, fn(data diagramEngineData) i32 { data.total }) }
+
+    fn SetTotal(self, value i32) void { self.cell.Edit(fn(&data diagramEngineData) void capture(value) { data.total = value }) }
+
+    fn Cursor(self) f64 { cells.Read(self.cell, fn(data diagramEngineData) f64 { data.cursor }) }
+
+    fn SetCursor(self, value f64) void { self.cell.Edit(fn(&data diagramEngineData) void capture(value) { data.cursor = value }) }
+
+    fn FillFor(self, index i32, count i32, level i32) String {
+        const subject = self.D().Colors()
+        match subject {
+            Colorful: {
+                return ColorSpecTint("accent" + format.I32(index % 6 + 1), 0.2, 0.8) if level > 0 else "accent" + format.I32(index % 6 + 1)
+            }
+            Gradient: {
+                const t = f64.From(index) / f64.From(count - 1) if count > 1 else 0.0
+                return ColorSpecTint("accent1", 0.2, 0.8) if level > 0 else ColorSpecTint("accent1", 1.0 - t * 0.5, t * 0.5)
+            }
+            Outline: {
+                return "lt1"
+            }
+            Dark: {
+                return ColorSpecTint("dk2", 0.2, 0.8) if level > 0 else "dk2"
+            }
+            _: {
+                return ColorSpecTint("accent1", 0.2, 0.8) if level > 0 else "accent1"
+            }
+        }
+    }
+
+    fn TextFor(self, level i32) String {
+        if self.D().Colors() == DiagramColors.Outline || level > 0 return "dk1"
+        return "lt1"
+    }
+
+    fn Style(self, s ShapeElement, index i32, count i32, level i32) void {
+        var c = self.FillFor(index, count, level)
+        const ov = self.D().Nodes().At(index).Color() if index < self.D().Nodes().Size() && level == 0 else ""
+        if ov != "" {
+            c = strings.Copy(ov)
+        }
+        if self.D().Style() == DiagramStyle.Intense {
+            s.SetFill(NewFillGradient(ColorSpecTint(c, 0.8, 0.2), ColorSpecTint(c, 0.85, 0.0), 90.0, false))
+        } else {
+            s.SetFill(NewFillSolid(c))
+        }
+        if self.D().Colors() == DiagramColors.Outline || self.D().Style() == DiagramStyle.Outlined {
+            s.base.Line().SetColor("accent1" if self.D().Colors() == DiagramColors.Outline else ColorSpecTint(c, 0.75, 0.0))
+            s.base.Line().SetWidth(1.5)
+        } else {
+            s.base.Line().SetColor("lt1")
+            s.base.Line().SetWidth(1.0)
+        }
+        if self.D().Style() == DiagramStyle.Subtle || self.D().Style() == DiagramStyle.Intense {
+            s.base.Shadow().SetEnabled(true)
+            s.base.Shadow().SetBlur(6.0)
+            s.base.Shadow().SetDistance(2.0)
+            s.base.Shadow().SetOpacity(0.3)
+        }
+    }
+
+    fn BodyOf(self, n DiagramNode, level i32, withChildren bool, align TextAlign) TextBody {
+        const b = n.Text().Duplicate() if !n.IsNull() else NewTextBody()
+        if b.Paragraphs().Size() == 0 {
+            b.Paragraphs().Add(NewParagraph(""))
+        }
+        for p in b.Paragraphs().Items() {
+            p.SetAlign(align)
+            p.SetBullet(BulletKind.None)
+            for r in p.Runs().Items() {
+                if r.Color() == "" {
+                    r.SetColor(self.TextFor(level))
+                }
+            }
+        }
+        if withChildren && !n.IsNull() {
+            for c in n.Children().Items() {
+                self.AppendBullets(b, c, 0, self.TextFor(level))
+            }
+        }
+        b.SetAnchor(TextAnchor.Middle)
+        b.SetAnchorSet(true)
+        b.SetAutofit(AutoFit.Shrink)
+        const ins = numeric.Min(self.W(), self.H()) * 0.015 + 2.0
+        b.SetInsetLeft(ins)
+        b.SetInsetRight(ins)
+        b.SetInsetTop(ins * 0.5)
+        b.SetInsetBottom(ins * 0.5)
+        for p2 in b.Paragraphs().Items() {
+            for r in p2.Runs().Items() {
+                if r.Size() <= 0.0 {
+                    r.SetSize(16.0 if level > 0 else 24.0)
+                }
+            }
+        }
+        return b
+    }
+
+    fn AppendBullets(self, b TextBody, n DiagramNode, depth i32, color String) void {
+        const src = n.Text().Paragraphs().At(0) if n.Text().Paragraphs().Size() > 0 else NewParagraph("")
+        const p = src.Duplicate()
+        p.SetAlign(TextAlign.Left)
+        p.SetBullet(BulletKind.Char)
+        p.SetBulletChar("•")
+        p.SetLevel(depth)
+        for r in p.Runs().Items() {
+            if r.Color() == "" {
+                r.SetColor(strings.Copy(color))
+            }
+            if r.Size() <= 0.0 {
+                r.SetSize(16.0)
+            }
+        }
+        b.Paragraphs().Add(p.Clone())
+        for c in n.Children().Items() {
+            self.AppendBullets(b, c, depth + 1, color)
+        }
+    }
+
+    fn BulletsOf(self, n DiagramNode, color String) TextBody {
+        const b = NewTextBody()
+        for c in n.Children().Items() {
+            self.AppendBullets(b, c, 0, color)
+        }
+        if b.Paragraphs().Size() == 0 {
+            b.Paragraphs().Add(NewParagraph(""))
+        }
+        b.SetAnchor(TextAnchor.Top)
+        b.SetAnchorSet(true)
+        b.SetAutofit(AutoFit.Shrink)
+        return b
+    }
+
+    fn Box(self, x f64, y f64, w f64, h f64, preset String, index i32, count i32, level i32, text TextBody) ShapeElement {
+        const s = NewShapeElement(ShapeKind.Preset)
+        s.SetPreset(strings.Copy(preset))
+        if ShapeKindIsNative(preset) {
+            s.SetShape(ShapeKindFromOoxml(preset))
+        }
+        if s.Shape() == ShapeKind.RoundRect {
+            s.SetCorner(0.1)
+        }
+        s.base.SetGeometry(self.X() + x, self.Y() + y, numeric.Max(w, 1.0), numeric.Max(h, 1.0))
+        self.Style(s, index, count, level)
+        s.SetText(text.Clone())
+        self.SetTotal(self.Total() + 1)
+        s.base.SetIdValue(self.Total())
+        self.Result().Add(s.base.Clone())
+        return s
+    }
+
+    fn Label(self, x f64, y f64, w f64, h f64, n DiagramNode, align TextAlign, color String) ShapeElement {
+        const s = NewShapeElement(ShapeKind.Rect)
+        s.SetTextBox(true)
+        s.base.SetGeometry(self.X() + x, self.Y() + y, numeric.Max(w, 1.0), numeric.Max(h, 1.0))
+        s.SetFill(NewFillNone())
+        s.base.Line().SetColor("")
+        const b = self.BodyOf(n, 1, false, align)
+        for p in b.Paragraphs().Items() {
+            for r in p.Runs().Items() {
+                r.SetColor(strings.Copy(color))
+            }
+        }
+        s.SetText(b.Clone())
+        self.SetTotal(self.Total() + 1)
+        s.base.SetIdValue(self.Total())
+        self.Result().Add(s.base.Clone())
+        return s
+    }
+
+    fn Line(self, x1 f64, y1 f64, x2 f64, y2 f64, color String, arrow bool) void {
+        const s = NewShapeElement(ShapeKind.Line)
+        const lx = numeric.Min(x1, x2)
+        const ly = numeric.Min(y1, y2)
+        s.base.SetGeometry(self.X() + lx, self.Y() + ly, numeric.Abs(x2 - x1), numeric.Abs(y2 - y1))
+        s.base.SetFlipH(x2 < x1)
+        s.base.SetFlipV(y2 < y1)
+        s.SetFill(NewFillNone())
+        s.base.Line().SetColor("accent1" if self.D().Colors() == DiagramColors.Outline else ColorSpecTint(color, 0.75, 0.0))
+        s.base.Line().SetWidth(1.5)
+        if arrow {
+            s.base.Line().SetTail(ArrowKind.Triangle)
+        }
+        self.SetTotal(self.Total() + 1)
+        s.base.SetIdValue(self.Total())
+        self.Result().Add(s.base.Clone())
+    }
+
+    fn Arrow(self, cx f64, cy f64, size f64, angleDeg f64, index i32, count i32) void {
+        const s = self.Box(cx - size / 2.0, cy - size * 0.35, size, size * 0.7, "rightArrow", index, count, 1, NoTextBody())
+        s.SetFill(NewFillSolid(ColorSpecTint(self.FillFor(index, count, 0), 0.6, 0.4)))
+        s.base.Line().SetColor("")
+        s.base.Shadow().SetEnabled(false)
+        s.base.SetRotation(angleDeg)
+    }
+
+    fn Run(self) cells.List<Element> {
+        const n = self.D().Nodes()
+        if n.Size() == 0 return self.Result()
+        const subject = self.D().Layout()
+        match subject {
+            VerticalBulletList: {
+                self.VerticalBullets()
+            }
+            HorizontalBulletList: {
+                self.HorizontalBullets()
+            }
+            VerticalBoxList: {
+                self.VerticalBox()
+            }
+            BasicProcess: {
+                self.Process(false)
+            }
+            AccentProcess: {
+                self.Process(true)
+            }
+            ChevronProcess: {
+                self.Chevrons()
+            }
+            ContinuousArrow: {
+                self.ContinuousArrow()
+            }
+            VerticalProcess: {
+                self.VerticalProcess()
+            }
+            BendingProcess: {
+                self.Bending()
+            }
+            StepUp: {
+                self.StepUp()
+            }
+            Timeline: {
+                self.Timeline()
+            }
+            Funnel: {
+                self.Funnel()
+            }
+            BasicCycle: {
+                self.Cycle(true, false)
+            }
+            TextCycle: {
+                self.Cycle(false, false)
+            }
+            ContinuousCycle: {
+                self.Cycle(true, true)
+            }
+            SegmentedCycle: {
+                self.Segmented()
+            }
+            RadialCycle: {
+                self.Radial(true)
+            }
+            BasicRadial: {
+                self.Radial(false)
+            }
+            Gear: {
+                self.Gears()
+            }
+            OrgChart: {
+                self.Tree(true, true)
+            }
+            Hierarchy: {
+                self.Tree(true, false)
+            }
+            HorizontalHierarchy: {
+                self.Tree(false, false)
+            }
+            BasicVenn: {
+                self.Venn()
+            }
+            LinearVenn: {
+                self.LinearVenn()
+            }
+            StackedVenn: {
+                self.StackedVenn()
+            }
+            Target: {
+                self.Target()
+            }
+            BasicMatrix: {
+                self.Matrix(false)
+            }
+            TitledMatrix: {
+                self.Matrix(true)
+            }
+            BasicPyramid: {
+                self.Pyramid(false, false)
+            }
+            InvertedPyramid: {
+                self.Pyramid(true, false)
+            }
+            PyramidList: {
+                self.Pyramid(false, true)
+            }
+            PictureCaption: {
+                self.Pictures()
+            }
+            _: {
+                self.BlockList()
+            }
+        }
+        return self.Result()
+    }
+
+    fn Grid(self, count i32, aspect f64, &cols i32, &rows i32, &cw f64, &ch f64, gap f64) void {
+        var best = 1
+        var bestSize = 0.0
+        for c in range(1, count + 1, 1) {
+            const r = (count + c - 1) / c
+            const w = (self.W() - gap * f64.From(c - 1)) / f64.From(c)
+            const h = (self.H() - gap * f64.From(r - 1)) / f64.From(r)
+            const size = numeric.Min(w, h * aspect)
+            if size > bestSize {
+                bestSize = size
+                best = c
+            }
+        }
+        cols = best
+        rows = (count + best - 1) / best
+        cw = bestSize
+        ch = bestSize / aspect
+    }
+
+    fn BlockList(self) void {
+        const n = self.D().Nodes().Size()
+        const gap = numeric.Min(self.W(), self.H()) * 0.04
+        var cols = 0
+        var rows = 0
+        var cw = 0.0
+        var ch = 0.0
+        self.Grid(n, 1.6, &cols, &rows, &cw, &ch, gap)
+        const oy = (self.H() - f64.From(rows) * ch - f64.From(rows - 1) * gap) / 2.0
+        for i in range(0, n, 1) {
+            const r = i / cols
+            const c = i % cols
+            const inRow = n - r * cols if r == rows - 1 else cols
+            const ox = (self.W() - f64.From(inRow) * cw - f64.From(inRow - 1) * gap) / 2.0
+            discard self.Box(ox + f64.From(c) * (cw + gap), oy + f64.From(r) * (ch + gap), cw, ch, "rect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
+        }
+    }
+
+    fn VerticalBullets(self) void {
+        const n = self.D().Nodes().Size()
+        const gap = self.H() * 0.02
+        var units = 0.0
+        for node in self.D().Nodes().Items() {
+            units += 1.0 + f64.From(node.Children().Size()) * 0.7
+        }
+        const unit = (self.H() - gap * f64.From(n - 1)) / numeric.Max(units, 1.0)
+        var y = 0.0
+        for i in range(0, n, 1) {
+            const node2 = self.D().Nodes().At(i)
+            const hh = unit
+            discard self.Box(0.0, y, self.W(), hh, "roundRect", i, n, 0, self.BodyOf(node2, 0, false, TextAlign.Left))
+            y += hh
+            if node2.Children().Size() > 0 {
+                const bh = unit * f64.From(node2.Children().Size()) * 0.7
+                const s = self.Box(0.0, y, self.W(), bh, "rect", i, n, 1, self.BulletsOf(node2, "dk1"))
+                s.SetFill(NewFillNone())
+                s.base.Line().SetColor("")
+                s.base.Shadow().SetEnabled(false)
+                y += bh
+            }
+            y += gap
+        }
+    }
+
+    fn HorizontalBullets(self) void {
+        const n = self.D().Nodes().Size()
+        const gap = self.W() * 0.02
+        const cw = (self.W() - gap * f64.From(n - 1)) / f64.From(n)
+        for i in range(0, n, 1) {
+            const x = f64.From(i) * (cw + gap)
+            discard self.Box(x, 0.0, cw, self.H() * 0.25, "rect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, false, TextAlign.Center))
+            const s = self.Box(x, self.H() * 0.25, cw, self.H() * 0.75, "rect", i, n, 1, self.BulletsOf(self.D().Nodes().At(i), "dk1"))
+            s.base.Shadow().SetEnabled(false)
+        }
+    }
+
+    fn VerticalBox(self) void {
+        const n = self.D().Nodes().Size()
+        const gap = self.H() * 0.03
+        const rh = (self.H() - gap * f64.From(n - 1)) / f64.From(n)
+        for i in range(0, n, 1) {
+            const y = f64.From(i) * (rh + gap)
+            const back = self.Box(self.W() * 0.1, y, self.W() * 0.9, rh, "rect", i, n, 1, self.BulletsOf(self.D().Nodes().At(i), "dk1"))
+            back.Text().SetInsetLeft(self.W() * 0.3)
+            back.base.Shadow().SetEnabled(false)
+            discard self.Box(0.0, y + rh * 0.15, self.W() * 0.35, rh * 0.7, "roundRect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, false, TextAlign.Center))
+        }
+    }
+
+    fn Process(self, accent bool) void {
+        const n = self.D().Nodes().Size()
+        const aw = self.W() * 0.06
+        const bw = (self.W() - aw * 1.6 * f64.From(n - 1)) / f64.From(n)
+        const bh = numeric.Min(self.H() * (0.35 if accent else 0.6), bw * 0.9)
+        const y = self.H() * 0.1 if accent else (self.H() - bh) / 2.0
+        for i in range(0, n, 1) {
+            const x = f64.From(i) * (bw + aw * 1.6)
+            discard self.Box(x, y, bw, bh, "roundRect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, !accent, TextAlign.Center))
+            if accent && self.D().Nodes().At(i).Children().Size() > 0 {
+                const s = self.Box(x + bw * 0.1, y + bh * 0.8, bw * 0.8, self.H() - y - bh * 0.8 - self.H() * 0.05, "rect", i, n, 1, self.BulletsOf(self.D().Nodes().At(i), "dk1"))
+                s.base.Shadow().SetEnabled(false)
+                discard self.Result().Remove(s.base)
+                self.Result().Insert(self.Result().Size() - 1, s.base.Clone())
+            }
+            if i < n - 1 {
+                self.Arrow(x + bw + aw * 0.8, y + bh / 2.0, aw, 0.0, i, n)
+            }
+        }
+    }
+
+    fn Chevrons(self) void {
+        const n = self.D().Nodes().Size()
+        const overlap = 0.12
+        const cw = self.W() / (f64.From(n) - overlap * f64.From(n - 1))
+        const ch = numeric.Min(self.H(), cw * 0.4)
+        const y = (self.H() - ch) / 2.0
+        for i in range(0, n, 1) {
+            discard self.Box(f64.From(i) * cw * (1.0 - overlap), y, cw, ch, "homePlate" if i == 0 else "chevron", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
+        }
+    }
+
+    fn ContinuousArrow(self) void {
+        const n = self.D().Nodes().Size()
+        const back = self.Box(0.0, 0.0, self.W(), self.H(), "rightArrow", 0, n, 1, NoTextBody())
+        back.base.Shadow().SetEnabled(false)
+        back.base.Line().SetColor("")
+        const cw = self.W() * 0.85 / f64.From(n)
+        const s = numeric.Min(cw * 0.85, self.H() * 0.45)
+        for i in range(0, n, 1) {
+            discard self.Box(f64.From(i) * cw + (cw - s) / 2.0, (self.H() - s) / 2.0, s, s, "roundRect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
+        }
+    }
+
+    fn VerticalProcess(self) void {
+        const n = self.D().Nodes().Size()
+        const ah = self.H() * 0.08
+        const bh = (self.H() - ah * 1.5 * f64.From(n - 1)) / f64.From(n)
+        const bw = numeric.Min(self.W(), bh * 3.5)
+        const x = (self.W() - bw) / 2.0
+        for i in range(0, n, 1) {
+            const y = f64.From(i) * (bh + ah * 1.5)
+            discard self.Box(x, y, bw, bh, "roundRect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
+            if i < n - 1 {
+                self.Arrow(self.W() / 2.0, y + bh + ah * 0.75, ah, 90.0, i, n)
+            }
+        }
+    }
+
+    fn Bending(self) void {
+        const n = self.D().Nodes().Size()
+        const cols = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(numeric.Sqrt(f64.From(n) * self.W() / self.H() / 1.4))))
+        const rows = (n + cols - 1) / cols
+        const aw = self.W() * 0.05
+        const cw = (self.W() - aw * 1.6 * f64.From(cols - 1)) / f64.From(cols)
+        const ch = numeric.Min((self.H() - self.H() * 0.08 * f64.From(rows - 1)) / f64.From(rows), cw * 0.6)
+        const gapy = (self.H() - ch * f64.From(rows)) / f64.From(rows - 1) if rows > 1 else 0.0
+        for i in range(0, n, 1) {
+            const r = i / cols
+            const c = i % cols
+            const x = f64.From(c) * (cw + aw * 1.6)
+            const y = f64.From(r) * (ch + gapy)
+            discard self.Box(x, y, cw, ch, "rect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
+            if i < n - 1 {
+                if c < cols - 1 {
+                    self.Arrow(x + cw + aw * 0.8, y + ch / 2.0, aw, 0.0, i, n)
+                } else {
+                    self.Line(x + cw / 2.0, y + ch, cw / 2.0 if cols > 1 else x + cw / 2.0, y + ch + gapy, "accent1", true)
+                }
+            }
+        }
+    }
+
+    fn StepUp(self) void {
+        const n = self.D().Nodes().Size()
+        const sw = self.W() / f64.From(n)
+        const sh = self.H() / f64.From(n + 1)
+        for i in range(0, n, 1) {
+            const x = f64.From(i) * sw
+            const y = self.H() - f64.From(i + 1) * sh - sh
+            const s = self.Box(x, y + sh, sw, self.H() - y - sh, "rect", i, n, 1, NoTextBody())
+            s.base.Shadow().SetEnabled(false)
+            s.base.Line().SetColor("")
+            discard self.Box(x, y, sw, sh, "rect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
+        }
+    }
+
+    fn Timeline(self) void {
+        const n = self.D().Nodes().Size()
+        self.Line(0.0, self.H() / 2.0, self.W(), self.H() / 2.0, "accent1", true)
+        const cw = self.W() / f64.From(n)
+        const r = numeric.Min(cw, self.H()) * 0.12
+        for i in range(0, n, 1) {
+            const cx = cw * (f64.From(i) + 0.5)
+            discard self.Box(cx - r / 2.0, self.H() / 2.0 - r / 2.0, r, r, "ellipse", i, n, 0, NoTextBody())
+            const above = i % 2 == 0
+            discard self.Label(cx - cw / 2.0, self.H() * 0.05 if above else self.H() / 2.0 + r, cw, self.H() / 2.0 - r - self.H() * 0.05, self.D().Nodes().At(i), TextAlign.Center, "dk1")
+        }
+    }
+
+    fn Funnel(self) void {
+        const n = self.D().Nodes().Size()
+        const top = numeric.MaxInt(n - 1, 1)
+        const fw = numeric.Min(self.W() * 0.6, self.H() * 0.9)
+        const fx = (self.W() - fw) / 2.0
+        const f = self.Box(fx, self.H() * 0.25, fw, self.H() * 0.5, "funnel", 0, n, 1, NoTextBody())
+        f.SetFill(NewFillSolid(ColorSpecTint("accent1", 0.4, 0.6)))
+        const r = numeric.Min(fw / f64.From(top + 1), self.H() * 0.25)
+        var i = 0
+        while i < top && i < n {
+            const cx = fx + fw * f64.From(i + 1) / f64.From(top + 1)
+            discard self.Box(cx - r / 2.0, self.H() * 0.28 + r * 0.2 * f64.From(i % 2), r, r, "ellipse", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, false, TextAlign.Center))
+            i += 1
+        }
+        if n > 1 {
+            const lw = fw * 0.8
+            discard self.Box((self.W() - lw) / 2.0, self.H() * 0.8, lw, self.H() * 0.2, "roundRect", n - 1, n, 0, self.BodyOf(self.D().Nodes().At(n - 1), 0, true, TextAlign.Center))
+        }
+    }
+
+    fn Cycle(self, shapes bool, ring bool) void {
+        const n = self.D().Nodes().Size()
+        const cx = self.W() / 2.0
+        const cy = self.H() / 2.0
+        const r0 = numeric.Min(self.W(), self.H()) * 0.36
+        const s = numeric.Min(2.0 * numeric.Pi() * r0 / f64.From(n) * 0.55, numeric.Min(self.W(), self.H()) * 0.3)
+        const r = numeric.Min(self.W(), self.H()) / 2.0 - s / 2.0 - 2.0
+        if ring {
+            const rr = r * 1.02
+            const arc = self.Box(cx - rr, cy - rr, rr * 2.0, rr * 2.0, "blockArc", 0, n, 1, NoTextBody())
+            arc.AdjustValues().Set("adj1", 10800000.0)
+            arc.AdjustValues().Set("adj2", 10799999.0)
+            arc.AdjustValues().Set("adj3", 8000.0)
+            arc.SetFill(NewFillSolid(ColorSpecTint("accent1", 0.4, 0.6)))
+            arc.base.Line().SetColor("")
+        }
+        for i in range(0, n, 1) {
+            const a = -numeric.Pi() / 2.0 + 2.0 * numeric.Pi() * f64.From(i) / f64.From(n)
+            const px = cx + r * numeric.Cos(a)
+            const py = cy + r * numeric.Sin(a)
+            if shapes {
+                discard self.Box(px - s / 2.0, py - s / 2.0, s, s, "roundRect" if ring else "ellipse", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
+            } else {
+                discard self.Label(px - s, py - s / 2.0, s * 2.0, s, self.D().Nodes().At(i), TextAlign.Center, "dk1")
+            }
+            if !ring && n > 1 {
+                const am = a + numeric.Pi() / f64.From(n)
+                self.Arrow(cx + r * numeric.Cos(am), cy + r * numeric.Sin(am), s * 0.3, am * 180.0 / numeric.Pi() + 90.0, i, n)
+            }
+        }
+    }
+
+    fn Segmented(self) void {
+        const n = self.D().Nodes().Size()
+        const s = numeric.Min(self.W(), self.H()) * 0.95
+        const ox = (self.W() - s) / 2.0
+        const oy = (self.H() - s) / 2.0
+        for i in range(0, n, 1) {
+            const a1 = -90.0 + 360.0 * f64.From(i) / f64.From(n)
+            const a2 = a1 + 360.0 / f64.From(n)
+            const p = self.Box(ox, oy, s, s, "pie", i, n, 0, NoTextBody())
+            p.AdjustValues().Set("adj1", numeric.Mod(numeric.Mod(a1, 360.0) + 360.0, 360.0) * 60000.0)
+            p.AdjustValues().Set("adj2", numeric.Mod(numeric.Mod(a2, 360.0) + 360.0, 360.0) * 60000.0)
+            const am = (a1 + a2) / 2.0 * numeric.Pi() / 180.0
+            const tx = self.W() / 2.0 + s * 0.3 * numeric.Cos(am)
+            const ty = self.H() / 2.0 + s * 0.3 * numeric.Sin(am)
+            discard self.Label(tx - s * 0.18, ty - s * 0.1, s * 0.36, s * 0.2, self.D().Nodes().At(i), TextAlign.Center, self.TextFor(0))
+        }
+    }
+
+    fn Radial(self, cycleRing bool) void {
+        const center = self.D().Nodes().At(0)
+        const spokes = center.Children() if center.Children().Size() > 0 else cells.Handles<DiagramNode>()
+        if spokes.Size() == 0 {
+            for i in range(1, self.D().Nodes().Size(), 1) {
+                spokes.Add(self.D().Nodes().At(i))
+            }
+        }
+        const n = spokes.Size()
+        const cx = self.W() / 2.0
+        const cy = self.H() / 2.0
+        const s = numeric.Min(self.W(), self.H())
+        const r = s * 0.36
+        const cs = s * 0.3
+        const s2 = numeric.Min(2.0 * numeric.Pi() * r / f64.From(n) * 0.6, s * 0.24) if n > 0 else 0.0
+        for i in range(0, n, 1) {
+            const a = -numeric.Pi() / 2.0 + 2.0 * numeric.Pi() * f64.From(i) / f64.From(n)
+            if !cycleRing {
+                self.Line(cx + cs / 2.0 * numeric.Cos(a), cy + cs / 2.0 * numeric.Sin(a), cx + (r - s2 / 2.0) * numeric.Cos(a), cy + (r - s2 / 2.0) * numeric.Sin(a), "accent1", false)
+            }
+        }
+        if cycleRing && n > 0 {
+            const ring = self.Box(cx - r, cy - r, r * 2.0, r * 2.0, "donut", 0, n, 1, NoTextBody())
+            ring.AdjustValues().Set("adj", 4000.0)
+            ring.base.Line().SetColor("")
+        }
+        discard self.Box(cx - cs / 2.0, cy - cs / 2.0, cs, cs, "ellipse", 0, n + 1, 0, self.BodyOf(center, 0, false, TextAlign.Center))
+        for i in range(0, n, 1) {
+            const a = -numeric.Pi() / 2.0 + 2.0 * numeric.Pi() * f64.From(i) / f64.From(n)
+            discard self.Box(cx + r * numeric.Cos(a) - s2 / 2.0, cy + r * numeric.Sin(a) - s2 / 2.0, s2, s2, "ellipse", i + 1, n + 1, 0, self.BodyOf(spokes.At(i), 0, true, TextAlign.Center))
+        }
+    }
+
+    fn Gears(self) void {
+        const n = numeric.MinInt(self.D().Nodes().Size(), 3)
+        const s = numeric.Min(self.W(), self.H())
+        const pos = values.GridOf<f64>(cells.RealsOf([0.3, 0.55, 0.52, 0.62, 0.3, 0.38, 0.72, 0.72, 0.3]), 3)
+        const ox = (self.W() - s * 1.0) / 2.0
+        for i in range(0, n, 1) {
+            const sz = s * pos.At(i, 2)
+            discard self.Box(ox + s * pos.At(i, 0) - sz / 2.0, s * pos.At(i, 1) - sz / 2.0, sz, sz, "gear9" if i == 0 else "gear6", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
+        }
+        var i = 3
+        while i < self.D().Nodes().Size() {
+            discard self.Label(0.0, self.H() - self.H() * 0.1 * f64.From(self.D().Nodes().Size() - i), self.W(), self.H() * 0.1, self.D().Nodes().At(i), TextAlign.Left, "dk1")
+            i += 1
+        }
+    }
+
+    fn Place(self, n DiagramNode, depth i32) Placed {
+        const p = NewPlaced()
+        p.SetNode(n.Clone())
+        p.SetDepth(depth)
+        if n.Children().Size() == 0 {
+            p.SetCx(self.Cursor() + 0.5)
+            self.SetCursor(self.Cursor() + 1.0)
+            return p
+        }
+        for c in n.Children().Items() {
+            p.Kids().Add(self.Place(c, depth + 1))
+        }
+        p.SetCx((p.Kids().At(0).Cx() + p.Kids().At(p.Kids().Size() - 1).Cx()) / 2.0)
+        return p
+    }
+
+    fn Tree(self, vertical bool, org bool) void {
+        self.SetCursor(0.0)
+        const roots = cells.Handles<Placed>()
+        var depth = 0
+        for r in self.D().Nodes().Items() {
+            roots.Add(self.Place(r, 0))
+            depth = numeric.MaxInt(depth, r.Depth())
+        }
+        const leaves = numeric.Max(self.Cursor(), 1.0)
+        const along = self.W() if vertical else self.H()
+        const across = self.H() if vertical else self.W()
+        const slot = along / leaves
+        const level = across / f64.From(depth)
+        var bw = slot * 0.85
+        var bh = level * 0.6
+        if vertical {
+            bh = numeric.Min(bh, bw * 0.7)
+        } else {
+            bw = numeric.Min(bw, bh * 0.7)
+        }
+        var idx = 0
+        for r2 in roots.Items() {
+            self.DrawTree(r2, vertical, slot, level, bw, bh, &idx)
+        }
+    }
+
+    fn DrawTree(self, p Placed, vertical bool, slot f64, level f64, bw f64, bh f64, &idx i32) void {
+        const a = p.Cx() * slot
+        const b = f64.From(p.Depth()) * level + level * 0.2
+        for k in p.Kids().Items() {
+            const ka = k.Cx() * slot
+            const kb = f64.From(k.Depth()) * level + level * 0.2
+            const mid = b + (bh if vertical else bw) + (kb - b - (bh if vertical else bw)) / 2.0
+            if vertical {
+                self.Line(a, b + bh, a, mid, "accent1", false)
+                self.Line(a if a < ka else ka, mid, ka if a < ka else a, mid, "accent1", false)
+                self.Line(ka, mid, ka, kb, "accent1", false)
+            } else {
+                self.Line(b + bw, a, mid, a, "accent1", false)
+                self.Line(mid, a if a < ka else ka, mid, ka if a < ka else a, "accent1", false)
+                self.Line(mid, ka, kb, ka, "accent1", false)
+            }
+        }
+        const before = (idx + 0)
+        idx += 1
+        const my = before
+        if vertical {
+            discard self.Box(a - bw / 2.0, b, bw, bh, "rect", my, 6, 0, self.BodyOf(p.Node(), 0, false, TextAlign.Center))
+        } else {
+            discard self.Box(b, a - bh / 2.0, bw, bh, "roundRect", my, 6, 0, self.BodyOf(p.Node(), 0, false, TextAlign.Center))
+        }
+        for k2 in p.Kids().Items() {
+            self.DrawTree(k2, vertical, slot, level, bw, bh, &idx)
+        }
+    }
+
+    fn Venn(self) void {
+        const n = self.D().Nodes().Size()
+        const s = numeric.Min(self.W(), self.H())
+        const r = s * 0.45 if n == 1 else s / (2.0 * 1.75)
+        const r2 = 0.0 if n == 1 else r * 0.75
+        for i in range(0, n, 1) {
+            const a = -numeric.Pi() / 2.0 + 2.0 * numeric.Pi() * f64.From(i) / f64.From(n)
+            const cx = self.W() / 2.0 + r2 * numeric.Cos(a)
+            const cy = self.H() / 2.0 + r2 * numeric.Sin(a)
+            const c = self.Box(cx - r, cy - r, r * 2.0, r * 2.0, "ellipse", i, n, 0, NoTextBody())
+            c.SetFill(NewFillSolid(ColorSpecWithAlpha(self.FillFor(i, n, 0), 0.5)))
+            c.base.Shadow().SetEnabled(false)
+            const tx = self.W() / 2.0 + (r2 + r * 0.45) * numeric.Cos(a)
+            const ty = self.H() / 2.0 + (r2 + r * 0.45) * numeric.Sin(a)
+            discard self.Label(tx - r * 0.6, ty - r * 0.3, r * 1.2, r * 0.6, self.D().Nodes().At(i), TextAlign.Center, "dk1")
+        }
+    }
+
+    fn LinearVenn(self) void {
+        const n = self.D().Nodes().Size()
+        const r = numeric.Min(self.H() / 2.0, self.W() / (2.0 + f64.From(n - 1) * 1.5))
+        const step = r * 1.5
+        const ox = (self.W() - (2.0 * r + step * f64.From(n - 1))) / 2.0
+        for i in range(0, n, 1) {
+            const c = self.Box(ox + f64.From(i) * step, self.H() / 2.0 - r, r * 2.0, r * 2.0, "ellipse", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
+            c.SetFill(NewFillSolid(ColorSpecWithAlpha(self.FillFor(i, n, 0), 0.55)))
+            for p in c.Text().Paragraphs().Items() {
+                for rr in p.Runs().Items() {
+                    rr.SetColor("dk1")
+                }
+            }
+        }
+    }
+
+    fn StackedVenn(self) void {
+        const n = self.D().Nodes().Size()
+        const s = numeric.Min(self.W(), self.H())
+        const ox = (self.W() - s) / 2.0
+        for i in range(0, n, 1) {
+            const s2 = s * (1.0 - f64.From(i) / (f64.From(n) + 0.5))
+            const c = self.Box(ox + (s - s2) / 2.0, self.H() - s2, s2, s2, "ellipse", i, n, 0, NoTextBody())
+            c.SetFill(NewFillSolid(ColorSpecWithAlpha(self.FillFor(i, n, 0), 0.6)))
+            const next = s * (1.0 - f64.From(i + 1) / (f64.From(n) + 0.5))
+            discard self.Label(ox, self.H() - s2, s, (s2 - next) * 0.9 + s * 0.02, self.D().Nodes().At(i), TextAlign.Center, self.TextFor(0))
+        }
+    }
+
+    fn Target(self) void {
+        const n = self.D().Nodes().Size()
+        const s = self.H()
+        for i in range(0, n, 1) {
+            const s2 = s * (1.0 - f64.From(i) / f64.From(n))
+            const c = self.Box((s - s2) / 2.0, (self.H() - s2) / 2.0, s2, s2, "ellipse", i, n, 0, NoTextBody())
+            c.base.Shadow().SetEnabled(false)
+            const ly = self.H() * (f64.From(i) + 0.5) / f64.From(n)
+            self.Line(s / 2.0, (self.H() - s2) / 2.0 + s / f64.From(n) * 0.25, s * 1.1, ly, "dk1", false)
+            discard self.Label(s * 1.12, ly - self.H() / f64.From(n) * 0.45, self.W() - s * 1.12, self.H() / f64.From(n) * 0.9, self.D().Nodes().At(i), TextAlign.Left, "dk1")
+        }
+    }
+
+    fn Matrix(self, titled bool) void {
+        const items = cells.Handles<DiagramNode>()
+        var title = NoDiagramNode()
+        if titled && self.D().Nodes().At(0).Children().Size() > 0 {
+            title = self.D().Nodes().At(0)
+            items.AddAll(self.D().Nodes().At(0).Children())
+            for i in range(1, self.D().Nodes().Size(), 1) {
+                items.Add(self.D().Nodes().At(i))
+            }
+        } else {
+            items.AddAll(self.D().Nodes())
+        }
+        const s = numeric.Min(self.W(), self.H())
+        const ox = (self.W() - s) / 2.0
+        const g = s * 0.02
+        const q = (s - g) / 2.0
+        var i = 0
+        while i < 4 && i < items.Size() {
+            const r = i / 2
+            const c = i % 2
+            discard self.Box(ox + f64.From(c) * (q + g), f64.From(r) * (q + g), q, q, "roundRect" if titled else "rect", i, 4, 0, self.BodyOf(items.At(i), 0, true, TextAlign.Center))
+            i += 1
+        }
+        if !title.IsNull() {
+            const t = s * 0.34
+            const s2 = self.Box(ox + (s - t) / 2.0, (s - t * 0.6) / 2.0, t, t * 0.6, "roundRect", 0, 4, 1, self.BodyOf(title, 1, false, TextAlign.Center))
+            s2.SetFill(NewFillSolid("lt1"))
+        }
+    }
+
+    fn Pyramid(self, inverted bool, list bool) void {
+        const n = self.D().Nodes().Size()
+        const pw = self.W() * 0.55 if list else self.W()
+        const gap = self.H() * 0.01
+        const bh = (self.H() - gap * f64.From(n - 1)) / f64.From(n)
+        for i in range(0, n, 1) {
+            const k = n - 1 - i if inverted else i
+            var topW = pw * f64.From(k) / f64.From(n)
+            var botW = pw * f64.From(k + 1) / f64.From(n)
+            if inverted {
+                topW = pw * f64.From(k + 1) / f64.From(n)
+                botW = pw * f64.From(k) / f64.From(n)
+            }
+            const bw = numeric.Max(topW, botW)
+            const s = NewShapeElement(ShapeKind.Custom)
+            const y = f64.From(i) * (bh + gap)
+            s.base.SetGeometry(self.X() + (pw - bw) / 2.0, self.Y() + y, bw, bh)
+            const l1 = (bw - topW) / 2.0 / bw
+            const l2 = (bw - botW) / 2.0 / bw
+            s.Path().Add(NewPathCommand(77, cells.RealsOf([l1, 0.0])))
+            s.Path().Add(NewPathCommand(76, cells.RealsOf([1.0 - l1, 0.0])))
+            s.Path().Add(NewPathCommand(76, cells.RealsOf([1.0 - l2, 1.0])))
+            s.Path().Add(NewPathCommand(76, cells.RealsOf([l2, 1.0])))
+            s.Path().Add(NewPathCommand(90, cells.Reals()))
+            self.Style(s, i, n, 0)
+            if !list {
+                s.SetText(self.BodyOf(self.D().Nodes().At(i), 0, true, TextAlign.Center))
+            }
+            self.SetTotal(self.Total() + 1)
+            s.base.SetIdValue(self.Total())
+            self.Result().Add(s.base.Clone())
+            if list {
+                const t = self.Box(pw * 0.45, y + bh * 0.1, self.W() - pw * 0.45, bh * 0.8, "roundRect", i, n, 1, self.BodyOf(self.D().Nodes().At(i), 1, true, TextAlign.Center))
+                t.SetFill(NewFillSolid("lt1"))
+                t.base.Line().SetColor("accent1")
+            }
+        }
+    }
+
+    fn Pictures(self) void {
+        const n = self.D().Nodes().Size()
+        const gap = numeric.Min(self.W(), self.H()) * 0.04
+        var cols = 0
+        var rows = 0
+        var cw = 0.0
+        var ch = 0.0
+        self.Grid(n, 0.9, &cols, &rows, &cw, &ch, gap)
+        const oy = (self.H() - f64.From(rows) * ch - f64.From(rows - 1) * gap) / 2.0
+        for i in range(0, n, 1) {
+            const r = i / cols
+            const c = i % cols
+            const inRow = n - r * cols if r == rows - 1 else cols
+            const ox = (self.W() - f64.From(inRow) * cw - f64.From(inRow - 1) * gap) / 2.0
+            const x = ox + f64.From(c) * (cw + gap)
+            const y = oy + f64.From(r) * (ch + gap)
+            const pic = self.Box(x, y, cw, ch * 0.72, "rect", i, n, 1, NoTextBody())
+            if !self.D().Nodes().At(i).Image().IsNull() {
+                pic.SetFill(NewFillPicture(self.D().Nodes().At(i).Image(), self.D().Nodes().At(i).ImageMime()))
+            }
+            discard self.Box(x, y + ch * 0.72, cw, ch * 0.28, "rect", i, n, 0, self.BodyOf(self.D().Nodes().At(i), 0, false, TextAlign.Center))
+        }
+    }
+}
+
+fn NoDiagramEngine() DiagramEngine { DiagramEngine { cell = cells.NullCell<diagramEngineData>() } }
+
+fn diagramEngineFields() diagramEngineData {
+
+    diagramEngineData {
+        d = NoDiagramElement()
+        result = cells.Handles<Element>()
+        x = 0.0
+        y = 0.0
+        w = 0.0
+        h = 0.0
+        total = 0
+        cursor = 0.0
+    }
+}
+
+fn freshDiagramEngine() DiagramEngine {
+
+    DiagramEngine { cell = cells.NewCell(diagramEngineFields()) }
+}
+
+fn NewDiagramEngine(d DiagramElement) DiagramEngine {
+    const made = freshDiagramEngine()
+    made.SetD(d.Clone())
+    made.SetX(d.base.X())
+    made.SetY(d.base.Y())
+    made.SetW(numeric.Max(d.base.W(), 10.0))
+    made.SetH(numeric.Max(d.base.H(), 10.0))
+    made
+}

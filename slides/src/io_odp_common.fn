@@ -1,0 +1,1002 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.format
+import std.text as strings
+
+struct odfData {
+    made bool
+}
+
+struct Odf implements cells.Handle<Odf> {
+    cell cells.Cell<odfData>
+
+    fn Clone(self) Odf { Odf { cell = self.cell.Clone() } }
+
+    fn Same(self, other Odf) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoOdf() Odf { Odf { cell = cells.NullCell<odfData>() } }
+
+fn odfFields() odfData {
+
+    odfData {
+        made = true
+    }
+}
+
+fn freshOdf() Odf {
+
+    Odf { cell = cells.NewCell(odfFields()) }
+}
+
+fn NewOdf() Odf {
+    const made = freshOdf()
+    made
+}
+
+fn OdfMime() String { "application/vnd.oasis.opendocument.presentation" }
+
+fn OdfChartMime() String { "application/vnd.oasis.opendocument.chart" }
+
+fn OdfNsOffice() String { "urn:oasis:names:tc:opendocument:xmlns:office:1.0" }
+
+fn OdfNsStyle() String { "urn:oasis:names:tc:opendocument:xmlns:style:1.0" }
+
+fn OdfNsText() String { "urn:oasis:names:tc:opendocument:xmlns:text:1.0" }
+
+fn OdfNsTable() String { "urn:oasis:names:tc:opendocument:xmlns:table:1.0" }
+
+fn OdfNsDraw() String { "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" }
+
+fn OdfNsFo() String { "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" }
+
+fn OdfNsXlink() String { "http://www.w3.org/1999/xlink" }
+
+fn OdfNsDc() String { "http://purl.org/dc/elements/1.1/" }
+
+fn OdfNsMeta() String { "urn:oasis:names:tc:opendocument:xmlns:meta:1.0" }
+
+fn OdfNsNumber() String { "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" }
+
+fn OdfNsPresentation() String { "urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" }
+
+fn OdfNsSvg() String { "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" }
+
+fn OdfNsChart() String { "urn:oasis:names:tc:opendocument:xmlns:chart:1.0" }
+
+fn OdfNsSmil() String { "urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0" }
+
+fn OdfNsAnim() String { "urn:oasis:names:tc:opendocument:xmlns:animation:1.0" }
+
+fn OdfNsXml() String { "http://www.w3.org/XML/1998/namespace" }
+
+fn OdfNsManifest() String { "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" }
+
+fn OdfNsLoext() String { "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" }
+
+fn OdfNsSgs() String { "urn:singularity:slides:1.0" }
+
+fn OdfPtPerCm() f64 { 72.0 / 2.54 }
+
+@threadlocal
+var odfShapeTypesKept cells.List<String> = cells.TextsOf(["rectangle", "round-rectangle", "ellipse", "isosceles-triangle", "right-triangle", "diamond", "parallelogram", "trapezoid", "pentagon", "hexagon", "octagon", "star4", "star5", "star6", "right-arrow", "left-arrow", "up-arrow", "down-arrow", "left-right-arrow", "chevron", "pentagon-right", "cross", "heart", "cloud", "ring", "round-rectangular-callout", "line", "non-primitive"])
+
+fn OdfShapeTypes() cells.List<String> { odfShapeTypesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var odfLoTypesKept cells.List<String> = cells.TextsOf(["parallelogram", "parallelogram", "trapezoid", "trapezoid", "cross", "plus", "ring", "donut", "block-arc", "blockArc", "can", "can", "cube", "cube", "paper", "foldedCorner", "smiley", "smileyFace", "sun", "sun", "moon", "moon", "lightning", "lightningBolt", "forbidden", "noSmoking", "bracket-pair", "bracketPair", "brace-pair", "bracePair", "left-bracket", "leftBracket", "right-bracket", "rightBracket", "left-brace", "leftBrace", "right-brace", "rightBrace", "quad-bevel", "bevel", "frame", "frame", "star8", "star8", "star12", "star12", "star24", "star24", "bang", "irregularSeal1", "flowchart-process", "flowChartProcess", "flowchart-alternate-process", "flowChartAlternateProcess", "flowchart-decision", "flowChartDecision", "flowchart-data", "flowChartInputOutput", "flowchart-predefined-process", "flowChartPredefinedProcess", "flowchart-internal-storage", "flowChartInternalStorage", "flowchart-document", "flowChartDocument", "flowchart-multidocument", "flowChartMultidocument", "flowchart-terminator", "flowChartTerminator", "flowchart-preparation", "flowChartPreparation", "flowchart-manual-input", "flowChartManualInput", "flowchart-manual-operation", "flowChartManualOperation", "flowchart-connector", "flowChartConnector", "flowchart-off-page-connector", "flowChartOffpageConnector", "flowchart-card", "flowChartPunchedCard", "flowchart-punched-tape", "flowChartPunchedTape", "flowchart-summing-junction", "flowChartSummingJunction", "flowchart-or", "flowChartOr", "flowchart-collate", "flowChartCollate", "flowchart-sort", "flowChartSort", "flowchart-extract", "flowChartExtract", "flowchart-merge", "flowChartMerge", "flowchart-stored-data", "flowChartOnlineStorage", "flowchart-delay", "flowChartDelay", "flowchart-sequential-access", "flowChartMagneticTape", "flowchart-magnetic-disk", "flowChartMagneticDisk", "flowchart-direct-access-storage", "flowChartMagneticDrum", "flowchart-display", "flowChartDisplay", "up-down-arrow", "upDownArrow", "4-way-arrow", "quadArrow", "striped-right-arrow", "stripedRightArrow", "notched-right-arrow", "notchedRightArrow", "circular-arrow", "circularArrow", "right-arrow-callout", "rightArrowCallout", "left-arrow-callout", "leftArrowCallout", "up-arrow-callout", "upArrowCallout", "down-arrow-callout", "downArrowCallout", "left-right-arrow-callout", "leftRightArrowCallout", "up-down-arrow-callout", "upDownArrowCallout", "4-way-arrow-callout", "quadArrowCallout", "rectangular-callout", "wedgeRectCallout", "round-callout", "wedgeEllipseCallout", "cloud-callout", "cloudCallout", "line-callout-1", "borderCallout1", "line-callout-2", "borderCallout2", "line-callout-3", "borderCallout3", "horizontal-scroll", "horizontalScroll", "vertical-scroll", "verticalScroll", "wave", "wave", "double-wave", "doubleWave"])
+
+fn OdfLoTypes() cells.List<String> { odfLoTypesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn OdfNsDecls() String {
+    return " xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:officeooo=\"http://openoffice.org/2009/office\" xmlns:office=\"" + OdfNsOffice() + "\" xmlns:style=\"" + OdfNsStyle() + "\" xmlns:text=\"" + OdfNsText() + "\" xmlns:table=\"" + OdfNsTable() + "\" xmlns:draw=\"" + OdfNsDraw() + "\" xmlns:fo=\"" + OdfNsFo() + "\" xmlns:xlink=\"" + OdfNsXlink() + "\" xmlns:dc=\"" + OdfNsDc() + "\" xmlns:meta=\"" + OdfNsMeta() + "\" xmlns:number=\"" + OdfNsNumber() + "\" xmlns:presentation=\"" + OdfNsPresentation() + "\" xmlns:svg=\"" + OdfNsSvg() + "\" xmlns:chart=\"" + OdfNsChart() + "\" xmlns:smil=\"" + OdfNsSmil() + "\" xmlns:anim=\"" + OdfNsAnim() + "\" xmlns:loext=\"" + OdfNsLoext() + "\" xmlns:sgs=\"" + OdfNsSgs() + "\" office:version=\"1.3\""
+}
+
+fn OdfFixed(v f64, decimals i32) String {
+    var s = values.Replaced(values.Fixed(v, decimals), ",", ".")
+    if strings.Contains(s, ".") {
+        while strings.EndsWith(s, "0") { s = cells.Substring(s, 0, cells.Length(s) - 1) }
+        if strings.EndsWith(s, ".") { s = cells.Substring(s, 0, cells.Length(s) - 1) }
+    }
+    if s == "-0" { s = "0" }
+    s
+}
+
+fn OdfCm(pt f64) String {
+    return OdfFixed(pt / OdfPtPerCm(), 4) + "cm"
+}
+
+fn OdfPt(v f64) String {
+    return OdfFixed(v, 3) + "pt"
+}
+
+fn OdfPct(v f64) String {
+    return OdfFixed(v * 100.0, 2) + "%"
+}
+
+fn OdfDbl(v f64) String {
+    return values.RealText(v)
+}
+
+fn OdfLength(s Option<String>, fallback f64) f64 {
+    if s.IsNone() return fallback
+    const t = cells.Strip(cells.OrEmpty(s))
+    var i = 0
+    while i < cells.Length(t) && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(t, i)))) || cells.ByteAt(t, i) == 46 || cells.ByteAt(t, i) == 45 || cells.ByteAt(t, i) == 43 || cells.ByteAt(t, i) == 101 || cells.ByteAt(t, i) == 69) {
+        if (cells.ByteAt(t, i) == 101 || cells.ByteAt(t, i) == 69) && (i + 1 >= cells.Length(t) || !(cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(t, i + 1)))) || cells.ByteAt(t, i + 1) == 45 || cells.ByteAt(t, i + 1) == 43)) break
+        i += 1
+    }
+    var v = 0.0
+    if !values.TryReal(cells.Substring(t, 0, i), &v) return fallback
+    const unit = values.Down(cells.Strip(cells.Substring(t, i, -1)))
+    if unit == "cm" return v * OdfPtPerCm()
+    if unit == "mm" return v * OdfPtPerCm() / 10.0
+    if unit == "in" || unit == "inch" return v * 72.0
+    if unit == "pt" || unit == "" return v
+    if unit == "pc" return v * 12.0
+    if unit == "px" return v * 0.75
+    return fallback
+}
+
+fn OdfPercent(s Option<String>, fallback f64) f64 {
+    if s.IsNone() return fallback
+    const t = values.Replaced(cells.Strip(cells.OrEmpty(s)), "%", "")
+    var v = 0.0
+    if !values.TryReal(t, &v) return fallback
+    return v / 100.0
+}
+
+fn OdfSeconds(s Option<String>, fallback f64) f64 {
+    if s.IsNone() return fallback
+    const t = cells.Strip(cells.OrEmpty(s))
+    var v = 0.0
+    if strings.StartsWith(t, "PT") || strings.StartsWith(t, "pt") {
+        const body = values.Up(cells.Substring(t, 2, -1))
+        var total = 0.0
+        const num = cells.NewWriter()
+        for i in range(0, cells.Length(body), 1) {
+            const c = cells.ByteAt(body, i)
+            if cells.IsDigit(values.UintOfI8(values.SmallOfU8(c))) || c == 46 {
+                num.Append(values.ByteText(c))
+                continue
+            }
+            const n = values.ParseReal(num.Text())
+            num.Truncate(0)
+            if c == 72 {
+                total += n * 3600.0
+            } else {
+                if c == 77 {
+                    total += n * 60.0
+                } else {
+                    if c == 83 {
+                        total += n
+                    }
+                }
+            }
+        }
+        return total
+    }
+    if strings.EndsWith(t, "ms") && values.TryReal(cells.Substring(t, 0, cells.Length(t) - 2), &v) return v / 1000.0
+    if strings.EndsWith(t, "s") && values.TryReal(cells.Substring(t, 0, cells.Length(t) - 1), &v) return v
+    if strings.EndsWith(t, "min") && values.TryReal(cells.Substring(t, 0, cells.Length(t) - 3), &v) return v * 60.0
+    if strings.EndsWith(t, "h") && values.TryReal(cells.Substring(t, 0, cells.Length(t) - 1), &v) return v * 3600.0
+    if strings.Contains(t, ":") {
+        const parts = cells.Split(t, ":", 0)
+        var total = 0.0
+        for part in parts.Items() {
+            total = total * 60.0 + values.ParseReal(part)
+        }
+        return total
+    }
+    if values.TryReal(t, &v) return v
+    return fallback
+}
+
+fn OdfDuration(secs f64) String {
+    const h = values.IntOfF64(secs / 3600.0)
+    const m = values.IntOfF64((secs - f64.From(h * 3600)) / 60.0)
+    const s = secs - f64.From(h * 3600) - f64.From(m * 60)
+    return "PT" + values.PadZero(format.I32(h), 2) + "H" + values.PadZero(format.I32(m), 2) + "M" + OdfFixed(s, 3) + "S"
+}
+
+fn OdfHex(c Rgba) String {
+    return c.ToHex()
+}
+
+fn OdfEnc(s String) String {
+    return platform.UriEscape(s, "", true)
+}
+
+fn OdfDec(s String) String {
+    return cells.Or(platform.UriUnescape(s, ""), s)
+}
+
+fn OdfToInt(s String, fallback i32) i32 {
+    var v i64 = 0
+    if values.TryLong(cells.Strip(s), &v) return values.IntOfI64(v)
+    return fallback
+}
+
+fn OdfToDouble(s String, fallback f64) f64 {
+    var v = 0.0
+    if values.TryReal(cells.Strip(s), &v) return v
+    return fallback
+}
+
+fn OdfFields(s String, count i32) cells.List<String> {
+    const parts = cells.Split(s, "|", 0)
+    const result = values.TextsFilled(count, "")
+    for i in range(0, count, 1) {
+        result.Set(i, parts.At(i) if i < parts.Size() else "")
+    }
+    return result.Copy()
+}
+
+fn OdfAxisCode(a ChartAxis) String {
+    return OdfEnc(a.Title()) + "," + ("" if numeric.IsNaN(a.Min()) else OdfDbl(a.Min())) + "," + ("" if numeric.IsNaN(a.Max()) else OdfDbl(a.Max())) + "," + OdfDbl(a.Major()) + "," + OdfEnc(a.Format()) + "," + OdfDbl(a.LogBase()) + "," + ("1" if a.Reverse() else "0") + "," + ("1" if a.Visible() else "0")
+}
+
+fn OdfAxisDecode(code String, a ChartAxis) void {
+    const p = cells.Split(code, ",", 0)
+    if p.Size() < 8 return
+    a.SetTitle(OdfDec(p.At(0)))
+    a.SetMin(values.Gap() if p.At(1) == "" else OdfToDouble(p.At(1), 0.0))
+    a.SetMax(values.Gap() if p.At(2) == "" else OdfToDouble(p.At(2), 0.0))
+    a.SetMajor(OdfToDouble(p.At(3), 0.0))
+    a.SetFormat(OdfDec(p.At(4)))
+    a.SetLogBase(OdfToDouble(p.At(5), 0.0))
+    a.SetReverse(p.At(6) == "1")
+    a.SetVisible(p.At(7) == "1")
+}
+
+fn OdfChartExtra(ch ChartElement) String {
+    const sb = cells.NewWriter()
+    sb.Append(OdfAxisCode(ch.CatAxis()) + "~" + OdfAxisCode(ch.ValAxis()) + "~" + OdfAxisCode(ch.SecAxis()) + "|")
+    var i = 0
+    while i < ch.Series().Size() {
+        const s = ch.Series().At(i)
+        if i > 0 {
+            sb.Append(";")
+        }
+        const sizes = cells.NewWriter()
+        for z in s.Sizes().Items() {
+            if sizes.Len() > 0 {
+                sizes.Append(" ")
+            }
+            sizes.Append("n" if values.IsGap(z) else OdfDbl(z))
+        }
+        sb.Append(format.I32(s.Kind().Value()) + "," + ("1" if s.Secondary() else "0") + "," + format.I32(s.Trend().Value()) + "," + format.I32(s.TrendOrder()) + "," + format.I32(s.TrendPeriod()) + "," + ("1" if s.TrendEquation() else "0") + "," + ("1" if s.TrendR2() else "0") + "," + OdfEnc(sizes.Text()))
+        i += 1
+    }
+    return sb.Text()
+}
+
+fn OdfApplyChartExtra(ch ChartElement, code String) void {
+    const top = OdfFields(code, 2)
+    const axes = cells.Split(top.At(0), "~", 0)
+    if axes.Size() == 3 {
+        OdfAxisDecode(axes.At(0), ch.CatAxis())
+        OdfAxisDecode(axes.At(1), ch.ValAxis())
+        OdfAxisDecode(axes.At(2), ch.SecAxis())
+    }
+    const ser = cells.Split(top.At(1), ";", 0)
+    var i = 0
+    while i < ch.Series().Size() && i < ser.Size() {
+        const p = cells.Split(ser.At(i), ",", 0)
+        if p.Size() < 8 {
+            i += 1
+            continue
+        }
+        const s = ch.Series().At(i)
+        s.SetKind(SeriesKindOf(numeric.ClampInt(OdfToInt(p.At(0), 0), 0, 3)))
+        s.SetSecondary(p.At(1) == "1")
+        s.SetTrend(TrendKindOf(numeric.ClampInt(OdfToInt(p.At(2), 0), 0, 6)))
+        s.SetTrendOrder(OdfToInt(p.At(3), 2))
+        s.SetTrendPeriod(OdfToInt(p.At(4), 2))
+        s.SetTrendEquation(p.At(5) == "1")
+        s.SetTrendR2(p.At(6) == "1")
+        s.Sizes().Clear()
+        const sz = OdfDec(p.At(7))
+        if sz != "" {
+            for v in cells.Split(sz, " ", 0).Items() {
+                s.Sizes().Add(0.0 if v == "n" else OdfToDouble(v, 0.0))
+            }
+        }
+        i += 1
+    }
+}
+
+fn OdfFillCode(f Fill) String {
+    const subject = f.Kind()
+    match subject {
+        Solid: {
+            return "solid|" + OdfEnc(f.Color())
+        }
+        Gradient: {
+            const sb = cells.NewWriter()
+            for st in f.Stops().Items() {
+                if sb.Len() > 0 {
+                    sb.Append(",")
+                }
+                sb.Append(OdfDbl(st.Pos()) + ":" + OdfEnc(st.Color()))
+            }
+            return "gradient|" + OdfDbl(f.Angle()) + "|" + ("1" if f.Radial() else "0") + "|" + sb.Text()
+        }
+        Image: {
+            return "image|" + ("1" if f.Tile() else "0") + "|" + OdfEnc(f.ImageMime())
+        }
+        _: {
+            return "none"
+        }
+    }
+}
+
+fn OdfParseFill(code String, image values.Octets, mime String) Fill {
+    const p = cells.Split(code, "|", 0)
+    const f = NewFill()
+    const subject = p.At(0)
+    if subject == "solid" {
+        f.SetKind(FillKind.Solid)
+        f.SetColor(OdfDec(p.At(1)) if p.Size() > 1 else "")
+    }
+    if subject == "gradient" {
+        f.SetKind(FillKind.Gradient)
+        f.SetAngle(OdfToDouble(p.At(1), 90.0) if p.Size() > 1 else 90.0)
+        f.SetRadial(p.Size() > 2 && p.At(2) == "1")
+        if p.Size() > 3 && p.At(3) != "" {
+            for stop in cells.Split(p.At(3), ",", 0).Items() {
+                const colon = cells.IndexOf(stop, ":", 0)
+                if colon < 0 continue
+                f.Stops().Add(NewGradientStop(OdfToDouble(cells.Substring(stop, 0, colon), 0.0), OdfDec(cells.Substring(stop, colon + 1, -1))))
+            }
+        }
+        if f.Stops().Size() > 0 {
+            f.SetColor(f.Stops().At(0).Color())
+        }
+    }
+    if subject == "image" {
+        f.SetKind(FillKind.Image if !image.IsNull() else FillKind.None)
+        f.SetTile(p.Size() > 1 && p.At(1) == "1")
+        f.SetImage(image.Clone())
+        f.SetImageMime(OdfDec(p.At(2)) if p.Size() > 2 && OdfDec(p.At(2)) != "" else strings.Copy(mime))
+    }
+    if subject != "solid" && subject != "gradient" && subject != "image" {
+        f.SetKind(FillKind.None)
+    }
+    return f
+}
+
+fn OdfLineCode(l Line) String {
+    return OdfEnc(l.Color()) + "|" + OdfDbl(l.Width()) + "|" + format.I32(l.Dash().Value()) + "|" + format.I32(l.Head().Value()) + "|" + format.I32(l.Tail().Value())
+}
+
+fn OdfParseLine(code String) Line {
+    const p = OdfFields(code, 5)
+    const l = NewLine()
+    l.SetColor(OdfDec(p.At(0)))
+    l.SetWidth(OdfToDouble(p.At(1), 1.0))
+    l.SetDash(DashKindOf(numeric.ClampInt(OdfToInt(p.At(2), 0), 0, 4)))
+    l.SetHead(ArrowKindOf(numeric.ClampInt(OdfToInt(p.At(3), 0), 0, 4)))
+    l.SetTail(ArrowKindOf(numeric.ClampInt(OdfToInt(p.At(4), 0), 0, 4)))
+    return l
+}
+
+fn OdfShadowCode(s Shadow) String {
+    return ("1" if s.Enabled() else "0") + "|" + OdfEnc(s.Color()) + "|" + OdfDbl(s.Opacity()) + "|" + OdfDbl(s.Blur()) + "|" + OdfDbl(s.Distance()) + "|" + OdfDbl(s.Angle())
+}
+
+fn OdfParseShadow(code String) Shadow {
+    const p = OdfFields(code, 6)
+    const s = NewShadow()
+    s.SetEnabled(p.At(0) == "1")
+    s.SetColor(OdfDec(p.At(1)))
+    s.SetOpacity(OdfToDouble(p.At(2), 0.35))
+    s.SetBlur(OdfToDouble(p.At(3), 8.0))
+    s.SetDistance(OdfToDouble(p.At(4), 4.0))
+    s.SetAngle(OdfToDouble(p.At(5), 90.0))
+    return s
+}
+
+fn OdfBodyCode(b TextBody) String {
+    return OdfDbl(b.InsetLeft()) + "|" + OdfDbl(b.InsetTop()) + "|" + OdfDbl(b.InsetRight()) + "|" + OdfDbl(b.InsetBottom()) + "|" + format.I32(b.Anchor().Value()) + "|" + ("1" if b.AnchorSet() else "0") + "|" + ("1" if b.Wrap() else "0") + "|" + format.I32(b.Autofit().Value()) + "|" + OdfDbl(b.FontScale()) + "|" + OdfDbl(b.LineReduction()) + "|" + format.I32(b.Columns()) + "|" + ("1" if b.Vertical() else "0")
+}
+
+fn OdfApplyBodyCode(b TextBody, code String) void {
+    const p = OdfFields(code, 12)
+    b.SetInsetLeft(OdfToDouble(p.At(0), b.InsetLeft()))
+    b.SetInsetTop(OdfToDouble(p.At(1), b.InsetTop()))
+    b.SetInsetRight(OdfToDouble(p.At(2), b.InsetRight()))
+    b.SetInsetBottom(OdfToDouble(p.At(3), b.InsetBottom()))
+    b.SetAnchor(TextAnchorOf(numeric.ClampInt(OdfToInt(p.At(4), 0), 0, 2)))
+    b.SetAnchorSet(p.At(5) == "1")
+    b.SetWrap(p.At(6) != "0")
+    b.SetAutofit(AutoFitOf(numeric.ClampInt(OdfToInt(p.At(7), 0), 0, 2)))
+    b.SetFontScale(OdfToDouble(p.At(8), 1.0))
+    b.SetLineReduction(OdfToDouble(p.At(9), 0.0))
+    b.SetColumns(numeric.MaxInt(1, OdfToInt(p.At(10), 1)))
+    b.SetVertical(p.At(11) == "1")
+}
+
+fn OdfRunCode(r TextRun) String {
+    return format.I32(r.Bold()) + "|" + format.I32(r.Italic()) + "|" + format.I32(r.Underline()) + "|" + format.I32(r.Strike()) + "|" + OdfDbl(r.Size()) + "|" + OdfEnc(r.Font()) + "|" + OdfEnc(r.Color()) + "|" + OdfEnc(r.Highlight()) + "|" + format.I32(r.Baseline()) + "|" + OdfEnc(r.Link()) + "|" + OdfEnc(r.Field())
+}
+
+fn OdfApplyRunCode(r TextRun, code String) void {
+    const p = OdfFields(code, 11)
+    r.SetBold(OdfToInt(p.At(0), -1))
+    r.SetItalic(OdfToInt(p.At(1), -1))
+    r.SetUnderline(OdfToInt(p.At(2), -1))
+    r.SetStrike(OdfToInt(p.At(3), -1))
+    r.SetSize(OdfToDouble(p.At(4), 0.0))
+    r.SetFont(OdfDec(p.At(5)))
+    r.SetColor(OdfDec(p.At(6)))
+    r.SetHighlight(OdfDec(p.At(7)))
+    r.SetBaseline(OdfToInt(p.At(8), 0))
+    r.SetLink(OdfDec(p.At(9)))
+    r.SetField(OdfDec(p.At(10)))
+}
+
+fn OdfParaCode(p Paragraph) String {
+    return format.I32(p.Align().Value()) + "|" + format.I32(p.Level()) + "|" + format.I32(p.Bullet().Value()) + "|" + OdfEnc(p.BulletChar()) + "|" + OdfEnc(p.BulletColor()) + "|" + format.I32(p.NumberStyle().Value()) + "|" + format.I32(p.NumberStart()) + "|" + OdfDbl(p.SpaceBefore()) + "|" + OdfDbl(p.SpaceAfter()) + "|" + OdfDbl(p.LineSpacing())
+}
+
+fn OdfApplyParaCode(p Paragraph, code String) void {
+    const f = OdfFields(code, 10)
+    p.SetAlign(TextAlignOf(numeric.ClampInt(OdfToInt(f.At(0), 0), 0, 4)))
+    p.SetLevel(numeric.ClampInt(OdfToInt(f.At(1), 0), 0, 8))
+    p.SetBullet(BulletKindOf(numeric.ClampInt(OdfToInt(f.At(2), 0), 0, 3)))
+    p.SetBulletChar(OdfDec(f.At(3)))
+    p.SetBulletColor(OdfDec(f.At(4)))
+    p.SetNumberStyle(NumberStyleOf(numeric.ClampInt(OdfToInt(f.At(5), 0), 0, 5)))
+    p.SetNumberStart(OdfToInt(f.At(6), 1))
+    p.SetSpaceBefore(OdfToDouble(f.At(7), -1.0))
+    p.SetSpaceAfter(OdfToDouble(f.At(8), -1.0))
+    p.SetLineSpacing(OdfToDouble(f.At(9), 0.0))
+}
+
+fn OdfLevelCode(l LevelStyle) String {
+    return OdfDbl(l.Size()) + ";" + OdfEnc(l.Font()) + ";" + OdfEnc(l.Color()) + ";" + format.I32(l.Bold()) + ";" + format.I32(l.Italic()) + ";" + format.I32(l.Align().Value()) + ";" + format.I32(l.Bullet().Value()) + ";" + OdfEnc(l.BulletChar()) + ";" + OdfDbl(l.Margin()) + ";" + OdfDbl(l.Indent()) + ";" + OdfDbl(l.SpaceBefore()) + ";" + OdfDbl(l.SpaceAfter()) + ";" + OdfDbl(l.LineSpacing()) + ";" + ("1" if l.Caps() else "0")
+}
+
+fn OdfParseLevel(code String) LevelStyle {
+    const p = cells.Split(code, ";", 0)
+    const l = NewLevelStyle()
+    if p.Size() < 14 return l
+    l.SetSize(OdfToDouble(p.At(0), 0.0))
+    l.SetFont(OdfDec(p.At(1)))
+    l.SetColor(OdfDec(p.At(2)))
+    l.SetBold(OdfToInt(p.At(3), -1))
+    l.SetItalic(OdfToInt(p.At(4), -1))
+    l.SetAlign(TextAlignOf(numeric.ClampInt(OdfToInt(p.At(5), 0), 0, 4)))
+    l.SetBullet(BulletKindOf(numeric.ClampInt(OdfToInt(p.At(6), 0), 0, 3)))
+    l.SetBulletChar(OdfDec(p.At(7)))
+    l.SetMargin(OdfToDouble(p.At(8), -1.0))
+    l.SetIndent(OdfToDouble(p.At(9), 0.0))
+    l.SetSpaceBefore(OdfToDouble(p.At(10), -1.0))
+    l.SetSpaceAfter(OdfToDouble(p.At(11), -1.0))
+    l.SetLineSpacing(OdfToDouble(p.At(12), 0.0))
+    l.SetCaps(p.At(13) == "1")
+    return l
+}
+
+fn OdfStyleCode(t TextStyle) String {
+    const sb = cells.NewWriter()
+    for i in range(0, 9, 1) {
+        if i > 0 {
+            sb.Append("/")
+        }
+        sb.Append(OdfLevelCode(t.Levels().At(i)))
+    }
+    return sb.Text()
+}
+
+fn OdfParseStyle(code String) TextStyle {
+    const t = NewTextStyle()
+    const levels = cells.Split(code, "/", 0)
+    var i = 0
+    while i < 9 && i < levels.Size() {
+        t.Levels().Set(i, OdfParseLevel(levels.At(i)))
+        i += 1
+    }
+    return t
+}
+
+fn OdfThemeCode(t Theme) String {
+    const sb = cells.NewWriter()
+    for k in ThemeSchemeKeys().Items() {
+        if sb.Len() > 0 {
+            sb.Append(",")
+        }
+        sb.Append(k + "=" + OdfEnc(cells.Or(t.Colors().Get(k), "#000000")))
+    }
+    return OdfEnc(t.IdValue()) + "|" + OdfEnc(t.Name()) + "|" + OdfEnc(t.MajorFont()) + "|" + OdfEnc(t.MinorFont()) + "|" + sb.Text()
+}
+
+fn OdfParseTheme(code String) Theme {
+    const p = OdfFields(code, 5)
+    const t = NewTheme()
+    t.SetIdValue(OdfDec(p.At(0)))
+    t.SetName(OdfDec(p.At(1)))
+    t.SetMajorFont(OdfDec(p.At(2)))
+    t.SetMinorFont(OdfDec(p.At(3)))
+    for kv in cells.Split(p.At(4), ",", 0).Items() {
+        const eq = cells.IndexOf(kv, "=", 0)
+        if eq > 0 {
+            t.Colors().Set(cells.Substring(kv, 0, eq), OdfDec(cells.Substring(kv, eq + 1, -1)))
+        }
+    }
+    return t
+}
+
+fn OdfGeomCode(e Element) String {
+    return OdfDbl(e.X()) + "|" + OdfDbl(e.Y()) + "|" + OdfDbl(e.W()) + "|" + OdfDbl(e.H()) + "|" + OdfDbl(e.Rotation()) + "|" + ("1" if e.FlipH() else "0") + "|" + ("1" if e.FlipV() else "0")
+}
+
+fn OdfApplyGeomCode(e Element, code String) void {
+    const p = OdfFields(code, 7)
+    e.SetX(OdfToDouble(p.At(0), e.X()))
+    e.SetY(OdfToDouble(p.At(1), e.Y()))
+    e.SetW(OdfToDouble(p.At(2), e.W()))
+    e.SetH(OdfToDouble(p.At(3), e.H()))
+    e.SetRotation(OdfToDouble(p.At(4), e.Rotation()))
+    e.SetFlipH(p.At(5) == "1")
+    e.SetFlipV(p.At(6) == "1")
+}
+
+fn OdfPathCode(path cells.List<PathCommand>) String {
+    const sb = cells.NewWriter()
+    for c in path.Items() {
+        if sb.Len() > 0 {
+            sb.Append(";")
+        }
+        sb.Append(values.ByteText(c.Op()))
+        for v in c.Pts().Items() {
+            sb.Append("," + OdfDbl(v))
+        }
+    }
+    return sb.Text()
+}
+
+fn OdfParsePathCode(code String, path cells.List<PathCommand>) void {
+    path.Clear()
+    if code == "" return
+    for cmd in cells.Split(code, ";", 0).Items() {
+        if cmd == "" continue
+        const parts = cells.Split(cmd, ",", 0)
+        const pts = values.RealsFilled(parts.Size() - 1, 0.0)
+        for i in range(1, parts.Size(), 1) {
+            pts.Set(i - 1, OdfToDouble(parts.At(i), 0.0))
+        }
+        path.Add(NewPathCommand(cells.ByteAt(parts.At(0), 0), pts))
+    }
+}
+
+fn OdfFxCode(f ShapeEffects) String {
+    const items = cells.NewList<Option<String>>(fn(value Option<String>) Option<String> { cells.CopyOption(value) }, cells.SameOption)
+    items.Add(.Some(OdfEnc(f.GlowColor())))
+    items.Add(.Some(OdfDbl(f.GlowRadius())))
+    items.Add(.Some(OdfDbl(f.SoftEdge())))
+    items.Add(.Some("1") if f.Reflection() else .Some("0"))
+    items.Add(.Some(OdfDbl(f.ReflectionSize())))
+    items.Add(.Some(OdfDbl(f.ReflectionDistance())))
+    items.Add(.Some(OdfDbl(f.ReflectionAlpha())))
+    items.Add(.Some(OdfEnc(f.Bevel())))
+    items.Add(.Some(OdfDbl(f.BevelWidth())))
+    items.Add(.Some(OdfDbl(f.BevelHeight())))
+    items.Add(.Some(OdfDbl(f.RotX())))
+    items.Add(.Some(OdfDbl(f.RotY())))
+    items.Add(.Some(OdfDbl(f.Perspective())))
+    items.Add(.Some(OdfEnc(f.TextOutline())))
+    items.Add(.Some(OdfDbl(f.TextOutlineWidth())))
+    items.Add(.Some(OdfEnc(f.TextGlow())))
+    items.Add(.Some(OdfDbl(f.TextGlowRadius())))
+    items.Add(.Some("1") if f.TextShadow() else .Some("0"))
+    items.Add(.Some("1") if f.TextReflection() else .Some("0"))
+    items.Add(.Some(OdfEnc(f.TextWarp())))
+    items.Add(.Some(OdfEnc(f.TextFill())))
+    return cells.Join("|", items)
+}
+
+fn OdfApplyFxCode(f ShapeEffects, code String) void {
+    const p = OdfFields(code, 21)
+    f.SetGlowColor(OdfDec(p.At(0)))
+    f.SetGlowRadius(OdfToDouble(p.At(1), 0.0))
+    f.SetSoftEdge(OdfToDouble(p.At(2), 0.0))
+    f.SetReflection(p.At(3) == "1")
+    f.SetReflectionSize(OdfToDouble(p.At(4), 0.5))
+    f.SetReflectionDistance(OdfToDouble(p.At(5), 0.0))
+    f.SetReflectionAlpha(OdfToDouble(p.At(6), 0.5))
+    f.SetBevel(OdfDec(p.At(7)))
+    f.SetBevelWidth(OdfToDouble(p.At(8), 6.0))
+    f.SetBevelHeight(OdfToDouble(p.At(9), 6.0))
+    f.SetRotX(OdfToDouble(p.At(10), 0.0))
+    f.SetRotY(OdfToDouble(p.At(11), 0.0))
+    f.SetPerspective(OdfToDouble(p.At(12), 0.0))
+    f.SetTextOutline(OdfDec(p.At(13)))
+    f.SetTextOutlineWidth(OdfToDouble(p.At(14), 0.75))
+    f.SetTextGlow(OdfDec(p.At(15)))
+    f.SetTextGlowRadius(OdfToDouble(p.At(16), 0.0))
+    f.SetTextShadow(p.At(17) == "1")
+    f.SetTextReflection(p.At(18) == "1")
+    f.SetTextWarp(OdfDec(p.At(19)))
+    f.SetTextFill(OdfDec(p.At(20)))
+}
+
+fn OdfDiagramCode(d DiagramElement) String {
+    const sb = cells.NewWriter()
+    sb.Append(format.I32(d.Layout().Value()) + "|" + format.I32(d.Colors().Value()) + "|" + format.I32(d.Style().Value()) + "|")
+    const parts = cells.Texts()
+    for n in d.Nodes().Items() {
+        OdfDiagramNodes(n, 0, parts)
+    }
+    sb.Append(cells.Join(";", parts.Copy()))
+    return sb.Text()
+}
+
+fn OdfDiagramNodes(n DiagramNode, depth i32, parts cells.List<String>) void {
+    parts.Add(format.I32(depth) + "," + OdfEnc(n.Color()) + "," + OdfEnc(n.Plain()))
+    for c in n.Children().Items() {
+        OdfDiagramNodes(c, depth + 1, parts)
+    }
+}
+
+fn OdfApplyDiagramCode(d DiagramElement, code String) void {
+    const p = cells.Split(code, "|", 4)
+    if p.Size() < 4 return
+    d.SetLayout(DiagramLayoutOf(numeric.ClampInt(OdfToInt(p.At(0), 0), 0, DiagramLayout.PictureCaption.Value())))
+    d.SetColors(DiagramColorsOf(numeric.ClampInt(OdfToInt(p.At(1), 0), 0, 4)))
+    d.SetStyle(DiagramStyleOf(numeric.ClampInt(OdfToInt(p.At(2), 0), 0, 3)))
+    d.Nodes().Clear()
+    const stack = cells.Handles<DiagramNode>()
+    for item in cells.Split(p.At(3), ";", 0).Items() {
+        if item == "" continue
+        const f = cells.Split(item, ",", 3)
+        if f.Size() < 3 continue
+        const depth = numeric.ClampInt(OdfToInt(f.At(0), 0), 0, 20)
+        const n = NewDiagramNode(OdfDec(f.At(2)))
+        n.SetColor(OdfDec(f.At(1)))
+        while stack.Size() > depth {
+            discard stack.RemoveAt(stack.Size() - 1)
+        }
+        if stack.Size() == 0 {
+            d.Nodes().Add(n.Clone())
+        } else {
+            stack.At(stack.Size() - 1).Children().Add(n.Clone())
+        }
+        stack.Add(n.Clone())
+    }
+}
+
+fn OdfInkCode(ink InkElement) String {
+    const parts = cells.Texts()
+    for s in ink.Strokes().Items() {
+        const sb = cells.NewWriter()
+        sb.Append(OdfEnc(s.Color()) + "," + OdfDbl(s.Width()) + "," + OdfDbl(s.Opacity()) + "," + ("1" if s.Highlighter() else "0"))
+        var i = 0
+        while i < s.Pts().Size() {
+            sb.Append("," + OdfFixed(s.Pts().At(i), 2))
+            i += 1
+        }
+        parts.Add(sb.Text())
+    }
+    return cells.Join(";", parts.Copy())
+}
+
+fn OdfApplyInkCode(ink InkElement, code String) void {
+    ink.Strokes().Clear()
+    for item in cells.Split(code, ";", 0).Items() {
+        const f = cells.Split(item, ",", 0)
+        if f.Size() < 6 continue
+        const s = NewInkStroke()
+        s.SetColor(OdfDec(f.At(0)))
+        s.SetWidth(OdfToDouble(f.At(1), 2.0))
+        s.SetOpacity(OdfToDouble(f.At(2), 1.0))
+        s.SetHighlighter(f.At(3) == "1")
+        for i in range(4, f.Size(), 1) {
+            s.Pts().Add(OdfToDouble(f.At(i), 0.0))
+        }
+        ink.Strokes().Add(s.Clone())
+    }
+}
+
+fn OdfMediaCode(m MediaElement) String {
+    const bm = cells.Texts()
+    for b in m.Bookmarks().Items() {
+        bm.Add(OdfEnc(b.Name()) + ":" + OdfDbl(b.Time()))
+    }
+    return ("1" if m.IsVideo() else "0") + "|" + OdfDbl(m.Length()) + "|" + OdfDbl(m.TrimStart()) + "|" + OdfDbl(m.TrimEnd()) + "|" + OdfDbl(m.FadeIn()) + "|" + OdfDbl(m.FadeOut()) + "|" + OdfDbl(m.Volume()) + "|" + format.I32(m.Start().Value()) + "|" + ("1" if m.Loop() else "0") + "|" + ("1" if m.Rewind() else "0") + "|" + ("1" if m.HideWhenStopped() else "0") + "|" + ("1" if m.FullScreen() else "0") + "|" + ("1" if m.Muted() else "0") + "|" + OdfEnc(m.Link()) + "|" + OdfEnc(cells.Join(";", bm.Copy()))
+}
+
+fn OdfApplyMediaCode(m MediaElement, code String) void {
+    const p = OdfFields(code, 15)
+    m.SetIsVideo(p.At(0) != "0")
+    m.SetLength(OdfToDouble(p.At(1), 0.0))
+    m.SetTrimStart(OdfToDouble(p.At(2), 0.0))
+    m.SetTrimEnd(OdfToDouble(p.At(3), 0.0))
+    m.SetFadeIn(OdfToDouble(p.At(4), 0.0))
+    m.SetFadeOut(OdfToDouble(p.At(5), 0.0))
+    m.SetVolume(OdfToDouble(p.At(6), 1.0))
+    m.SetStart(MediaStartOf(numeric.ClampInt(OdfToInt(p.At(7), 0), 0, 2)))
+    m.SetLoop(p.At(8) == "1")
+    m.SetRewind(p.At(9) == "1")
+    m.SetHideWhenStopped(p.At(10) == "1")
+    m.SetFullScreen(p.At(11) == "1")
+    m.SetMuted(p.At(12) == "1")
+    m.SetLink(OdfDec(p.At(13)))
+    m.Bookmarks().Clear()
+    for b in cells.Split(OdfDec(p.At(14)), ";", 0).Items() {
+        const f = cells.Split(b, ":", 0)
+        if f.Size() == 2 {
+            m.Bookmarks().Add(NewMediaBookmark(OdfDec(f.At(0)), OdfToDouble(f.At(1), 0.0)))
+        }
+    }
+}
+
+fn OdfActionCode(a ClickAction) String {
+    return format.I32(a.Kind().Value()) + "|" + format.I32(a.SlideUid()) + "|" + OdfEnc(a.Target()) + "|" + ("1" if a.ShowAndReturn() else "0") + "|" + OdfEnc(a.Sound()) + "|" + ("1" if a.Highlight() else "0") + "|" + OdfEnc(a.Tooltip())
+}
+
+fn OdfParseActionCode(code String) ClickAction {
+    const p = OdfFields(code, 7)
+    const a = NewClickAction(ActionKindOf(numeric.ClampInt(OdfToInt(p.At(0), 0), 0, ActionKind.PlayMedia.Value())))
+    a.SetSlideUid(OdfToInt(p.At(1), 0))
+    a.SetTarget(OdfDec(p.At(2)))
+    a.SetShowAndReturn(p.At(3) == "1")
+    a.SetSound(OdfDec(p.At(4)))
+    a.SetHighlight(p.At(5) == "1")
+    a.SetTooltip(OdfDec(p.At(6)))
+    return a
+}
+
+fn OdfTransitionCode(t Transition) String {
+    return format.I32(t.Kind().Value()) + "|" + format.I32(t.Direction().Value()) + "|" + OdfDbl(t.Duration()) + "|" + ("1" if t.OnClick() else "0") + "|" + OdfDbl(t.AdvanceAfter()) + "|" + format.I32(t.Subtype()) + "|" + format.I32(t.Variant())
+}
+
+fn OdfApplyTransitionCode(t Transition, code String) void {
+    const p = OdfFields(code, 7)
+    t.SetKind(TransitionKindOf(numeric.ClampInt(OdfToInt(p.At(0), 0), 0, TransitionKind.Newsflash.Value())))
+    t.SetDirection(DirectionOf(numeric.ClampInt(OdfToInt(p.At(1), 0), 0, 3)))
+    t.SetDuration(OdfToDouble(p.At(2), 0.7))
+    t.SetOnClick(p.At(3) != "0")
+    t.SetAdvanceAfter(OdfToDouble(p.At(4), -1.0))
+    if p.At(5) != "" {
+        t.SetSubtype(OdfToInt(p.At(5), 0))
+    }
+    if p.At(6) != "" {
+        t.SetVariant(OdfToInt(p.At(6), 0))
+    }
+}
+
+fn OdfAnimCode(a Animation) String {
+    return format.I32(a.AnimClass().Value()) + "|" + format.I32(a.Effect().Value()) + "|" + format.I32(a.Direction().Value()) + "|" + format.I32(a.Trigger().Value()) + "|" + OdfDbl(a.Duration()) + "|" + OdfDbl(a.Delay()) + "|" + format.I32(a.Target()) + "|" + format.I32(a.Subtype()) + "|" + OdfDbl(a.Amount()) + "|" + a.Color() + "|" + OdfPathCode(a.Path()) + "|" + format.I32(a.TriggerShape()) + "|" + OdfDbl(a.Repeat()) + "|" + ("1" if a.Rewind() else "0") + "|" + ("1" if a.AutoReverse() else "0") + "|" + OdfDbl(a.Accel()) + "|" + OdfDbl(a.Decel()) + "|" + format.I32(a.After().Value()) + "|" + format.I32(a.Paragraph()) + "|" + format.I32(a.TextUnit().Value()) + "|" + format.I32(a.PathPreset().Value()) + "|" + a.DimColor()
+}
+
+fn OdfParseAnimCode(code String) Animation {
+    const p = OdfFields(code, 22)
+    const a = NewAnimation(OdfToInt(p.At(6), 0))
+    a.SetAnimClass(AnimClassOf(numeric.ClampInt(OdfToInt(p.At(0), 0), 0, 4)))
+    a.SetEffect(AnimEffectOf(numeric.ClampInt(OdfToInt(p.At(1), 0), 0, AnimEffect.MediaStop.Value())))
+    a.SetDirection(DirectionOf(numeric.ClampInt(OdfToInt(p.At(2), 0), 0, 3)))
+    a.SetTrigger(AnimTriggerOf(numeric.ClampInt(OdfToInt(p.At(3), 0), 0, 2)))
+    a.SetDuration(OdfToDouble(p.At(4), 0.5))
+    a.SetDelay(OdfToDouble(p.At(5), 0.0))
+    if p.At(7) != "" {
+        a.SetSubtype(OdfToInt(p.At(7), 0))
+    }
+    a.SetAmount(OdfToDouble(p.At(8), 0.0))
+    a.SetColor(p.At(9))
+    OdfParsePathCode(p.At(10), a.Path())
+    a.SetTriggerShape(OdfToInt(p.At(11), 0) if p.At(11) != "" else -1)
+    a.SetRepeat(OdfToDouble(p.At(12), 1.0))
+    a.SetRewind(p.At(13) == "1")
+    a.SetAutoReverse(p.At(14) == "1")
+    a.SetAccel(OdfToDouble(p.At(15), 0.0))
+    a.SetDecel(OdfToDouble(p.At(16), 0.0))
+    a.SetAfter(AfterEffectOf(numeric.ClampInt(OdfToInt(p.At(17), 0), 0, 3)))
+    a.SetParagraph(OdfToInt(p.At(18), 0) if p.At(18) != "" else -1)
+    a.SetTextUnit(TextUnitOf(numeric.ClampInt(OdfToInt(p.At(19), 0), 0, 2)))
+    a.SetPathPreset(MotionPresetOf(numeric.ClampInt(OdfToInt(p.At(20), 0), 0, MotionPreset.Figure8.Value())))
+    a.SetDimColor(p.At(21))
+    return a
+}
+
+fn OdfShapeType(k ShapeKind) String {
+    return OdfShapeTypes().At(k.Value()) if k.Value() < OdfShapeTypes().Size() else "non-primitive"
+}
+
+fn OdfPresetOfLo(t String) Option<String> {
+    if strings.StartsWith(t, "ooxml-") {
+        const n = cells.Substring(t, 6, -1)
+        return .Some(strings.Copy(n)) if PresetGeometryHas(n) else .None
+    }
+    var i = 0
+    while i + 1 < OdfLoTypes().Size() {
+        if OdfLoTypes().At(i) == t return .Some(OdfLoTypes().At(i + 1))
+        i += 2
+    }
+    return .None
+}
+
+fn OdfLoOfPreset(preset String) String {
+    var i = 0
+    while i + 1 < OdfLoTypes().Size() {
+        if OdfLoTypes().At(i + 1) == preset return OdfLoTypes().At(i)
+        i += 2
+    }
+    return "ooxml-" + preset
+}
+
+fn OdfShapeFromType(t Option<String>, &known bool) ShapeKind {
+    known = true
+    if t.IsNone() {
+        known = false
+        return ShapeKind.Rect
+    }
+    for i in range(0, OdfShapeTypes().Size(), 1) {
+        if cells.IsText(t, OdfShapeTypes().At(i)) return ShapeKindOf(i)
+    }
+    if cells.IsText(t, "circle") || cells.IsText(t, "ooxml-ellipse") || cells.IsText(t, "flowchart-connector") {
+        return ShapeKind.Ellipse
+    }
+    if cells.IsText(t, "ooxml-rect") || cells.IsText(t, "flowchart-process") || cells.IsText(t, "frame") {
+        return ShapeKind.Rect
+    }
+    if cells.IsText(t, "ooxml-roundRect") || cells.IsText(t, "flowchart-alternate-process") || cells.IsText(t, "flowchart-terminator") {
+        return ShapeKind.RoundRect
+    }
+    if cells.IsText(t, "ooxml-triangle") return ShapeKind.Triangle
+    if cells.IsText(t, "ooxml-rtTriangle") return ShapeKind.RightTriangle
+    if cells.IsText(t, "flowchart-decision") || cells.IsText(t, "ooxml-diamond") return ShapeKind.Diamond
+    if cells.IsText(t, "ooxml-star5") return ShapeKind.Star5
+    if cells.IsText(t, "ooxml-star6") || cells.IsText(t, "star8") || cells.IsText(t, "star12") || cells.IsText(t, "star24") || cells.IsText(t, "mso-spt18") {
+        return ShapeKind.Star6
+    }
+    if cells.IsText(t, "ooxml-rightArrow") || cells.IsText(t, "notched-right-arrow") || cells.IsText(t, "striped-right-arrow") {
+        return ShapeKind.ArrowRight
+    }
+    if cells.IsText(t, "ooxml-leftArrow") return ShapeKind.ArrowLeft
+    if cells.IsText(t, "ooxml-upArrow") || cells.IsText(t, "up-down-arrow") return ShapeKind.ArrowUp
+    if cells.IsText(t, "ooxml-downArrow") return ShapeKind.ArrowDown
+    if cells.IsText(t, "ooxml-chevron") return ShapeKind.Chevron
+    if cells.IsText(t, "ooxml-homePlate") return ShapeKind.HomePlate
+    if cells.IsText(t, "ooxml-plus") || cells.IsText(t, "ooxml-mathPlus") return ShapeKind.Plus
+    if cells.IsText(t, "ooxml-heart") return ShapeKind.Heart
+    if cells.IsText(t, "ooxml-cloud") return ShapeKind.Cloud
+    if cells.IsText(t, "ooxml-donut") return ShapeKind.Donut
+    if cells.IsText(t, "rectangular-callout") || cells.IsText(t, "round-callout") || cells.IsText(t, "ooxml-wedgeRoundRectCallout") || cells.IsText(t, "cloud-callout") {
+        return ShapeKind.Callout
+    }
+    known = false
+    return ShapeKind.Rect
+}
+
+fn OdfClassOf(k PlaceholderKind) String {
+    if k == PlaceholderKind.Title || k == PlaceholderKind.CenterTitle return "title"
+    if k == PlaceholderKind.Subtitle return "subtitle"
+    if k == PlaceholderKind.Picture return "graphic"
+    if k == PlaceholderKind.Date return "date-time"
+    if k == PlaceholderKind.Footer return "footer"
+    if k == PlaceholderKind.SlideNumber return "page-number"
+    if k == PlaceholderKind.Chart return "chart"
+    if k == PlaceholderKind.Table return "table"
+    if k == PlaceholderKind.Diagram return "orgchart"
+    if k == PlaceholderKind.Media || k == PlaceholderKind.ClipArt return "object"
+    return "outline"
+}
+
+fn OdfPlaceholderOf(cls Option<String>, onMaster bool) PlaceholderKind {
+    if cells.IsText(cls, "title") return PlaceholderKind.Title
+    if cells.IsText(cls, "subtitle") return PlaceholderKind.Subtitle
+    if cells.IsText(cls, "outline") {
+        return PlaceholderKind.Body if onMaster else PlaceholderKind.Object
+    }
+    if cells.IsText(cls, "text") return PlaceholderKind.Body
+    if cells.IsText(cls, "graphic") return PlaceholderKind.Picture
+    if cells.IsText(cls, "chart") return PlaceholderKind.Chart
+    if cells.IsText(cls, "table") return PlaceholderKind.Table
+    if cells.IsText(cls, "orgchart") return PlaceholderKind.Diagram
+    if cells.IsText(cls, "object") return PlaceholderKind.Object
+    if cells.IsText(cls, "date-time") return PlaceholderKind.Date
+    if cells.IsText(cls, "footer") return PlaceholderKind.Footer
+    if cells.IsText(cls, "page-number") return PlaceholderKind.SlideNumber
+    return PlaceholderKind.None
+}
+
+fn OdfSubtypeOf(d Direction) String {
+    match d {
+        FromLeft: {
+            return "fromLeft"
+        }
+        FromRight: {
+            return "fromRight"
+        }
+        FromTop: {
+            return "fromTop"
+        }
+        _: {
+            return "fromBottom"
+        }
+    }
+}
+
+fn OdfDirectionOfSubtype(s Option<String>, fallback Direction) Direction {
+    if cells.IsText(s, "fromLeft") return Direction.FromLeft
+    if cells.IsText(s, "fromRight") return Direction.FromRight
+    if cells.IsText(s, "fromTop") return Direction.FromTop
+    if cells.IsText(s, "fromBottom") return Direction.FromBottom
+    return fallback
+}
+
+fn OdfAnimSubtype(d Direction) String {
+    match d {
+        FromLeft: {
+            return "from-left"
+        }
+        FromRight: {
+            return "from-right"
+        }
+        FromTop: {
+            return "from-top"
+        }
+        _: {
+            return "from-bottom"
+        }
+    }
+}
+
+fn OdfAnimDirection(s Option<String>, fallback Direction) Direction {
+    if cells.IsText(s, "from-left") return Direction.FromLeft
+    if cells.IsText(s, "from-right") return Direction.FromRight
+    if cells.IsText(s, "from-top") return Direction.FromTop
+    if cells.IsText(s, "from-bottom") return Direction.FromBottom
+    return fallback
+}
+
+fn OdfPresetId(cls AnimClass, e AnimEffect) String {
+    return EffectCatalogOdpName(e, cls)
+}
+
+fn OdfEffectOfPreset(id Option<String>, cls AnimClass) AnimEffect {
+    return EffectCatalogFromOdp(id, cls)
+}
+
+fn OdfNodeType(t AnimTrigger) String {
+    match t {
+        WithPrevious: {
+            return "with-previous"
+        }
+        AfterPrevious: {
+            return "after-previous"
+        }
+        _: {
+            return "on-click"
+        }
+    }
+}
+
+fn OdfExtForMime(mime String) String {
+    if mime == "image/jpeg" return "jpg"
+    if mime == "image/gif" return "gif"
+    if mime == "image/svg+xml" return "svg"
+    if mime == "image/bmp" return "bmp"
+    if mime == "image/tiff" return "tif"
+    if mime == "image/webp" return "webp"
+    return "png"
+}
+
+fn OdfSniffMime(data values.Octets, name String) String {
+    const d = data.Clone()
+    if d.Size() >= 8 && i32.From(d.At(0)) == 0x89 && i32.From(d.At(1)) == 80 && i32.From(d.At(2)) == 78 && i32.From(d.At(3)) == 71 return "image/png"
+    if d.Size() >= 3 && i32.From(d.At(0)) == 0xff && i32.From(d.At(1)) == 0xd8 return "image/jpeg"
+    if d.Size() >= 4 && i32.From(d.At(0)) == 71 && i32.From(d.At(1)) == 73 && i32.From(d.At(2)) == 70 return "image/gif"
+    if d.Size() >= 2 && i32.From(d.At(0)) == 66 && i32.From(d.At(1)) == 77 return "image/bmp"
+    return ImageElementMimeFor(name)
+}

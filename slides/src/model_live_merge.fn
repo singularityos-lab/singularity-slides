@@ -1,0 +1,115 @@
+package slides
+
+import sinty.cells
+import sinty.values
+
+struct liveMergeData {
+    made bool
+}
+
+struct LiveMerge implements cells.Handle<LiveMerge> {
+    cell cells.Cell<liveMergeData>
+
+    fn Clone(self) LiveMerge { LiveMerge { cell = self.cell.Clone() } }
+
+    fn Same(self, other LiveMerge) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoLiveMerge() LiveMerge { LiveMerge { cell = cells.NullCell<liveMergeData>() } }
+
+fn liveMergeFields() liveMergeData {
+
+    liveMergeData {
+        made = true
+    }
+}
+
+fn freshLiveMerge() LiveMerge {
+
+    LiveMerge { cell = cells.NewCell(liveMergeFields()) }
+}
+
+fn NewLiveMerge() LiveMerge {
+    const made = freshLiveMerge()
+    made
+}
+
+fn LiveMergeApply(local Presentation, remote Presentation, dirty cells.List<i32>, order cells.List<i32>, design bool) void {
+    if design {
+        local.Masters().Clear()
+        for m in remote.Masters().Items() {
+            local.Masters().Add(m.Duplicate())
+        }
+        local.SetWidth(remote.Width())
+        local.SetHeight(remote.Height())
+        local.CustomShows().Clear()
+        for c in remote.CustomShows().Items() {
+            local.CustomShows().Add(c.Duplicate())
+        }
+    }
+    for uid in dirty.Items() {
+        const rs = remote.SlideByUid(uid)
+        const li = local.IndexOfUid(uid)
+        if rs.IsNull() {
+            if li >= 0 && order.Size() > 0 && !order.Contains(uid) {
+                discard local.Slides().RemoveAt(li)
+            }
+            continue
+        }
+        const copy = rs.Duplicate()
+        copy.SetUid(uid)
+        SlideReserveUid(uid)
+        if li >= 0 {
+            local.Slides().Set(li, copy.Clone())
+        } else {
+            local.Slides().Add(copy.Clone())
+        }
+    }
+    if order.Size() == 0 return
+    for i in range(local.Slides().Size() - 1, 0 - 1, -1) {
+        const uid2 = local.Slides().At(i).Uid()
+        if !order.Contains(uid2) && remote.SlideByUid(uid2).IsNull() && dirty.Contains(uid2) {
+            discard local.Slides().RemoveAt(i)
+        }
+    }
+    const rank = cells.IntMap<i32>(fn(value i32) i32 { value })
+    for i in range(0, order.Size(), 1) {
+        rank.Set(order.At(i), i)
+    }
+    const known = cells.Handles<Slide>()
+    const localOnly = cells.Handles<Slide>()
+    const after = cells.NewMap<Slide, i32>(fn(value Slide) Slide { value.Clone() }, fn(left Slide, right Slide) bool { left.Same(right) }, fn(value Slide) u64 { value.Id() }, fn(value i32) i32 { value })
+    var lastUid = -1
+    for s in local.Slides().Items() {
+        if rank.Has(s.Uid()) {
+            known.Add(s.Clone())
+            lastUid = s.Uid()
+        } else {
+            localOnly.Add(s.Clone())
+            after.Set(s.Clone(), lastUid)
+        }
+    }
+    known.Sort(fn(a Slide, b Slide) i32 capture(rank) {
+        values.ValueOr<i32>(rank.Get(a.Uid()), 0) - values.ValueOr<i32>(rank.Get(b.Uid()), 0)
+    })
+    const result = cells.Handles<Slide>()
+    for s2 in localOnly.Items() {
+        if values.ValueOr<i32>(after.Get(s2), 0) == -1 {
+            result.Add(s2.Clone())
+        }
+    }
+    for s3 in known.Items() {
+        result.Add(s3.Clone())
+        for o in localOnly.Items() {
+            if values.ValueOr<i32>(after.Get(o), 0) == s3.Uid() {
+                result.Add(o.Clone())
+            }
+        }
+    }
+    local.Slides().Clear()
+    local.Slides().AddAll(result)
+}

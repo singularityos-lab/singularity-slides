@@ -1,0 +1,614 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+struct Rgba {
+    R f64
+    G f64
+    B f64
+    A f64
+
+    fn ToHex(self) String {
+        return "#" + values.Hex(u64.From(values.UintOfF64(numeric.Round(numeric.Clamp(self.R, 0.0, 1.0) * 255.0))), 2) + values.Hex(u64.From(values.UintOfF64(numeric.Round(numeric.Clamp(self.G, 0.0, 1.0) * 255.0))), 2) + values.Hex(u64.From(values.UintOfF64(numeric.Round(numeric.Clamp(self.B, 0.0, 1.0) * 255.0))), 2)
+    }
+
+    fn Luminance(self) f64 {
+        return 0.2126 * self.R + 0.7152 * self.G + 0.0722 * self.B
+    }
+
+    fn Mix(self, o Rgba, t f64) Rgba {
+        return NewRgba(self.R + (o.R - self.R) * t, self.G + (o.G - self.G) * t, self.B + (o.B - self.B) * t, self.A + (o.A - self.A) * t)
+    }
+
+    fn ToHsl(self, &h f64, &s f64, &l f64) void {
+        const mx = numeric.Max(self.R, numeric.Max(self.G, self.B))
+        const mn = numeric.Min(self.R, numeric.Min(self.G, self.B))
+        l = (mx + mn) / 2.0
+        if mx == mn {
+            h = 0.0
+            s = 0.0
+            return
+        }
+        const d = mx - mn
+        s = d / (2.0 - mx - mn) if l > 0.5 else d / (mx + mn)
+        if mx == self.R {
+            h = (self.G - self.B) / d + f64.From(6 if self.G < self.B else 0)
+        } else {
+            if mx == self.G {
+                h = (self.B - self.R) / d + 2.0
+            } else {
+                h = (self.R - self.G) / d + 4.0
+            }
+        }
+        h = h / 6.0
+    }
+}
+
+fn ZeroRgba() Rgba {
+    Rgba { R = 0.0 G = 0.0 B = 0.0 A = 0.0 }
+}
+
+fn valueRgba(from Option<Rgba>) Rgba {
+    match from {
+        Some(held): held
+        None: panic("no value")
+    }
+}
+
+fn NewRgba(r f64, g f64, b f64, a f64) Rgba {
+    var made = ZeroRgba()
+    made.R = r
+    made.G = g
+    made.B = b
+    made.A = a
+    made
+}
+
+fn RgbaParseHex(s String, &result Rgba) bool {
+    result = NewRgba(0.0, 0.0, 0.0, 1.0)
+    var h = cells.Substring(s, 1, -1) if strings.StartsWith(s, "#") else strings.Copy(s)
+    if cells.Length(h) == 3 {
+        h = values.ByteText(cells.ByteAt(h, 0)) + values.ByteText(cells.ByteAt(h, 0)) + values.ByteText(cells.ByteAt(h, 1)) + values.ByteText(cells.ByteAt(h, 1)) + values.ByteText(cells.ByteAt(h, 2)) + values.ByteText(cells.ByteAt(h, 2))
+    }
+    if cells.Length(h) != 6 && cells.Length(h) != 8 return false
+    for i in range(0, cells.Length(h), 1) {
+        if !values.IsHexDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(h, i)))) return false
+    }
+    var v u64 = 0
+    if !values.TryUlong("0x" + h, &v) return false
+    if cells.Length(h) == 8 {
+        result = NewRgba(values.RealOfU64((v >> 24) & 0xff) / 255.0, values.RealOfU64((v >> 16) & 0xff) / 255.0, values.RealOfU64((v >> 8) & 0xff) / 255.0, values.RealOfU64(v & 0xff) / 255.0)
+    } else {
+        result = NewRgba(values.RealOfU64((v >> 16) & 0xff) / 255.0, values.RealOfU64((v >> 8) & 0xff) / 255.0, values.RealOfU64(v & 0xff) / 255.0, 1.0)
+    }
+    return true
+}
+
+fn RgbaHue(p f64, q f64, t f64) f64 {
+    var t2 = t
+    if t2 < 0.0 {
+        t2 = t2 + 1.0
+    }
+    if t2 > 1.0 {
+        t2 = t2 - 1.0
+    }
+    if t2 < 1.0 / 6.0 return p + (q - p) * 6.0 * t2
+    if t2 < 0.5 return q
+    if t2 < 2.0 / 3.0 return p + (q - p) * (2.0 / 3.0 - t2) * 6.0
+    return p
+}
+
+fn RgbaFromHsl(h f64, s f64, l f64, a f64) Rgba {
+    if s == 0.0 return NewRgba(l, l, l, a)
+    const q = l * (1.0 + s) if l < 0.5 else l + s - l * s
+    const p = 2.0 * l - q
+    return NewRgba(RgbaHue(p, q, h + 1.0 / 3.0), RgbaHue(p, q, h), RgbaHue(p, q, h - 1.0 / 3.0), a)
+}
+
+struct numData {
+    made bool
+}
+
+struct Num implements cells.Handle<Num> {
+    cell cells.Cell<numData>
+
+    fn Clone(self) Num { Num { cell = self.cell.Clone() } }
+
+    fn Same(self, other Num) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoNum() Num { Num { cell = cells.NullCell<numData>() } }
+
+fn numFields() numData {
+
+    numData {
+        made = true
+    }
+}
+
+fn freshNum() Num {
+
+    Num { cell = cells.NewCell(numFields()) }
+}
+
+fn NewNum() Num {
+    const made = freshNum()
+    made
+}
+
+fn NumFmt(v f64) String {
+    return values.Replaced(values.General(v, 6), ",", ".")
+}
+
+struct colorSpecData {
+    baseName String
+    lumMod f64
+    lumOff f64
+    alpha f64
+}
+
+struct ColorSpec implements cells.Handle<ColorSpec> {
+    cell cells.Cell<colorSpecData>
+
+    fn Clone(self) ColorSpec { ColorSpec { cell = self.cell.Clone() } }
+
+    fn Same(self, other ColorSpec) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn BaseName(self) String { cells.Read(self.cell, fn(data colorSpecData) String { strings.Copy(data.baseName) }) }
+
+    fn SetBaseName(self, value String) void { self.cell.Edit(fn(&data colorSpecData) void capture(value) { data.baseName = strings.Copy(value) }) }
+
+    fn LumMod(self) f64 { cells.Read(self.cell, fn(data colorSpecData) f64 { data.lumMod }) }
+
+    fn SetLumMod(self, value f64) void { self.cell.Edit(fn(&data colorSpecData) void capture(value) { data.lumMod = value }) }
+
+    fn LumOff(self) f64 { cells.Read(self.cell, fn(data colorSpecData) f64 { data.lumOff }) }
+
+    fn SetLumOff(self, value f64) void { self.cell.Edit(fn(&data colorSpecData) void capture(value) { data.lumOff = value }) }
+
+    fn Alpha(self) f64 { cells.Read(self.cell, fn(data colorSpecData) f64 { data.alpha }) }
+
+    fn SetAlpha(self, value f64) void { self.cell.Edit(fn(&data colorSpecData) void capture(value) { data.alpha = value }) }
+
+    fn ToString(self) String {
+        const sb = cells.NewWriterWith(self.BaseName())
+        if self.LumMod() != 1.0 || self.LumOff() != 0.0 {
+            sb.Append("~" + ColorSpecFmt(self.LumMod()))
+            if self.LumOff() != 0.0 {
+                sb.Append("+" + ColorSpecFmt(self.LumOff()))
+            }
+        }
+        if self.Alpha() < 1.0 {
+            sb.Append("@" + ColorSpecFmt(self.Alpha()))
+        }
+        return sb.Text()
+    }
+
+    fn IsScheme(self) bool {
+        return !strings.StartsWith(self.BaseName(), "#") && self.BaseName() != ""
+    }
+}
+
+fn NoColorSpec() ColorSpec { ColorSpec { cell = cells.NullCell<colorSpecData>() } }
+
+fn colorSpecFields() colorSpecData {
+
+    colorSpecData {
+        baseName = ""
+        lumMod = 1.0
+        lumOff = 0.0
+        alpha = 1.0
+    }
+}
+
+fn freshColorSpec() ColorSpec {
+
+    ColorSpec { cell = cells.NewCell(colorSpecFields()) }
+}
+
+fn NewColorSpec() ColorSpec {
+    const made = freshColorSpec()
+    made
+}
+
+fn ColorSpecParse(spec String) ColorSpec {
+    const c = NewColorSpec()
+    var s = strings.Copy(spec)
+    const at = cells.IndexOf(s, "@", 0)
+    if at >= 0 {
+        c.SetAlpha(numeric.Clamp(values.ParseReal(cells.Substring(s, at + 1, -1)), 0.0, 1.0))
+        s = cells.Substring(s, 0, at)
+    }
+    const tilde = cells.IndexOf(s, "~", 0)
+    if tilde >= 0 {
+        const mods = cells.Substring(s, tilde + 1, -1)
+        s = cells.Substring(s, 0, tilde)
+        const plus = cells.IndexOf(mods, "+", 1)
+        if plus > 0 {
+            c.SetLumMod(values.ParseReal(cells.Substring(mods, 0, plus)))
+            c.SetLumOff(values.ParseReal(cells.Substring(mods, plus + 1, -1)))
+        } else {
+            c.SetLumMod(values.ParseReal(mods))
+        }
+    }
+    c.SetBaseName(strings.Copy(s))
+    return c
+}
+
+fn ColorSpecFmt(v f64) String {
+    return NumFmt(numeric.Round(v * 100000.0) / 100000.0)
+}
+
+fn ColorSpecWithAlpha(spec String, alpha f64) String {
+    const c = ColorSpecParse(spec)
+    c.SetAlpha(alpha)
+    return c.ToString()
+}
+
+fn ColorSpecTint(spec String, lumMod f64, lumOff f64) String {
+    const c = ColorSpecParse(spec)
+    c.SetLumMod(lumMod)
+    c.SetLumOff(lumOff)
+    return c.ToString()
+}
+
+struct themeData {
+    name String
+    id String
+    colors cells.Map<String, String>
+    majorFont String
+    minorFont String
+}
+
+struct Theme implements cells.Handle<Theme> {
+    cell cells.Cell<themeData>
+
+    fn Clone(self) Theme { Theme { cell = self.cell.Clone() } }
+
+    fn Same(self, other Theme) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Colors(self) cells.Map<String, String> { cells.Read(self.cell, fn(data themeData) cells.Map<String, String> { data.colors.Clone() }) }
+
+    fn SetColors(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.colors = value.Clone() }) }
+
+    fn MajorFont(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.majorFont) }) }
+
+    fn SetMajorFont(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.majorFont = strings.Copy(value) }) }
+
+    fn MinorFont(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.minorFont) }) }
+
+    fn SetMinorFont(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.minorFont = strings.Copy(value) }) }
+
+    fn Duplicate(self) Theme {
+        const t = NewTheme()
+        t.SetName(self.Name())
+        t.SetIdValue(self.IdValue())
+        const table = self.Colors()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            t.Colors().Set(strings.Copy(key), strings.Copy(entry))
+        }
+        t.SetMajorFont(self.MajorFont())
+        t.SetMinorFont(self.MinorFont())
+        return t
+    }
+
+    fn SchemeHex(self, key String) String {
+        const v = self.Colors().Get(ThemeCanonicalKey(key))
+        return cells.Or(v, "#000000")
+    }
+
+    fn Resolve(self, spec String) Rgba {
+        return self.ResolveOr(spec, NewRgba(0.0, 0.0, 0.0, 1.0))
+    }
+
+    fn ResolveOr(self, spec String, fallback Rgba) Rgba {
+        if spec == "" return fallback
+        const c = ColorSpecParse(spec)
+        var baseline = ZeroRgba()
+        const b = c.BaseName()
+        if strings.StartsWith(b, "#") {
+            if !RgbaParseHex(b, &baseline) {
+                baseline = fallback
+            }
+        } else {
+            if b == "none" || b == "transparent" {
+                return NewRgba(0.0, 0.0, 0.0, 0.0)
+            } else {
+                if !RgbaParseHex(self.SchemeHex(b), &baseline) {
+                    baseline = fallback
+                }
+            }
+        }
+        if c.LumMod() != 1.0 || c.LumOff() != 0.0 {
+            var h = 0.0
+            var s = 0.0
+            var l = 0.0
+            baseline.ToHsl(&h, &s, &l)
+            l = numeric.Clamp(l * c.LumMod() + c.LumOff(), 0.0, 1.0)
+            baseline = RgbaFromHsl(h, s, l, baseline.A)
+        }
+        baseline.A = baseline.A * c.Alpha()
+        return baseline
+    }
+
+    fn ResolveFont(self, font String) String {
+        if font == "+mj-lt" || font == "+mj" return self.MajorFont()
+        if font == "+mn-lt" || font == "+mn" || font == "" return self.MinorFont()
+        return strings.Copy(font)
+    }
+}
+
+fn NoTheme() Theme { Theme { cell = cells.NullCell<themeData>() } }
+
+fn themeFields() themeData {
+
+    themeData {
+        name = "Office"
+        id = "office"
+        colors = cells.TextTable()
+        majorFont = "Inter"
+        minorFont = "Inter"
+    }
+}
+
+fn freshTheme() Theme {
+
+    Theme { cell = cells.NewCell(themeFields()) }
+}
+
+fn NewTheme() Theme {
+    const made = freshTheme()
+    const defaults = cells.TextsOf(["#000000", "#ffffff", "#1f2937", "#e7e6e6", "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#4a3aa7", "#e34948", "#2a78d6", "#8e44ad"])
+    for i in range(0, ThemeSchemeKeys().Size(), 1) {
+        made.Colors().Set(ThemeSchemeKeys().At(i), defaults.At(i))
+    }
+    made
+}
+
+@threadlocal
+var themeSchemeKeysKept cells.List<String> = cells.TextsOf(["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"])
+
+fn ThemeSchemeKeys() cells.List<String> { themeSchemeKeysKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn ThemeCanonicalKey(key String) String {
+    if key == "tx1" return "dk1"
+    if key == "bg1" return "lt1"
+    if key == "tx2" return "dk2"
+    if key == "bg2" return "lt2"
+    return strings.Copy(key)
+}
+
+struct themePresetData {
+    id String
+    name String
+    colors cells.List<String>
+    major String
+    minor String
+    background String
+    background2 String
+    decoration i32
+}
+
+struct ThemePreset implements cells.Handle<ThemePreset> {
+    cell cells.Cell<themePresetData>
+
+    fn Clone(self) ThemePreset { ThemePreset { cell = self.cell.Clone() } }
+
+    fn Same(self, other ThemePreset) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data themePresetData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data themePresetData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data themePresetData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data themePresetData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Colors(self) cells.List<String> { cells.Read(self.cell, fn(data themePresetData) cells.List<String> { data.colors.Clone() }) }
+
+    fn SetColors(self, value cells.List<String>) void { self.cell.Edit(fn(&data themePresetData) void capture(value) { data.colors = value.Clone() }) }
+
+    fn Major(self) String { cells.Read(self.cell, fn(data themePresetData) String { strings.Copy(data.major) }) }
+
+    fn SetMajor(self, value String) void { self.cell.Edit(fn(&data themePresetData) void capture(value) { data.major = strings.Copy(value) }) }
+
+    fn Minor(self) String { cells.Read(self.cell, fn(data themePresetData) String { strings.Copy(data.minor) }) }
+
+    fn SetMinor(self, value String) void { self.cell.Edit(fn(&data themePresetData) void capture(value) { data.minor = strings.Copy(value) }) }
+
+    fn Background(self) String { cells.Read(self.cell, fn(data themePresetData) String { strings.Copy(data.background) }) }
+
+    fn SetBackground(self, value String) void { self.cell.Edit(fn(&data themePresetData) void capture(value) { data.background = strings.Copy(value) }) }
+
+    fn Background2(self) String { cells.Read(self.cell, fn(data themePresetData) String { strings.Copy(data.background2) }) }
+
+    fn SetBackground2(self, value String) void { self.cell.Edit(fn(&data themePresetData) void capture(value) { data.background2 = strings.Copy(value) }) }
+
+    fn Decoration(self) i32 { cells.Read(self.cell, fn(data themePresetData) i32 { data.decoration }) }
+
+    fn SetDecoration(self, value i32) void { self.cell.Edit(fn(&data themePresetData) void capture(value) { data.decoration = value }) }
+
+    fn Build(self) Theme {
+        const t = NewTheme()
+        t.SetIdValue(self.IdValue())
+        t.SetName(self.Name())
+        var i = 0
+        while i < ThemeSchemeKeys().Size() && i < self.Colors().Size() {
+            t.Colors().Set(ThemeSchemeKeys().At(i), self.Colors().At(i))
+            i += 1
+        }
+        t.SetMajorFont(self.Major())
+        t.SetMinorFont(self.Minor())
+        return t
+    }
+}
+
+fn NoThemePreset() ThemePreset { ThemePreset { cell = cells.NullCell<themePresetData>() } }
+
+fn themePresetFields() themePresetData {
+
+    themePresetData {
+        id = ""
+        name = ""
+        colors = cells.NullList<String>()
+        major = ""
+        minor = ""
+        background = ""
+        background2 = ""
+        decoration = 0
+    }
+}
+
+fn freshThemePreset() ThemePreset {
+
+    ThemePreset { cell = cells.NewCell(themePresetFields()) }
+}
+
+fn NewThemePreset(id String, name String, major String, minor String, background String, background2 String, decoration i32, colors cells.List<String>) ThemePreset {
+    const made = freshThemePreset()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made.SetMajor(strings.Copy(major))
+    made.SetMinor(strings.Copy(minor))
+    made.SetBackground(strings.Copy(background))
+    made.SetBackground2(strings.Copy(background2))
+    made.SetDecoration(decoration)
+    made.SetColors(colors.Copy())
+    made
+}
+
+@threadlocal
+var themePresetListKept cells.List<ThemePreset> = cells.NullList<ThemePreset>()
+
+fn ThemePresetList() cells.List<ThemePreset> { themePresetListKept.With(fn(value cells.List<ThemePreset>) cells.List<ThemePreset> { value.Clone() }) }
+
+fn SetThemePresetList(fresh cells.List<ThemePreset>) void {
+    themePresetListKept.Edit(fn(&value cells.List<ThemePreset>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn ThemePresetAll() cells.List<ThemePreset> {
+    if !ThemePresetList().IsNull() return ThemePresetList()
+    SetThemePresetList(cells.Handles<ThemePreset>())
+    ThemePresetList().Add(NewThemePreset("clean", i18n.TrIn("singularity-slides", "Clean"), "Inter", "Inter", "lt1", "", 0, cells.TextsOf(["#1d1d1f", "#ffffff", "#2b3a55", "#eef1f5", "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#8f5bd6", "#e34948", "#2a78d6", "#8f5bd6"])))
+    ThemePresetList().Add(NewThemePreset("midnight", i18n.TrIn("singularity-slides", "Midnight"), "Inter", "Inter", "dk2", "dk1", 1, cells.TextsOf(["#0b1020", "#f4f6fb", "#161d33", "#c9d1e8", "#5aa2ff", "#ff8a5c", "#3ddc97", "#ffd166", "#b28dff", "#ff6b81", "#7fb8ff", "#c7a6ff"])))
+    ThemePresetList().Add(NewThemePreset("coral", i18n.TrIn("singularity-slides", "Coral"), "Georgia", "Inter", "lt1", "", 2, cells.TextsOf(["#2d2320", "#fffaf6", "#5c3a2e", "#fbe9df", "#e8674a", "#f2a65a", "#3f8f7f", "#7b6ba8", "#d94f70", "#5a8fc2", "#c4513a", "#7b6ba8"])))
+    ThemePresetList().Add(NewThemePreset("forest", i18n.TrIn("singularity-slides", "Forest"), "Inter", "Inter", "lt2", "", 3, cells.TextsOf(["#16241c", "#ffffff", "#1e3a2b", "#eef4ef", "#2f8f5b", "#86b049", "#d9a441", "#4a7ab0", "#c2593d", "#6b5b95", "#2f8f5b", "#6b5b95"])))
+    ThemePresetList().Add(NewThemePreset("slate", i18n.TrIn("singularity-slides", "Slate"), "Inter", "Inter", "dk1", "dk2", 4, cells.TextsOf(["#1b1f24", "#e9edf2", "#2b313a", "#9aa5b4", "#38bdf8", "#f472b6", "#a3e635", "#fbbf24", "#818cf8", "#fb7185", "#38bdf8", "#818cf8"])))
+    ThemePresetList().Add(NewThemePreset("paper", i18n.TrIn("singularity-slides", "Paper"), "Georgia", "Georgia", "lt1", "", 5, cells.TextsOf(["#2b2b2b", "#fbf8f1", "#3d3a33", "#efe8d8", "#8a5a44", "#4f6d7a", "#a3b18a", "#d4a373", "#6d597a", "#b56576", "#4f6d7a", "#6d597a"])))
+    ThemePresetList().Add(NewThemePreset("vivid", i18n.TrIn("singularity-slides", "Vivid"), "Inter", "Inter", "accent1", "accent5", 6, cells.TextsOf(["#111111", "#ffffff", "#3a1c71", "#f5f0ff", "#6a3de8", "#ff5f6d", "#00c9a7", "#ffc75f", "#3a86ff", "#ff9671", "#3a86ff", "#6a3de8"])))
+    ThemePresetList().Add(NewThemePreset("mono", i18n.TrIn("singularity-slides", "Monochrome"), "Inter", "Inter", "lt1", "", 7, cells.TextsOf(["#111111", "#ffffff", "#333333", "#f2f2f2", "#111111", "#555555", "#888888", "#aaaaaa", "#cccccc", "#2a78d6", "#2a78d6", "#555555"])))
+    return ThemePresetList()
+}
+
+fn ThemePresetFind(id String) ThemePreset {
+    for p in ThemePresetAll().Items() {
+        if p.IdValue() == id return p.Clone()
+    }
+    return NoThemePreset()
+}
+
+struct themeVariantsData {
+    made bool
+}
+
+struct ThemeVariants implements cells.Handle<ThemeVariants> {
+    cell cells.Cell<themeVariantsData>
+
+    fn Clone(self) ThemeVariants { ThemeVariants { cell = self.cell.Clone() } }
+
+    fn Same(self, other ThemeVariants) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoThemeVariants() ThemeVariants { ThemeVariants { cell = cells.NullCell<themeVariantsData>() } }
+
+fn themeVariantsFields() themeVariantsData {
+
+    themeVariantsData {
+        made = true
+    }
+}
+
+fn freshThemeVariants() ThemeVariants {
+
+    ThemeVariants { cell = cells.NewCell(themeVariantsFields()) }
+}
+
+fn NewThemeVariants() ThemeVariants {
+    const made = freshThemeVariants()
+    made
+}
+
+fn ThemeVariantsMake(src Theme, v i32) Theme {
+    const t = src.Duplicate()
+    if v == 0 return t
+    if v == 1 {
+        const dk1 = t.SchemeHex("dk1")
+        const lt1 = t.SchemeHex("lt1")
+        const dk2 = t.SchemeHex("dk2")
+        const lt2 = t.SchemeHex("lt2")
+        t.Colors().Set("dk1", strings.Copy(lt1))
+        t.Colors().Set("lt1", strings.Copy(dk1))
+        t.Colors().Set("dk2", strings.Copy(lt2))
+        t.Colors().Set("lt2", strings.Copy(dk2))
+        t.SetName(src.Name() + " Dark")
+        return t
+    }
+    for k in range(1, 6 + 1, 1) {
+        const key = "accent" + format.I32(k)
+        var c = ZeroRgba()
+        if !RgbaParseHex(t.SchemeHex(key), &c) continue
+        var h = 0.0
+        var s = 0.0
+        var l = 0.0
+        c.ToHsl(&h, &s, &l)
+        if v == 2 {
+            h = numeric.Mod(h * 0.5 + 0.02 * f64.From(k), 1.0)
+        }
+        if v == 3 {
+            h = 0.5 + numeric.Mod(h * 0.3 + 0.03 * f64.From(k), 0.25)
+        }
+        if v == 4 {
+            s = 0.0
+        }
+        if v != 2 && v != 3 && v != 4 {
+            s = numeric.Min(1.0, s * 1.4 + 0.1)
+        }
+        t.Colors().Set(strings.Copy(key), RgbaFromHsl(h, s, l, 1.0).ToHex())
+    }
+    t.SetName(src.Name() + " Variant")
+    return t
+}

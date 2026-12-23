@@ -1,0 +1,306 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import std.text as strings
+
+struct shapeEffectsData {
+    glowColor String
+    glowRadius f64
+    softEdge f64
+    reflection bool
+    reflectionSize f64
+    reflectionDistance f64
+    reflectionAlpha f64
+    bevel String
+    bevelWidth f64
+    bevelHeight f64
+    rotX f64
+    rotY f64
+    perspective f64
+    textOutline String
+    textOutlineWidth f64
+    textGlow String
+    textGlowRadius f64
+    textShadow bool
+    textReflection bool
+    textWarp String
+    textFill String
+}
+
+struct ShapeEffects implements cells.Handle<ShapeEffects> {
+    cell cells.Cell<shapeEffectsData>
+
+    fn Clone(self) ShapeEffects { ShapeEffects { cell = self.cell.Clone() } }
+
+    fn Same(self, other ShapeEffects) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn GlowColor(self) String { cells.Read(self.cell, fn(data shapeEffectsData) String { strings.Copy(data.glowColor) }) }
+
+    fn SetGlowColor(self, value String) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.glowColor = strings.Copy(value) }) }
+
+    fn GlowRadius(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.glowRadius }) }
+
+    fn SetGlowRadius(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.glowRadius = value }) }
+
+    fn SoftEdge(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.softEdge }) }
+
+    fn SetSoftEdge(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.softEdge = value }) }
+
+    fn Reflection(self) bool { cells.Read(self.cell, fn(data shapeEffectsData) bool { data.reflection }) }
+
+    fn SetReflection(self, value bool) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.reflection = value }) }
+
+    fn ReflectionSize(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.reflectionSize }) }
+
+    fn SetReflectionSize(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.reflectionSize = value }) }
+
+    fn ReflectionDistance(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.reflectionDistance }) }
+
+    fn SetReflectionDistance(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.reflectionDistance = value }) }
+
+    fn ReflectionAlpha(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.reflectionAlpha }) }
+
+    fn SetReflectionAlpha(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.reflectionAlpha = value }) }
+
+    fn Bevel(self) String { cells.Read(self.cell, fn(data shapeEffectsData) String { strings.Copy(data.bevel) }) }
+
+    fn SetBevel(self, value String) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.bevel = strings.Copy(value) }) }
+
+    fn BevelWidth(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.bevelWidth }) }
+
+    fn SetBevelWidth(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.bevelWidth = value }) }
+
+    fn BevelHeight(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.bevelHeight }) }
+
+    fn SetBevelHeight(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.bevelHeight = value }) }
+
+    fn RotX(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.rotX }) }
+
+    fn SetRotX(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.rotX = value }) }
+
+    fn RotY(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.rotY }) }
+
+    fn SetRotY(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.rotY = value }) }
+
+    fn Perspective(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.perspective }) }
+
+    fn SetPerspective(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.perspective = value }) }
+
+    fn TextOutline(self) String { cells.Read(self.cell, fn(data shapeEffectsData) String { strings.Copy(data.textOutline) }) }
+
+    fn SetTextOutline(self, value String) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.textOutline = strings.Copy(value) }) }
+
+    fn TextOutlineWidth(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.textOutlineWidth }) }
+
+    fn SetTextOutlineWidth(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.textOutlineWidth = value }) }
+
+    fn TextGlow(self) String { cells.Read(self.cell, fn(data shapeEffectsData) String { strings.Copy(data.textGlow) }) }
+
+    fn SetTextGlow(self, value String) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.textGlow = strings.Copy(value) }) }
+
+    fn TextGlowRadius(self) f64 { cells.Read(self.cell, fn(data shapeEffectsData) f64 { data.textGlowRadius }) }
+
+    fn SetTextGlowRadius(self, value f64) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.textGlowRadius = value }) }
+
+    fn TextShadow(self) bool { cells.Read(self.cell, fn(data shapeEffectsData) bool { data.textShadow }) }
+
+    fn SetTextShadow(self, value bool) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.textShadow = value }) }
+
+    fn TextReflection(self) bool { cells.Read(self.cell, fn(data shapeEffectsData) bool { data.textReflection }) }
+
+    fn SetTextReflection(self, value bool) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.textReflection = value }) }
+
+    fn TextWarp(self) String { cells.Read(self.cell, fn(data shapeEffectsData) String { strings.Copy(data.textWarp) }) }
+
+    fn SetTextWarp(self, value String) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.textWarp = strings.Copy(value) }) }
+
+    fn TextFill(self) String { cells.Read(self.cell, fn(data shapeEffectsData) String { strings.Copy(data.textFill) }) }
+
+    fn SetTextFill(self, value String) void { self.cell.Edit(fn(&data shapeEffectsData) void capture(value) { data.textFill = strings.Copy(value) }) }
+
+    fn Duplicate(self) ShapeEffects {
+        const e = NewShapeEffects()
+        e.SetGlowColor(self.GlowColor())
+        e.SetGlowRadius(self.GlowRadius())
+        e.SetSoftEdge(self.SoftEdge())
+        e.SetReflection(self.Reflection())
+        e.SetReflectionSize(self.ReflectionSize())
+        e.SetReflectionDistance(self.ReflectionDistance())
+        e.SetReflectionAlpha(self.ReflectionAlpha())
+        e.SetBevel(self.Bevel())
+        e.SetBevelWidth(self.BevelWidth())
+        e.SetBevelHeight(self.BevelHeight())
+        e.SetRotX(self.RotX())
+        e.SetRotY(self.RotY())
+        e.SetPerspective(self.Perspective())
+        e.SetTextOutline(self.TextOutline())
+        e.SetTextOutlineWidth(self.TextOutlineWidth())
+        e.SetTextGlow(self.TextGlow())
+        e.SetTextGlowRadius(self.TextGlowRadius())
+        e.SetTextShadow(self.TextShadow())
+        e.SetTextReflection(self.TextReflection())
+        e.SetTextWarp(self.TextWarp())
+        e.SetTextFill(self.TextFill())
+        return e
+    }
+
+    fn HasShapeEffects(self) bool {
+        return self.GlowColor() != "" && self.GlowRadius() > 0.0 || self.SoftEdge() > 0.0 || self.Reflection() || self.Bevel() != "" || self.RotX() != 0.0 || self.RotY() != 0.0
+    }
+
+    fn HasTextEffects(self) bool {
+        return self.TextOutline() != "" || self.TextGlow() != "" && self.TextGlowRadius() > 0.0 || self.TextShadow() || self.TextReflection() || self.TextWarp() != "" || self.TextFill() != ""
+    }
+}
+
+fn NoShapeEffects() ShapeEffects { ShapeEffects { cell = cells.NullCell<shapeEffectsData>() } }
+
+fn shapeEffectsFields() shapeEffectsData {
+
+    shapeEffectsData {
+        glowColor = ""
+        glowRadius = 0.0
+        softEdge = 0.0
+        reflection = false
+        reflectionSize = 0.5
+        reflectionDistance = 0.0
+        reflectionAlpha = 0.5
+        bevel = ""
+        bevelWidth = 6.0
+        bevelHeight = 6.0
+        rotX = 0.0
+        rotY = 0.0
+        perspective = 0.0
+        textOutline = ""
+        textOutlineWidth = 0.75
+        textGlow = ""
+        textGlowRadius = 0.0
+        textShadow = false
+        textReflection = false
+        textWarp = ""
+        textFill = ""
+    }
+}
+
+fn freshShapeEffects() ShapeEffects {
+
+    ShapeEffects { cell = cells.NewCell(shapeEffectsFields()) }
+}
+
+fn NewShapeEffects() ShapeEffects {
+    const made = freshShapeEffects()
+    made
+}
+
+@threadlocal
+var shapeEffectsWarpsKept cells.List<String> = cells.TextsOf(["textArchUp", "textArchDown", "textCircle", "textButton", "textWave1", "textWave2", "textDoubleWave1", "textInflate", "textDeflate", "textSlantUp", "textSlantDown", "textTriangle", "textTriangleInverted", "textChevron", "textChevronInverted", "textFadeRight", "textFadeLeft", "textFadeUp", "textFadeDown", "textCurveUp", "textCurveDown", "textCanUp", "textCanDown", "textStop", "textPlain"])
+
+fn ShapeEffectsWarps() cells.List<String> { shapeEffectsWarpsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var shapeEffectsBevelsKept cells.List<String> = cells.TextsOf(["circle", "relaxedInset", "cross", "coolSlant", "angle", "softRound", "convex", "slope", "divot", "riblet", "hardEdge", "artDeco"])
+
+fn ShapeEffectsBevels() cells.List<String> { shapeEffectsBevelsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+struct presetLabelsData {
+    made bool
+}
+
+struct PresetLabels implements cells.Handle<PresetLabels> {
+    cell cells.Cell<presetLabelsData>
+
+    fn Clone(self) PresetLabels { PresetLabels { cell = self.cell.Clone() } }
+
+    fn Same(self, other PresetLabels) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoPresetLabels() PresetLabels { PresetLabels { cell = cells.NullCell<presetLabelsData>() } }
+
+fn presetLabelsFields() presetLabelsData {
+
+    presetLabelsData {
+        made = true
+    }
+}
+
+fn freshPresetLabels() PresetLabels {
+
+    PresetLabels { cell = cells.NewCell(presetLabelsFields()) }
+}
+
+fn NewPresetLabels() PresetLabels {
+    const made = freshPresetLabels()
+    made
+}
+
+fn PresetLabelsLabel(name String) String {
+    if name == "rect" return i18n.TrIn("singularity-slides", "Rectangle")
+    if name == "roundRect" return i18n.TrIn("singularity-slides", "Rounded Rectangle")
+    if name == "snip1Rect" return i18n.TrIn("singularity-slides", "Snip Single Corner Rectangle")
+    if name == "snip2SameRect" return i18n.TrIn("singularity-slides", "Snip Same Side Corner Rectangle")
+    if name == "snip2DiagRect" return i18n.TrIn("singularity-slides", "Snip Diagonal Corner Rectangle")
+    if name == "snipRoundRect" return i18n.TrIn("singularity-slides", "Snip and Round Single Corner Rectangle")
+    if name == "round1Rect" return i18n.TrIn("singularity-slides", "Round Single Corner Rectangle")
+    if name == "round2SameRect" return i18n.TrIn("singularity-slides", "Round Same Side Corner Rectangle")
+    if name == "round2DiagRect" return i18n.TrIn("singularity-slides", "Round Diagonal Corner Rectangle")
+    if name == "ellipse" return i18n.TrIn("singularity-slides", "Oval")
+    if name == "triangle" return i18n.TrIn("singularity-slides", "Isosceles Triangle")
+    if name == "rtTriangle" return i18n.TrIn("singularity-slides", "Right Triangle")
+    if name == "homePlate" return i18n.TrIn("singularity-slides", "Pentagon Arrow")
+    if name == "wedgeRoundRectCallout" return i18n.TrIn("singularity-slides", "Speech Bubble: Rectangle with Corners Rounded")
+    if name == "wedgeRectCallout" return i18n.TrIn("singularity-slides", "Speech Bubble: Rectangle")
+    if name == "wedgeEllipseCallout" return i18n.TrIn("singularity-slides", "Speech Bubble: Oval")
+    if name == "cloudCallout" return i18n.TrIn("singularity-slides", "Thought Bubble: Cloud")
+    if name == "irregularSeal1" return i18n.TrIn("singularity-slides", "Explosion 1")
+    if name == "irregularSeal2" return i18n.TrIn("singularity-slides", "Explosion 2")
+    if name == "flowChartConnector" return i18n.TrIn("singularity-slides", "Flowchart: Connector")
+    if name == "flowChartOffpageConnector" return i18n.TrIn("singularity-slides", "Flowchart: Off-page Connector")
+    if name == "mathPlus" return i18n.TrIn("singularity-slides", "Plus Sign")
+    if name == "mathMinus" return i18n.TrIn("singularity-slides", "Minus Sign")
+    if name == "mathMultiply" return i18n.TrIn("singularity-slides", "Multiplication Sign")
+    if name == "mathDivide" return i18n.TrIn("singularity-slides", "Division Sign")
+    if name == "mathEqual" return i18n.TrIn("singularity-slides", "Equal")
+    if name == "mathNotEqual" return i18n.TrIn("singularity-slides", "Not Equal")
+    if name == "noSmoking" return i18n.TrIn("singularity-slides", "\"Not Allowed\" Symbol")
+    if name == "smileyFace" return i18n.TrIn("singularity-slides", "Smiley Face")
+    if name == "lightningBolt" return i18n.TrIn("singularity-slides", "Lightning Bolt")
+    if name == "straightConnector1" return i18n.TrIn("singularity-slides", "Straight Arrow Connector")
+    if name == "bentConnector3" return i18n.TrIn("singularity-slides", "Elbow Connector")
+    if name == "curvedConnector3" return i18n.TrIn("singularity-slides", "Curved Connector")
+    var n = strings.Copy(name)
+    var prefix = ""
+    if strings.StartsWith(n, "flowChart") {
+        prefix = i18n.TrIn("singularity-slides", "Flowchart: ")
+        n = cells.Substring(n, 9, -1)
+    } else {
+        if strings.StartsWith(n, "actionButton") {
+            prefix = i18n.TrIn("singularity-slides", "Action Button: ")
+            n = cells.Substring(n, 12, -1)
+        } else {
+            if strings.StartsWith(n, "star") && cells.Length(n) <= 6 return i18n.Fill1(i18n.TrIn("singularity-slides", "Star: %s Points"), cells.Substring(n, 4, -1))
+        }
+    }
+    const sb = cells.NewWriter()
+    for i in range(0, cells.Length(n), 1) {
+        const c = cells.ByteAt(n, i)
+        if i == 0 {
+            sb.Append(values.ByteText(values.ByteOfU32(values.UpperChar(values.UintOfI8(values.SmallOfU8(c))))))
+            continue
+        }
+        if values.IsUpper(values.UintOfI8(values.SmallOfU8(c))) || cells.IsDigit(values.UintOfI8(values.SmallOfU8(c))) && !cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(n, i - 1)))) {
+            sb.AppendChar(32)
+        }
+        sb.Append(values.ByteText(c))
+    }
+    return prefix + sb.Text()
+}

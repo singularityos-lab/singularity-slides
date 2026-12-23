@@ -1,0 +1,378 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import sinty.xmldoc
+import std.format
+import std.text as strings
+
+struct brushData {
+    color String
+    width f64
+    opacity f64
+    highlighter bool
+}
+
+struct Brush implements cells.Handle<Brush> {
+    cell cells.Cell<brushData>
+
+    fn Clone(self) Brush { Brush { cell = self.cell.Clone() } }
+
+    fn Same(self, other Brush) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data brushData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data brushData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.width = value }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data brushData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.opacity = value }) }
+
+    fn Highlighter(self) bool { cells.Read(self.cell, fn(data brushData) bool { data.highlighter }) }
+
+    fn SetHighlighter(self, value bool) void { self.cell.Edit(fn(&data brushData) void capture(value) { data.highlighter = value }) }
+}
+
+fn NoBrush() Brush { Brush { cell = cells.NullCell<brushData>() } }
+
+fn brushFields() brushData {
+
+    brushData {
+        color = "#000000"
+        width = 1.5
+        opacity = 1.0
+        highlighter = false
+    }
+}
+
+fn freshBrush() Brush {
+
+    Brush { cell = cells.NewCell(brushFields()) }
+}
+
+fn NewBrush() Brush {
+    const made = freshBrush()
+    made
+}
+
+struct inkCodecData {
+    made bool
+}
+
+struct InkCodec implements cells.Handle<InkCodec> {
+    cell cells.Cell<inkCodecData>
+
+    fn Clone(self) InkCodec { InkCodec { cell = self.cell.Clone() } }
+
+    fn Same(self, other InkCodec) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoInkCodec() InkCodec { InkCodec { cell = cells.NullCell<inkCodecData>() } }
+
+fn inkCodecFields() inkCodecData {
+
+    inkCodecData {
+        made = true
+    }
+}
+
+fn freshInkCodec() InkCodec {
+
+    InkCodec { cell = cells.NewCell(inkCodecFields()) }
+}
+
+fn NewInkCodec() InkCodec {
+    const made = freshInkCodec()
+    made
+}
+
+fn InkCodecPtPerUnit() f64 { 28.346456692913385 / 1000.0 }
+
+fn InkCodecDecode(data String) cells.List<f64> {
+    const pts = cells.Reals()
+    var lx = 0.0
+    var ly = 0.0
+    var vx = 0.0
+    var vy = 0.0
+    for point in cells.Split(data, ",", 0).Items() {
+        const vals = values.RealsFilled(2, 0.0)
+        const modes = values.NewOctets(2)
+        var count = 0
+        var i = 0
+        const p = cells.Strip(point)
+        while i < cells.Length(p) && count < 2 {
+            while i < cells.Length(p) && cells.ByteAt(p, i) == 32 {
+                i += 1
+            }
+            if i >= cells.Length(p) break
+            var mode u8 = 33
+            if cells.ByteAt(p, i) == 33 || cells.ByteAt(p, i) == 39 || cells.ByteAt(p, i) == 34 {
+                mode = cells.ByteAt(p, i)
+                i += 1
+            }
+            const start = i
+            if i < cells.Length(p) && (cells.ByteAt(p, i) == 45 || cells.ByteAt(p, i) == 43) {
+                i += 1
+            }
+            while i < cells.Length(p) && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(p, i)))) || cells.ByteAt(p, i) == 46) {
+                i += 1
+            }
+            if i == start {
+                i += 1
+                continue
+            }
+            vals.Set(count, values.ParseReal(cells.Substring(p, start, i - start)))
+            modes.Set(count, mode)
+            count += 1
+        }
+        if count < 2 continue
+        var x = 0.0
+        var y = 0.0
+        if modes.At(0) == 39 {
+            vx = vals.At(0)
+            x = lx + vx
+        } else {
+            if modes.At(0) == 34 {
+                vx += vals.At(0)
+                x = lx + vx
+            } else {
+                x = vals.At(0)
+                vx = x - lx if pts.Size() >= 2 else 0.0
+            }
+        }
+        if modes.At(1) == 39 {
+            vy = vals.At(1)
+            y = ly + vy
+        } else {
+            if modes.At(1) == 34 {
+                vy += vals.At(1)
+                y = ly + vy
+            } else {
+                y = vals.At(1)
+                vy = y - ly if pts.Size() >= 2 else 0.0
+            }
+        }
+        pts.Add(x)
+        pts.Add(y)
+        lx = x
+        ly = y
+    }
+    return pts
+}
+
+fn InkCodecParse(text String, ink InkElement) bool {
+    const doc = xmldoc.Parse(text, (xmldoc.NoNet() | xmldoc.NoError()) | xmldoc.NoWarning())
+    if doc.IsNull() return false
+    const root = doc.Root()
+    if root.IsNull() {
+        return false
+    }
+    const brushes = cells.TextMap<Brush>(fn(value Brush) Brush { value.Clone() })
+    var res = 1000.0
+    InkCodecWalkDefs(root, brushes, &res)
+    const raw = cells.Handles<InkStroke>()
+    InkCodecWalkTraces(root, brushes, raw, res)
+    if raw.Size() == 0 return false
+    var x1 = numeric.MaxReal()
+    var y1 = numeric.MaxReal()
+    var x2 = -numeric.MaxReal()
+    var y2 = -numeric.MaxReal()
+    for s in raw.Items() {
+        var i = 0
+        while i + 1 < s.Pts().Size() {
+            x1 = numeric.Min(x1, s.Pts().At(i))
+            y1 = numeric.Min(y1, s.Pts().At(i + 1))
+            x2 = numeric.Max(x2, s.Pts().At(i))
+            y2 = numeric.Max(y2, s.Pts().At(i + 1))
+            i += 2
+        }
+    }
+    const bw = numeric.Max(x2 - x1, 0.001)
+    const bh = numeric.Max(y2 - y1, 0.001)
+    const placed = ink.base.W() > 0.0 && ink.base.H() > 0.0
+    var sx = 1.0
+    var sy = 1.0
+    const ox = x1
+    const oy = y1
+    var tx = x1
+    var ty = y1
+    if placed {
+        var pad = 0.0
+        for s2 in raw.Items() {
+            pad = numeric.Max(pad, s2.Width() / 2.0)
+        }
+        const iw = numeric.Max(ink.base.W() - pad * 2.0, 0.5)
+        const ih = numeric.Max(ink.base.H() - pad * 2.0, 0.5)
+        sx = iw / bw if bw > 0.01 else 1.0
+        sy = ih / bh if bh > 0.01 else 1.0
+        if bw <= 0.01 {
+            sx = sy
+        }
+        if bh <= 0.01 {
+            sy = sx
+        }
+        tx = ink.base.X() + pad
+        ty = ink.base.Y() + pad
+    }
+    for s2 in raw.Items() {
+        var i = 0
+        while i + 1 < s2.Pts().Size() {
+            s2.Pts().Set(i, tx + (s2.Pts().At(i) - ox) * sx)
+            s2.Pts().Set(i + 1, ty + (s2.Pts().At(i + 1) - oy) * sy)
+            i += 2
+        }
+        ink.Strokes().Add(s2.Clone())
+    }
+    if !placed {
+        ink.Fit()
+    }
+    return true
+}
+
+fn InkCodecWalkDefs(n xmldoc.Node, brushes cells.Map<String, Brush>, &res f64) void {
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() {
+            c = c.Next()
+            continue
+        }
+        if c.Name() == "brush" {
+            const b = NewBrush()
+            for p in XmlInElements(c, .Some("brushProperty")).Items() {
+                const name = cells.Or(XmlInAttr(p, "name"), "")
+                const val = cells.Or(XmlInAttr(p, "value"), "")
+                const units = cells.Or(XmlInAttr(p, "units"), "cm")
+                if name == "width" {
+                    const w = values.ParseReal(val)
+                    b.SetWidth(w * 28.3465 if units == "cm" else (w * 2.83465 if units == "mm" else w))
+                }
+                if name == "color" {
+                    b.SetColor(values.Down(val))
+                }
+                if name == "transparency" {
+                    b.SetOpacity(1.0 - values.ParseReal(val) / 255.0)
+                }
+                if name == "rasterOp" {
+                    b.SetHighlighter(val == "maskPen")
+                }
+            }
+            const id = cells.Or(XmlInAttrAny(c, "id"), "")
+            brushes.Set("#" + id, b.Clone())
+        } else {
+            if c.Name() == "channelProperty" && cells.IsText(XmlInAttr(c, "channel"), "X") && cells.IsText(XmlInAttr(c, "name"), "resolution") {
+                const r = values.ParseReal(cells.Or(XmlInAttr(c, "value"), "1000"))
+                const units = cells.Or(XmlInAttr(c, "units"), "1/cm")
+                if r > 0.0 {
+                    res = r / 2.54 if units == "1/in" else (r * 10.0 if units == "1/mm" else r)
+                }
+            }
+        }
+        InkCodecWalkDefs(c, brushes, &res)
+        c = c.Next()
+    }
+}
+
+fn InkCodecWalkTraces(n xmldoc.Node, brushes cells.Map<String, Brush>, list cells.List<InkStroke>, res f64) void {
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() {
+            c = c.Next()
+            continue
+        }
+        if c.Name() == "trace" {
+            const pts = InkCodecDecode(XmlInText(c))
+            if pts.Size() < 2 {
+                c = c.Next()
+                continue
+            }
+            const s = NewInkStroke()
+            const k = 28.346456692913385 / res
+            for v in pts.Items() {
+                s.Pts().Add(v * k)
+            }
+            const bref = cells.Or(XmlInAttr(c, "brushRef"), "")
+            if brushes.Has(bref) {
+                const b = values.ValueOr<Brush>(brushes.Get(bref), NoBrush())
+                s.SetColor(b.Color())
+                s.SetWidth(b.Width())
+                s.SetOpacity(b.Opacity())
+                s.SetHighlighter(b.Highlighter())
+            }
+            if s.Pts().Size() == 2 {
+                s.Pts().Add(s.Pts().At(0) + 0.01)
+                s.Pts().Add(s.Pts().At(1))
+            }
+            list.Add(s.Clone())
+        } else {
+            InkCodecWalkTraces(c, brushes, list, res)
+        }
+        c = c.Next()
+    }
+}
+
+fn InkCodecWrite(ink InkElement) String {
+    const x = NewXmlOut(true)
+    discard x.Start("inkml:ink").A("xmlns:inkml", OoxmlNsInkml())
+    discard x.Start("inkml:definitions")
+    discard x.Start("inkml:context").A("xml:id", "ctx0")
+    discard x.Start("inkml:inkSource").A("xml:id", "inkSrc0")
+    discard x.Start("inkml:traceFormat")
+    discard x.Start("inkml:channel").A("name", "X").A("type", "integer").A("units", "cm").End()
+    discard x.Start("inkml:channel").A("name", "Y").A("type", "integer").A("units", "cm").End()
+    discard x.End()
+    discard x.Start("inkml:channelProperties")
+    discard x.Start("inkml:channelProperty").A("channel", "X").A("name", "resolution").A("value", "1000").A("units", "1/cm").End()
+    discard x.Start("inkml:channelProperty").A("channel", "Y").A("name", "resolution").A("value", "1000").A("units", "1/cm").End()
+    discard x.End()
+    discard x.End()
+    discard x.End()
+    var i = 0
+    while i < ink.Strokes().Size() {
+        const s = ink.Strokes().At(i)
+        discard x.Start("inkml:brush").A("xml:id", "br" + format.I32(i))
+        const wcm = XmlOutNum(s.Width() / 28.3465)
+        discard x.Start("inkml:brushProperty").A("name", "width").A("value", wcm).A("units", "cm").End()
+        discard x.Start("inkml:brushProperty").A("name", "height").A("value", wcm).A("units", "cm").End()
+        discard x.Start("inkml:brushProperty").A("name", "color").A("value", values.Up(s.Color())).End()
+        if s.Opacity() < 1.0 {
+            discard x.Start("inkml:brushProperty").A("name", "transparency").A("value", format.I32(values.IntOfF64(numeric.Round((1.0 - s.Opacity()) * 255.0)))).End()
+        }
+        if s.Highlighter() {
+            discard x.Start("inkml:brushProperty").A("name", "tip").A("value", "rectangle").End()
+            discard x.Start("inkml:brushProperty").A("name", "rasterOp").A("value", "maskPen").End()
+        }
+        discard x.End()
+        i += 1
+    }
+    discard x.End()
+    var i2 = 0
+    while i2 < ink.Strokes().Size() {
+        const s = ink.Strokes().At(i2)
+        const sb = cells.NewWriter()
+        var k = 0
+        while k + 1 < s.Pts().Size() {
+            if k > 0 {
+                sb.Append(", ")
+            }
+            sb.Append(format.I32(values.IntOfF64(numeric.Round((s.Pts().At(k) - ink.base.X()) / InkCodecPtPerUnit()))) + " " + format.I32(values.IntOfF64(numeric.Round((s.Pts().At(k + 1) - ink.base.Y()) / InkCodecPtPerUnit()))))
+            k += 2
+        }
+        discard x.Start("inkml:trace").A("contextRef", "#ctx0").A("brushRef", "#br" + format.I32(i2)).Text(sb.Text()).End()
+        i2 += 1
+    }
+    discard x.End()
+    return x.Finish()
+}

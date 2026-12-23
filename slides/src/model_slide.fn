@@ -1,0 +1,1601 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import std.format
+import std.text as strings
+
+enum Direction {
+    FromLeft
+    FromRight
+    FromTop
+    FromBottom
+}
+
+methods Direction {
+    fn Value(self) i32 {
+        match self {
+            FromLeft: 0
+            FromRight: 1
+            FromTop: 2
+            FromBottom: 3
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            FromLeft: {
+                return i18n.TrIn("singularity-slides", "From Left")
+            }
+            FromRight: {
+                return i18n.TrIn("singularity-slides", "From Right")
+            }
+            FromTop: {
+                return i18n.TrIn("singularity-slides", "From Top")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "From Bottom")
+            }
+        }
+    }
+
+    fn ToOoxml(self) String {
+        match self {
+            FromLeft: {
+                return "r"
+            }
+            FromRight: {
+                return "l"
+            }
+            FromTop: {
+                return "d"
+            }
+            _: {
+                return "u"
+            }
+        }
+    }
+
+    fn ToSubtype(self) i32 {
+        match self {
+            FromLeft: {
+                return 8
+            }
+            FromRight: {
+                return 2
+            }
+            FromTop: {
+                return 1
+            }
+            _: {
+                return 4
+            }
+        }
+    }
+
+    fn Vector(self, &dx f64, &dy f64) void {
+        dx = 0.0
+        dy = 0.0
+        match self {
+            FromLeft: {
+                dx = -1.0
+            }
+            FromRight: {
+                dx = 1.0
+            }
+            FromTop: {
+                dy = -1.0
+            }
+            _: {
+                dy = 1.0
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn DirectionOf(value i32) Direction {
+    if value == 1 return Direction.FromRight
+    if value == 2 return Direction.FromTop
+    if value == 3 return Direction.FromBottom
+    Direction.FromLeft
+}
+
+fn DirectionFromOoxml(s Option<String>, fallback Direction) Direction {
+    if cells.IsText(s, "r") return Direction.FromLeft
+    if cells.IsText(s, "l") return Direction.FromRight
+    if cells.IsText(s, "d") return Direction.FromTop
+    if cells.IsText(s, "u") return Direction.FromBottom
+    return fallback
+}
+
+fn DirectionFromSubtype(s i32, fallback Direction) Direction {
+    if (s & 8) != 0 return Direction.FromLeft
+    if (s & 2) != 0 return Direction.FromRight
+    if (s & 1) != 0 return Direction.FromTop
+    if (s & 4) != 0 return Direction.FromBottom
+    return fallback
+}
+
+enum TransitionKind {
+    None
+    Fade
+    FadeBlack
+    Push
+    Wipe
+    Cover
+    Uncover
+    Split
+    Zoom
+    Dissolve
+    Circle
+    Morph
+    Reveal
+    Cut
+    RandomBars
+    Flash
+    FallOver
+    Drape
+    Curtains
+    Wind
+    Prestige
+    Fracture
+    Crush
+    PeelOff
+    PageCurl
+    Airplane
+    Origami
+    Checkerboard
+    Blinds
+    Clock
+    Ripple
+    Honeycomb
+    Glitter
+    Vortex
+    Shred
+    Switch
+    Flip
+    Gallery
+    Cube
+    Doors
+    Box
+    Comb
+    Random
+    Pan
+    FerrisWheel
+    Conveyor
+    Rotate
+    Window
+    Orbit
+    FlyThrough
+    Strips
+    Newsflash
+}
+
+methods TransitionKind {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Fade: 1
+            FadeBlack: 2
+            Push: 3
+            Wipe: 4
+            Cover: 5
+            Uncover: 6
+            Split: 7
+            Zoom: 8
+            Dissolve: 9
+            Circle: 10
+            Morph: 11
+            Reveal: 12
+            Cut: 13
+            RandomBars: 14
+            Flash: 15
+            FallOver: 16
+            Drape: 17
+            Curtains: 18
+            Wind: 19
+            Prestige: 20
+            Fracture: 21
+            Crush: 22
+            PeelOff: 23
+            PageCurl: 24
+            Airplane: 25
+            Origami: 26
+            Checkerboard: 27
+            Blinds: 28
+            Clock: 29
+            Ripple: 30
+            Honeycomb: 31
+            Glitter: 32
+            Vortex: 33
+            Shred: 34
+            Switch: 35
+            Flip: 36
+            Gallery: 37
+            Cube: 38
+            Doors: 39
+            Box: 40
+            Comb: 41
+            Random: 42
+            Pan: 43
+            FerrisWheel: 44
+            Conveyor: 45
+            Rotate: 46
+            Window: 47
+            Orbit: 48
+            FlyThrough: 49
+            Strips: 50
+            Newsflash: 51
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Fade: {
+                return i18n.TrIn("singularity-slides", "Fade")
+            }
+            FadeBlack: {
+                return i18n.TrIn("singularity-slides", "Fade Through Black")
+            }
+            Push: {
+                return i18n.TrIn("singularity-slides", "Push")
+            }
+            Wipe: {
+                return i18n.TrIn("singularity-slides", "Wipe")
+            }
+            Cover: {
+                return i18n.TrIn("singularity-slides", "Cover")
+            }
+            Uncover: {
+                return i18n.TrIn("singularity-slides", "Uncover")
+            }
+            Split: {
+                return i18n.TrIn("singularity-slides", "Split")
+            }
+            Zoom: {
+                return i18n.TrIn("singularity-slides", "Zoom")
+            }
+            Dissolve: {
+                return i18n.TrIn("singularity-slides", "Dissolve")
+            }
+            Circle: {
+                return i18n.TrIn("singularity-slides", "Shape")
+            }
+            Morph: {
+                return i18n.TrIn("singularity-slides", "Morph")
+            }
+            Reveal: {
+                return i18n.TrIn("singularity-slides", "Reveal")
+            }
+            Cut: {
+                return i18n.TrIn("singularity-slides", "Cut")
+            }
+            RandomBars: {
+                return i18n.TrIn("singularity-slides", "Random Bars")
+            }
+            Flash: {
+                return i18n.TrIn("singularity-slides", "Flash")
+            }
+            FallOver: {
+                return i18n.TrIn("singularity-slides", "Fall Over")
+            }
+            Drape: {
+                return i18n.TrIn("singularity-slides", "Drape")
+            }
+            Curtains: {
+                return i18n.TrIn("singularity-slides", "Curtains")
+            }
+            Wind: {
+                return i18n.TrIn("singularity-slides", "Wind")
+            }
+            Prestige: {
+                return i18n.TrIn("singularity-slides", "Prestige")
+            }
+            Fracture: {
+                return i18n.TrIn("singularity-slides", "Fracture")
+            }
+            Crush: {
+                return i18n.TrIn("singularity-slides", "Crush")
+            }
+            PeelOff: {
+                return i18n.TrIn("singularity-slides", "Peel Off")
+            }
+            PageCurl: {
+                return i18n.TrIn("singularity-slides", "Page Curl")
+            }
+            Airplane: {
+                return i18n.TrIn("singularity-slides", "Airplane")
+            }
+            Origami: {
+                return i18n.TrIn("singularity-slides", "Origami")
+            }
+            Checkerboard: {
+                return i18n.TrIn("singularity-slides", "Checkerboard")
+            }
+            Blinds: {
+                return i18n.TrIn("singularity-slides", "Blinds")
+            }
+            Clock: {
+                return i18n.TrIn("singularity-slides", "Clock")
+            }
+            Ripple: {
+                return i18n.TrIn("singularity-slides", "Ripple")
+            }
+            Honeycomb: {
+                return i18n.TrIn("singularity-slides", "Honeycomb")
+            }
+            Glitter: {
+                return i18n.TrIn("singularity-slides", "Glitter")
+            }
+            Vortex: {
+                return i18n.TrIn("singularity-slides", "Vortex")
+            }
+            Shred: {
+                return i18n.TrIn("singularity-slides", "Shred")
+            }
+            Switch: {
+                return i18n.TrIn("singularity-slides", "Switch")
+            }
+            Flip: {
+                return i18n.TrIn("singularity-slides", "Flip")
+            }
+            Gallery: {
+                return i18n.TrIn("singularity-slides", "Gallery")
+            }
+            Cube: {
+                return i18n.TrIn("singularity-slides", "Cube")
+            }
+            Doors: {
+                return i18n.TrIn("singularity-slides", "Doors")
+            }
+            Box: {
+                return i18n.TrIn("singularity-slides", "Box")
+            }
+            Comb: {
+                return i18n.TrIn("singularity-slides", "Comb")
+            }
+            Random: {
+                return i18n.TrIn("singularity-slides", "Random")
+            }
+            Pan: {
+                return i18n.TrIn("singularity-slides", "Pan")
+            }
+            FerrisWheel: {
+                return i18n.TrIn("singularity-slides", "Ferris Wheel")
+            }
+            Conveyor: {
+                return i18n.TrIn("singularity-slides", "Conveyor")
+            }
+            Rotate: {
+                return i18n.TrIn("singularity-slides", "Rotate")
+            }
+            Window: {
+                return i18n.TrIn("singularity-slides", "Window")
+            }
+            Orbit: {
+                return i18n.TrIn("singularity-slides", "Orbit")
+            }
+            FlyThrough: {
+                return i18n.TrIn("singularity-slides", "Fly Through")
+            }
+            Strips: {
+                return i18n.TrIn("singularity-slides", "Strips")
+            }
+            Newsflash: {
+                return i18n.TrIn("singularity-slides", "Newsflash")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "None")
+            }
+        }
+    }
+
+    fn HasDirection(self) bool {
+        const o = TransitionCatalogOptions(self)
+        return o == TransitionOptions.Dir4 || o == TransitionOptions.Dir8
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn TransitionKindOf(value i32) TransitionKind {
+    if value == 1 return TransitionKind.Fade
+    if value == 2 return TransitionKind.FadeBlack
+    if value == 3 return TransitionKind.Push
+    if value == 4 return TransitionKind.Wipe
+    if value == 5 return TransitionKind.Cover
+    if value == 6 return TransitionKind.Uncover
+    if value == 7 return TransitionKind.Split
+    if value == 8 return TransitionKind.Zoom
+    if value == 9 return TransitionKind.Dissolve
+    if value == 10 return TransitionKind.Circle
+    if value == 11 return TransitionKind.Morph
+    if value == 12 return TransitionKind.Reveal
+    if value == 13 return TransitionKind.Cut
+    if value == 14 return TransitionKind.RandomBars
+    if value == 15 return TransitionKind.Flash
+    if value == 16 return TransitionKind.FallOver
+    if value == 17 return TransitionKind.Drape
+    if value == 18 return TransitionKind.Curtains
+    if value == 19 return TransitionKind.Wind
+    if value == 20 return TransitionKind.Prestige
+    if value == 21 return TransitionKind.Fracture
+    if value == 22 return TransitionKind.Crush
+    if value == 23 return TransitionKind.PeelOff
+    if value == 24 return TransitionKind.PageCurl
+    if value == 25 return TransitionKind.Airplane
+    if value == 26 return TransitionKind.Origami
+    if value == 27 return TransitionKind.Checkerboard
+    if value == 28 return TransitionKind.Blinds
+    if value == 29 return TransitionKind.Clock
+    if value == 30 return TransitionKind.Ripple
+    if value == 31 return TransitionKind.Honeycomb
+    if value == 32 return TransitionKind.Glitter
+    if value == 33 return TransitionKind.Vortex
+    if value == 34 return TransitionKind.Shred
+    if value == 35 return TransitionKind.Switch
+    if value == 36 return TransitionKind.Flip
+    if value == 37 return TransitionKind.Gallery
+    if value == 38 return TransitionKind.Cube
+    if value == 39 return TransitionKind.Doors
+    if value == 40 return TransitionKind.Box
+    if value == 41 return TransitionKind.Comb
+    if value == 42 return TransitionKind.Random
+    if value == 43 return TransitionKind.Pan
+    if value == 44 return TransitionKind.FerrisWheel
+    if value == 45 return TransitionKind.Conveyor
+    if value == 46 return TransitionKind.Rotate
+    if value == 47 return TransitionKind.Window
+    if value == 48 return TransitionKind.Orbit
+    if value == 49 return TransitionKind.FlyThrough
+    if value == 50 return TransitionKind.Strips
+    if value == 51 return TransitionKind.Newsflash
+    TransitionKind.None
+}
+
+fn transitionKindAllMade() cells.List<TransitionKind> {
+    const items = cells.NewList<TransitionKind>(fn(value TransitionKind) TransitionKind { value }, fn(left TransitionKind, right TransitionKind) bool { left == right })
+    items.Add(TransitionKind.None)
+    items.Add(TransitionKind.Morph)
+    items.Add(TransitionKind.Fade)
+    items.Add(TransitionKind.Push)
+    items.Add(TransitionKind.Wipe)
+    items.Add(TransitionKind.Split)
+    items.Add(TransitionKind.Reveal)
+    items.Add(TransitionKind.Cut)
+    items.Add(TransitionKind.RandomBars)
+    items.Add(TransitionKind.Circle)
+    items.Add(TransitionKind.Uncover)
+    items.Add(TransitionKind.Cover)
+    items.Add(TransitionKind.Flash)
+    items.Add(TransitionKind.FallOver)
+    items.Add(TransitionKind.Drape)
+    items.Add(TransitionKind.Curtains)
+    items.Add(TransitionKind.Wind)
+    items.Add(TransitionKind.Prestige)
+    items.Add(TransitionKind.Fracture)
+    items.Add(TransitionKind.Crush)
+    items.Add(TransitionKind.PeelOff)
+    items.Add(TransitionKind.PageCurl)
+    items.Add(TransitionKind.Airplane)
+    items.Add(TransitionKind.Origami)
+    items.Add(TransitionKind.Dissolve)
+    items.Add(TransitionKind.Checkerboard)
+    items.Add(TransitionKind.Blinds)
+    items.Add(TransitionKind.Clock)
+    items.Add(TransitionKind.Ripple)
+    items.Add(TransitionKind.Honeycomb)
+    items.Add(TransitionKind.Glitter)
+    items.Add(TransitionKind.Vortex)
+    items.Add(TransitionKind.Shred)
+    items.Add(TransitionKind.Switch)
+    items.Add(TransitionKind.Flip)
+    items.Add(TransitionKind.Gallery)
+    items.Add(TransitionKind.Cube)
+    items.Add(TransitionKind.Doors)
+    items.Add(TransitionKind.Box)
+    items.Add(TransitionKind.Comb)
+    items.Add(TransitionKind.Zoom)
+    items.Add(TransitionKind.Random)
+    items.Add(TransitionKind.Pan)
+    items.Add(TransitionKind.FerrisWheel)
+    items.Add(TransitionKind.Conveyor)
+    items.Add(TransitionKind.Rotate)
+    items.Add(TransitionKind.Window)
+    items.Add(TransitionKind.Orbit)
+    items.Add(TransitionKind.FlyThrough)
+    items.Add(TransitionKind.Strips)
+    items.Add(TransitionKind.Newsflash)
+    items.Add(TransitionKind.FadeBlack)
+    items.Clone()
+}
+
+@threadlocal
+var transitionKindAllKept cells.List<TransitionKind> = transitionKindAllMade()
+
+fn TransitionKindAll() cells.List<TransitionKind> { transitionKindAllKept.With(fn(value cells.List<TransitionKind>) cells.List<TransitionKind> { value.Clone() }) }
+
+enum AnimClass {
+    Entrance
+    Emphasis
+    Exit
+    Path
+    Media
+}
+
+methods AnimClass {
+    fn Value(self) i32 {
+        match self {
+            Entrance: 0
+            Emphasis: 1
+            Exit: 2
+            Path: 3
+            Media: 4
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Emphasis: {
+                return i18n.TrIn("singularity-slides", "Emphasis")
+            }
+            Exit: {
+                return i18n.TrIn("singularity-slides", "Exit")
+            }
+            Path: {
+                return i18n.TrIn("singularity-slides", "Motion Path")
+            }
+            Media: {
+                return i18n.TrIn("singularity-slides", "Media")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "Entrance")
+            }
+        }
+    }
+
+    fn ToOoxml(self) String {
+        match self {
+            Emphasis: {
+                return "emph"
+            }
+            Exit: {
+                return "exit"
+            }
+            Path: {
+                return "path"
+            }
+            Media: {
+                return "mediacall"
+            }
+            _: {
+                return "entr"
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn AnimClassOf(value i32) AnimClass {
+    if value == 1 return AnimClass.Emphasis
+    if value == 2 return AnimClass.Exit
+    if value == 3 return AnimClass.Path
+    if value == 4 return AnimClass.Media
+    AnimClass.Entrance
+}
+
+enum AnimTrigger {
+    OnClick
+    WithPrevious
+    AfterPrevious
+}
+
+methods AnimTrigger {
+    fn Value(self) i32 {
+        match self {
+            OnClick: 0
+            WithPrevious: 1
+            AfterPrevious: 2
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            WithPrevious: {
+                return i18n.TrIn("singularity-slides", "With Previous")
+            }
+            AfterPrevious: {
+                return i18n.TrIn("singularity-slides", "After Previous")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "On Click")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn AnimTriggerOf(value i32) AnimTrigger {
+    if value == 1 return AnimTrigger.WithPrevious
+    if value == 2 return AnimTrigger.AfterPrevious
+    AnimTrigger.OnClick
+}
+
+enum LayoutKind {
+    Title
+    TitleContent
+    Section
+    TwoContent
+    Comparison
+    TitleOnly
+    Blank
+    ContentCaption
+    PictureCaption
+    Quote
+    BigNumber
+    Custom
+}
+
+methods LayoutKind {
+    fn Value(self) i32 {
+        match self {
+            Title: 0
+            TitleContent: 1
+            Section: 2
+            TwoContent: 3
+            Comparison: 4
+            TitleOnly: 5
+            Blank: 6
+            ContentCaption: 7
+            PictureCaption: 8
+            Quote: 9
+            BigNumber: 10
+            Custom: 11
+        }
+    }
+
+    fn ToOoxml(self) String {
+        match self {
+            Title: {
+                return "title"
+            }
+            TitleContent: {
+                return "obj"
+            }
+            Section: {
+                return "secHead"
+            }
+            TwoContent: {
+                return "twoObj"
+            }
+            Comparison: {
+                return "twoTxTwoObj"
+            }
+            TitleOnly: {
+                return "titleOnly"
+            }
+            Blank: {
+                return "blank"
+            }
+            ContentCaption: {
+                return "objTx"
+            }
+            PictureCaption: {
+                return "picTx"
+            }
+            _: {
+                return "cust"
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn LayoutKindOf(value i32) LayoutKind {
+    if value == 1 return LayoutKind.TitleContent
+    if value == 2 return LayoutKind.Section
+    if value == 3 return LayoutKind.TwoContent
+    if value == 4 return LayoutKind.Comparison
+    if value == 5 return LayoutKind.TitleOnly
+    if value == 6 return LayoutKind.Blank
+    if value == 7 return LayoutKind.ContentCaption
+    if value == 8 return LayoutKind.PictureCaption
+    if value == 9 return LayoutKind.Quote
+    if value == 10 return LayoutKind.BigNumber
+    if value == 11 return LayoutKind.Custom
+    LayoutKind.Title
+}
+
+fn LayoutKindFromOoxml(s Option<String>) LayoutKind {
+    if cells.IsText(s, "title") return LayoutKind.Title
+    if cells.IsText(s, "obj") || cells.IsText(s, "tx") return LayoutKind.TitleContent
+    if cells.IsText(s, "secHead") return LayoutKind.Section
+    if cells.IsText(s, "twoObj") || cells.IsText(s, "twoColTx") return LayoutKind.TwoContent
+    if cells.IsText(s, "twoTxTwoObj") return LayoutKind.Comparison
+    if cells.IsText(s, "titleOnly") return LayoutKind.TitleOnly
+    if cells.IsText(s, "blank") return LayoutKind.Blank
+    if cells.IsText(s, "objTx") return LayoutKind.ContentCaption
+    if cells.IsText(s, "picTx") return LayoutKind.PictureCaption
+    return LayoutKind.Custom
+}
+
+struct transitionData {
+    kind TransitionKind
+    subtype i32
+    variant i32
+    duration f64
+    onClick bool
+    advanceAfter f64
+    sound String
+    soundData values.Octets
+    soundLoop bool
+}
+
+struct Transition implements cells.Handle<Transition> {
+    cell cells.Cell<transitionData>
+
+    fn Clone(self) Transition { Transition { cell = self.cell.Clone() } }
+
+    fn Same(self, other Transition) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) TransitionKind { cells.Read(self.cell, fn(data transitionData) TransitionKind { data.kind }) }
+
+    fn SetKind(self, value TransitionKind) void { self.cell.Edit(fn(&data transitionData) void capture(value) { data.kind = value }) }
+
+    fn Subtype(self) i32 { cells.Read(self.cell, fn(data transitionData) i32 { data.subtype }) }
+
+    fn SetSubtype(self, value i32) void { self.cell.Edit(fn(&data transitionData) void capture(value) { data.subtype = value }) }
+
+    fn Variant(self) i32 { cells.Read(self.cell, fn(data transitionData) i32 { data.variant }) }
+
+    fn SetVariant(self, value i32) void { self.cell.Edit(fn(&data transitionData) void capture(value) { data.variant = value }) }
+
+    fn Duration(self) f64 { cells.Read(self.cell, fn(data transitionData) f64 { data.duration }) }
+
+    fn SetDuration(self, value f64) void { self.cell.Edit(fn(&data transitionData) void capture(value) { data.duration = value }) }
+
+    fn OnClick(self) bool { cells.Read(self.cell, fn(data transitionData) bool { data.onClick }) }
+
+    fn SetOnClick(self, value bool) void { self.cell.Edit(fn(&data transitionData) void capture(value) { data.onClick = value }) }
+
+    fn AdvanceAfter(self) f64 { cells.Read(self.cell, fn(data transitionData) f64 { data.advanceAfter }) }
+
+    fn SetAdvanceAfter(self, value f64) void { self.cell.Edit(fn(&data transitionData) void capture(value) { data.advanceAfter = value }) }
+
+    fn Sound(self) String { cells.Read(self.cell, fn(data transitionData) String { strings.Copy(data.sound) }) }
+
+    fn SetSound(self, value String) void { self.cell.Edit(fn(&data transitionData) void capture(value) { data.sound = strings.Copy(value) }) }
+
+    fn SoundData(self) values.Octets { cells.Read(self.cell, fn(data transitionData) values.Octets { data.soundData.Clone() }) }
+
+    fn SetSoundData(self, value values.Octets) void { self.cell.Edit(fn(&data transitionData) void capture(value) { data.soundData = value.Clone() }) }
+
+    fn SoundLoop(self) bool { cells.Read(self.cell, fn(data transitionData) bool { data.soundLoop }) }
+
+    fn SetSoundLoop(self, value bool) void { self.cell.Edit(fn(&data transitionData) void capture(value) { data.soundLoop = value }) }
+
+    fn Direction(self) Direction {
+        return DirectionFromSubtype(self.Subtype(), Direction.FromRight)
+    }
+
+    fn SetDirection(self, valueValue Direction) void {
+        self.SetSubtype(valueValue.ToSubtype())
+    }
+
+    fn Duplicate(self) Transition {
+        const t = NewTransition()
+        t.SetKind(self.Kind())
+        t.SetSubtype(self.Subtype())
+        t.SetVariant(self.Variant())
+        t.SetDuration(self.Duration())
+        t.SetOnClick(self.OnClick())
+        t.SetAdvanceAfter(self.AdvanceAfter())
+        t.SetSound(self.Sound())
+        t.SetSoundData(self.SoundData())
+        t.SetSoundLoop(self.SoundLoop())
+        return t
+    }
+}
+
+fn NoTransition() Transition { Transition { cell = cells.NullCell<transitionData>() } }
+
+fn transitionFields() transitionData {
+
+    transitionData {
+        kind = TransitionKind.None
+        subtype = 2
+        variant = 0
+        duration = 0.7
+        onClick = true
+        advanceAfter = -1.0
+        sound = ""
+        soundData = values.NoOctets()
+        soundLoop = false
+    }
+}
+
+fn freshTransition() Transition {
+
+    Transition { cell = cells.NewCell(transitionFields()) }
+}
+
+fn NewTransition() Transition {
+    const made = freshTransition()
+    made
+}
+
+struct animationData {
+    target i32
+    animClass AnimClass
+    effect AnimEffect
+    subtype i32
+    trigger AnimTrigger
+    duration f64
+    delay f64
+    amount f64
+    color String
+    path cells.List<PathCommand>
+    pathPreset MotionPreset
+    pathRotate bool
+    triggerShape i32
+    triggerBookmark String
+    repeat f64
+    rewind bool
+    autoReverse bool
+    accel f64
+    decel f64
+    after AfterEffect
+    dimColor String
+    textBuild TextBuild
+    buildLevel i32
+    textUnit TextUnit
+    unitDelay f64
+    paragraph i32
+    sound String
+    soundData values.Octets
+    raw String
+    rawSig String
+}
+
+struct Animation implements cells.Handle<Animation> {
+    cell cells.Cell<animationData>
+
+    fn Clone(self) Animation { Animation { cell = self.cell.Clone() } }
+
+    fn Same(self, other Animation) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Target(self) i32 { cells.Read(self.cell, fn(data animationData) i32 { data.target }) }
+
+    fn SetTarget(self, value i32) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.target = value }) }
+
+    fn AnimClass(self) AnimClass { cells.Read(self.cell, fn(data animationData) AnimClass { data.animClass }) }
+
+    fn SetAnimClass(self, value AnimClass) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.animClass = value }) }
+
+    fn Effect(self) AnimEffect { cells.Read(self.cell, fn(data animationData) AnimEffect { data.effect }) }
+
+    fn SetEffect(self, value AnimEffect) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.effect = value }) }
+
+    fn Subtype(self) i32 { cells.Read(self.cell, fn(data animationData) i32 { data.subtype }) }
+
+    fn SetSubtype(self, value i32) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.subtype = value }) }
+
+    fn Trigger(self) AnimTrigger { cells.Read(self.cell, fn(data animationData) AnimTrigger { data.trigger }) }
+
+    fn SetTrigger(self, value AnimTrigger) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.trigger = value }) }
+
+    fn Duration(self) f64 { cells.Read(self.cell, fn(data animationData) f64 { data.duration }) }
+
+    fn SetDuration(self, value f64) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.duration = value }) }
+
+    fn Delay(self) f64 { cells.Read(self.cell, fn(data animationData) f64 { data.delay }) }
+
+    fn SetDelay(self, value f64) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.delay = value }) }
+
+    fn Amount(self) f64 { cells.Read(self.cell, fn(data animationData) f64 { data.amount }) }
+
+    fn SetAmount(self, value f64) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.amount = value }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data animationData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Path(self) cells.List<PathCommand> { cells.Read(self.cell, fn(data animationData) cells.List<PathCommand> { data.path.Clone() }) }
+
+    fn SetPath(self, value cells.List<PathCommand>) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.path = value.Clone() }) }
+
+    fn PathPreset(self) MotionPreset { cells.Read(self.cell, fn(data animationData) MotionPreset { data.pathPreset }) }
+
+    fn SetPathPreset(self, value MotionPreset) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.pathPreset = value }) }
+
+    fn PathRotate(self) bool { cells.Read(self.cell, fn(data animationData) bool { data.pathRotate }) }
+
+    fn SetPathRotate(self, value bool) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.pathRotate = value }) }
+
+    fn TriggerShape(self) i32 { cells.Read(self.cell, fn(data animationData) i32 { data.triggerShape }) }
+
+    fn SetTriggerShape(self, value i32) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.triggerShape = value }) }
+
+    fn TriggerBookmark(self) String { cells.Read(self.cell, fn(data animationData) String { strings.Copy(data.triggerBookmark) }) }
+
+    fn SetTriggerBookmark(self, value String) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.triggerBookmark = strings.Copy(value) }) }
+
+    fn Repeat(self) f64 { cells.Read(self.cell, fn(data animationData) f64 { data.repeat }) }
+
+    fn SetRepeat(self, value f64) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.repeat = value }) }
+
+    fn Rewind(self) bool { cells.Read(self.cell, fn(data animationData) bool { data.rewind }) }
+
+    fn SetRewind(self, value bool) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.rewind = value }) }
+
+    fn AutoReverse(self) bool { cells.Read(self.cell, fn(data animationData) bool { data.autoReverse }) }
+
+    fn SetAutoReverse(self, value bool) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.autoReverse = value }) }
+
+    fn Accel(self) f64 { cells.Read(self.cell, fn(data animationData) f64 { data.accel }) }
+
+    fn SetAccel(self, value f64) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.accel = value }) }
+
+    fn Decel(self) f64 { cells.Read(self.cell, fn(data animationData) f64 { data.decel }) }
+
+    fn SetDecel(self, value f64) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.decel = value }) }
+
+    fn After(self) AfterEffect { cells.Read(self.cell, fn(data animationData) AfterEffect { data.after }) }
+
+    fn SetAfter(self, value AfterEffect) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.after = value }) }
+
+    fn DimColor(self) String { cells.Read(self.cell, fn(data animationData) String { strings.Copy(data.dimColor) }) }
+
+    fn SetDimColor(self, value String) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.dimColor = strings.Copy(value) }) }
+
+    fn TextBuild(self) TextBuild { cells.Read(self.cell, fn(data animationData) TextBuild { data.textBuild }) }
+
+    fn SetTextBuild(self, value TextBuild) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.textBuild = value }) }
+
+    fn BuildLevel(self) i32 { cells.Read(self.cell, fn(data animationData) i32 { data.buildLevel }) }
+
+    fn SetBuildLevel(self, value i32) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.buildLevel = value }) }
+
+    fn TextUnit(self) TextUnit { cells.Read(self.cell, fn(data animationData) TextUnit { data.textUnit }) }
+
+    fn SetTextUnit(self, value TextUnit) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.textUnit = value }) }
+
+    fn UnitDelay(self) f64 { cells.Read(self.cell, fn(data animationData) f64 { data.unitDelay }) }
+
+    fn SetUnitDelay(self, value f64) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.unitDelay = value }) }
+
+    fn Paragraph(self) i32 { cells.Read(self.cell, fn(data animationData) i32 { data.paragraph }) }
+
+    fn SetParagraph(self, value i32) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.paragraph = value }) }
+
+    fn Sound(self) String { cells.Read(self.cell, fn(data animationData) String { strings.Copy(data.sound) }) }
+
+    fn SetSound(self, value String) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.sound = strings.Copy(value) }) }
+
+    fn SoundData(self) values.Octets { cells.Read(self.cell, fn(data animationData) values.Octets { data.soundData.Clone() }) }
+
+    fn SetSoundData(self, value values.Octets) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.soundData = value.Clone() }) }
+
+    fn Raw(self) String { cells.Read(self.cell, fn(data animationData) String { strings.Copy(data.raw) }) }
+
+    fn SetRaw(self, value String) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.raw = strings.Copy(value) }) }
+
+    fn RawSig(self) String { cells.Read(self.cell, fn(data animationData) String { strings.Copy(data.rawSig) }) }
+
+    fn SetRawSig(self, value String) void { self.cell.Edit(fn(&data animationData) void capture(value) { data.rawSig = strings.Copy(value) }) }
+
+    fn Direction(self) Direction {
+        return DirectionFromSubtype(self.Subtype(), Direction.FromBottom)
+    }
+
+    fn SetDirection(self, valueValue Direction) void {
+        self.SetSubtype(valueValue.ToSubtype())
+    }
+
+    fn Duplicate(self) Animation {
+        const a = NewAnimation(self.Target())
+        a.SetAnimClass(self.AnimClass())
+        a.SetEffect(self.Effect())
+        a.SetSubtype(self.Subtype())
+        a.SetTrigger(self.Trigger())
+        a.SetDuration(self.Duration())
+        a.SetDelay(self.Delay())
+        a.SetAmount(self.Amount())
+        a.SetColor(self.Color())
+        for c in self.Path().Items() {
+            a.Path().Add(NewPathCommand(c.Op(), c.Pts()))
+        }
+        a.SetPathPreset(self.PathPreset())
+        a.SetPathRotate(self.PathRotate())
+        a.SetTriggerShape(self.TriggerShape())
+        a.SetTriggerBookmark(self.TriggerBookmark())
+        a.SetRepeat(self.Repeat())
+        a.SetRewind(self.Rewind())
+        a.SetAutoReverse(self.AutoReverse())
+        a.SetAccel(self.Accel())
+        a.SetDecel(self.Decel())
+        a.SetAfter(self.After())
+        a.SetDimColor(self.DimColor())
+        a.SetTextBuild(self.TextBuild())
+        a.SetBuildLevel(self.BuildLevel())
+        a.SetTextUnit(self.TextUnit())
+        a.SetUnitDelay(self.UnitDelay())
+        a.SetParagraph(self.Paragraph())
+        a.SetSound(self.Sound())
+        a.SetSoundData(self.SoundData())
+        a.SetRaw(self.Raw())
+        a.SetRawSig(self.RawSig())
+        return a
+    }
+
+    fn Signature(self) String {
+        const sb = cells.NewWriter()
+        sb.Append(format.I32(self.AnimClass().Value()) + "|" + format.I32(self.Effect().Value()) + "|" + format.I32(self.Subtype()) + "|" + format.I32(self.Trigger().Value()) + "|" + values.General(self.Duration(), 6) + "|" + values.General(self.Delay(), 6) + "|" + values.General(self.Amount(), 6) + "|" + self.Color() + "|" + format.I32(self.TriggerShape()) + "|" + values.General(self.Repeat(), 6) + "|" + format.Bool(self.Rewind()) + "|" + format.Bool(self.AutoReverse()) + "|" + format.I32(self.After().Value()) + "|" + format.I32(self.TextBuild().Value()) + "|" + values.General(self.Accel(), 6) + "|" + values.General(self.Decel(), 6) + "|" + self.Sound() + "|" + format.I32(self.Paragraph()))
+        for c in self.Path().Items() {
+            sb.Append(values.ByteText(c.Op()))
+            for v in c.Pts().Items() {
+                sb.Append(values.Fixed(v, 5) + ",")
+            }
+        }
+        return sb.Text()
+    }
+
+    fn ApplyEffect(self, e AnimEffect) void {
+        self.SetEffect(e)
+        const o = EffectCatalogOptions(e)
+        const vals = EffectCatalogOptionValues(o)
+        var ok = false
+        for v in vals.Items() {
+            if v == self.Subtype() {
+                ok = true
+            }
+        }
+        if !ok {
+            self.SetSubtype(EffectCatalogDefaultSubtype(e))
+        }
+        if o == EffectOptions.Spin && self.Amount() == 0.0 {
+            self.SetAmount(360.0)
+        }
+        if o == EffectOptions.Scale && self.Amount() == 0.0 {
+            self.SetAmount(1.5)
+        }
+        if o == EffectOptions.Alpha && self.Amount() == 0.0 {
+            self.SetAmount(0.5)
+        }
+        if o == EffectOptions.Color && self.Color() == "" {
+            self.SetColor("accent2")
+        }
+    }
+
+    fn Label(self) String {
+        if self.Effect() == AnimEffect.MotionPath && self.PathPreset() != MotionPreset.Custom return self.PathPreset().Label()
+        return self.Effect().Label(self.AnimClass())
+    }
+}
+
+fn NoAnimation() Animation { Animation { cell = cells.NullCell<animationData>() } }
+
+fn animationFields() animationData {
+
+    animationData {
+        target = 0
+        animClass = AnimClass.Entrance
+        effect = AnimEffect.Fade
+        subtype = 4
+        trigger = AnimTrigger.OnClick
+        duration = 0.5
+        delay = 0.0
+        amount = 0.0
+        color = ""
+        path = cells.Handles<PathCommand>()
+        pathPreset = MotionPreset.Custom
+        pathRotate = false
+        triggerShape = -1
+        triggerBookmark = ""
+        repeat = 1.0
+        rewind = false
+        autoReverse = false
+        accel = 0.0
+        decel = 0.0
+        after = AfterEffect.None
+        dimColor = ""
+        textBuild = TextBuild.AsOne
+        buildLevel = 1
+        textUnit = TextUnit.All
+        unitDelay = 0.1
+        paragraph = -1
+        sound = ""
+        soundData = values.NoOctets()
+        raw = ""
+        rawSig = ""
+    }
+}
+
+fn freshAnimation() Animation {
+
+    Animation { cell = cells.NewCell(animationFields()) }
+}
+
+fn NewAnimation(target i32) Animation {
+    const made = freshAnimation()
+    made.SetTarget(target)
+    made
+}
+
+struct layoutData {
+    id String
+    name String
+    kind LayoutKind
+    elements cells.List<Element>
+    background Fill
+    showMasterShapes bool
+}
+
+struct Layout implements cells.Handle<Layout> {
+    cell cells.Cell<layoutData>
+
+    fn Clone(self) Layout { Layout { cell = self.cell.Clone() } }
+
+    fn Same(self, other Layout) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data layoutData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data layoutData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data layoutData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data layoutData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Kind(self) LayoutKind { cells.Read(self.cell, fn(data layoutData) LayoutKind { data.kind }) }
+
+    fn SetKind(self, value LayoutKind) void { self.cell.Edit(fn(&data layoutData) void capture(value) { data.kind = value }) }
+
+    fn Elements(self) cells.List<Element> { cells.Read(self.cell, fn(data layoutData) cells.List<Element> { data.elements.Clone() }) }
+
+    fn SetElements(self, value cells.List<Element>) void { self.cell.Edit(fn(&data layoutData) void capture(value) { data.elements = value.Clone() }) }
+
+    fn Background(self) Fill { cells.Read(self.cell, fn(data layoutData) Fill { data.background.Clone() }) }
+
+    fn SetBackground(self, value Fill) void { self.cell.Edit(fn(&data layoutData) void capture(value) { data.background = value.Clone() }) }
+
+    fn ShowMasterShapes(self) bool { cells.Read(self.cell, fn(data layoutData) bool { data.showMasterShapes }) }
+
+    fn SetShowMasterShapes(self, value bool) void { self.cell.Edit(fn(&data layoutData) void capture(value) { data.showMasterShapes = value }) }
+
+    fn Duplicate(self) Layout {
+        const l = NewLayout()
+        l.SetIdValue(self.IdValue())
+        l.SetName(self.Name())
+        l.SetKind(self.Kind())
+        for e in self.Elements().Items() {
+            l.Elements().Add(e.Duplicate())
+        }
+        l.SetBackground(self.Background().Duplicate() if !self.Background().IsNull() else NoFill())
+        l.SetShowMasterShapes(self.ShowMasterShapes())
+        return l
+    }
+
+    fn FindPlaceholder(self, k PlaceholderKind, idx i32) Element {
+        if k == PlaceholderKind.None return NoElement()
+        if idx >= 0 {
+            for e in self.Elements().Items() {
+                if e.Placeholder() != PlaceholderKind.None && e.PlaceholderIdx() == idx && e.Placeholder().Matches(k) return e.Clone()
+            }
+        }
+        for e in self.Elements().Items() {
+            if e.Placeholder() == k && (idx < 0 || e.PlaceholderIdx() < 0 || e.PlaceholderIdx() == idx) return e.Clone()
+        }
+        if !k.IsMeta() && idx >= 0 {
+            for e2 in self.Elements().Items() {
+                if e2.PlaceholderIdx() == idx && !e2.Placeholder().IsMeta() return e2.Clone()
+            }
+        }
+        for e2 in self.Elements().Items() {
+            if e2.Placeholder().Matches(k) && (k.IsTitle() || idx < 0) return e2.Clone()
+        }
+        return NoElement()
+    }
+}
+
+fn NoLayout() Layout { Layout { cell = cells.NullCell<layoutData>() } }
+
+fn layoutFields() layoutData {
+
+    layoutData {
+        id = ""
+        name = ""
+        kind = LayoutKind.Custom
+        elements = cells.Handles<Element>()
+        background = NoFill()
+        showMasterShapes = true
+    }
+}
+
+fn freshLayout() Layout {
+
+    Layout { cell = cells.NewCell(layoutFields()) }
+}
+
+fn NewLayout() Layout {
+    const made = freshLayout()
+    made
+}
+
+struct masterData {
+    id String
+    name String
+    theme Theme
+    elements cells.List<Element>
+    background Fill
+    titleStyle TextStyle
+    bodyStyle TextStyle
+    otherStyle TextStyle
+    layouts cells.List<Layout>
+}
+
+struct Master implements cells.Handle<Master> {
+    cell cells.Cell<masterData>
+
+    fn Clone(self) Master { Master { cell = self.cell.Clone() } }
+
+    fn Same(self, other Master) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data masterData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data masterData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data masterData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data masterData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Theme(self) Theme { cells.Read(self.cell, fn(data masterData) Theme { data.theme.Clone() }) }
+
+    fn SetTheme(self, value Theme) void { self.cell.Edit(fn(&data masterData) void capture(value) { data.theme = value.Clone() }) }
+
+    fn Elements(self) cells.List<Element> { cells.Read(self.cell, fn(data masterData) cells.List<Element> { data.elements.Clone() }) }
+
+    fn SetElements(self, value cells.List<Element>) void { self.cell.Edit(fn(&data masterData) void capture(value) { data.elements = value.Clone() }) }
+
+    fn Background(self) Fill { cells.Read(self.cell, fn(data masterData) Fill { data.background.Clone() }) }
+
+    fn SetBackground(self, value Fill) void { self.cell.Edit(fn(&data masterData) void capture(value) { data.background = value.Clone() }) }
+
+    fn TitleStyle(self) TextStyle { cells.Read(self.cell, fn(data masterData) TextStyle { data.titleStyle.Clone() }) }
+
+    fn SetTitleStyle(self, value TextStyle) void { self.cell.Edit(fn(&data masterData) void capture(value) { data.titleStyle = value.Clone() }) }
+
+    fn BodyStyle(self) TextStyle { cells.Read(self.cell, fn(data masterData) TextStyle { data.bodyStyle.Clone() }) }
+
+    fn SetBodyStyle(self, value TextStyle) void { self.cell.Edit(fn(&data masterData) void capture(value) { data.bodyStyle = value.Clone() }) }
+
+    fn OtherStyle(self) TextStyle { cells.Read(self.cell, fn(data masterData) TextStyle { data.otherStyle.Clone() }) }
+
+    fn SetOtherStyle(self, value TextStyle) void { self.cell.Edit(fn(&data masterData) void capture(value) { data.otherStyle = value.Clone() }) }
+
+    fn Layouts(self) cells.List<Layout> { cells.Read(self.cell, fn(data masterData) cells.List<Layout> { data.layouts.Clone() }) }
+
+    fn SetLayouts(self, value cells.List<Layout>) void { self.cell.Edit(fn(&data masterData) void capture(value) { data.layouts = value.Clone() }) }
+
+    fn Duplicate(self) Master {
+        const m = NewMaster()
+        m.SetIdValue(self.IdValue())
+        m.SetName(self.Name())
+        m.SetTheme(self.Theme().Duplicate())
+        for e in self.Elements().Items() {
+            m.Elements().Add(e.Duplicate())
+        }
+        m.SetBackground(self.Background().Duplicate())
+        m.SetTitleStyle(self.TitleStyle().Duplicate())
+        m.SetBodyStyle(self.BodyStyle().Duplicate())
+        m.SetOtherStyle(self.OtherStyle().Duplicate())
+        for l in self.Layouts().Items() {
+            m.Layouts().Add(l.Duplicate())
+        }
+        return m
+    }
+
+    fn FindPlaceholder(self, k PlaceholderKind) Element {
+        for e in self.Elements().Items() {
+            if e.Placeholder() == k return e.Clone()
+        }
+        for e2 in self.Elements().Items() {
+            if e2.Placeholder().Matches(k) return e2.Clone()
+        }
+        if k == PlaceholderKind.Object || k == PlaceholderKind.Picture || k == PlaceholderKind.Subtitle {
+            for e3 in self.Elements().Items() {
+                if e3.Placeholder() == PlaceholderKind.Body return e3.Clone()
+            }
+        }
+        return NoElement()
+    }
+
+    fn FindLayout(self, id String) Layout {
+        for l in self.Layouts().Items() {
+            if l.IdValue() == id return l.Clone()
+        }
+        return NoLayout()
+    }
+
+    fn LayoutOfKind(self, k LayoutKind) Layout {
+        for l in self.Layouts().Items() {
+            if l.Kind() == k return l.Clone()
+        }
+        return NoLayout()
+    }
+}
+
+fn NoMaster() Master { Master { cell = cells.NullCell<masterData>() } }
+
+fn masterFields() masterData {
+
+    masterData {
+        id = ""
+        name = ""
+        theme = NewTheme()
+        elements = cells.Handles<Element>()
+        background = NewFillSolid("lt1")
+        titleStyle = NewTextStyle()
+        bodyStyle = NewTextStyle()
+        otherStyle = NewTextStyle()
+        layouts = cells.Handles<Layout>()
+    }
+}
+
+fn freshMaster() Master {
+
+    Master { cell = cells.NewCell(masterFields()) }
+}
+
+fn NewMaster() Master {
+    const made = freshMaster()
+    made
+}
+
+struct slideData {
+    elements cells.List<Element>
+    layoutId String
+    background Fill
+    transition Transition
+    animations cells.List<Animation>
+    notes String
+    hidden bool
+    showMasterShapes bool
+    name String
+    uid i32
+    section SectionMark
+    comments cells.List<Comment>
+    extras cells.List<ForeignElement>
+}
+
+struct Slide implements cells.Handle<Slide> {
+    cell cells.Cell<slideData>
+
+    fn Clone(self) Slide { Slide { cell = self.cell.Clone() } }
+
+    fn Same(self, other Slide) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Elements(self) cells.List<Element> { cells.Read(self.cell, fn(data slideData) cells.List<Element> { data.elements.Clone() }) }
+
+    fn SetElements(self, value cells.List<Element>) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.elements = value.Clone() }) }
+
+    fn LayoutId(self) String { cells.Read(self.cell, fn(data slideData) String { strings.Copy(data.layoutId) }) }
+
+    fn SetLayoutId(self, value String) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.layoutId = strings.Copy(value) }) }
+
+    fn Background(self) Fill { cells.Read(self.cell, fn(data slideData) Fill { data.background.Clone() }) }
+
+    fn SetBackground(self, value Fill) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.background = value.Clone() }) }
+
+    fn Transition(self) Transition { cells.Read(self.cell, fn(data slideData) Transition { data.transition.Clone() }) }
+
+    fn SetTransition(self, value Transition) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.transition = value.Clone() }) }
+
+    fn Animations(self) cells.List<Animation> { cells.Read(self.cell, fn(data slideData) cells.List<Animation> { data.animations.Clone() }) }
+
+    fn SetAnimations(self, value cells.List<Animation>) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.animations = value.Clone() }) }
+
+    fn Notes(self) String { cells.Read(self.cell, fn(data slideData) String { strings.Copy(data.notes) }) }
+
+    fn SetNotes(self, value String) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.notes = strings.Copy(value) }) }
+
+    fn Hidden(self) bool { cells.Read(self.cell, fn(data slideData) bool { data.hidden }) }
+
+    fn SetHidden(self, value bool) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.hidden = value }) }
+
+    fn ShowMasterShapes(self) bool { cells.Read(self.cell, fn(data slideData) bool { data.showMasterShapes }) }
+
+    fn SetShowMasterShapes(self, value bool) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.showMasterShapes = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data slideData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Uid(self) i32 { cells.Read(self.cell, fn(data slideData) i32 { data.uid }) }
+
+    fn SetUid(self, value i32) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.uid = value }) }
+
+    fn Section(self) SectionMark { cells.Read(self.cell, fn(data slideData) SectionMark { data.section.Clone() }) }
+
+    fn SetSection(self, value SectionMark) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.section = value.Clone() }) }
+
+    fn Comments(self) cells.List<Comment> { cells.Read(self.cell, fn(data slideData) cells.List<Comment> { data.comments.Clone() }) }
+
+    fn SetComments(self, value cells.List<Comment>) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.comments = value.Clone() }) }
+
+    fn Extras(self) cells.List<ForeignElement> { cells.Read(self.cell, fn(data slideData) cells.List<ForeignElement> { data.extras.Clone() }) }
+
+    fn SetExtras(self, value cells.List<ForeignElement>) void { self.cell.Edit(fn(&data slideData) void capture(value) { data.extras = value.Clone() }) }
+
+    fn Duplicate(self) Slide {
+        const s = self.Duplicate()
+        SetSlideUidCounter(SlideUidCounter() + 1)
+        s.SetUid(SlideUidCounter())
+        s.SetSection(NoSectionMark())
+        s.Comments().Clear()
+        return s
+    }
+
+    fn Duplicate(self) Slide {
+        const s = NewSlide()
+        s.SetUid(self.Uid())
+        s.SetSection(self.Section().Duplicate() if !self.Section().IsNull() else NoSectionMark())
+        for c in self.Comments().Items() {
+            s.Comments().Add(c.Duplicate())
+        }
+        s.Extras().AddAll(self.Extras())
+        for e in self.Elements().Items() {
+            s.Elements().Add(e.Duplicate())
+        }
+        s.SetLayoutId(self.LayoutId())
+        s.SetBackground(self.Background().Duplicate() if !self.Background().IsNull() else NoFill())
+        s.SetTransition(self.Transition().Duplicate())
+        for a in self.Animations().Items() {
+            s.Animations().Add(a.Duplicate())
+        }
+        s.SetNotes(self.Notes())
+        s.SetHidden(self.Hidden())
+        s.SetShowMasterShapes(self.ShowMasterShapes())
+        s.SetName(self.Name())
+        return s
+    }
+
+    fn Find(self, id i32) Element {
+        for e in self.Elements().Items() {
+            if e.IdValue() == id return e.Clone()
+            const g = e.AsGroupElement()
+            if !g.IsNull() {
+                const inner = SlideFindIn(g, id)
+                if !inner.IsNull() return inner.Clone()
+            }
+        }
+        return NoElement()
+    }
+
+    fn Placeholder(self, k PlaceholderKind) Element {
+        for e in self.Elements().Items() {
+            if e.Placeholder() == k return e.Clone()
+        }
+        for e2 in self.Elements().Items() {
+            if e2.Placeholder().Matches(k) return e2.Clone()
+        }
+        return NoElement()
+    }
+
+    fn Title(self) String {
+        const t = self.Placeholder(PlaceholderKind.Title)
+        if !t.IsNull() && !t.TextBody().IsNull() {
+            const s = cells.Strip(values.Replaced(t.TextBody().PlainText(), "\n", " "))
+            if s != "" return s
+        }
+        return ""
+    }
+
+    fn AnimationsFor(self, id i32) cells.List<Animation> {
+        const list = cells.Handles<Animation>()
+        for a in self.Animations().Items() {
+            if a.Target() == id {
+                list.Add(a.Clone())
+            }
+        }
+        return list
+    }
+
+    fn RemoveAnimationsFor(self, id i32) void {
+        for i in range(self.Animations().Size() - 1, 0 - 1, -1) {
+            if self.Animations().At(i).Target() == id {
+                discard self.Animations().RemoveAt(i)
+            }
+        }
+    }
+
+    fn ClickCount(self) i32 {
+        var n = 0
+        for i in range(0, self.Animations().Size(), 1) {
+            if self.Animations().At(i).Trigger() == AnimTrigger.OnClick {
+                n += 1
+            }
+        }
+        return n
+    }
+}
+
+fn NoSlide() Slide { Slide { cell = cells.NullCell<slideData>() } }
+
+fn slideFields() slideData {
+
+    slideData {
+        elements = cells.Handles<Element>()
+        layoutId = ""
+        background = NoFill()
+        transition = NewTransition()
+        animations = cells.Handles<Animation>()
+        notes = ""
+        hidden = false
+        showMasterShapes = true
+        name = ""
+        uid = 0
+        section = NoSectionMark()
+        comments = cells.Handles<Comment>()
+        extras = cells.Handles<ForeignElement>()
+    }
+}
+
+fn freshSlide() Slide {
+
+    Slide { cell = cells.NewCell(slideFields()) }
+}
+
+fn NewSlide() Slide {
+    const made = freshSlide()
+    SetSlideUidCounter(SlideUidCounter() + 1)
+    made.SetUid(SlideUidCounter())
+    made
+}
+
+@threadlocal
+var slideUidCounterKept i32 = 0
+
+fn SlideUidCounter() i32 { slideUidCounterKept.With(fn(value i32) i32 { value }) }
+
+fn SetSlideUidCounter(fresh i32) void {
+    slideUidCounterKept.Edit(fn(&value i32) void capture(fresh) { value = fresh })
+}
+
+fn SlideReserveUid(u i32) void {
+    if u > SlideUidCounter() {
+        SetSlideUidCounter(u)
+    }
+}
+
+fn SlideFindIn(g GroupElement, id i32) Element {
+    for c in g.Children().Items() {
+        if c.IdValue() == id return c.Clone()
+        const gg = c.AsGroupElement()
+        if !gg.IsNull() {
+            const inner = SlideFindIn(gg, id)
+            if !inner.IsNull() return inner.Clone()
+        }
+    }
+    return NoElement()
+}

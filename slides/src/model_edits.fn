@@ -1,0 +1,459 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+
+struct textSpotData {
+    slide i32
+    element i32
+    row i32
+    col i32
+    notes bool
+    body TextBody
+    start i32
+    length i32
+}
+
+struct TextSpot implements cells.Handle<TextSpot> {
+    cell cells.Cell<textSpotData>
+
+    fn Clone(self) TextSpot { TextSpot { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextSpot) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Slide(self) i32 { cells.Read(self.cell, fn(data textSpotData) i32 { data.slide }) }
+
+    fn SetSlide(self, value i32) void { self.cell.Edit(fn(&data textSpotData) void capture(value) { data.slide = value }) }
+
+    fn Element(self) i32 { cells.Read(self.cell, fn(data textSpotData) i32 { data.element }) }
+
+    fn SetElement(self, value i32) void { self.cell.Edit(fn(&data textSpotData) void capture(value) { data.element = value }) }
+
+    fn Row(self) i32 { cells.Read(self.cell, fn(data textSpotData) i32 { data.row }) }
+
+    fn SetRow(self, value i32) void { self.cell.Edit(fn(&data textSpotData) void capture(value) { data.row = value }) }
+
+    fn Col(self) i32 { cells.Read(self.cell, fn(data textSpotData) i32 { data.col }) }
+
+    fn SetCol(self, value i32) void { self.cell.Edit(fn(&data textSpotData) void capture(value) { data.col = value }) }
+
+    fn Notes(self) bool { cells.Read(self.cell, fn(data textSpotData) bool { data.notes }) }
+
+    fn SetNotes(self, value bool) void { self.cell.Edit(fn(&data textSpotData) void capture(value) { data.notes = value }) }
+
+    fn Body(self) TextBody { cells.Read(self.cell, fn(data textSpotData) TextBody { data.body.Clone() }) }
+
+    fn SetBody(self, value TextBody) void { self.cell.Edit(fn(&data textSpotData) void capture(value) { data.body = value.Clone() }) }
+
+    fn Start(self) i32 { cells.Read(self.cell, fn(data textSpotData) i32 { data.start }) }
+
+    fn SetStart(self, value i32) void { self.cell.Edit(fn(&data textSpotData) void capture(value) { data.start = value }) }
+
+    fn Length(self) i32 { cells.Read(self.cell, fn(data textSpotData) i32 { data.length }) }
+
+    fn SetLength(self, value i32) void { self.cell.Edit(fn(&data textSpotData) void capture(value) { data.length = value }) }
+}
+
+fn NoTextSpot() TextSpot { TextSpot { cell = cells.NullCell<textSpotData>() } }
+
+fn textSpotFields() textSpotData {
+
+    textSpotData {
+        slide = 0
+        element = 0
+        row = -1
+        col = -1
+        notes = false
+        body = NoTextBody()
+        start = 0
+        length = 0
+    }
+}
+
+fn freshTextSpot() TextSpot {
+
+    TextSpot { cell = cells.NewCell(textSpotFields()) }
+}
+
+fn NewTextSpot(slide i32, element i32) TextSpot {
+    const made = freshTextSpot()
+    made.SetSlide(slide)
+    made.SetElement(element)
+    made
+}
+
+struct visitData {
+    run fn(TextSpot, String) void
+}
+
+struct Visit implements cells.Handle<Visit> {
+    cell cells.Cell<visitData>
+
+    fn Clone(self) Visit { Visit { cell = self.cell.Clone() } }
+
+    fn Same(self, other Visit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, spot TextSpot, text String) void { self.cell.With(fn(data visitData) void capture(spot, text) { runVisit(data.run, spot, text) }) }
+}
+
+fn NoVisit() Visit { Visit { cell = cells.NullCell<visitData>() } }
+
+fn NewVisit($run fn(TextSpot, String) void) Visit { Visit { cell = cells.NewCell<visitData>(visitData { run = run }) } }
+
+fn runVisit(call fn(TextSpot, String) void, spot TextSpot, text String) void { call(spot, text) }
+
+struct textWalkerData {
+    made bool
+}
+
+struct TextWalker implements cells.Handle<TextWalker> {
+    cell cells.Cell<textWalkerData>
+
+    fn Clone(self) TextWalker { TextWalker { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextWalker) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoTextWalker() TextWalker { TextWalker { cell = cells.NullCell<textWalkerData>() } }
+
+fn textWalkerFields() textWalkerData {
+
+    textWalkerData {
+        made = true
+    }
+}
+
+fn freshTextWalker() TextWalker {
+
+    TextWalker { cell = cells.NewCell(textWalkerFields()) }
+}
+
+fn NewTextWalker() TextWalker {
+    const made = freshTextWalker()
+    made
+}
+
+fn TextWalkerWalk(p Presentation, visit Visit) void {
+    var i = 0
+    while i < p.Slides().Size() {
+        const s = p.Slides().At(i)
+        for e in s.Elements().Items() {
+            TextWalkerWalkElement(i, e, visit)
+        }
+        const ns = NewTextSpot(i, -1)
+        ns.SetNotes(true)
+        visit.Call(ns, s.Notes())
+        i += 1
+    }
+}
+
+fn TextWalkerWalkElement(slide i32, e Element, visit Visit) void {
+    const g = e.AsGroupElement()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            TextWalkerWalkElement(slide, c, visit)
+        }
+        return
+    }
+    const t = e.AsTableElement()
+    if !t.IsNull() {
+        var r = 0
+        while r < t.Rows() {
+            var c = 0
+            while c < t.Cols() {
+                if t.Cells().At(r).At(c).Covered() {
+                    c += 1
+                    continue
+                }
+                const spot = NewTextSpot(slide, e.IdValue())
+                spot.SetRow(r)
+                spot.SetCol(c)
+                spot.SetBody(t.Cells().At(r).At(c).Text())
+                visit.Call(spot, spot.Body().PlainText())
+                c += 1
+            }
+            r += 1
+        }
+        return
+    }
+    const body = e.TextBody()
+    if body.IsNull() return
+    const spot = NewTextSpot(slide, e.IdValue())
+    spot.SetBody(body.Clone())
+    visit.Call(spot, body.PlainText())
+}
+
+struct spotEditData {
+    made bool
+}
+
+struct SpotEdit implements cells.Handle<SpotEdit> {
+    cell cells.Cell<spotEditData>
+
+    fn Clone(self) SpotEdit { SpotEdit { cell = self.cell.Clone() } }
+
+    fn Same(self, other SpotEdit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSpotEdit() SpotEdit { SpotEdit { cell = cells.NullCell<spotEditData>() } }
+
+fn spotEditFields() spotEditData {
+
+    spotEditData {
+        made = true
+    }
+}
+
+fn freshSpotEdit() SpotEdit {
+
+    SpotEdit { cell = cells.NewCell(spotEditFields()) }
+}
+
+fn NewSpotEdit() SpotEdit {
+    const made = freshSpotEdit()
+    made
+}
+
+fn SpotEditReplace(p Presentation, m TextSpot, replacement String) bool {
+    const s = p.Slides().At(m.Slide())
+    if m.Notes() {
+        const bs = cells.CharOffset(s.Notes(), m.Start())
+        const be = cells.CharOffset(s.Notes(), m.Start() + m.Length())
+        s.SetNotes(cells.Substring(s.Notes(), 0, bs) + replacement + cells.Substring(s.Notes(), be, -1))
+        return true
+    }
+    const body = m.Body()
+    if body.IsNull() return false
+    var pos = 0
+    for par in body.Paragraphs().Items() {
+        const plen = cells.CharCount(par.Text())
+        if m.Start() >= pos && m.Start() + m.Length() <= pos + plen {
+            const local = m.Start() - pos
+            var acc = 0
+            var ri = 0
+            while ri < par.Runs().Size() {
+                const r = par.Runs().At(ri)
+                const rl = cells.CharCount(r.Text())
+                if local >= acc && local < acc + rl {
+                    var remaining = m.Length()
+                    const off = local - acc
+                    const take = numeric.MinInt(rl - off, remaining)
+                    const bs = cells.CharOffset(r.Text(), off)
+                    const be = cells.CharOffset(r.Text(), off + take)
+                    r.SetText(cells.Substring(r.Text(), 0, bs) + replacement + cells.Substring(r.Text(), be, -1))
+                    remaining -= take
+                    var k = ri + 1
+                    while remaining > 0 && k < par.Runs().Size() {
+                        const nr = par.Runs().At(k)
+                        const nl = cells.CharCount(nr.Text())
+                        const t2 = numeric.MinInt(nl, remaining)
+                        nr.SetText(cells.Substring(nr.Text(), cells.CharOffset(nr.Text(), t2), -1))
+                        remaining -= t2
+                        k += 1
+                    }
+                    par.Normalize()
+                    return true
+                }
+                acc += rl
+                ri += 1
+            }
+        }
+        pos += plen + 1
+    }
+    return false
+}
+
+struct headerFooterData {
+    made bool
+}
+
+struct HeaderFooter implements cells.Handle<HeaderFooter> {
+    cell cells.Cell<headerFooterData>
+
+    fn Clone(self) HeaderFooter { HeaderFooter { cell = self.cell.Clone() } }
+
+    fn Same(self, other HeaderFooter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoHeaderFooter() HeaderFooter { HeaderFooter { cell = cells.NullCell<headerFooterData>() } }
+
+fn headerFooterFields() headerFooterData {
+
+    headerFooterData {
+        made = true
+    }
+}
+
+fn freshHeaderFooter() HeaderFooter {
+
+    HeaderFooter { cell = cells.NewCell(headerFooterFields()) }
+}
+
+fn NewHeaderFooter() HeaderFooter {
+    const made = freshHeaderFooter()
+    made
+}
+
+fn HeaderFooterSetMeta(p Presentation, kind PlaceholderKind, on bool, text String) void {
+    for s in p.Slides().Items() {
+        var existing = NoElement()
+        for e in s.Elements().Items() {
+            if e.Placeholder() == kind {
+                existing = e.Clone()
+            }
+        }
+        if !on {
+            if !existing.IsNull() {
+                discard s.Elements().Remove(existing)
+            }
+            continue
+        }
+        if existing.IsNull() {
+            const layout = p.LayoutFor(s)
+            var src = layout.FindPlaceholder(kind, -1) if !layout.IsNull() else NoElement()
+            if src.IsNull() {
+                src = p.MasterFor(s).FindPlaceholder(kind)
+            }
+            if src.IsNull() continue
+            const c = src.Duplicate().AsShapeElement()
+            c.base.SetInheritGeometry(true)
+            c.SetListStyle(NoTextStyle())
+            p.AssignIds(c.base)
+            var x = 0.0
+            var y = 0.0
+            var w = 0.0
+            var h = 0.0
+            p.EffectiveGeometry(s, layout, p.MasterFor(s), c.base, &x, &y, &w, &h)
+            c.base.SetGeometry(x, y, w, h)
+            c.SetText(NewTextBody())
+            const para = NewParagraph("")
+            if kind == PlaceholderKind.SlideNumber {
+                para.Runs().Add(FactoryFieldRun("slidenum", "‹#›"))
+            } else {
+                if kind == PlaceholderKind.Date {
+                    para.Runs().Add(FactoryFieldRun("datetime1", ""))
+                }
+            }
+            c.Text().Paragraphs().Add(para.Clone())
+            s.Elements().Add(c.base.Clone())
+            existing = c.base.Clone()
+        }
+        if kind == PlaceholderKind.Footer {
+            existing.AsShapeElement().Text().SetPlain(text)
+        }
+    }
+}
+
+struct slideSizeData {
+    made bool
+}
+
+struct SlideSize implements cells.Handle<SlideSize> {
+    cell cells.Cell<slideSizeData>
+
+    fn Clone(self) SlideSize { SlideSize { cell = self.cell.Clone() } }
+
+    fn Same(self, other SlideSize) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSlideSize() SlideSize { SlideSize { cell = cells.NullCell<slideSizeData>() } }
+
+fn slideSizeFields() slideSizeData {
+
+    slideSizeData {
+        made = true
+    }
+}
+
+fn freshSlideSize() SlideSize {
+
+    SlideSize { cell = cells.NewCell(slideSizeFields()) }
+}
+
+fn NewSlideSize() SlideSize {
+    const made = freshSlideSize()
+    made
+}
+
+fn SlideSizeResize(p Presentation, w f64, h f64) void {
+    const sx = w / p.Width()
+    const sy = h / p.Height()
+    const s = numeric.Min(sx, sy)
+    const ox = (w - p.Width() * s) / 2.0
+    const oy = (h - p.Height() * s) / 2.0
+    for sl in p.Slides().Items() {
+        for e in sl.Elements().Items() {
+            SlideSizeScaleElement(e, s, ox, oy)
+        }
+    }
+    for m in p.Masters().Items() {
+        for e in m.Elements().Items() {
+            SlideSizeScaleElement(e, s, ox, oy)
+        }
+        for l in m.Layouts().Items() {
+            for e2 in l.Elements().Items() {
+                SlideSizeScaleElement(e2, s, ox, oy)
+            }
+        }
+        if w != p.Width() {
+            for e2 in m.Elements().Items() {
+                if e2.Placeholder() != PlaceholderKind.None || e2.W() >= p.Width() * s * 0.98 {
+                    SlideSizeStretch(e2, p.Width() * s, w, ox)
+                }
+            }
+            for l2 in m.Layouts().Items() {
+                for e3 in l2.Elements().Items() {
+                    if e3.Placeholder() != PlaceholderKind.None {
+                        SlideSizeStretch(e3, p.Width() * s, w, ox)
+                    }
+                }
+            }
+        }
+    }
+    p.SetWidth(w)
+    p.SetHeight(h)
+    FactoryRefreshInherited(p)
+}
+
+fn SlideSizeStretch(e Element, oldW f64, newW f64, ox f64) void {
+    const relX = (e.X() - ox) / oldW
+    const relW = e.W() / oldW
+    e.ScaleInto(relX * newW, e.Y(), relW * newW, e.H())
+}
+
+fn SlideSizeScaleElement(e Element, s f64, ox f64, oy f64) void {
+    e.ScaleInto(e.X() * s + ox, e.Y() * s + oy, e.W() * s, e.H() * s)
+    e.Line().SetWidth(e.Line().Width() * s)
+    const body = e.TextBody()
+    if !body.IsNull() && s != 1.0 {
+        body.ApplyToRuns(NewRunEdit(fn(r TextRun) void capture(s) {
+            if r.Size() > 0.0 {
+                r.SetSize(numeric.Round(r.Size() * s * 2.0) / 2.0)
+            }
+        }))
+    }
+}

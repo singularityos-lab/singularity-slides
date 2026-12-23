@@ -1,0 +1,341 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+struct coachSlideData {
+    index i32
+    seconds f64
+    transcript String
+    words i32
+    wpm f64
+    fillers i32
+    readRatio f64
+}
+
+struct CoachSlide implements cells.Handle<CoachSlide> {
+    cell cells.Cell<coachSlideData>
+
+    fn Clone(self) CoachSlide { CoachSlide { cell = self.cell.Clone() } }
+
+    fn Same(self, other CoachSlide) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Index(self) i32 { cells.Read(self.cell, fn(data coachSlideData) i32 { data.index }) }
+
+    fn SetIndex(self, value i32) void { self.cell.Edit(fn(&data coachSlideData) void capture(value) { data.index = value }) }
+
+    fn Seconds(self) f64 { cells.Read(self.cell, fn(data coachSlideData) f64 { data.seconds }) }
+
+    fn SetSeconds(self, value f64) void { self.cell.Edit(fn(&data coachSlideData) void capture(value) { data.seconds = value }) }
+
+    fn Transcript(self) String { cells.Read(self.cell, fn(data coachSlideData) String { strings.Copy(data.transcript) }) }
+
+    fn SetTranscript(self, value String) void { self.cell.Edit(fn(&data coachSlideData) void capture(value) { data.transcript = strings.Copy(value) }) }
+
+    fn Words(self) i32 { cells.Read(self.cell, fn(data coachSlideData) i32 { data.words }) }
+
+    fn SetWords(self, value i32) void { self.cell.Edit(fn(&data coachSlideData) void capture(value) { data.words = value }) }
+
+    fn Wpm(self) f64 { cells.Read(self.cell, fn(data coachSlideData) f64 { data.wpm }) }
+
+    fn SetWpm(self, value f64) void { self.cell.Edit(fn(&data coachSlideData) void capture(value) { data.wpm = value }) }
+
+    fn Fillers(self) i32 { cells.Read(self.cell, fn(data coachSlideData) i32 { data.fillers }) }
+
+    fn SetFillers(self, value i32) void { self.cell.Edit(fn(&data coachSlideData) void capture(value) { data.fillers = value }) }
+
+    fn ReadRatio(self) f64 { cells.Read(self.cell, fn(data coachSlideData) f64 { data.readRatio }) }
+
+    fn SetReadRatio(self, value f64) void { self.cell.Edit(fn(&data coachSlideData) void capture(value) { data.readRatio = value }) }
+}
+
+fn NoCoachSlide() CoachSlide { CoachSlide { cell = cells.NullCell<coachSlideData>() } }
+
+fn coachSlideFields() coachSlideData {
+
+    coachSlideData {
+        index = 0
+        seconds = 0.0
+        transcript = ""
+        words = 0
+        wpm = 0.0
+        fillers = 0
+        readRatio = 0.0
+    }
+}
+
+fn freshCoachSlide() CoachSlide {
+
+    CoachSlide { cell = cells.NewCell(coachSlideFields()) }
+}
+
+fn NewCoachSlide() CoachSlide {
+    const made = freshCoachSlide()
+    made
+}
+
+struct coachReportData {
+    slides cells.List<CoachSlide>
+    seconds f64
+    words i32
+    wpm f64
+    fillers cells.Map<String, i32>
+    repeated cells.List<String>
+    readRatio f64
+}
+
+struct CoachReport implements cells.Handle<CoachReport> {
+    cell cells.Cell<coachReportData>
+
+    fn Clone(self) CoachReport { CoachReport { cell = self.cell.Clone() } }
+
+    fn Same(self, other CoachReport) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Slides(self) cells.List<CoachSlide> { cells.Read(self.cell, fn(data coachReportData) cells.List<CoachSlide> { data.slides.Clone() }) }
+
+    fn SetSlides(self, value cells.List<CoachSlide>) void { self.cell.Edit(fn(&data coachReportData) void capture(value) { data.slides = value.Clone() }) }
+
+    fn Seconds(self) f64 { cells.Read(self.cell, fn(data coachReportData) f64 { data.seconds }) }
+
+    fn SetSeconds(self, value f64) void { self.cell.Edit(fn(&data coachReportData) void capture(value) { data.seconds = value }) }
+
+    fn Words(self) i32 { cells.Read(self.cell, fn(data coachReportData) i32 { data.words }) }
+
+    fn SetWords(self, value i32) void { self.cell.Edit(fn(&data coachReportData) void capture(value) { data.words = value }) }
+
+    fn Wpm(self) f64 { cells.Read(self.cell, fn(data coachReportData) f64 { data.wpm }) }
+
+    fn SetWpm(self, value f64) void { self.cell.Edit(fn(&data coachReportData) void capture(value) { data.wpm = value }) }
+
+    fn Fillers(self) cells.Map<String, i32> { cells.Read(self.cell, fn(data coachReportData) cells.Map<String, i32> { data.fillers.Clone() }) }
+
+    fn SetFillers(self, value cells.Map<String, i32>) void { self.cell.Edit(fn(&data coachReportData) void capture(value) { data.fillers = value.Clone() }) }
+
+    fn Repeated(self) cells.List<String> { cells.Read(self.cell, fn(data coachReportData) cells.List<String> { data.repeated.Clone() }) }
+
+    fn SetRepeated(self, value cells.List<String>) void { self.cell.Edit(fn(&data coachReportData) void capture(value) { data.repeated = value.Clone() }) }
+
+    fn ReadRatio(self) f64 { cells.Read(self.cell, fn(data coachReportData) f64 { data.readRatio }) }
+
+    fn SetReadRatio(self, value f64) void { self.cell.Edit(fn(&data coachReportData) void capture(value) { data.readRatio = value }) }
+
+    fn PaceLabel(self) String {
+        if self.Words() == 0 return i18n.TrIn("singularity-slides", "No speech was recognised")
+        if self.Wpm() < 100.0 return i18n.TrIn("singularity-slides", "A little slow: try to keep a livelier pace")
+        if self.Wpm() > 165.0 return i18n.TrIn("singularity-slides", "Fast: slow down so the audience can follow")
+        return i18n.TrIn("singularity-slides", "Good pace")
+    }
+}
+
+fn NoCoachReport() CoachReport { CoachReport { cell = cells.NullCell<coachReportData>() } }
+
+fn coachReportFields() coachReportData {
+
+    coachReportData {
+        slides = cells.Handles<CoachSlide>()
+        seconds = 0.0
+        words = 0
+        wpm = 0.0
+        fillers = cells.TextMap<i32>(fn(value i32) i32 { value }).Ordered(cells.CompareTexts)
+        repeated = cells.Texts()
+        readRatio = 0.0
+    }
+}
+
+fn freshCoachReport() CoachReport {
+
+    CoachReport { cell = cells.NewCell(coachReportFields()) }
+}
+
+fn NewCoachReport() CoachReport {
+    const made = freshCoachReport()
+    made
+}
+
+struct speechCoachData {
+    made bool
+}
+
+struct SpeechCoach implements cells.Handle<SpeechCoach> {
+    cell cells.Cell<speechCoachData>
+
+    fn Clone(self) SpeechCoach { SpeechCoach { cell = self.cell.Clone() } }
+
+    fn Same(self, other SpeechCoach) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSpeechCoach() SpeechCoach { SpeechCoach { cell = cells.NullCell<speechCoachData>() } }
+
+fn speechCoachFields() speechCoachData {
+
+    speechCoachData {
+        made = true
+    }
+}
+
+fn freshSpeechCoach() SpeechCoach {
+
+    SpeechCoach { cell = cells.NewCell(speechCoachFields()) }
+}
+
+fn NewSpeechCoach() SpeechCoach {
+    const made = freshSpeechCoach()
+    made
+}
+
+@threadlocal
+var speechCoachFillersKept cells.List<String> = cells.TextsOf(["um", "uh", "erm", "er", "ah", "like", "basically", "actually", "literally", "you know", "i mean", "sort of", "kind of", "okay so", "ehm", "eh", "cioè", "tipo", "allora", "praticamente", "diciamo", "insomma", "ecco", "comunque"])
+
+fn SpeechCoachFillers() cells.List<String> { speechCoachFillersKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn SpeechCoachWordsOf(text String) cells.List<String> {
+    const list = cells.Texts()
+    const sb = cells.NewWriter()
+    var c u32 = 0
+    var i = 0
+    const low = values.Down(text)
+    while cells.NextChar(low, &i, &c) {
+        if cells.IsAlphanumeric(c) || c == 39 {
+            sb.AppendChar(c)
+        } else {
+            if sb.Len() > 0 {
+                list.Add(sb.Text())
+                sb.Truncate(0)
+            }
+        }
+    }
+    if sb.Len() > 0 {
+        list.Add(sb.Text())
+    }
+    return list.Copy()
+}
+
+fn SpeechCoachCountPhrase(w cells.List<String>, phrase String) i32 {
+    const p = cells.Split(phrase, " ", 0)
+    var n = 0
+    var i = 0
+    while i + p.Size() <= w.Size() {
+        var ok = true
+        var k = 0
+        while k < p.Size() && ok {
+            if w.At(i + k) != p.At(k) {
+                ok = false
+            }
+            k += 1
+        }
+        if ok {
+            n += 1
+        }
+        i += 1
+    }
+    return n
+}
+
+fn SpeechCoachReadRatio(spoken cells.List<String>, slide cells.List<String>) f64 {
+    if spoken.Size() == 0 || slide.Size() == 0 return 0.0
+    const grams = cells.TextSet()
+    var i = 0
+    while i + 4 <= slide.Size() {
+        discard grams.Add(slide.At(i) + " " + slide.At(i + 1) + " " + slide.At(i + 2) + " " + slide.At(i + 3))
+        i += 1
+    }
+    if grams.Size() == 0 return 0.0
+    const covered = values.FlagsFilled(spoken.Size(), false)
+    var i2 = 0
+    while i2 + 4 <= spoken.Size() {
+        if grams.Has(spoken.At(i2) + " " + spoken.At(i2 + 1) + " " + spoken.At(i2 + 2) + " " + spoken.At(i2 + 3)) {
+            for k in range(0, 4, 1) {
+                covered.Set(i2 + k, true)
+            }
+        }
+        i2 += 1
+    }
+    var n = 0
+    for b in covered.Items() {
+        if b {
+            n += 1
+        }
+    }
+    return f64.From(n) / f64.From(spoken.Size())
+}
+
+fn SpeechCoachSlideText(s Slide) String {
+    const sb = cells.NewWriter()
+    for e in s.Elements().Items() {
+        const body = e.TextBody()
+        if body.IsNull() continue
+        sb.Append(body.PlainText())
+        sb.Append(" ")
+    }
+    return sb.Text()
+}
+
+fn SpeechCoachAnalyse(p Presentation, slideOrder cells.List<i32>, seconds cells.List<f64>, transcripts cells.List<String>) CoachReport {
+    const r = NewCoachReport()
+    const all = cells.Texts()
+    var spokenRead = 0
+    var spokenTotal = 0
+    for i in range(0, transcripts.Size(), 1) {
+        const cs = NewCoachSlide()
+        cs.SetIndex(slideOrder.At(i) if i < slideOrder.Size() else i)
+        cs.SetSeconds(seconds.At(i) if i < seconds.Size() else 0.0)
+        cs.SetTranscript(transcripts.At(i))
+        const w = SpeechCoachWordsOf(cs.Transcript())
+        cs.SetWords(w.Size())
+        cs.SetWpm(f64.From(cs.Words()) / (cs.Seconds() / 60.0) if cs.Seconds() > 0.0 else 0.0)
+        for f in SpeechCoachFillers().Items() {
+            var n = SpeechCoachCountPhrase(w, f)
+            if n == 0 continue
+            if f == "like" || f == "so" || f == "comunque" || f == "ecco" {
+                n = n / 2
+            }
+            if n == 0 continue
+            cs.SetFillers(cs.Fillers() + n)
+            r.Fillers().Set(strings.Copy(f), (values.ValueOr<i32>(r.Fillers().Get(f), 0) if r.Fillers().Has(f) else 0) + n)
+        }
+        if cs.Index() >= 0 && cs.Index() < p.Slides().Size() {
+            cs.SetReadRatio(SpeechCoachReadRatio(w, SpeechCoachWordsOf(SpeechCoachSlideText(p.Slides().At(cs.Index())))))
+        }
+        spokenRead += values.IntOfF64(numeric.Round(cs.ReadRatio() * f64.From(w.Size())))
+        spokenTotal += w.Size()
+        for x in w.Items() {
+            all.Add(strings.Copy(x))
+        }
+        r.Slides().Add(cs.Clone())
+        r.SetSeconds(r.Seconds() + cs.Seconds())
+        r.SetWords(r.Words() + cs.Words())
+    }
+    r.SetWpm(f64.From(r.Words()) / (r.Seconds() / 60.0) if r.Seconds() > 0.0 else 0.0)
+    r.SetReadRatio(f64.From(spokenRead) / f64.From(spokenTotal) if spokenTotal > 0 else 0.0)
+    const counts = cells.TextMap<i32>(fn(value i32) i32 { value })
+    var i = 0
+    while i + 3 <= all.Size() {
+        const g = all.At(i) + " " + all.At(i + 1) + " " + all.At(i + 2)
+        counts.Set(strings.Copy(g), (values.ValueOr<i32>(counts.Get(g), 0) if counts.Has(g) else 0) + 1)
+        i += 1
+    }
+    for key in counts.Keys().Items() {
+        const entry = counts.At(key)
+        if entry >= 3 {
+            r.Repeated().Add(key + " (" + format.I32(entry) + ")")
+        }
+    }
+    r.Repeated().Sort(strings.Compare)
+    return r
+}

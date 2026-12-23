@@ -1,0 +1,3017 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+enum FillKind {
+    None
+    Solid
+    Gradient
+    Image
+}
+
+methods FillKind {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Solid: 1
+            Gradient: 2
+            Image: 3
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn FillKindOf(value i32) FillKind {
+    if value == 1 return FillKind.Solid
+    if value == 2 return FillKind.Gradient
+    if value == 3 return FillKind.Image
+    FillKind.None
+}
+
+enum DashKind {
+    Solid
+    Dash
+    Dot
+    DashDot
+    LongDash
+}
+
+methods DashKind {
+    fn Value(self) i32 {
+        match self {
+            Solid: 0
+            Dash: 1
+            Dot: 2
+            DashDot: 3
+            LongDash: 4
+        }
+    }
+
+    fn ToOoxml(self) String {
+        match self {
+            Dash: {
+                return "dash"
+            }
+            Dot: {
+                return "sysDot"
+            }
+            DashDot: {
+                return "dashDot"
+            }
+            LongDash: {
+                return "lgDash"
+            }
+            _: {
+                return "solid"
+            }
+        }
+    }
+
+    fn Pattern(self, width f64) cells.List<f64> {
+        const w = numeric.Max(width, 1.0)
+        match self {
+            Dash: {
+                return cells.RealsOf([4.0 * w, 3.0 * w])
+            }
+            Dot: {
+                return cells.RealsOf([w, w])
+            }
+            DashDot: {
+                return cells.RealsOf([4.0 * w, 2.0 * w, w, 2.0 * w])
+            }
+            LongDash: {
+                return cells.RealsOf([8.0 * w, 3.0 * w])
+            }
+            _: {
+                return cells.Reals()
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn DashKindOf(value i32) DashKind {
+    if value == 1 return DashKind.Dash
+    if value == 2 return DashKind.Dot
+    if value == 3 return DashKind.DashDot
+    if value == 4 return DashKind.LongDash
+    DashKind.Solid
+}
+
+fn DashKindFromOoxml(s String) DashKind {
+    if s == "dash" || s == "sysDash" return DashKind.Dash
+    if s == "dot" || s == "sysDot" return DashKind.Dot
+    if s == "dashDot" || s == "sysDashDot" || s == "lgDashDot" return DashKind.DashDot
+    if s == "lgDash" return DashKind.LongDash
+    return DashKind.Solid
+}
+
+enum ArrowKind {
+    None
+    Triangle
+    Arrow
+    Oval
+    Diamond
+}
+
+methods ArrowKind {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Triangle: 1
+            Arrow: 2
+            Oval: 3
+            Diamond: 4
+        }
+    }
+
+    fn ToOoxml(self) String {
+        match self {
+            Triangle: {
+                return "triangle"
+            }
+            Arrow: {
+                return "arrow"
+            }
+            Oval: {
+                return "oval"
+            }
+            Diamond: {
+                return "diamond"
+            }
+            _: {
+                return "none"
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ArrowKindOf(value i32) ArrowKind {
+    if value == 1 return ArrowKind.Triangle
+    if value == 2 return ArrowKind.Arrow
+    if value == 3 return ArrowKind.Oval
+    if value == 4 return ArrowKind.Diamond
+    ArrowKind.None
+}
+
+fn ArrowKindFromOoxml(s String) ArrowKind {
+    if s == "triangle" return ArrowKind.Triangle
+    if s == "arrow" || s == "stealth" return ArrowKind.Arrow
+    if s == "oval" return ArrowKind.Oval
+    if s == "diamond" return ArrowKind.Diamond
+    return ArrowKind.None
+}
+
+enum PlaceholderKind {
+    None
+    Title
+    CenterTitle
+    Subtitle
+    Body
+    Object
+    Picture
+    Date
+    Footer
+    SlideNumber
+    Chart
+    Table
+    Media
+    Diagram
+    ClipArt
+}
+
+methods PlaceholderKind {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Title: 1
+            CenterTitle: 2
+            Subtitle: 3
+            Body: 4
+            Object: 5
+            Picture: 6
+            Date: 7
+            Footer: 8
+            SlideNumber: 9
+            Chart: 10
+            Table: 11
+            Media: 12
+            Diagram: 13
+            ClipArt: 14
+        }
+    }
+
+    fn ToOoxml(self) String {
+        match self {
+            Title: {
+                return "title"
+            }
+            CenterTitle: {
+                return "ctrTitle"
+            }
+            Subtitle: {
+                return "subTitle"
+            }
+            Body: {
+                return "body"
+            }
+            Picture: {
+                return "pic"
+            }
+            Date: {
+                return "dt"
+            }
+            Footer: {
+                return "ftr"
+            }
+            SlideNumber: {
+                return "sldNum"
+            }
+            Chart: {
+                return "chart"
+            }
+            Table: {
+                return "tbl"
+            }
+            Media: {
+                return "media"
+            }
+            Diagram: {
+                return "dgm"
+            }
+            ClipArt: {
+                return "clipArt"
+            }
+            _: {
+                return "obj"
+            }
+        }
+    }
+
+    fn IsTitle(self) bool {
+        return self.Value() == PlaceholderKind.Title.Value() || self.Value() == PlaceholderKind.CenterTitle.Value()
+    }
+
+    fn IsMeta(self) bool {
+        return self.Value() == PlaceholderKind.Date.Value() || self.Value() == PlaceholderKind.Footer.Value() || self.Value() == PlaceholderKind.SlideNumber.Value()
+    }
+
+    fn Matches(self, o PlaceholderKind) bool {
+        if self.Value() == o.Value() return true
+        if self.IsTitle() && o.IsTitle() return true
+        const a = self.Value() == PlaceholderKind.Body.Value() || self.Value() == PlaceholderKind.Object.Value() || self.Value() == PlaceholderKind.Subtitle.Value()
+        const b = o == PlaceholderKind.Body || o == PlaceholderKind.Object || o == PlaceholderKind.Subtitle
+        return a && b
+    }
+
+    fn Label(self) String {
+        if self == PlaceholderKind.Title || self == PlaceholderKind.CenterTitle return i18n.TrIn("singularity-slides", "Title")
+        if self == PlaceholderKind.Subtitle return i18n.TrIn("singularity-slides", "Subtitle")
+        if self == PlaceholderKind.Picture return i18n.TrIn("singularity-slides", "Picture Placeholder")
+        if self == PlaceholderKind.Date return i18n.TrIn("singularity-slides", "Date Placeholder")
+        if self == PlaceholderKind.Footer return i18n.TrIn("singularity-slides", "Footer Placeholder")
+        if self == PlaceholderKind.SlideNumber return i18n.TrIn("singularity-slides", "Slide Number Placeholder")
+        if self == PlaceholderKind.Chart return i18n.TrIn("singularity-slides", "Chart Placeholder")
+        if self == PlaceholderKind.Table return i18n.TrIn("singularity-slides", "Table Placeholder")
+        if self == PlaceholderKind.Media return i18n.TrIn("singularity-slides", "Media Placeholder")
+        if self == PlaceholderKind.Diagram return i18n.TrIn("singularity-slides", "SmartArt Placeholder")
+        if self == PlaceholderKind.ClipArt return i18n.TrIn("singularity-slides", "Online Image Placeholder")
+        if self == PlaceholderKind.Body return i18n.TrIn("singularity-slides", "Text Placeholder")
+        return i18n.TrIn("singularity-slides", "Content Placeholder")
+    }
+
+    fn Prompt(self) String {
+        if self == PlaceholderKind.Title || self == PlaceholderKind.CenterTitle {
+            return i18n.TrIn("singularity-slides", "Click to add title")
+        }
+        if self == PlaceholderKind.Subtitle return i18n.TrIn("singularity-slides", "Click to add subtitle")
+        if self == PlaceholderKind.Picture return i18n.TrIn("singularity-slides", "Click to add a picture")
+        if self == PlaceholderKind.Date return i18n.TrIn("singularity-slides", "Date")
+        if self == PlaceholderKind.Footer return i18n.TrIn("singularity-slides", "Footer")
+        if self == PlaceholderKind.SlideNumber return "#"
+        if self == PlaceholderKind.Chart return i18n.TrIn("singularity-slides", "Click to add a chart")
+        if self == PlaceholderKind.Table return i18n.TrIn("singularity-slides", "Click to add a table")
+        if self == PlaceholderKind.Media return i18n.TrIn("singularity-slides", "Click to add media")
+        if self == PlaceholderKind.Diagram return i18n.TrIn("singularity-slides", "Click to add a SmartArt graphic")
+        if self == PlaceholderKind.ClipArt return i18n.TrIn("singularity-slides", "Click to add an online picture")
+        return i18n.TrIn("singularity-slides", "Click to add text")
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn PlaceholderKindOf(value i32) PlaceholderKind {
+    if value == 1 return PlaceholderKind.Title
+    if value == 2 return PlaceholderKind.CenterTitle
+    if value == 3 return PlaceholderKind.Subtitle
+    if value == 4 return PlaceholderKind.Body
+    if value == 5 return PlaceholderKind.Object
+    if value == 6 return PlaceholderKind.Picture
+    if value == 7 return PlaceholderKind.Date
+    if value == 8 return PlaceholderKind.Footer
+    if value == 9 return PlaceholderKind.SlideNumber
+    if value == 10 return PlaceholderKind.Chart
+    if value == 11 return PlaceholderKind.Table
+    if value == 12 return PlaceholderKind.Media
+    if value == 13 return PlaceholderKind.Diagram
+    if value == 14 return PlaceholderKind.ClipArt
+    PlaceholderKind.None
+}
+
+fn PlaceholderKindFromOoxml(s Option<String>) PlaceholderKind {
+    if cells.IsText(s, "title") return PlaceholderKind.Title
+    if cells.IsText(s, "ctrTitle") return PlaceholderKind.CenterTitle
+    if cells.IsText(s, "subTitle") return PlaceholderKind.Subtitle
+    if cells.IsText(s, "body") return PlaceholderKind.Body
+    if cells.IsText(s, "pic") return PlaceholderKind.Picture
+    if cells.IsText(s, "dt") return PlaceholderKind.Date
+    if cells.IsText(s, "ftr") return PlaceholderKind.Footer
+    if cells.IsText(s, "sldNum") return PlaceholderKind.SlideNumber
+    if cells.IsText(s, "chart") return PlaceholderKind.Chart
+    if cells.IsText(s, "tbl") return PlaceholderKind.Table
+    if cells.IsText(s, "media") return PlaceholderKind.Media
+    if cells.IsText(s, "dgm") return PlaceholderKind.Diagram
+    if cells.IsText(s, "clipArt") return PlaceholderKind.ClipArt
+    if s.IsNone() return PlaceholderKind.Object
+    return PlaceholderKind.Object
+}
+
+enum ElementKind {
+    Shape
+    Image
+    Table
+    Chart
+    Group
+    Foreign
+    Media
+    Ink
+    Zoom
+    Diagram
+    Equation
+    Model3d
+}
+
+methods ElementKind {
+    fn Value(self) i32 {
+        match self {
+            Shape: 0
+            Image: 1
+            Table: 2
+            Chart: 3
+            Group: 4
+            Foreign: 5
+            Media: 6
+            Ink: 7
+            Zoom: 8
+            Diagram: 9
+            Equation: 10
+            Model3d: 11
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ElementKindOf(value i32) ElementKind {
+    if value == 1 return ElementKind.Image
+    if value == 2 return ElementKind.Table
+    if value == 3 return ElementKind.Chart
+    if value == 4 return ElementKind.Group
+    if value == 5 return ElementKind.Foreign
+    if value == 6 return ElementKind.Media
+    if value == 7 return ElementKind.Ink
+    if value == 8 return ElementKind.Zoom
+    if value == 9 return ElementKind.Diagram
+    if value == 10 return ElementKind.Equation
+    if value == 11 return ElementKind.Model3d
+    ElementKind.Shape
+}
+
+enum ShapeKind {
+    Rect
+    RoundRect
+    Ellipse
+    Triangle
+    RightTriangle
+    Diamond
+    Parallelogram
+    Trapezoid
+    Pentagon
+    Hexagon
+    Octagon
+    Star4
+    Star5
+    Star6
+    ArrowRight
+    ArrowLeft
+    ArrowUp
+    ArrowDown
+    ArrowLeftRight
+    Chevron
+    HomePlate
+    Plus
+    Heart
+    Cloud
+    Donut
+    Callout
+    Line
+    Custom
+    Preset
+}
+
+methods ShapeKind {
+    fn Value(self) i32 {
+        match self {
+            Rect: 0
+            RoundRect: 1
+            Ellipse: 2
+            Triangle: 3
+            RightTriangle: 4
+            Diamond: 5
+            Parallelogram: 6
+            Trapezoid: 7
+            Pentagon: 8
+            Hexagon: 9
+            Octagon: 10
+            Star4: 11
+            Star5: 12
+            Star6: 13
+            ArrowRight: 14
+            ArrowLeft: 15
+            ArrowUp: 16
+            ArrowDown: 17
+            ArrowLeftRight: 18
+            Chevron: 19
+            HomePlate: 20
+            Plus: 21
+            Heart: 22
+            Cloud: 23
+            Donut: 24
+            Callout: 25
+            Line: 26
+            Custom: 27
+            Preset: 28
+        }
+    }
+
+    fn ToOoxml(self) String {
+        return ShapeKindNames().At(self.Value())
+    }
+
+    fn Label(self) String {
+        match self {
+            Rect: {
+                return i18n.TrIn("singularity-slides", "Rectangle")
+            }
+            RoundRect: {
+                return i18n.TrIn("singularity-slides", "Rounded Rectangle")
+            }
+            Ellipse: {
+                return i18n.TrIn("singularity-slides", "Oval")
+            }
+            Triangle: {
+                return i18n.TrIn("singularity-slides", "Triangle")
+            }
+            RightTriangle: {
+                return i18n.TrIn("singularity-slides", "Right Triangle")
+            }
+            Diamond: {
+                return i18n.TrIn("singularity-slides", "Diamond")
+            }
+            Parallelogram: {
+                return i18n.TrIn("singularity-slides", "Parallelogram")
+            }
+            Trapezoid: {
+                return i18n.TrIn("singularity-slides", "Trapezoid")
+            }
+            Pentagon: {
+                return i18n.TrIn("singularity-slides", "Pentagon")
+            }
+            Hexagon: {
+                return i18n.TrIn("singularity-slides", "Hexagon")
+            }
+            Octagon: {
+                return i18n.TrIn("singularity-slides", "Octagon")
+            }
+            Star4: {
+                return i18n.TrIn("singularity-slides", "4-Point Star")
+            }
+            Star5: {
+                return i18n.TrIn("singularity-slides", "5-Point Star")
+            }
+            Star6: {
+                return i18n.TrIn("singularity-slides", "6-Point Star")
+            }
+            ArrowRight: {
+                return i18n.TrIn("singularity-slides", "Right Arrow")
+            }
+            ArrowLeft: {
+                return i18n.TrIn("singularity-slides", "Left Arrow")
+            }
+            ArrowUp: {
+                return i18n.TrIn("singularity-slides", "Up Arrow")
+            }
+            ArrowDown: {
+                return i18n.TrIn("singularity-slides", "Down Arrow")
+            }
+            ArrowLeftRight: {
+                return i18n.TrIn("singularity-slides", "Left-Right Arrow")
+            }
+            Chevron: {
+                return i18n.TrIn("singularity-slides", "Chevron")
+            }
+            HomePlate: {
+                return i18n.TrIn("singularity-slides", "Pentagon Arrow")
+            }
+            Plus: {
+                return i18n.TrIn("singularity-slides", "Plus")
+            }
+            Heart: {
+                return i18n.TrIn("singularity-slides", "Heart")
+            }
+            Cloud: {
+                return i18n.TrIn("singularity-slides", "Cloud")
+            }
+            Donut: {
+                return i18n.TrIn("singularity-slides", "Donut")
+            }
+            Callout: {
+                return i18n.TrIn("singularity-slides", "Speech Callout")
+            }
+            Line: {
+                return i18n.TrIn("singularity-slides", "Line")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "Freeform")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ShapeKindOf(value i32) ShapeKind {
+    if value == 1 return ShapeKind.RoundRect
+    if value == 2 return ShapeKind.Ellipse
+    if value == 3 return ShapeKind.Triangle
+    if value == 4 return ShapeKind.RightTriangle
+    if value == 5 return ShapeKind.Diamond
+    if value == 6 return ShapeKind.Parallelogram
+    if value == 7 return ShapeKind.Trapezoid
+    if value == 8 return ShapeKind.Pentagon
+    if value == 9 return ShapeKind.Hexagon
+    if value == 10 return ShapeKind.Octagon
+    if value == 11 return ShapeKind.Star4
+    if value == 12 return ShapeKind.Star5
+    if value == 13 return ShapeKind.Star6
+    if value == 14 return ShapeKind.ArrowRight
+    if value == 15 return ShapeKind.ArrowLeft
+    if value == 16 return ShapeKind.ArrowUp
+    if value == 17 return ShapeKind.ArrowDown
+    if value == 18 return ShapeKind.ArrowLeftRight
+    if value == 19 return ShapeKind.Chevron
+    if value == 20 return ShapeKind.HomePlate
+    if value == 21 return ShapeKind.Plus
+    if value == 22 return ShapeKind.Heart
+    if value == 23 return ShapeKind.Cloud
+    if value == 24 return ShapeKind.Donut
+    if value == 25 return ShapeKind.Callout
+    if value == 26 return ShapeKind.Line
+    if value == 27 return ShapeKind.Custom
+    if value == 28 return ShapeKind.Preset
+    ShapeKind.Rect
+}
+
+fn ShapeKindFromOoxml(s String) ShapeKind {
+    for i in range(0, ShapeKindNames().Size(), 1) {
+        if ShapeKindNames().At(i) == s return ShapeKindOf(i)
+    }
+    if s == "mathPlus" return ShapeKind.Plus
+    if s == "flowChartProcess" return ShapeKind.Rect
+    if s == "flowChartAlternateProcess" || s == "snip1Rect" || s == "round1Rect" || s == "round2SameRect" {
+        return ShapeKind.RoundRect
+    }
+    if s == "flowChartConnector" return ShapeKind.Ellipse
+    if s == "flowChartDecision" return ShapeKind.Diamond
+    if s == "straightConnector1" || s == "bentConnector2" || s == "bentConnector3" || s == "curvedConnector3" {
+        return ShapeKind.Line
+    }
+    if s == "wedgeRectCallout" || s == "wedgeEllipseCallout" || s == "cloudCallout" {
+        return ShapeKind.Callout
+    }
+    if s == "star7" || s == "star8" || s == "star10" || s == "star12" || s == "star16" || s == "star24" {
+        return ShapeKind.Star6
+    }
+    if s == "notchedRightArrow" || s == "stripedRightArrow" return ShapeKind.ArrowRight
+    if s == "upDownArrow" return ShapeKind.ArrowUp
+    if s == "flowChartTerminator" return ShapeKind.RoundRect
+    return ShapeKind.Rect
+}
+
+fn ShapeKindIsNative(s String) bool {
+    for i in range(0, ShapeKindNames().Size() - 2, 1) {
+        if ShapeKindNames().At(i) == s return true
+    }
+    return false
+}
+
+@threadlocal
+var shapeKindNamesKept cells.List<String> = cells.TextsOf(["rect", "roundRect", "ellipse", "triangle", "rtTriangle", "diamond", "parallelogram", "trapezoid", "pentagon", "hexagon", "octagon", "star4", "star5", "star6", "rightArrow", "leftArrow", "upArrow", "downArrow", "leftRightArrow", "chevron", "homePlate", "plus", "heart", "cloud", "donut", "wedgeRoundRectCallout", "line", "custom", "rect"])
+
+fn ShapeKindNames() cells.List<String> { shapeKindNamesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+enum ChartKind {
+    Column
+    Bar
+    Line
+    Pie
+    Doughnut
+    Area
+    Scatter
+    Radar
+    Bubble
+    Stock
+    Histogram
+    Pareto
+    BoxWhisker
+    Waterfall
+    Funnel
+    Treemap
+    Sunburst
+}
+
+methods ChartKind {
+    fn Value(self) i32 {
+        match self {
+            Column: 0
+            Bar: 1
+            Line: 2
+            Pie: 3
+            Doughnut: 4
+            Area: 5
+            Scatter: 6
+            Radar: 7
+            Bubble: 8
+            Stock: 9
+            Histogram: 10
+            Pareto: 11
+            BoxWhisker: 12
+            Waterfall: 13
+            Funnel: 14
+            Treemap: 15
+            Sunburst: 16
+        }
+    }
+
+    fn UsesEngine(self) bool {
+        return self.Value() >= ChartKind.Stock.Value()
+    }
+
+    fn IsChartex(self) bool {
+        return self.Value() > ChartKind.Stock.Value()
+    }
+
+    fn Label(self) String {
+        match self {
+            Radar: {
+                return i18n.TrIn("singularity-slides", "Radar")
+            }
+            Bubble: {
+                return i18n.TrIn("singularity-slides", "Bubble")
+            }
+            Stock: {
+                return i18n.TrIn("singularity-slides", "Stock")
+            }
+            Histogram: {
+                return i18n.TrIn("singularity-slides", "Histogram")
+            }
+            Pareto: {
+                return i18n.TrIn("singularity-slides", "Pareto")
+            }
+            BoxWhisker: {
+                return i18n.TrIn("singularity-slides", "Box and Whisker")
+            }
+            Waterfall: {
+                return i18n.TrIn("singularity-slides", "Waterfall")
+            }
+            Funnel: {
+                return i18n.TrIn("singularity-slides", "Funnel")
+            }
+            Treemap: {
+                return i18n.TrIn("singularity-slides", "Treemap")
+            }
+            Sunburst: {
+                return i18n.TrIn("singularity-slides", "Sunburst")
+            }
+            Bar: {
+                return i18n.TrIn("singularity-slides", "Bar")
+            }
+            Line: {
+                return i18n.TrIn("singularity-slides", "Line")
+            }
+            Pie: {
+                return i18n.TrIn("singularity-slides", "Pie")
+            }
+            Doughnut: {
+                return i18n.TrIn("singularity-slides", "Doughnut")
+            }
+            Area: {
+                return i18n.TrIn("singularity-slides", "Area")
+            }
+            Scatter: {
+                return i18n.TrIn("singularity-slides", "Scatter")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "Column")
+            }
+        }
+    }
+
+    fn IsRadial(self) bool {
+        return self.Value() == ChartKind.Pie.Value() || self.Value() == ChartKind.Doughnut.Value()
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ChartKindOf(value i32) ChartKind {
+    if value == 1 return ChartKind.Bar
+    if value == 2 return ChartKind.Line
+    if value == 3 return ChartKind.Pie
+    if value == 4 return ChartKind.Doughnut
+    if value == 5 return ChartKind.Area
+    if value == 6 return ChartKind.Scatter
+    if value == 7 return ChartKind.Radar
+    if value == 8 return ChartKind.Bubble
+    if value == 9 return ChartKind.Stock
+    if value == 10 return ChartKind.Histogram
+    if value == 11 return ChartKind.Pareto
+    if value == 12 return ChartKind.BoxWhisker
+    if value == 13 return ChartKind.Waterfall
+    if value == 14 return ChartKind.Funnel
+    if value == 15 return ChartKind.Treemap
+    if value == 16 return ChartKind.Sunburst
+    ChartKind.Column
+}
+
+enum ChartGrouping {
+    Clustered
+    Stacked
+    Percent
+}
+
+methods ChartGrouping {
+    fn Value(self) i32 {
+        match self {
+            Clustered: 0
+            Stacked: 1
+            Percent: 2
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ChartGroupingOf(value i32) ChartGrouping {
+    if value == 1 return ChartGrouping.Stacked
+    if value == 2 return ChartGrouping.Percent
+    ChartGrouping.Clustered
+}
+
+enum LegendPosition {
+    None
+    Bottom
+    Right
+    Top
+    Left
+}
+
+methods LegendPosition {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Bottom: 1
+            Right: 2
+            Top: 3
+            Left: 4
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn LegendPositionOf(value i32) LegendPosition {
+    if value == 1 return LegendPosition.Bottom
+    if value == 2 return LegendPosition.Right
+    if value == 3 return LegendPosition.Top
+    if value == 4 return LegendPosition.Left
+    LegendPosition.None
+}
+
+struct gradientStopData {
+    pos f64
+    color String
+}
+
+struct GradientStop implements cells.Handle<GradientStop> {
+    cell cells.Cell<gradientStopData>
+
+    fn Clone(self) GradientStop { GradientStop { cell = self.cell.Clone() } }
+
+    fn Same(self, other GradientStop) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pos(self) f64 { cells.Read(self.cell, fn(data gradientStopData) f64 { data.pos }) }
+
+    fn SetPos(self, value f64) void { self.cell.Edit(fn(&data gradientStopData) void capture(value) { data.pos = value }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data gradientStopData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data gradientStopData) void capture(value) { data.color = strings.Copy(value) }) }
+}
+
+fn NoGradientStop() GradientStop { GradientStop { cell = cells.NullCell<gradientStopData>() } }
+
+fn gradientStopFields() gradientStopData {
+
+    gradientStopData {
+        pos = 0.0
+        color = ""
+    }
+}
+
+fn freshGradientStop() GradientStop {
+
+    GradientStop { cell = cells.NewCell(gradientStopFields()) }
+}
+
+fn NewGradientStop(pos f64, color String) GradientStop {
+    const made = freshGradientStop()
+    made.SetPos(pos)
+    made.SetColor(strings.Copy(color))
+    made
+}
+
+struct fillData {
+    kind FillKind
+    color String
+    stops cells.List<GradientStop>
+    angle f64
+    radial bool
+    image values.Octets
+    imageMime String
+    tile bool
+}
+
+struct Fill implements cells.Handle<Fill> {
+    cell cells.Cell<fillData>
+
+    fn Clone(self) Fill { Fill { cell = self.cell.Clone() } }
+
+    fn Same(self, other Fill) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) FillKind { cells.Read(self.cell, fn(data fillData) FillKind { data.kind }) }
+
+    fn SetKind(self, value FillKind) void { self.cell.Edit(fn(&data fillData) void capture(value) { data.kind = value }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data fillData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data fillData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Stops(self) cells.List<GradientStop> { cells.Read(self.cell, fn(data fillData) cells.List<GradientStop> { data.stops.Clone() }) }
+
+    fn SetStops(self, value cells.List<GradientStop>) void { self.cell.Edit(fn(&data fillData) void capture(value) { data.stops = value.Clone() }) }
+
+    fn Angle(self) f64 { cells.Read(self.cell, fn(data fillData) f64 { data.angle }) }
+
+    fn SetAngle(self, value f64) void { self.cell.Edit(fn(&data fillData) void capture(value) { data.angle = value }) }
+
+    fn Radial(self) bool { cells.Read(self.cell, fn(data fillData) bool { data.radial }) }
+
+    fn SetRadial(self, value bool) void { self.cell.Edit(fn(&data fillData) void capture(value) { data.radial = value }) }
+
+    fn Image(self) values.Octets { cells.Read(self.cell, fn(data fillData) values.Octets { data.image.Clone() }) }
+
+    fn SetImage(self, value values.Octets) void { self.cell.Edit(fn(&data fillData) void capture(value) { data.image = value.Clone() }) }
+
+    fn ImageMime(self) String { cells.Read(self.cell, fn(data fillData) String { strings.Copy(data.imageMime) }) }
+
+    fn SetImageMime(self, value String) void { self.cell.Edit(fn(&data fillData) void capture(value) { data.imageMime = strings.Copy(value) }) }
+
+    fn Tile(self) bool { cells.Read(self.cell, fn(data fillData) bool { data.tile }) }
+
+    fn SetTile(self, value bool) void { self.cell.Edit(fn(&data fillData) void capture(value) { data.tile = value }) }
+
+    fn Duplicate(self) Fill {
+        const f = NewFill()
+        f.SetKind(self.Kind())
+        f.SetColor(self.Color())
+        for s in self.Stops().Items() {
+            f.Stops().Add(NewGradientStop(s.Pos(), s.Color()))
+        }
+        f.SetAngle(self.Angle())
+        f.SetRadial(self.Radial())
+        f.SetImage(self.Image())
+        f.SetImageMime(self.ImageMime())
+        f.SetTile(self.Tile())
+        return f
+    }
+
+    fn FirstColor(self) String {
+        if self.Kind() == FillKind.Solid return self.Color()
+        if self.Kind() == FillKind.Gradient && self.Stops().Size() > 0 return self.Stops().At(0).Color()
+        return ""
+    }
+}
+
+fn NoFill() Fill { Fill { cell = cells.NullCell<fillData>() } }
+
+fn fillFields() fillData {
+
+    fillData {
+        kind = FillKind.None
+        color = ""
+        stops = cells.Handles<GradientStop>()
+        angle = 90.0
+        radial = false
+        image = values.NoOctets()
+        imageMime = ""
+        tile = false
+    }
+}
+
+fn freshFill() Fill {
+
+    Fill { cell = cells.NewCell(fillFields()) }
+}
+
+fn NewFillNone() Fill {
+    const made = freshFill()
+    made.SetKind(FillKind.None)
+    made
+}
+
+fn NewFillSolid(color String) Fill {
+    const made = freshFill()
+    made.SetKind(FillKind.Solid)
+    made.SetColor(strings.Copy(color))
+    made
+}
+
+fn NewFillGradient(c1 String, c2 String, angle f64, radial bool) Fill {
+    const made = freshFill()
+    made.SetKind(FillKind.Gradient)
+    made.Stops().Add(NewGradientStop(0.0, c1))
+    made.Stops().Add(NewGradientStop(1.0, c2))
+    made.SetAngle(angle)
+    made.SetRadial(radial)
+    made.SetColor(strings.Copy(c1))
+    made
+}
+
+fn NewFillPicture(data values.Octets, mime String) Fill {
+    const made = freshFill()
+    made.SetKind(FillKind.Image)
+    made.SetImage(data.Clone())
+    made.SetImageMime(strings.Copy(mime))
+    made
+}
+
+fn NewFill() Fill {
+    const made = freshFill()
+    made
+}
+
+struct lineData {
+    color String
+    width f64
+    dash DashKind
+    head ArrowKind
+    tail ArrowKind
+}
+
+struct Line implements cells.Handle<Line> {
+    cell cells.Cell<lineData>
+
+    fn Clone(self) Line { Line { cell = self.cell.Clone() } }
+
+    fn Same(self, other Line) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data lineData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data lineData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data lineData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data lineData) void capture(value) { data.width = value }) }
+
+    fn Dash(self) DashKind { cells.Read(self.cell, fn(data lineData) DashKind { data.dash }) }
+
+    fn SetDash(self, value DashKind) void { self.cell.Edit(fn(&data lineData) void capture(value) { data.dash = value }) }
+
+    fn Head(self) ArrowKind { cells.Read(self.cell, fn(data lineData) ArrowKind { data.head }) }
+
+    fn SetHead(self, value ArrowKind) void { self.cell.Edit(fn(&data lineData) void capture(value) { data.head = value }) }
+
+    fn Tail(self) ArrowKind { cells.Read(self.cell, fn(data lineData) ArrowKind { data.tail }) }
+
+    fn SetTail(self, value ArrowKind) void { self.cell.Edit(fn(&data lineData) void capture(value) { data.tail = value }) }
+
+    fn Duplicate(self) Line {
+        const l = NewLine()
+        l.SetColor(self.Color())
+        l.SetWidth(self.Width())
+        l.SetDash(self.Dash())
+        l.SetHead(self.Head())
+        l.SetTail(self.Tail())
+        return l
+    }
+
+    fn Visible(self) bool {
+        return self.Color() != "" && self.Width() > 0.0
+    }
+}
+
+fn NoLine() Line { Line { cell = cells.NullCell<lineData>() } }
+
+fn lineFields() lineData {
+
+    lineData {
+        color = ""
+        width = 1.0
+        dash = DashKind.Solid
+        head = ArrowKind.None
+        tail = ArrowKind.None
+    }
+}
+
+fn freshLine() Line {
+
+    Line { cell = cells.NewCell(lineFields()) }
+}
+
+fn NewLine() Line {
+    const made = freshLine()
+    made
+}
+
+struct shadowData {
+    enabled bool
+    color String
+    opacity f64
+    blur f64
+    distance f64
+    angle f64
+}
+
+struct Shadow implements cells.Handle<Shadow> {
+    cell cells.Cell<shadowData>
+
+    fn Clone(self) Shadow { Shadow { cell = self.cell.Clone() } }
+
+    fn Same(self, other Shadow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Enabled(self) bool { cells.Read(self.cell, fn(data shadowData) bool { data.enabled }) }
+
+    fn SetEnabled(self, value bool) void { self.cell.Edit(fn(&data shadowData) void capture(value) { data.enabled = value }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data shadowData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data shadowData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data shadowData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data shadowData) void capture(value) { data.opacity = value }) }
+
+    fn Blur(self) f64 { cells.Read(self.cell, fn(data shadowData) f64 { data.blur }) }
+
+    fn SetBlur(self, value f64) void { self.cell.Edit(fn(&data shadowData) void capture(value) { data.blur = value }) }
+
+    fn Distance(self) f64 { cells.Read(self.cell, fn(data shadowData) f64 { data.distance }) }
+
+    fn SetDistance(self, value f64) void { self.cell.Edit(fn(&data shadowData) void capture(value) { data.distance = value }) }
+
+    fn Angle(self) f64 { cells.Read(self.cell, fn(data shadowData) f64 { data.angle }) }
+
+    fn SetAngle(self, value f64) void { self.cell.Edit(fn(&data shadowData) void capture(value) { data.angle = value }) }
+
+    fn Duplicate(self) Shadow {
+        const s = NewShadow()
+        s.SetEnabled(self.Enabled())
+        s.SetColor(self.Color())
+        s.SetOpacity(self.Opacity())
+        s.SetBlur(self.Blur())
+        s.SetDistance(self.Distance())
+        s.SetAngle(self.Angle())
+        return s
+    }
+
+    fn Dx(self) f64 {
+        return self.Distance() * numeric.Cos(self.Angle() * numeric.Pi() / 180.0)
+    }
+
+    fn Dy(self) f64 {
+        return self.Distance() * numeric.Sin(self.Angle() * numeric.Pi() / 180.0)
+    }
+}
+
+fn NoShadow() Shadow { Shadow { cell = cells.NullCell<shadowData>() } }
+
+fn shadowFields() shadowData {
+
+    shadowData {
+        enabled = false
+        color = "#000000"
+        opacity = 0.35
+        blur = 8.0
+        distance = 4.0
+        angle = 90.0
+    }
+}
+
+fn freshShadow() Shadow {
+
+    Shadow { cell = cells.NewCell(shadowFields()) }
+}
+
+fn NewShadow() Shadow {
+    const made = freshShadow()
+    made
+}
+
+struct elementData {
+    id i32
+    name String
+    description String
+    x f64
+    y f64
+    w f64
+    h f64
+    rotation f64
+    flipH bool
+    flipV bool
+    locked bool
+    line Line
+    shadow Shadow
+    placeholder PlaceholderKind
+    placeholderIdx i32
+    inheritGeometry bool
+    click ClickAction
+    hover ClickAction
+    alternate ForeignElement
+    alternateSig String
+}
+
+enum elementSort {
+    Plain
+    DiagramElement(cells.Cell<diagramElementData>)
+    ShapeElement(cells.Cell<shapeElementData>)
+    ImageElement(cells.Cell<imageElementData>)
+    TableElement(cells.Cell<tableElementData>)
+    ChartElement(cells.Cell<chartElementData>)
+    GroupElement(cells.Cell<groupElementData>)
+    ForeignElement(cells.Cell<foreignElementData>)
+    MediaElement(cells.Cell<mediaElementData>)
+    InkElement(cells.Cell<inkElementData>)
+    ZoomElement(cells.Cell<zoomElementData>)
+    EquationElement(cells.Cell<equationElementData>)
+    Model3DElement(cells.Cell<model3DElementData>)
+}
+
+methods elementSort {
+    fn Clone(self) elementSort {
+        match self {
+            Plain: .Plain
+            DiagramElement(held): .DiagramElement(held.Clone())
+            ShapeElement(held): .ShapeElement(held.Clone())
+            ImageElement(held): .ImageElement(held.Clone())
+            TableElement(held): .TableElement(held.Clone())
+            ChartElement(held): .ChartElement(held.Clone())
+            GroupElement(held): .GroupElement(held.Clone())
+            ForeignElement(held): .ForeignElement(held.Clone())
+            MediaElement(held): .MediaElement(held.Clone())
+            InkElement(held): .InkElement(held.Clone())
+            ZoomElement(held): .ZoomElement(held.Clone())
+            EquationElement(held): .EquationElement(held.Clone())
+            Model3DElement(held): .Model3DElement(held.Clone())
+        }
+    }
+
+    fn asDiagramElement(self, node Element) DiagramElement {
+        match self {
+            DiagramElement(held): DiagramElement { base = node.Clone() cell = held.Clone() }
+            _: NoDiagramElement()
+        }
+    }
+
+    fn isDiagramElement(self) bool {
+        match self {
+            DiagramElement(_held): true
+            _: false
+        }
+    }
+
+    fn asShapeElement(self, node Element) ShapeElement {
+        match self {
+            ShapeElement(held): ShapeElement { base = node.Clone() cell = held.Clone() }
+            _: NoShapeElement()
+        }
+    }
+
+    fn isShapeElement(self) bool {
+        match self {
+            ShapeElement(_held): true
+            _: false
+        }
+    }
+
+    fn asImageElement(self, node Element) ImageElement {
+        match self {
+            ImageElement(held): ImageElement { base = node.Clone() cell = held.Clone() }
+            _: NoImageElement()
+        }
+    }
+
+    fn isImageElement(self) bool {
+        match self {
+            ImageElement(_held): true
+            _: false
+        }
+    }
+
+    fn asTableElement(self, node Element) TableElement {
+        match self {
+            TableElement(held): TableElement { base = node.Clone() cell = held.Clone() }
+            _: NoTableElement()
+        }
+    }
+
+    fn isTableElement(self) bool {
+        match self {
+            TableElement(_held): true
+            _: false
+        }
+    }
+
+    fn asChartElement(self, node Element) ChartElement {
+        match self {
+            ChartElement(held): ChartElement { base = node.Clone() cell = held.Clone() }
+            _: NoChartElement()
+        }
+    }
+
+    fn isChartElement(self) bool {
+        match self {
+            ChartElement(_held): true
+            _: false
+        }
+    }
+
+    fn asGroupElement(self, node Element) GroupElement {
+        match self {
+            GroupElement(held): GroupElement { base = node.Clone() cell = held.Clone() }
+            _: NoGroupElement()
+        }
+    }
+
+    fn isGroupElement(self) bool {
+        match self {
+            GroupElement(_held): true
+            _: false
+        }
+    }
+
+    fn asForeignElement(self, node Element) ForeignElement {
+        match self {
+            ForeignElement(held): ForeignElement { base = node.Clone() cell = held.Clone() }
+            _: NoForeignElement()
+        }
+    }
+
+    fn isForeignElement(self) bool {
+        match self {
+            ForeignElement(_held): true
+            _: false
+        }
+    }
+
+    fn asMediaElement(self, node Element) MediaElement {
+        match self {
+            MediaElement(held): MediaElement { base = node.Clone() cell = held.Clone() }
+            _: NoMediaElement()
+        }
+    }
+
+    fn isMediaElement(self) bool {
+        match self {
+            MediaElement(_held): true
+            _: false
+        }
+    }
+
+    fn asInkElement(self, node Element) InkElement {
+        match self {
+            InkElement(held): InkElement { base = node.Clone() cell = held.Clone() }
+            _: NoInkElement()
+        }
+    }
+
+    fn isInkElement(self) bool {
+        match self {
+            InkElement(_held): true
+            _: false
+        }
+    }
+
+    fn asZoomElement(self, node Element) ZoomElement {
+        match self {
+            ZoomElement(held): ZoomElement { base = node.Clone() cell = held.Clone() }
+            _: NoZoomElement()
+        }
+    }
+
+    fn isZoomElement(self) bool {
+        match self {
+            ZoomElement(_held): true
+            _: false
+        }
+    }
+
+    fn asEquationElement(self, node Element) EquationElement {
+        match self {
+            EquationElement(held): EquationElement { base = node.Clone() cell = held.Clone() }
+            _: NoEquationElement()
+        }
+    }
+
+    fn isEquationElement(self) bool {
+        match self {
+            EquationElement(_held): true
+            _: false
+        }
+    }
+
+    fn asModel3DElement(self, node Element) Model3DElement {
+        match self {
+            Model3DElement(held): Model3DElement { base = node.Clone() cell = held.Clone() }
+            _: NoModel3DElement()
+        }
+    }
+
+    fn isModel3DElement(self) bool {
+        match self {
+            Model3DElement(_held): true
+            _: false
+        }
+    }
+}
+
+struct Element implements cells.Handle<Element> {
+    cell cells.Cell<elementData>
+    sort elementSort
+
+    fn Clone(self) Element { Element { cell = self.cell.Clone() sort = self.sort.Clone() } }
+
+    fn Same(self, other Element) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) i32 { cells.Read(self.cell, fn(data elementData) i32 { data.id }) }
+
+    fn SetIdValue(self, value i32) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.id = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data elementData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Description(self) String { cells.Read(self.cell, fn(data elementData) String { strings.Copy(data.description) }) }
+
+    fn SetDescription(self, value String) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.description = strings.Copy(value) }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data elementData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data elementData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.y = value }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data elementData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data elementData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.h = value }) }
+
+    fn Rotation(self) f64 { cells.Read(self.cell, fn(data elementData) f64 { data.rotation }) }
+
+    fn SetRotation(self, value f64) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.rotation = value }) }
+
+    fn FlipH(self) bool { cells.Read(self.cell, fn(data elementData) bool { data.flipH }) }
+
+    fn SetFlipH(self, value bool) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.flipH = value }) }
+
+    fn FlipV(self) bool { cells.Read(self.cell, fn(data elementData) bool { data.flipV }) }
+
+    fn SetFlipV(self, value bool) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.flipV = value }) }
+
+    fn Locked(self) bool { cells.Read(self.cell, fn(data elementData) bool { data.locked }) }
+
+    fn SetLocked(self, value bool) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.locked = value }) }
+
+    fn Line(self) Line { cells.Read(self.cell, fn(data elementData) Line { data.line.Clone() }) }
+
+    fn SetLine(self, value Line) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.line = value.Clone() }) }
+
+    fn Shadow(self) Shadow { cells.Read(self.cell, fn(data elementData) Shadow { data.shadow.Clone() }) }
+
+    fn SetShadow(self, value Shadow) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.shadow = value.Clone() }) }
+
+    fn Placeholder(self) PlaceholderKind { cells.Read(self.cell, fn(data elementData) PlaceholderKind { data.placeholder }) }
+
+    fn SetPlaceholder(self, value PlaceholderKind) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.placeholder = value }) }
+
+    fn PlaceholderIdx(self) i32 { cells.Read(self.cell, fn(data elementData) i32 { data.placeholderIdx }) }
+
+    fn SetPlaceholderIdx(self, value i32) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.placeholderIdx = value }) }
+
+    fn InheritGeometry(self) bool { cells.Read(self.cell, fn(data elementData) bool { data.inheritGeometry }) }
+
+    fn SetInheritGeometry(self, value bool) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.inheritGeometry = value }) }
+
+    fn Click(self) ClickAction { cells.Read(self.cell, fn(data elementData) ClickAction { data.click.Clone() }) }
+
+    fn SetClick(self, value ClickAction) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.click = value.Clone() }) }
+
+    fn Hover(self) ClickAction { cells.Read(self.cell, fn(data elementData) ClickAction { data.hover.Clone() }) }
+
+    fn SetHover(self, value ClickAction) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.hover = value.Clone() }) }
+
+    fn Alternate(self) ForeignElement { cells.Read(self.cell, fn(data elementData) ForeignElement { data.alternate.Clone() }) }
+
+    fn SetAlternate(self, value ForeignElement) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.alternate = value.Clone() }) }
+
+    fn AlternateSig(self) String { cells.Read(self.cell, fn(data elementData) String { strings.Copy(data.alternateSig) }) }
+
+    fn SetAlternateSig(self, value String) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.alternateSig = strings.Copy(value) }) }
+
+    fn Kind(self) ElementKind {
+        if self.IsModel3DElement() return self.AsModel3DElement().Kind()
+        if self.IsEquationElement() return self.AsEquationElement().Kind()
+        if self.IsZoomElement() return self.AsZoomElement().Kind()
+        if self.IsInkElement() return self.AsInkElement().Kind()
+        if self.IsMediaElement() return self.AsMediaElement().Kind()
+        if self.IsForeignElement() return self.AsForeignElement().Kind()
+        if self.IsGroupElement() return self.AsGroupElement().Kind()
+        if self.IsChartElement() return self.AsChartElement().Kind()
+        if self.IsTableElement() return self.AsTableElement().Kind()
+        if self.IsImageElement() return self.AsImageElement().Kind()
+        if self.IsShapeElement() return self.AsShapeElement().Kind()
+        if self.IsDiagramElement() return self.AsDiagramElement().Kind()
+        panic("abstract")
+    }
+
+    fn LightSignature(self) String {
+        const t = self.TextBody()
+        const sh = self.AsShapeElement()
+        return format.I32(self.Kind().Value()) + "|" + values.Fixed(self.X(), 2) + "|" + values.Fixed(self.Y(), 2) + "|" + values.Fixed(self.W(), 2) + "|" + values.Fixed(self.H(), 2) + "|" + values.Fixed(self.Rotation(), 2) + "|" + self.Name() + "|" + (t.PlainText() if !t.IsNull() else "") + "|" + (sh.Fill().FirstColor() + sh.PresetName() if !sh.IsNull() else "") + "|" + self.Line().Color()
+    }
+
+    fn Duplicate(self) Element {
+        if self.IsModel3DElement() return self.AsModel3DElement().Duplicate()
+        if self.IsEquationElement() return self.AsEquationElement().Duplicate()
+        if self.IsZoomElement() return self.AsZoomElement().Duplicate()
+        if self.IsInkElement() return self.AsInkElement().Duplicate()
+        if self.IsMediaElement() return self.AsMediaElement().Duplicate()
+        if self.IsForeignElement() return self.AsForeignElement().Duplicate()
+        if self.IsGroupElement() return self.AsGroupElement().Duplicate()
+        if self.IsChartElement() return self.AsChartElement().Duplicate()
+        if self.IsTableElement() return self.AsTableElement().Duplicate()
+        if self.IsImageElement() return self.AsImageElement().Duplicate()
+        if self.IsShapeElement() return self.AsShapeElement().Duplicate()
+        if self.IsDiagramElement() return self.AsDiagramElement().Duplicate()
+        panic("abstract")
+    }
+
+    fn CopyBase(self, e Element) void {
+        e.SetIdValue(self.IdValue())
+        e.SetName(self.Name())
+        e.SetDescription(self.Description())
+        e.SetX(self.X())
+        e.SetY(self.Y())
+        e.SetW(self.W())
+        e.SetH(self.H())
+        e.SetRotation(self.Rotation())
+        e.SetFlipH(self.FlipH())
+        e.SetFlipV(self.FlipV())
+        e.SetLocked(self.Locked())
+        e.SetLine(self.Line().Duplicate())
+        e.SetShadow(self.Shadow().Duplicate())
+        e.SetPlaceholder(self.Placeholder())
+        e.SetPlaceholderIdx(self.PlaceholderIdx())
+        e.SetInheritGeometry(self.InheritGeometry())
+        e.SetClick(self.Click().Duplicate() if !self.Click().IsNull() else NoClickAction())
+        e.SetHover(self.Hover().Duplicate() if !self.Hover().IsNull() else NoClickAction())
+        e.SetAlternate(self.Alternate())
+        e.SetAlternateSig(self.AlternateSig())
+    }
+
+    fn Cx(self) f64 {
+        return self.X() + self.W() / 2.0
+    }
+
+    fn Cy(self) f64 {
+        return self.Y() + self.H() / 2.0
+    }
+
+    fn SetGeometry(self, x f64, y f64, w f64, h f64) void {
+        self.SetX(x)
+        self.SetY(y)
+        self.SetW(w)
+        self.SetH(h)
+    }
+
+    fn MoveBy(self, dx f64, dy f64) void {
+        if self.IsInkElement() {
+            self.AsInkElement().MoveBy(dx, dy)
+            return
+        }
+        if self.IsForeignElement() {
+            self.AsForeignElement().MoveBy(dx, dy)
+            return
+        }
+        if self.IsGroupElement() {
+            self.AsGroupElement().MoveBy(dx, dy)
+            return
+        }
+        if self.IsDiagramElement() {
+            self.AsDiagramElement().MoveBy(dx, dy)
+            return
+        }
+        self.ownMoveBy(dx, dy)
+    }
+
+    fn ownMoveBy(self, dx f64, dy f64) void {
+        self.SetX(self.X() + dx)
+        self.SetY(self.Y() + dy)
+    }
+
+    fn ScaleInto(self, nx f64, ny f64, nw f64, nh f64) void {
+        if self.IsInkElement() {
+            self.AsInkElement().ScaleInto(nx, ny, nw, nh)
+            return
+        }
+        if self.IsForeignElement() {
+            self.AsForeignElement().ScaleInto(nx, ny, nw, nh)
+            return
+        }
+        if self.IsGroupElement() {
+            self.AsGroupElement().ScaleInto(nx, ny, nw, nh)
+            return
+        }
+        if self.IsTableElement() {
+            self.AsTableElement().ScaleInto(nx, ny, nw, nh)
+            return
+        }
+        if self.IsDiagramElement() {
+            self.AsDiagramElement().ScaleInto(nx, ny, nw, nh)
+            return
+        }
+        self.ownScaleInto(nx, ny, nw, nh)
+    }
+
+    fn ownScaleInto(self, nx f64, ny f64, nw f64, nh f64) void {
+        self.SetGeometry(nx, ny, nw, nh)
+    }
+
+    fn Bounds(self, &bx f64, &by f64, &bw f64, &bh f64) void {
+        if self.Rotation() == 0.0 {
+            bx = self.X()
+            by = self.Y()
+            bw = self.W()
+            bh = self.H()
+            return
+        }
+        const a = self.Rotation() * numeric.Pi() / 180.0
+        const c = numeric.Abs(numeric.Cos(a))
+        const s = numeric.Abs(numeric.Sin(a))
+        bw = self.W() * c + self.H() * s
+        bh = self.W() * s + self.H() * c
+        bx = self.Cx() - bw / 2.0
+        by = self.Cy() - bh / 2.0
+    }
+
+    fn Contains(self, px f64, py f64, tolerance f64) bool {
+        var lx = px
+        var ly = py
+        if self.Rotation() != 0.0 {
+            const a = -self.Rotation() * numeric.Pi() / 180.0
+            const dx = px - self.Cx()
+            const dy = py - self.Cy()
+            lx = self.Cx() + dx * numeric.Cos(a) - dy * numeric.Sin(a)
+            ly = self.Cy() + dx * numeric.Sin(a) + dy * numeric.Cos(a)
+        }
+        return lx >= self.X() - tolerance && lx <= self.X() + self.W() + tolerance && ly >= self.Y() - tolerance && ly <= self.Y() + self.H() + tolerance
+    }
+
+    fn TextBody(self) TextBody {
+        if self.IsShapeElement() return self.AsShapeElement().TextBody()
+        self.ownTextBody()
+    }
+
+    fn ownTextBody(self) TextBody {
+        return NoTextBody()
+    }
+
+    fn DisplayName(self) String {
+        if self.IsModel3DElement() return self.AsModel3DElement().DisplayName()
+        if self.IsEquationElement() return self.AsEquationElement().DisplayName()
+        if self.IsZoomElement() return self.AsZoomElement().DisplayName()
+        if self.IsInkElement() return self.AsInkElement().DisplayName()
+        if self.IsMediaElement() return self.AsMediaElement().DisplayName()
+        if self.IsForeignElement() return self.AsForeignElement().DisplayName()
+        if self.IsGroupElement() return self.AsGroupElement().DisplayName()
+        if self.IsChartElement() return self.AsChartElement().DisplayName()
+        if self.IsTableElement() return self.AsTableElement().DisplayName()
+        if self.IsImageElement() return self.AsImageElement().DisplayName()
+        if self.IsShapeElement() return self.AsShapeElement().DisplayName()
+        if self.IsDiagramElement() return self.AsDiagramElement().DisplayName()
+        self.ownDisplayName()
+    }
+
+    fn ownDisplayName(self) String {
+        return self.Name() if self.Name() != "" else i18n.TrIn("singularity-slides", "Object")
+    }
+
+    fn AsDiagramElement(self) DiagramElement { self.sort.asDiagramElement(self) }
+
+    fn IsDiagramElement(self) bool { self.sort.isDiagramElement() }
+
+    fn AsShapeElement(self) ShapeElement { self.sort.asShapeElement(self) }
+
+    fn IsShapeElement(self) bool { self.sort.isShapeElement() }
+
+    fn AsImageElement(self) ImageElement { self.sort.asImageElement(self) }
+
+    fn IsImageElement(self) bool { self.sort.isImageElement() }
+
+    fn AsTableElement(self) TableElement { self.sort.asTableElement(self) }
+
+    fn IsTableElement(self) bool { self.sort.isTableElement() }
+
+    fn AsChartElement(self) ChartElement { self.sort.asChartElement(self) }
+
+    fn IsChartElement(self) bool { self.sort.isChartElement() }
+
+    fn AsGroupElement(self) GroupElement { self.sort.asGroupElement(self) }
+
+    fn IsGroupElement(self) bool { self.sort.isGroupElement() }
+
+    fn AsForeignElement(self) ForeignElement { self.sort.asForeignElement(self) }
+
+    fn IsForeignElement(self) bool { self.sort.isForeignElement() }
+
+    fn AsMediaElement(self) MediaElement { self.sort.asMediaElement(self) }
+
+    fn IsMediaElement(self) bool { self.sort.isMediaElement() }
+
+    fn AsInkElement(self) InkElement { self.sort.asInkElement(self) }
+
+    fn IsInkElement(self) bool { self.sort.isInkElement() }
+
+    fn AsZoomElement(self) ZoomElement { self.sort.asZoomElement(self) }
+
+    fn IsZoomElement(self) bool { self.sort.isZoomElement() }
+
+    fn AsEquationElement(self) EquationElement { self.sort.asEquationElement(self) }
+
+    fn IsEquationElement(self) bool { self.sort.isEquationElement() }
+
+    fn AsModel3DElement(self) Model3DElement { self.sort.asModel3DElement(self) }
+
+    fn IsModel3DElement(self) bool { self.sort.isModel3DElement() }
+}
+
+fn NoElement() Element { Element { cell = cells.NullCell<elementData>() sort = .Plain } }
+
+fn elementFields() elementData {
+
+    elementData {
+        id = 0
+        name = ""
+        description = ""
+        x = 0.0
+        y = 0.0
+        w = 100.0
+        h = 100.0
+        rotation = 0.0
+        flipH = false
+        flipV = false
+        locked = false
+        line = NewLine()
+        shadow = NewShadow()
+        placeholder = PlaceholderKind.None
+        placeholderIdx = -1
+        inheritGeometry = false
+        click = NoClickAction()
+        hover = NoClickAction()
+        alternate = NoForeignElement()
+        alternateSig = ""
+    }
+}
+
+struct pathCommandData {
+    op u8
+    pts cells.List<f64>
+}
+
+struct PathCommand implements cells.Handle<PathCommand> {
+    cell cells.Cell<pathCommandData>
+
+    fn Clone(self) PathCommand { PathCommand { cell = self.cell.Clone() } }
+
+    fn Same(self, other PathCommand) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Op(self) u8 { cells.Read(self.cell, fn(data pathCommandData) u8 { data.op }) }
+
+    fn SetOp(self, value u8) void { self.cell.Edit(fn(&data pathCommandData) void capture(value) { data.op = value }) }
+
+    fn Pts(self) cells.List<f64> { cells.Read(self.cell, fn(data pathCommandData) cells.List<f64> { data.pts.Clone() }) }
+
+    fn SetPts(self, value cells.List<f64>) void { self.cell.Edit(fn(&data pathCommandData) void capture(value) { data.pts = value.Clone() }) }
+}
+
+fn NoPathCommand() PathCommand { PathCommand { cell = cells.NullCell<pathCommandData>() } }
+
+fn pathCommandFields() pathCommandData {
+
+    pathCommandData {
+        op = 0
+        pts = cells.NullList<f64>()
+    }
+}
+
+fn freshPathCommand() PathCommand {
+
+    PathCommand { cell = cells.NewCell(pathCommandFields()) }
+}
+
+fn NewPathCommand(op u8, pts cells.List<f64>) PathCommand {
+    const made = freshPathCommand()
+    made.SetOp(op)
+    made.SetPts(pts.Copy())
+    made
+}
+
+struct shapeElementData {
+    shape ShapeKind
+    fill Fill
+    corner f64
+    adjust f64
+    text TextBody
+    listStyle TextStyle
+    textBox bool
+    path cells.List<PathCommand>
+    preset String
+    adjustValues cells.Map<String, f64>
+    effects ShapeEffects
+}
+
+struct ShapeElement implements cells.Handle<ShapeElement> {
+    base Element
+    cell cells.Cell<shapeElementData>
+
+    fn Clone(self) ShapeElement { ShapeElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other ShapeElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Shape(self) ShapeKind { cells.Read(self.cell, fn(data shapeElementData) ShapeKind { data.shape }) }
+
+    fn SetShape(self, value ShapeKind) void { self.cell.Edit(fn(&data shapeElementData) void capture(value) { data.shape = value }) }
+
+    fn Fill(self) Fill { cells.Read(self.cell, fn(data shapeElementData) Fill { data.fill.Clone() }) }
+
+    fn SetFill(self, value Fill) void { self.cell.Edit(fn(&data shapeElementData) void capture(value) { data.fill = value.Clone() }) }
+
+    fn Corner(self) f64 { cells.Read(self.cell, fn(data shapeElementData) f64 { data.corner }) }
+
+    fn SetCorner(self, value f64) void { self.cell.Edit(fn(&data shapeElementData) void capture(value) { data.corner = value }) }
+
+    fn Adjust(self) f64 { cells.Read(self.cell, fn(data shapeElementData) f64 { data.adjust }) }
+
+    fn SetAdjust(self, value f64) void { self.cell.Edit(fn(&data shapeElementData) void capture(value) { data.adjust = value }) }
+
+    fn Text(self) TextBody { cells.Read(self.cell, fn(data shapeElementData) TextBody { data.text.Clone() }) }
+
+    fn SetText(self, value TextBody) void { self.cell.Edit(fn(&data shapeElementData) void capture(value) { data.text = value.Clone() }) }
+
+    fn ListStyle(self) TextStyle { cells.Read(self.cell, fn(data shapeElementData) TextStyle { data.listStyle.Clone() }) }
+
+    fn SetListStyle(self, value TextStyle) void { self.cell.Edit(fn(&data shapeElementData) void capture(value) { data.listStyle = value.Clone() }) }
+
+    fn TextBox(self) bool { cells.Read(self.cell, fn(data shapeElementData) bool { data.textBox }) }
+
+    fn SetTextBox(self, value bool) void { self.cell.Edit(fn(&data shapeElementData) void capture(value) { data.textBox = value }) }
+
+    fn Path(self) cells.List<PathCommand> { cells.Read(self.cell, fn(data shapeElementData) cells.List<PathCommand> { data.path.Clone() }) }
+
+    fn SetPath(self, value cells.List<PathCommand>) void { self.cell.Edit(fn(&data shapeElementData) void capture(value) { data.path = value.Clone() }) }
+
+    fn Preset(self) String { cells.Read(self.cell, fn(data shapeElementData) String { strings.Copy(data.preset) }) }
+
+    fn SetPreset(self, value String) void { self.cell.Edit(fn(&data shapeElementData) void capture(value) { data.preset = strings.Copy(value) }) }
+
+    fn AdjustValues(self) cells.Map<String, f64> { cells.Read(self.cell, fn(data shapeElementData) cells.Map<String, f64> { data.adjustValues.Clone() }) }
+
+    fn SetAdjustValues(self, value cells.Map<String, f64>) void { self.cell.Edit(fn(&data shapeElementData) void capture(value) { data.adjustValues = value.Clone() }) }
+
+    fn Effects(self) ShapeEffects { cells.Read(self.cell, fn(data shapeElementData) ShapeEffects { data.effects.Clone() }) }
+
+    fn SetEffects(self, value ShapeEffects) void { self.cell.Edit(fn(&data shapeElementData) void capture(value) { data.effects = value.Clone() }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Shape
+    }
+
+    fn PresetName(self) String {
+        if self.Shape() == ShapeKind.Preset {
+            return self.Preset() if self.Preset() != "" else "rect"
+        }
+        return self.Shape().ToOoxml()
+    }
+
+    fn Duplicate(self) Element {
+        const s = NewShapeElement(self.Shape())
+        self.base.CopyBase(s.base)
+        s.SetFill(self.Fill().Duplicate())
+        s.SetCorner(self.Corner())
+        s.SetAdjust(self.Adjust())
+        s.SetText(self.Text().Duplicate() if !self.Text().IsNull() else NoTextBody())
+        s.SetListStyle(self.ListStyle().Duplicate() if !self.ListStyle().IsNull() else NoTextStyle())
+        s.SetTextBox(self.TextBox())
+        for c in self.Path().Items() {
+            s.Path().Add(NewPathCommand(c.Op(), c.Pts()))
+        }
+        s.SetPreset(self.Preset())
+        const table = self.AdjustValues()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            s.AdjustValues().Set(strings.Copy(key), entry)
+        }
+        s.SetEffects(self.Effects().Duplicate())
+        return s.base.Clone()
+    }
+
+    fn TextBody(self) TextBody {
+        return self.Text()
+    }
+
+    fn EnsureText(self) TextBody {
+        if self.Text().IsNull() {
+            self.SetText(NewTextBody())
+            self.Text().SetAnchor(TextAnchor.Middle)
+            const p = NewParagraph("")
+            p.SetAlign(TextAlign.Center)
+            self.Text().Paragraphs().Add(p.Clone())
+        }
+        return self.Text()
+    }
+
+    fn DisplayName(self) String {
+        if self.base.Name() != "" return self.base.Name()
+        if !self.Text().IsNull() && !self.Text().IsEmpty() {
+            var t = cells.Strip(values.Replaced(values.Replaced(self.Text().PlainText(), "\n", " "), cells.CharText(11), " "))
+            if cells.CharCount(t) > 28 {
+                t = cells.Substring(t, 0, cells.CharOffset(t, 27)) + "…"
+            }
+            return (i18n.TrIn("singularity-slides", "Text") if self.TextBox() || self.base.Placeholder() != PlaceholderKind.None else self.Shape().Label()) + " \"" + t + "\""
+        }
+        if self.base.Placeholder() != PlaceholderKind.None {
+            return i18n.TrIn("singularity-slides", "Title") if self.base.Placeholder().IsTitle() else i18n.TrIn("singularity-slides", "Text")
+        }
+        if self.TextBox() return i18n.TrIn("singularity-slides", "Text Box")
+        if self.Shape() == ShapeKind.Preset return PresetLabelsLabel(self.Preset())
+        return self.Shape().Label()
+    }
+}
+
+fn NoShapeElement() ShapeElement { ShapeElement { base = NoElement() cell = cells.NullCell<shapeElementData>() } }
+
+fn shapeElementFields() shapeElementData {
+
+    shapeElementData {
+        shape = ShapeKind.Rect
+        fill = NewFill()
+        corner = 0.16
+        adjust = -1.0
+        text = NoTextBody()
+        listStyle = NoTextStyle()
+        textBox = false
+        path = cells.Handles<PathCommand>()
+        preset = ""
+        adjustValues = cells.TextMap<f64>(fn(value f64) f64 { value })
+        effects = NewShapeEffects()
+    }
+}
+
+fn freshShapeElement() ShapeElement {
+    const cell0 = cells.NewCell(shapeElementFields())
+    ShapeElement { base = Element { cell = cells.NewCell(elementFields()) sort = .ShapeElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewShapeElement(shape ShapeKind) ShapeElement {
+    const made = freshShapeElement()
+    made.SetShape(shape)
+    made
+}
+
+struct imageElementData {
+    data values.Octets
+    mime String
+    cropLeft f64
+    cropTop f64
+    cropRight f64
+    cropBottom f64
+    brightness f64
+    contrast f64
+    saturation f64
+    sepia bool
+    opacity f64
+    blur f64
+    corner f64
+    pixelWidth i32
+    pixelHeight i32
+}
+
+struct ImageElement implements cells.Handle<ImageElement> {
+    base Element
+    cell cells.Cell<imageElementData>
+
+    fn Clone(self) ImageElement { ImageElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other ImageElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Data(self) values.Octets { cells.Read(self.cell, fn(data imageElementData) values.Octets { data.data.Clone() }) }
+
+    fn SetData(self, value values.Octets) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.data = value.Clone() }) }
+
+    fn Mime(self) String { cells.Read(self.cell, fn(data imageElementData) String { strings.Copy(data.mime) }) }
+
+    fn SetMime(self, value String) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.mime = strings.Copy(value) }) }
+
+    fn CropLeft(self) f64 { cells.Read(self.cell, fn(data imageElementData) f64 { data.cropLeft }) }
+
+    fn SetCropLeft(self, value f64) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.cropLeft = value }) }
+
+    fn CropTop(self) f64 { cells.Read(self.cell, fn(data imageElementData) f64 { data.cropTop }) }
+
+    fn SetCropTop(self, value f64) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.cropTop = value }) }
+
+    fn CropRight(self) f64 { cells.Read(self.cell, fn(data imageElementData) f64 { data.cropRight }) }
+
+    fn SetCropRight(self, value f64) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.cropRight = value }) }
+
+    fn CropBottom(self) f64 { cells.Read(self.cell, fn(data imageElementData) f64 { data.cropBottom }) }
+
+    fn SetCropBottom(self, value f64) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.cropBottom = value }) }
+
+    fn Brightness(self) f64 { cells.Read(self.cell, fn(data imageElementData) f64 { data.brightness }) }
+
+    fn SetBrightness(self, value f64) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.brightness = value }) }
+
+    fn Contrast(self) f64 { cells.Read(self.cell, fn(data imageElementData) f64 { data.contrast }) }
+
+    fn SetContrast(self, value f64) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.contrast = value }) }
+
+    fn Saturation(self) f64 { cells.Read(self.cell, fn(data imageElementData) f64 { data.saturation }) }
+
+    fn SetSaturation(self, value f64) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.saturation = value }) }
+
+    fn Sepia(self) bool { cells.Read(self.cell, fn(data imageElementData) bool { data.sepia }) }
+
+    fn SetSepia(self, value bool) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.sepia = value }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data imageElementData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.opacity = value }) }
+
+    fn Blur(self) f64 { cells.Read(self.cell, fn(data imageElementData) f64 { data.blur }) }
+
+    fn SetBlur(self, value f64) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.blur = value }) }
+
+    fn Corner(self) f64 { cells.Read(self.cell, fn(data imageElementData) f64 { data.corner }) }
+
+    fn SetCorner(self, value f64) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.corner = value }) }
+
+    fn PixelWidth(self) i32 { cells.Read(self.cell, fn(data imageElementData) i32 { data.pixelWidth }) }
+
+    fn SetPixelWidth(self, value i32) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.pixelWidth = value }) }
+
+    fn PixelHeight(self) i32 { cells.Read(self.cell, fn(data imageElementData) i32 { data.pixelHeight }) }
+
+    fn SetPixelHeight(self, value i32) void { self.cell.Edit(fn(&data imageElementData) void capture(value) { data.pixelHeight = value }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Image
+    }
+
+    fn Duplicate(self) Element {
+        const i = NewImageElement(self.Data(), self.Mime())
+        self.base.CopyBase(i.base)
+        i.SetCropLeft(self.CropLeft())
+        i.SetCropTop(self.CropTop())
+        i.SetCropRight(self.CropRight())
+        i.SetCropBottom(self.CropBottom())
+        i.SetBrightness(self.Brightness())
+        i.SetContrast(self.Contrast())
+        i.SetSaturation(self.Saturation())
+        i.SetSepia(self.Sepia())
+        i.SetOpacity(self.Opacity())
+        i.SetBlur(self.Blur())
+        i.SetCorner(self.Corner())
+        i.SetPixelWidth(self.PixelWidth())
+        i.SetPixelHeight(self.PixelHeight())
+        return i.base.Clone()
+    }
+
+    fn HasFilters(self) bool {
+        return self.Brightness() != 0.0 || self.Contrast() != 0.0 || self.Saturation() != 1.0 || self.Sepia() || self.Blur() > 0.0
+    }
+
+    fn Extension(self) String {
+        const subject = self.Mime()
+        if subject == "image/jpeg" return "jpeg"
+        if subject == "image/gif" return "gif"
+        if subject == "image/svg+xml" return "svg"
+        if subject == "image/bmp" return "bmp"
+        if subject == "image/tiff" return "tiff"
+        if subject == "image/webp" return "webp"
+        return "png"
+    }
+
+    fn DisplayName(self) String {
+        return self.base.Name() if self.base.Name() != "" else i18n.TrIn("singularity-slides", "Picture")
+    }
+}
+
+fn NoImageElement() ImageElement { ImageElement { base = NoElement() cell = cells.NullCell<imageElementData>() } }
+
+fn imageElementFields() imageElementData {
+
+    imageElementData {
+        data = values.NoOctets()
+        mime = "image/png"
+        cropLeft = 0.0
+        cropTop = 0.0
+        cropRight = 0.0
+        cropBottom = 0.0
+        brightness = 0.0
+        contrast = 0.0
+        saturation = 1.0
+        sepia = false
+        opacity = 1.0
+        blur = 0.0
+        corner = 0.0
+        pixelWidth = 0
+        pixelHeight = 0
+    }
+}
+
+fn freshImageElement() ImageElement {
+    const cell0 = cells.NewCell(imageElementFields())
+    ImageElement { base = Element { cell = cells.NewCell(elementFields()) sort = .ImageElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewImageElement(data values.Octets, mime String) ImageElement {
+    const made = freshImageElement()
+    made.SetData(data.Clone())
+    made.SetMime(strings.Copy(mime))
+    made
+}
+
+fn ImageElementMimeFor(name String) String {
+    const n = values.Down(name)
+    if strings.EndsWith(n, ".jpg") || strings.EndsWith(n, ".jpeg") return "image/jpeg"
+    if strings.EndsWith(n, ".gif") return "image/gif"
+    if strings.EndsWith(n, ".svg") return "image/svg+xml"
+    if strings.EndsWith(n, ".bmp") return "image/bmp"
+    if strings.EndsWith(n, ".tif") || strings.EndsWith(n, ".tiff") return "image/tiff"
+    if strings.EndsWith(n, ".webp") return "image/webp"
+    return "image/png"
+}
+
+struct tableCellData {
+    text TextBody
+    fill String
+    rowSpan i32
+    colSpan i32
+    covered bool
+    anchor TextAnchor
+}
+
+struct TableCell implements cells.Handle<TableCell> {
+    cell cells.Cell<tableCellData>
+
+    fn Clone(self) TableCell { TableCell { cell = self.cell.Clone() } }
+
+    fn Same(self, other TableCell) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Text(self) TextBody { cells.Read(self.cell, fn(data tableCellData) TextBody { data.text.Clone() }) }
+
+    fn SetText(self, value TextBody) void { self.cell.Edit(fn(&data tableCellData) void capture(value) { data.text = value.Clone() }) }
+
+    fn Fill(self) String { cells.Read(self.cell, fn(data tableCellData) String { strings.Copy(data.fill) }) }
+
+    fn SetFill(self, value String) void { self.cell.Edit(fn(&data tableCellData) void capture(value) { data.fill = strings.Copy(value) }) }
+
+    fn RowSpan(self) i32 { cells.Read(self.cell, fn(data tableCellData) i32 { data.rowSpan }) }
+
+    fn SetRowSpan(self, value i32) void { self.cell.Edit(fn(&data tableCellData) void capture(value) { data.rowSpan = value }) }
+
+    fn ColSpan(self) i32 { cells.Read(self.cell, fn(data tableCellData) i32 { data.colSpan }) }
+
+    fn SetColSpan(self, value i32) void { self.cell.Edit(fn(&data tableCellData) void capture(value) { data.colSpan = value }) }
+
+    fn Covered(self) bool { cells.Read(self.cell, fn(data tableCellData) bool { data.covered }) }
+
+    fn SetCovered(self, value bool) void { self.cell.Edit(fn(&data tableCellData) void capture(value) { data.covered = value }) }
+
+    fn Anchor(self) TextAnchor { cells.Read(self.cell, fn(data tableCellData) TextAnchor { data.anchor }) }
+
+    fn SetAnchor(self, value TextAnchor) void { self.cell.Edit(fn(&data tableCellData) void capture(value) { data.anchor = value }) }
+
+    fn Duplicate(self) TableCell {
+        const c = NewTableCell()
+        c.SetText(self.Text().Duplicate())
+        c.SetFill(self.Fill())
+        c.SetRowSpan(self.RowSpan())
+        c.SetColSpan(self.ColSpan())
+        c.SetCovered(self.Covered())
+        c.SetAnchor(self.Anchor())
+        return c
+    }
+}
+
+fn NoTableCell() TableCell { TableCell { cell = cells.NullCell<tableCellData>() } }
+
+fn tableCellFields() tableCellData {
+
+    tableCellData {
+        text = NewTextBody()
+        fill = ""
+        rowSpan = 1
+        colSpan = 1
+        covered = false
+        anchor = TextAnchor.Top
+    }
+}
+
+fn freshTableCell() TableCell {
+
+    TableCell { cell = cells.NewCell(tableCellFields()) }
+}
+
+fn NewTableCell() TableCell {
+    const made = freshTableCell()
+    made.Text().SetInsetLeft(7.2)
+    made.Text().SetInsetRight(7.2)
+    made.Text().SetInsetTop(3.6)
+    made.Text().SetInsetBottom(3.6)
+    made.Text().Paragraphs().Add(NewParagraph(""))
+    made
+}
+
+struct tableElementData {
+    colWidths cells.List<f64>
+    rowHeights cells.List<f64>
+    cells cells.List<cells.List<TableCell>>
+    firstRow bool
+    firstCol bool
+    lastRow bool
+    bandedRows bool
+    bandedCols bool
+    styleColor String
+    border Line
+}
+
+struct TableElement implements cells.Handle<TableElement> {
+    base Element
+    cell cells.Cell<tableElementData>
+
+    fn Clone(self) TableElement { TableElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other TableElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn ColWidths(self) cells.List<f64> { cells.Read(self.cell, fn(data tableElementData) cells.List<f64> { data.colWidths.Clone() }) }
+
+    fn SetColWidths(self, value cells.List<f64>) void { self.cell.Edit(fn(&data tableElementData) void capture(value) { data.colWidths = value.Clone() }) }
+
+    fn RowHeights(self) cells.List<f64> { cells.Read(self.cell, fn(data tableElementData) cells.List<f64> { data.rowHeights.Clone() }) }
+
+    fn SetRowHeights(self, value cells.List<f64>) void { self.cell.Edit(fn(&data tableElementData) void capture(value) { data.rowHeights = value.Clone() }) }
+
+    fn Cells(self) cells.List<cells.List<TableCell>> { cells.Read(self.cell, fn(data tableElementData) cells.List<cells.List<TableCell>> { data.cells.Clone() }) }
+
+    fn SetCells(self, value cells.List<cells.List<TableCell>>) void { self.cell.Edit(fn(&data tableElementData) void capture(value) { data.cells = value.Clone() }) }
+
+    fn FirstRow(self) bool { cells.Read(self.cell, fn(data tableElementData) bool { data.firstRow }) }
+
+    fn SetFirstRow(self, value bool) void { self.cell.Edit(fn(&data tableElementData) void capture(value) { data.firstRow = value }) }
+
+    fn FirstCol(self) bool { cells.Read(self.cell, fn(data tableElementData) bool { data.firstCol }) }
+
+    fn SetFirstCol(self, value bool) void { self.cell.Edit(fn(&data tableElementData) void capture(value) { data.firstCol = value }) }
+
+    fn LastRow(self) bool { cells.Read(self.cell, fn(data tableElementData) bool { data.lastRow }) }
+
+    fn SetLastRow(self, value bool) void { self.cell.Edit(fn(&data tableElementData) void capture(value) { data.lastRow = value }) }
+
+    fn BandedRows(self) bool { cells.Read(self.cell, fn(data tableElementData) bool { data.bandedRows }) }
+
+    fn SetBandedRows(self, value bool) void { self.cell.Edit(fn(&data tableElementData) void capture(value) { data.bandedRows = value }) }
+
+    fn BandedCols(self) bool { cells.Read(self.cell, fn(data tableElementData) bool { data.bandedCols }) }
+
+    fn SetBandedCols(self, value bool) void { self.cell.Edit(fn(&data tableElementData) void capture(value) { data.bandedCols = value }) }
+
+    fn StyleColor(self) String { cells.Read(self.cell, fn(data tableElementData) String { strings.Copy(data.styleColor) }) }
+
+    fn SetStyleColor(self, value String) void { self.cell.Edit(fn(&data tableElementData) void capture(value) { data.styleColor = strings.Copy(value) }) }
+
+    fn Border(self) Line { cells.Read(self.cell, fn(data tableElementData) Line { data.border.Clone() }) }
+
+    fn SetBorder(self, value Line) void { self.cell.Edit(fn(&data tableElementData) void capture(value) { data.border = value.Clone() }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Table
+    }
+
+    fn Rows(self) i32 {
+        return self.RowHeights().Size()
+    }
+
+    fn Cols(self) i32 {
+        return self.ColWidths().Size()
+    }
+
+    fn Cell(self, r i32, c i32) TableCell {
+        return self.Cells().At(r).At(c)
+    }
+
+    fn Duplicate(self) Element {
+        const t = NewTableElement(0, 0, 0.0, 0.0)
+        self.base.CopyBase(t.base)
+        for cw in self.ColWidths().Items() {
+            t.ColWidths().Add(cw)
+        }
+        for rh in self.RowHeights().Items() {
+            t.RowHeights().Add(rh)
+        }
+        for row in self.Cells().Items() {
+            const nr = cells.Handles<TableCell>()
+            for c in row.Items() {
+                nr.Add(c.Duplicate())
+            }
+            t.Cells().Add(nr.Clone())
+        }
+        t.SetFirstRow(self.FirstRow())
+        t.SetFirstCol(self.FirstCol())
+        t.SetLastRow(self.LastRow())
+        t.SetBandedRows(self.BandedRows())
+        t.SetBandedCols(self.BandedCols())
+        t.SetStyleColor(self.StyleColor())
+        t.SetBorder(self.Border().Duplicate())
+        return t.base.Clone()
+    }
+
+    fn SyncSize(self) void {
+        var tw = 0.0
+        var th = 0.0
+        for cw in self.ColWidths().Items() {
+            tw += cw
+        }
+        for rh in self.RowHeights().Items() {
+            th += rh
+        }
+        self.base.SetW(tw)
+        self.base.SetH(th)
+    }
+
+    fn ScaleInto(self, nx f64, ny f64, nw f64, nh f64) void {
+        const sx = nw / self.base.W() if self.base.W() > 0.0 else 1.0
+        const sy = nh / self.base.H() if self.base.H() > 0.0 else 1.0
+        for i in range(0, self.ColWidths().Size(), 1) {
+            self.ColWidths().Set(i, self.ColWidths().At(i) * sx)
+        }
+        for i in range(0, self.RowHeights().Size(), 1) {
+            self.RowHeights().Set(i, self.RowHeights().At(i) * sy)
+        }
+        self.base.SetGeometry(nx, ny, nw, nh)
+    }
+
+    fn ColX(self, c i32) f64 {
+        var acc = self.base.X()
+        var i = 0
+        while i < c && i < self.ColWidths().Size() {
+            acc = acc + self.ColWidths().At(i)
+            i += 1
+        }
+        return acc
+    }
+
+    fn RowY(self, r i32) f64 {
+        var acc = self.base.Y()
+        var i = 0
+        while i < r && i < self.RowHeights().Size() {
+            acc = acc + self.RowHeights().At(i)
+            i += 1
+        }
+        return acc
+    }
+
+    fn CellAt(self, px f64, py f64, &row i32, &colValue i32) bool {
+        row = -1
+        colValue = -1
+        var acc = self.base.X()
+        var c = 0
+        while c < self.Cols() {
+            if px >= acc && px < acc + self.ColWidths().At(c) {
+                colValue = c
+            }
+            acc = acc + self.ColWidths().At(c)
+            c += 1
+        }
+        acc = self.base.Y()
+        var r = 0
+        while r < self.Rows() {
+            if py >= acc && py < acc + self.RowHeights().At(r) {
+                row = r
+            }
+            acc = acc + self.RowHeights().At(r)
+            r += 1
+        }
+        if row < 0 || colValue < 0 return false
+        var r2 = 0
+        while r2 <= row {
+            var c2 = 0
+            while c2 <= colValue {
+                const cl = self.Cells().At(r2).At(c2)
+                if !cl.Covered() && r2 + cl.RowSpan() > row && c2 + cl.ColSpan() > colValue {
+                    row = r2
+                    colValue = c2
+                }
+                c2 += 1
+            }
+            r2 += 1
+        }
+        return true
+    }
+
+    fn InsertRow(self, at i32, copyStyle bool) void {
+        var at2 = at
+        at2 = numeric.ClampInt(at2, 0, self.Rows())
+        const src = at2 - 1 if at2 > 0 else 0
+        const hgt = self.RowHeights().At(src) if self.Rows() > 0 else 30.0
+        const row = cells.Handles<TableCell>()
+        var c = 0
+        while c < self.Cols() {
+            const cl = NewTableCell()
+            if copyStyle && self.Rows() > 0 {
+                cl.SetFill(self.Cells().At(src).At(c).Fill())
+                cl.SetAnchor(self.Cells().At(src).At(c).Anchor())
+                if self.Cells().At(src).At(c).Text().Paragraphs().Size() > 0 {
+                    cl.Text().Paragraphs().At(0).CopyFormat(self.Cells().At(src).At(c).Text().Paragraphs().At(0))
+                }
+            }
+            row.Add(cl.Clone())
+            c += 1
+        }
+        self.Cells().Insert(at2, row.Clone())
+        self.RowHeights().Insert(at2, hgt)
+        self.SyncSize()
+    }
+
+    fn InsertCol(self, at i32) void {
+        var at2 = at
+        at2 = numeric.ClampInt(at2, 0, self.Cols())
+        const src = at2 - 1 if at2 > 0 else 0
+        const wid = self.ColWidths().At(src) if self.Cols() > 0 else 100.0
+        for row in self.Cells().Items() {
+            const cl = NewTableCell()
+            if row.Size() > 0 {
+                cl.SetFill(row.At(numeric.ClampInt(src, 0, row.Size() - 1)).Fill())
+                cl.SetAnchor(row.At(numeric.ClampInt(src, 0, row.Size() - 1)).Anchor())
+            }
+            row.Insert(at2, cl.Clone())
+        }
+        self.ColWidths().Insert(at2, wid)
+        self.SyncSize()
+    }
+
+    fn DeleteRow(self, at i32) void {
+        if self.Rows() <= 1 || at < 0 || at >= self.Rows() return
+        self.UnmergeAll()
+        discard self.Cells().RemoveAt(at)
+        discard self.RowHeights().RemoveAt(at)
+        self.SyncSize()
+    }
+
+    fn DeleteCol(self, at i32) void {
+        if self.Cols() <= 1 || at < 0 || at >= self.Cols() return
+        self.UnmergeAll()
+        for row in self.Cells().Items() {
+            discard row.RemoveAt(at)
+        }
+        discard self.ColWidths().RemoveAt(at)
+        self.SyncSize()
+    }
+
+    fn UnmergeAll(self) void {
+        for row in self.Cells().Items() {
+            for c in row.Items() {
+                c.SetRowSpan(1)
+                c.SetColSpan(1)
+                c.SetCovered(false)
+            }
+        }
+    }
+
+    fn Merge(self, r1 i32, c1 i32, r2 i32, c2 i32) void {
+        for r in range(r1, r2 + 1, 1) {
+            for c in range(c1, c2 + 1, 1) {
+                const cl = self.Cells().At(r).At(c)
+                if r == r1 && c == c1 continue
+                if !cl.Text().IsEmpty() {
+                    for p in cl.Text().Paragraphs().Items() {
+                        if p.Text() != "" {
+                            self.Cells().At(r1).At(c1).Text().Paragraphs().Add(p.Duplicate())
+                        }
+                    }
+                    cl.Text().SetPlain("")
+                }
+                cl.SetCovered(true)
+                cl.SetRowSpan(1)
+                cl.SetColSpan(1)
+            }
+        }
+        self.Cells().At(r1).At(c1).SetRowSpan(r2 - r1 + 1)
+        self.Cells().At(r1).At(c1).SetColSpan(c2 - c1 + 1)
+        self.Cells().At(r1).At(c1).SetCovered(false)
+    }
+
+    fn Split(self, r i32, c i32) void {
+        const cl = self.Cells().At(r).At(c)
+        var i = r
+        while i < r + cl.RowSpan() && i < self.Rows() {
+            var j = c
+            while j < c + cl.ColSpan() && j < self.Cols() {
+                self.Cells().At(i).At(j).SetCovered(false)
+                j += 1
+            }
+            i += 1
+        }
+        cl.SetRowSpan(1)
+        cl.SetColSpan(1)
+    }
+
+    fn DisplayName(self) String {
+        return self.base.Name() if self.base.Name() != "" else i18n.TrIn("singularity-slides", "Table")
+    }
+}
+
+fn NoTableElement() TableElement { TableElement { base = NoElement() cell = cells.NullCell<tableElementData>() } }
+
+fn tableElementFields() tableElementData {
+
+    tableElementData {
+        colWidths = cells.Reals()
+        rowHeights = cells.Reals()
+        cells = cells.Handles<cells.List<TableCell>>()
+        firstRow = true
+        firstCol = false
+        lastRow = false
+        bandedRows = true
+        bandedCols = false
+        styleColor = "accent1"
+        border = NewLine()
+    }
+}
+
+fn freshTableElement() TableElement {
+    const cell0 = cells.NewCell(tableElementFields())
+    TableElement { base = Element { cell = cells.NewCell(elementFields()) sort = .TableElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewTableElement(rows i32, cols i32, width f64, rowHeight f64) TableElement {
+    const made = freshTableElement()
+    made.Border().SetColor("#ffffff")
+    made.Border().SetWidth(1.0)
+    for c in range(0, cols, 1) {
+        made.ColWidths().Add(width / f64.From(cols))
+    }
+    for r in range(0, rows, 1) {
+        made.RowHeights().Add(rowHeight)
+        const row = cells.Handles<TableCell>()
+        for c in range(0, cols, 1) {
+            row.Add(NewTableCell())
+        }
+        made.Cells().Add(row.Clone())
+    }
+    made.base.SetW(width)
+    made.base.SetH(rowHeight * f64.From(rows))
+    made
+}
+
+struct chartSeriesData {
+    name String
+    values cells.List<f64>
+    sizes cells.List<f64>
+    color String
+    kind SeriesKind
+    secondary bool
+    trend TrendKind
+    trendOrder i32
+    trendPeriod i32
+    trendEquation bool
+    trendR2 bool
+}
+
+struct ChartSeries implements cells.Handle<ChartSeries> {
+    cell cells.Cell<chartSeriesData>
+
+    fn Clone(self) ChartSeries { ChartSeries { cell = self.cell.Clone() } }
+
+    fn Same(self, other ChartSeries) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data chartSeriesData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data chartSeriesData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Values(self) cells.List<f64> { cells.Read(self.cell, fn(data chartSeriesData) cells.List<f64> { data.values.Clone() }) }
+
+    fn SetValues(self, value cells.List<f64>) void { self.cell.Edit(fn(&data chartSeriesData) void capture(value) { data.values = value.Clone() }) }
+
+    fn Sizes(self) cells.List<f64> { cells.Read(self.cell, fn(data chartSeriesData) cells.List<f64> { data.sizes.Clone() }) }
+
+    fn SetSizes(self, value cells.List<f64>) void { self.cell.Edit(fn(&data chartSeriesData) void capture(value) { data.sizes = value.Clone() }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data chartSeriesData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data chartSeriesData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Kind(self) SeriesKind { cells.Read(self.cell, fn(data chartSeriesData) SeriesKind { data.kind }) }
+
+    fn SetKind(self, value SeriesKind) void { self.cell.Edit(fn(&data chartSeriesData) void capture(value) { data.kind = value }) }
+
+    fn Secondary(self) bool { cells.Read(self.cell, fn(data chartSeriesData) bool { data.secondary }) }
+
+    fn SetSecondary(self, value bool) void { self.cell.Edit(fn(&data chartSeriesData) void capture(value) { data.secondary = value }) }
+
+    fn Trend(self) TrendKind { cells.Read(self.cell, fn(data chartSeriesData) TrendKind { data.trend }) }
+
+    fn SetTrend(self, value TrendKind) void { self.cell.Edit(fn(&data chartSeriesData) void capture(value) { data.trend = value }) }
+
+    fn TrendOrder(self) i32 { cells.Read(self.cell, fn(data chartSeriesData) i32 { data.trendOrder }) }
+
+    fn SetTrendOrder(self, value i32) void { self.cell.Edit(fn(&data chartSeriesData) void capture(value) { data.trendOrder = value }) }
+
+    fn TrendPeriod(self) i32 { cells.Read(self.cell, fn(data chartSeriesData) i32 { data.trendPeriod }) }
+
+    fn SetTrendPeriod(self, value i32) void { self.cell.Edit(fn(&data chartSeriesData) void capture(value) { data.trendPeriod = value }) }
+
+    fn TrendEquation(self) bool { cells.Read(self.cell, fn(data chartSeriesData) bool { data.trendEquation }) }
+
+    fn SetTrendEquation(self, value bool) void { self.cell.Edit(fn(&data chartSeriesData) void capture(value) { data.trendEquation = value }) }
+
+    fn TrendR2(self) bool { cells.Read(self.cell, fn(data chartSeriesData) bool { data.trendR2 }) }
+
+    fn SetTrendR2(self, value bool) void { self.cell.Edit(fn(&data chartSeriesData) void capture(value) { data.trendR2 = value }) }
+
+    fn Duplicate(self) ChartSeries {
+        const s = NewChartSeries(self.Name())
+        for v in self.Values().Items() {
+            s.Values().Add(v)
+        }
+        for v2 in self.Sizes().Items() {
+            s.Sizes().Add(v2)
+        }
+        s.SetColor(self.Color())
+        s.SetKind(self.Kind())
+        s.SetSecondary(self.Secondary())
+        s.SetTrend(self.Trend())
+        s.SetTrendOrder(self.TrendOrder())
+        s.SetTrendPeriod(self.TrendPeriod())
+        s.SetTrendEquation(self.TrendEquation())
+        s.SetTrendR2(self.TrendR2())
+        return s
+    }
+
+    fn ValueAt(self, i i32) f64 {
+        if i < 0 || i >= self.Values().Size() || values.IsGap(self.Values().At(i)) return 0.0
+        return self.Values().At(i)
+    }
+}
+
+fn NoChartSeries() ChartSeries { ChartSeries { cell = cells.NullCell<chartSeriesData>() } }
+
+fn chartSeriesFields() chartSeriesData {
+
+    chartSeriesData {
+        name = ""
+        values = cells.Reals()
+        sizes = cells.Reals()
+        color = ""
+        kind = SeriesKind.Auto
+        secondary = false
+        trend = TrendKind.None
+        trendOrder = 2
+        trendPeriod = 2
+        trendEquation = false
+        trendR2 = false
+    }
+}
+
+fn freshChartSeries() ChartSeries {
+
+    ChartSeries { cell = cells.NewCell(chartSeriesFields()) }
+}
+
+fn NewChartSeries(name String) ChartSeries {
+    const made = freshChartSeries()
+    made.SetName(strings.Copy(name))
+    made
+}
+
+struct chartElementData {
+    chart ChartKind
+    grouping ChartGrouping
+    title String
+    legend LegendPosition
+    dataLabels bool
+    gridlines bool
+    smooth bool
+    categories cells.List<String>
+    series cells.List<ChartSeries>
+    textColor String
+    catAxis ChartAxis
+    valAxis ChartAxis
+    secAxis ChartAxis
+    original ForeignElement
+    originalSig String
+    link String
+}
+
+struct ChartElement implements cells.Handle<ChartElement> {
+    base Element
+    cell cells.Cell<chartElementData>
+
+    fn Clone(self) ChartElement { ChartElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other ChartElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Chart(self) ChartKind { cells.Read(self.cell, fn(data chartElementData) ChartKind { data.chart }) }
+
+    fn SetChart(self, value ChartKind) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.chart = value }) }
+
+    fn Grouping(self) ChartGrouping { cells.Read(self.cell, fn(data chartElementData) ChartGrouping { data.grouping }) }
+
+    fn SetGrouping(self, value ChartGrouping) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.grouping = value }) }
+
+    fn Title(self) String { cells.Read(self.cell, fn(data chartElementData) String { strings.Copy(data.title) }) }
+
+    fn SetTitle(self, value String) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.title = strings.Copy(value) }) }
+
+    fn Legend(self) LegendPosition { cells.Read(self.cell, fn(data chartElementData) LegendPosition { data.legend }) }
+
+    fn SetLegend(self, value LegendPosition) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.legend = value }) }
+
+    fn DataLabels(self) bool { cells.Read(self.cell, fn(data chartElementData) bool { data.dataLabels }) }
+
+    fn SetDataLabels(self, value bool) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.dataLabels = value }) }
+
+    fn Gridlines(self) bool { cells.Read(self.cell, fn(data chartElementData) bool { data.gridlines }) }
+
+    fn SetGridlines(self, value bool) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.gridlines = value }) }
+
+    fn Smooth(self) bool { cells.Read(self.cell, fn(data chartElementData) bool { data.smooth }) }
+
+    fn SetSmooth(self, value bool) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.smooth = value }) }
+
+    fn Categories(self) cells.List<String> { cells.Read(self.cell, fn(data chartElementData) cells.List<String> { data.categories.Clone() }) }
+
+    fn SetCategories(self, value cells.List<String>) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.categories = value.Clone() }) }
+
+    fn Series(self) cells.List<ChartSeries> { cells.Read(self.cell, fn(data chartElementData) cells.List<ChartSeries> { data.series.Clone() }) }
+
+    fn SetSeries(self, value cells.List<ChartSeries>) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.series = value.Clone() }) }
+
+    fn TextColor(self) String { cells.Read(self.cell, fn(data chartElementData) String { strings.Copy(data.textColor) }) }
+
+    fn SetTextColor(self, value String) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.textColor = strings.Copy(value) }) }
+
+    fn CatAxis(self) ChartAxis { cells.Read(self.cell, fn(data chartElementData) ChartAxis { data.catAxis.Clone() }) }
+
+    fn SetCatAxis(self, value ChartAxis) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.catAxis = value.Clone() }) }
+
+    fn ValAxis(self) ChartAxis { cells.Read(self.cell, fn(data chartElementData) ChartAxis { data.valAxis.Clone() }) }
+
+    fn SetValAxis(self, value ChartAxis) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.valAxis = value.Clone() }) }
+
+    fn SecAxis(self) ChartAxis { cells.Read(self.cell, fn(data chartElementData) ChartAxis { data.secAxis.Clone() }) }
+
+    fn SetSecAxis(self, value ChartAxis) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.secAxis = value.Clone() }) }
+
+    fn Original(self) ForeignElement { cells.Read(self.cell, fn(data chartElementData) ForeignElement { data.original.Clone() }) }
+
+    fn SetOriginal(self, value ForeignElement) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.original = value.Clone() }) }
+
+    fn OriginalSig(self) String { cells.Read(self.cell, fn(data chartElementData) String { strings.Copy(data.originalSig) }) }
+
+    fn SetOriginalSig(self, value String) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.originalSig = strings.Copy(value) }) }
+
+    fn Link(self) String { cells.Read(self.cell, fn(data chartElementData) String { strings.Copy(data.link) }) }
+
+    fn SetLink(self, value String) void { self.cell.Edit(fn(&data chartElementData) void capture(value) { data.link = strings.Copy(value) }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Chart
+    }
+
+    fn SeriesKind(self, s ChartSeries) SeriesKind {
+        if s.Kind() != SeriesKind.Auto && !self.Chart().IsRadial() && self.Chart() != ChartKind.Scatter && self.Chart() != ChartKind.Bubble && self.Chart() != ChartKind.Radar return s.Kind()
+        const subject = self.Chart()
+        match subject {
+            Line: {
+                return SeriesKind.Line
+            }
+            Area: {
+                return SeriesKind.Area
+            }
+            _: {
+                return SeriesKind.Column
+            }
+        }
+    }
+
+    fn HasSecondary(self) bool {
+        if self.Chart().IsRadial() || self.Chart() == ChartKind.Radar return false
+        for s in self.Series().Items() {
+            if s.Secondary() return true
+        }
+        return false
+    }
+
+    fn Signature(self) String {
+        const sb = cells.NewWriter()
+        sb.Append(format.I32(self.Chart().Value()) + "|" + format.I32(self.Grouping().Value()) + "|" + self.Title() + "|" + format.I32(self.Legend().Value()) + "|" + format.Bool(self.DataLabels()) + "|" + format.Bool(self.Gridlines()) + "|" + format.Bool(self.Smooth()) + "|" + self.TextColor())
+        for c in self.Categories().Items() {
+            sb.Append(c + ";")
+        }
+        for se in self.Series().Items() {
+            sb.Append(se.Name() + ":" + se.Color() + (":" + format.I32(se.Kind().Value()) + ":" + format.Bool(se.Secondary()) + ":" + format.I32(se.Trend().Value()) + ":" + format.I32(se.TrendOrder()) + ":" + format.I32(se.TrendPeriod()) + ":" + format.Bool(se.TrendEquation()) + ":" + format.Bool(se.TrendR2()) + ":"))
+            for v in se.Values().Items() {
+                sb.Append("n," if values.IsGap(v) else values.General(v, 6) + ",")
+            }
+            for v2 in se.Sizes().Items() {
+                sb.Append("n;" if values.IsGap(v2) else values.General(v2, 6) + ";")
+            }
+        }
+        sb.Append(self.CatAxis().Signature() + self.ValAxis().Signature() + self.SecAxis().Signature())
+        return sb.Text()
+    }
+
+    fn Pristine(self) bool {
+        return !self.Original().IsNull() && self.OriginalSig() != "" && self.OriginalSig() == self.Signature()
+    }
+
+    fn MarkPristine(self) void {
+        self.SetOriginalSig(self.Signature())
+    }
+
+    fn Duplicate(self) Element {
+        const c = NewChartElement(self.Chart())
+        self.base.CopyBase(c.base)
+        c.SetGrouping(self.Grouping())
+        c.SetTitle(self.Title())
+        c.SetLink(self.Link())
+        c.SetLegend(self.Legend())
+        c.SetDataLabels(self.DataLabels())
+        c.SetGridlines(self.Gridlines())
+        c.SetSmooth(self.Smooth())
+        c.Categories().AddAll(self.Categories())
+        for s in self.Series().Items() {
+            c.Series().Add(s.Duplicate())
+        }
+        c.SetTextColor(self.TextColor())
+        c.SetCatAxis(self.CatAxis().Duplicate())
+        c.SetValAxis(self.ValAxis().Duplicate())
+        c.SetSecAxis(self.SecAxis().Duplicate())
+        c.SetOriginal(self.Original().Duplicate().AsForeignElement() if !self.Original().IsNull() else NoForeignElement())
+        c.SetOriginalSig(self.OriginalSig())
+        return c.base.Clone()
+    }
+
+    fn SampleData(self) void {
+        self.Categories().Clear()
+        self.Series().Clear()
+        const cats = cells.TextsOf([i18n.TrIn("singularity-slides", "Q1"), i18n.TrIn("singularity-slides", "Q2"), i18n.TrIn("singularity-slides", "Q3"), i18n.TrIn("singularity-slides", "Q4")])
+        for s in cats.Items() {
+            self.Categories().Add(strings.Copy(s))
+        }
+        const vals = values.GridOf<f64>(cells.RealsOf([4.3, 2.5, 3.5, 4.5, 2.4, 4.4, 1.8, 2.8, 2.0, 2.0, 3.0, 5.0]), 4)
+        const names = cells.TextsOf([i18n.TrIn("singularity-slides", "Series 1"), i18n.TrIn("singularity-slides", "Series 2"), i18n.TrIn("singularity-slides", "Series 3")])
+        const n = 1 if self.Chart().IsRadial() else 3
+        for i in range(0, n, 1) {
+            const s2 = NewChartSeries(names.At(i))
+            for j in range(0, 4, 1) {
+                s2.Values().Add(vals.At(i, j))
+            }
+            if self.Chart() == ChartKind.Bubble {
+                for j in range(0, 4, 1) {
+                    s2.Sizes().Add(vals.At((i + 1) % 3, j) * 3.0)
+                }
+            }
+            self.Series().Add(s2.Clone())
+        }
+    }
+
+    fn DisplayName(self) String {
+        return self.base.Name() if self.base.Name() != "" else i18n.TrIn("singularity-slides", "Chart")
+    }
+}
+
+fn NoChartElement() ChartElement { ChartElement { base = NoElement() cell = cells.NullCell<chartElementData>() } }
+
+fn chartElementFields() chartElementData {
+
+    chartElementData {
+        chart = ChartKind.Column
+        grouping = ChartGrouping.Clustered
+        title = ""
+        legend = LegendPosition.Bottom
+        dataLabels = false
+        gridlines = true
+        smooth = false
+        categories = cells.Texts()
+        series = cells.Handles<ChartSeries>()
+        textColor = ""
+        catAxis = NewChartAxis()
+        valAxis = NewChartAxis()
+        secAxis = NewChartAxis()
+        original = NoForeignElement()
+        originalSig = ""
+        link = ""
+    }
+}
+
+fn freshChartElement() ChartElement {
+    const cell0 = cells.NewCell(chartElementFields())
+    ChartElement { base = Element { cell = cells.NewCell(elementFields()) sort = .ChartElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewChartElement(chart ChartKind) ChartElement {
+    const made = freshChartElement()
+    made.SetChart(chart)
+    made
+}
+
+fn ChartElementLinkPrefix() String { "sinty-chart-link:" }
+
+struct groupElementData {
+    children cells.List<Element>
+}
+
+struct GroupElement implements cells.Handle<GroupElement> {
+    base Element
+    cell cells.Cell<groupElementData>
+
+    fn Clone(self) GroupElement { GroupElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other GroupElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Children(self) cells.List<Element> { cells.Read(self.cell, fn(data groupElementData) cells.List<Element> { data.children.Clone() }) }
+
+    fn SetChildren(self, value cells.List<Element>) void { self.cell.Edit(fn(&data groupElementData) void capture(value) { data.children = value.Clone() }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Group
+    }
+
+    fn Duplicate(self) Element {
+        const g = NewGroupElement()
+        self.base.CopyBase(g.base)
+        for c in self.Children().Items() {
+            g.Children().Add(c.Duplicate())
+        }
+        return g.base.Clone()
+    }
+
+    fn Fit(self) void {
+        if self.Children().Size() == 0 return
+        var x1 = numeric.MaxReal()
+        var y1 = numeric.MaxReal()
+        var x2 = -numeric.MaxReal()
+        var y2 = -numeric.MaxReal()
+        for c in self.Children().Items() {
+            var bx = 0.0
+            var by = 0.0
+            var bw = 0.0
+            var bh = 0.0
+            c.Bounds(&bx, &by, &bw, &bh)
+            x1 = numeric.Min(x1, bx)
+            y1 = numeric.Min(y1, by)
+            x2 = numeric.Max(x2, bx + bw)
+            y2 = numeric.Max(y2, by + bh)
+        }
+        self.base.SetGeometry(x1, y1, x2 - x1, y2 - y1)
+    }
+
+    fn MoveBy(self, dx f64, dy f64) void {
+        self.base.ownMoveBy(dx, dy)
+        for c in self.Children().Items() {
+            c.MoveBy(dx, dy)
+        }
+    }
+
+    fn ScaleInto(self, nx f64, ny f64, nw f64, nh f64) void {
+        const sx = nw / self.base.W() if self.base.W() > 0.0 else 1.0
+        const sy = nh / self.base.H() if self.base.H() > 0.0 else 1.0
+        for c in self.Children().Items() {
+            c.ScaleInto(nx + (c.X() - self.base.X()) * sx, ny + (c.Y() - self.base.Y()) * sy, c.W() * sx, c.H() * sy)
+        }
+        self.base.SetGeometry(nx, ny, nw, nh)
+    }
+
+    fn DisplayName(self) String {
+        return self.base.Name() if self.base.Name() != "" else i18n.TrIn("singularity-slides", "Group")
+    }
+}
+
+fn NoGroupElement() GroupElement { GroupElement { base = NoElement() cell = cells.NullCell<groupElementData>() } }
+
+fn groupElementFields() groupElementData {
+
+    groupElementData {
+        children = cells.Handles<Element>()
+    }
+}
+
+fn freshGroupElement() GroupElement {
+    const cell0 = cells.NewCell(groupElementFields())
+    GroupElement { base = Element { cell = cells.NewCell(elementFields()) sort = .GroupElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewGroupElement() GroupElement {
+    const made = freshGroupElement()
+    made
+}

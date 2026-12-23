@@ -1,0 +1,602 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+enum SeriesKind {
+    Auto
+    Column
+    Line
+    Area
+}
+
+methods SeriesKind {
+    fn Value(self) i32 {
+        match self {
+            Auto: 0
+            Column: 1
+            Line: 2
+            Area: 3
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Column: {
+                return i18n.TrIn("singularity-slides", "Clustered Column")
+            }
+            Line: {
+                return i18n.TrIn("singularity-slides", "Line")
+            }
+            Area: {
+                return i18n.TrIn("singularity-slides", "Area")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "Same as Chart")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn SeriesKindOf(value i32) SeriesKind {
+    if value == 1 return SeriesKind.Column
+    if value == 2 return SeriesKind.Line
+    if value == 3 return SeriesKind.Area
+    SeriesKind.Auto
+}
+
+enum TrendKind {
+    None
+    Linear
+    Exponential
+    Logarithmic
+    Polynomial
+    Power
+    MovingAverage
+}
+
+methods TrendKind {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Linear: 1
+            Exponential: 2
+            Logarithmic: 3
+            Polynomial: 4
+            Power: 5
+            MovingAverage: 6
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Linear: {
+                return i18n.TrIn("singularity-slides", "Linear")
+            }
+            Exponential: {
+                return i18n.TrIn("singularity-slides", "Exponential")
+            }
+            Logarithmic: {
+                return i18n.TrIn("singularity-slides", "Logarithmic")
+            }
+            Polynomial: {
+                return i18n.TrIn("singularity-slides", "Polynomial")
+            }
+            Power: {
+                return i18n.TrIn("singularity-slides", "Power")
+            }
+            MovingAverage: {
+                return i18n.TrIn("singularity-slides", "Moving Average")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "None")
+            }
+        }
+    }
+
+    fn ToOoxml(self) String {
+        match self {
+            Exponential: {
+                return "exp"
+            }
+            Logarithmic: {
+                return "log"
+            }
+            Polynomial: {
+                return "poly"
+            }
+            Power: {
+                return "power"
+            }
+            MovingAverage: {
+                return "movingAvg"
+            }
+            _: {
+                return "linear"
+            }
+        }
+    }
+
+    fn ToOdf(self) String {
+        match self {
+            Exponential: {
+                return "exponential"
+            }
+            Logarithmic: {
+                return "logarithmic"
+            }
+            Polynomial: {
+                return "polynomial"
+            }
+            Power: {
+                return "power"
+            }
+            MovingAverage: {
+                return "moving-average"
+            }
+            _: {
+                return "linear"
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn TrendKindOf(value i32) TrendKind {
+    if value == 1 return TrendKind.Linear
+    if value == 2 return TrendKind.Exponential
+    if value == 3 return TrendKind.Logarithmic
+    if value == 4 return TrendKind.Polynomial
+    if value == 5 return TrendKind.Power
+    if value == 6 return TrendKind.MovingAverage
+    TrendKind.None
+}
+
+fn TrendKindFromOoxml(s Option<String>) TrendKind {
+    if cells.IsText(s, "exp") return TrendKind.Exponential
+    if cells.IsText(s, "log") return TrendKind.Logarithmic
+    if cells.IsText(s, "poly") return TrendKind.Polynomial
+    if cells.IsText(s, "power") return TrendKind.Power
+    if cells.IsText(s, "movingAvg") return TrendKind.MovingAverage
+    if cells.IsText(s, "linear") return TrendKind.Linear
+    return TrendKind.None
+}
+
+fn TrendKindFromOdf(s Option<String>) TrendKind {
+    if cells.IsText(s, "exponential") return TrendKind.Exponential
+    if cells.IsText(s, "logarithmic") return TrendKind.Logarithmic
+    if cells.IsText(s, "polynomial") return TrendKind.Polynomial
+    if cells.IsText(s, "power") return TrendKind.Power
+    if cells.IsText(s, "moving-average") return TrendKind.MovingAverage
+    if cells.IsText(s, "linear") return TrendKind.Linear
+    return TrendKind.None
+}
+
+struct chartAxisData {
+    title String
+    min f64
+    max f64
+    major f64
+    format String
+    logBase f64
+    reverse bool
+    visible bool
+}
+
+struct ChartAxis implements cells.Handle<ChartAxis> {
+    cell cells.Cell<chartAxisData>
+
+    fn Clone(self) ChartAxis { ChartAxis { cell = self.cell.Clone() } }
+
+    fn Same(self, other ChartAxis) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Title(self) String { cells.Read(self.cell, fn(data chartAxisData) String { strings.Copy(data.title) }) }
+
+    fn SetTitle(self, value String) void { self.cell.Edit(fn(&data chartAxisData) void capture(value) { data.title = strings.Copy(value) }) }
+
+    fn Min(self) f64 { cells.Read(self.cell, fn(data chartAxisData) f64 { data.min }) }
+
+    fn SetMin(self, value f64) void { self.cell.Edit(fn(&data chartAxisData) void capture(value) { data.min = value }) }
+
+    fn Max(self) f64 { cells.Read(self.cell, fn(data chartAxisData) f64 { data.max }) }
+
+    fn SetMax(self, value f64) void { self.cell.Edit(fn(&data chartAxisData) void capture(value) { data.max = value }) }
+
+    fn Major(self) f64 { cells.Read(self.cell, fn(data chartAxisData) f64 { data.major }) }
+
+    fn SetMajor(self, value f64) void { self.cell.Edit(fn(&data chartAxisData) void capture(value) { data.major = value }) }
+
+    fn Format(self) String { cells.Read(self.cell, fn(data chartAxisData) String { strings.Copy(data.format) }) }
+
+    fn SetFormat(self, value String) void { self.cell.Edit(fn(&data chartAxisData) void capture(value) { data.format = strings.Copy(value) }) }
+
+    fn LogBase(self) f64 { cells.Read(self.cell, fn(data chartAxisData) f64 { data.logBase }) }
+
+    fn SetLogBase(self, value f64) void { self.cell.Edit(fn(&data chartAxisData) void capture(value) { data.logBase = value }) }
+
+    fn Reverse(self) bool { cells.Read(self.cell, fn(data chartAxisData) bool { data.reverse }) }
+
+    fn SetReverse(self, value bool) void { self.cell.Edit(fn(&data chartAxisData) void capture(value) { data.reverse = value }) }
+
+    fn Visible(self) bool { cells.Read(self.cell, fn(data chartAxisData) bool { data.visible }) }
+
+    fn SetVisible(self, value bool) void { self.cell.Edit(fn(&data chartAxisData) void capture(value) { data.visible = value }) }
+
+    fn Duplicate(self) ChartAxis {
+        const a = NewChartAxis()
+        a.SetTitle(self.Title())
+        a.SetMin(self.Min())
+        a.SetMax(self.Max())
+        a.SetMajor(self.Major())
+        a.SetFormat(self.Format())
+        a.SetLogBase(self.LogBase())
+        a.SetReverse(self.Reverse())
+        a.SetVisible(self.Visible())
+        return a
+    }
+
+    fn Signature(self) String {
+        return "|" + self.Title() + "|" + values.General(self.Min(), 6) + "|" + values.General(self.Max(), 6) + "|" + values.General(self.Major(), 6) + "|" + self.Format() + "|" + values.General(self.LogBase(), 6) + "|" + format.Bool(self.Reverse()) + "|" + format.Bool(self.Visible())
+    }
+
+    fn FormatValue(self, v f64) String {
+        const subject = self.Format()
+        if subject == "0%" return values.Fixed(v * 100.0, 0) + "%"
+        if subject == "0.0%" return values.Fixed(v * 100.0, 1) + "%"
+        if subject == "0" return values.Fixed(v, 0)
+        if subject == "0.0" return values.Fixed(v, 1)
+        if subject == "0.00" return values.Fixed(v, 2)
+        if subject == "#,##0" return ChartAxisThousands(v, 0)
+        if subject == "#,##0.00" return ChartAxisThousands(v, 2)
+        if subject == "\"$\"#,##0" || subject == "$#,##0" return "$" + ChartAxisThousands(v, 0)
+        if subject == "#,##0\" €\"" || subject == "#,##0 €" return ChartAxisThousands(v, 0) + " €"
+        return ""
+    }
+}
+
+fn NoChartAxis() ChartAxis { ChartAxis { cell = cells.NullCell<chartAxisData>() } }
+
+fn chartAxisFields() chartAxisData {
+
+    chartAxisData {
+        title = ""
+        min = values.Gap()
+        max = values.Gap()
+        major = 0.0
+        format = ""
+        logBase = 0.0
+        reverse = false
+        visible = true
+    }
+}
+
+fn freshChartAxis() ChartAxis {
+
+    ChartAxis { cell = cells.NewCell(chartAxisFields()) }
+}
+
+fn NewChartAxis() ChartAxis {
+    const made = freshChartAxis()
+    made
+}
+
+fn ChartAxisThousands(v f64, digits i32) String {
+    const s = values.Fixed(numeric.Abs(v), digits)
+    var ip = strings.Copy(s)
+    var fp = ""
+    const dot = cells.IndexOf(s, ".", 0)
+    if dot >= 0 {
+        ip = cells.Substring(s, 0, dot)
+        fp = cells.Substring(s, dot, -1)
+    }
+    const sb = cells.NewWriter()
+    for i in range(0, cells.Length(ip), 1) {
+        if i > 0 && (cells.Length(ip) - i) % 3 == 0 {
+            sb.AppendChar(44)
+        }
+        sb.Append(values.ByteText(cells.ByteAt(ip, i)))
+    }
+    return ("-" if v < 0.0 else "") + sb.Text() + fp
+}
+
+struct trendFitData {
+    kind TrendKind
+    coef cells.List<f64>
+    r2 f64
+    ok bool
+    period i32
+}
+
+struct TrendFit implements cells.Handle<TrendFit> {
+    cell cells.Cell<trendFitData>
+
+    fn Clone(self) TrendFit { TrendFit { cell = self.cell.Clone() } }
+
+    fn Same(self, other TrendFit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) TrendKind { cells.Read(self.cell, fn(data trendFitData) TrendKind { data.kind }) }
+
+    fn SetKind(self, value TrendKind) void { self.cell.Edit(fn(&data trendFitData) void capture(value) { data.kind = value }) }
+
+    fn Coef(self) cells.List<f64> { cells.Read(self.cell, fn(data trendFitData) cells.List<f64> { data.coef.Clone() }) }
+
+    fn SetCoef(self, value cells.List<f64>) void { self.cell.Edit(fn(&data trendFitData) void capture(value) { data.coef = value.Clone() }) }
+
+    fn R2(self) f64 { cells.Read(self.cell, fn(data trendFitData) f64 { data.r2 }) }
+
+    fn SetR2(self, value f64) void { self.cell.Edit(fn(&data trendFitData) void capture(value) { data.r2 = value }) }
+
+    fn Ok(self) bool { cells.Read(self.cell, fn(data trendFitData) bool { data.ok }) }
+
+    fn SetOk(self, value bool) void { self.cell.Edit(fn(&data trendFitData) void capture(value) { data.ok = value }) }
+
+    fn Period(self) i32 { cells.Read(self.cell, fn(data trendFitData) i32 { data.period }) }
+
+    fn SetPeriod(self, value i32) void { self.cell.Edit(fn(&data trendFitData) void capture(value) { data.period = value }) }
+
+    fn Eval(self, x f64) f64 {
+        const subject = self.Kind()
+        match subject {
+            Linear: {
+                return self.Coef().At(0) + self.Coef().At(1) * x
+            }
+            Exponential: {
+                return self.Coef().At(0) * numeric.Exp(self.Coef().At(1) * x)
+            }
+            Logarithmic: {
+                return self.Coef().At(0) + self.Coef().At(1) * numeric.Log(x) if x > 0.0 else values.Gap()
+            }
+            Power: {
+                return self.Coef().At(0) * numeric.Pow(x, self.Coef().At(1)) if x > 0.0 else values.Gap()
+            }
+            Polynomial: {
+                var y = 0.0
+                var p = 1.0
+                for c in self.Coef().Items() {
+                    y += c * p
+                    p *= x
+                }
+                return y
+            }
+            _: {
+                return values.Gap()
+            }
+        }
+    }
+
+    fn Equation(self) String {
+        if !self.Ok() return ""
+        const subject = self.Kind()
+        match subject {
+            Linear: {
+                return "y = " + TrendFitTerm(self.Coef().At(1), "x", true) + TrendFitTerm(self.Coef().At(0), "", false)
+            }
+            Exponential: {
+                return "y = " + TrendFitNum(self.Coef().At(0)) + "e^(" + ("-" if self.Coef().At(1) < 0.0 else "") + TrendFitNum(self.Coef().At(1)) + "x)"
+            }
+            Logarithmic: {
+                return "y = " + TrendFitTerm(self.Coef().At(1), "ln(x)", true) + TrendFitTerm(self.Coef().At(0), "", false)
+            }
+            Power: {
+                return "y = " + TrendFitNum(self.Coef().At(0)) + "x^" + ("-" if self.Coef().At(1) < 0.0 else "") + TrendFitNum(self.Coef().At(1))
+            }
+            Polynomial: {
+                const sb = cells.NewWriterWith("y = ")
+                var first = true
+                for i in range(self.Coef().Size() - 1, 0 - 1, -1) {
+                    var tail = ""
+                    if i == 1 {
+                        tail = "x"
+                    } else {
+                        if i > 1 {
+                            tail = "x^" + format.I32(i)
+                        }
+                    }
+                    sb.Append(TrendFitTerm(self.Coef().At(i), tail, first))
+                    first = false
+                }
+                return sb.Text()
+            }
+            _: {
+                return ""
+            }
+        }
+    }
+}
+
+fn NoTrendFit() TrendFit { TrendFit { cell = cells.NullCell<trendFitData>() } }
+
+fn trendFitFields() trendFitData {
+
+    trendFitData {
+        kind = TrendKind.None
+        coef = cells.Reals()
+        r2 = 0.0
+        ok = false
+        period = 2
+    }
+}
+
+fn freshTrendFit() TrendFit {
+
+    TrendFit { cell = cells.NewCell(trendFitFields()) }
+}
+
+fn NewTrendFit() TrendFit {
+    const made = freshTrendFit()
+    made
+}
+
+fn TrendFitNum(v f64) String {
+    const a = numeric.Abs(v)
+    const s = values.FormatReal(a, "%.3e") if a >= 1000.0 || a < 0.001 && a > 0.0 else values.General(a, 4)
+    return s
+}
+
+fn TrendFitTerm(c f64, tail String, first bool) String {
+    const sign = ("-" if first else " - ") if c < 0.0 else ("" if first else " + ")
+    return sign + TrendFitNum(c) + tail
+}
+
+fn TrendFitFit(xs cells.List<f64>, ys cells.List<f64>, kind TrendKind, order i32, period i32) TrendFit {
+    const f = NewTrendFit()
+    f.SetKind(kind)
+    f.SetPeriod(numeric.MaxInt(period, 2))
+    const n = numeric.MinInt(xs.Size(), ys.Size())
+    if kind == TrendKind.MovingAverage {
+        f.SetOk(n >= f.Period())
+        return f
+    }
+    const fx = cells.Reals()
+    const fy = cells.Reals()
+    for i in range(0, n, 1) {
+        const x = xs.At(i)
+        const y = ys.At(i)
+        if numeric.IsNaN(x) || numeric.IsNaN(y) continue
+        match kind {
+            Exponential: {
+                if y <= 0.0 continue
+                fx.Add(x)
+                fy.Add(numeric.Log(y))
+            }
+            Logarithmic: {
+                if x <= 0.0 continue
+                fx.Add(numeric.Log(x))
+                fy.Add(y)
+            }
+            Power: {
+                if x <= 0.0 || y <= 0.0 continue
+                fx.Add(numeric.Log(x))
+                fy.Add(numeric.Log(y))
+            }
+            _: {
+                fx.Add(x)
+                fy.Add(y)
+            }
+        }
+    }
+    const deg = numeric.ClampInt(order, 2, 6) if kind == TrendKind.Polynomial else 1
+    if fx.Size() <= deg return f
+    const c = TrendFitPolyfit(fx, fy, deg)
+    if c.IsNull() return f
+    if kind == TrendKind.Exponential || kind == TrendKind.Power {
+        f.SetCoef(cells.RealsOf([numeric.Exp(c.At(0)), c.At(1)]))
+    }
+    if kind != TrendKind.Exponential && kind != TrendKind.Power {
+        f.SetCoef(c.Copy())
+    }
+    f.SetOk(true)
+    var mean = 0.0
+    var m = 0
+    for i in range(0, n, 1) {
+        if numeric.IsNaN(ys.At(i)) continue
+        mean += ys.At(i)
+        m += 1
+    }
+    if m == 0 return f
+    mean = mean / f64.From(m)
+    var ssTot = 0.0
+    var ssRes = 0.0
+    const logSpace = kind == TrendKind.Exponential || kind == TrendKind.Power
+    var lmean = 0.0
+    if logSpace {
+        for v in fy.Items() {
+            lmean += v
+        }
+        lmean = lmean / f64.From(fy.Size())
+        for i in range(0, fx.Size(), 1) {
+            const pred = c.At(0) + c.At(1) * fx.At(i)
+            ssRes += (fy.At(i) - pred) * (fy.At(i) - pred)
+            ssTot += (fy.At(i) - lmean) * (fy.At(i) - lmean)
+        }
+    } else {
+        for i in range(0, n, 1) {
+            if numeric.IsNaN(ys.At(i)) continue
+            const pred = f.Eval(xs.At(i))
+            if numeric.IsNaN(pred) continue
+            ssRes += (ys.At(i) - pred) * (ys.At(i) - pred)
+            ssTot += (ys.At(i) - mean) * (ys.At(i) - mean)
+        }
+    }
+    f.SetR2(1.0 - ssRes / ssTot if ssTot > 0.0 else 1.0)
+    return f
+}
+
+fn TrendFitPolyfit(xs cells.List<f64>, ys cells.List<f64>, deg i32) cells.List<f64> {
+    const m = deg + 1
+    const a = values.RealsFilled(m * (m + 1), 0.0)
+    for r in range(0, m, 1) {
+        for c in range(0, m, 1) {
+            var s = 0.0
+            for i in range(0, xs.Size(), 1) {
+                s += numeric.Pow(xs.At(i), f64.From(r + c))
+            }
+            a.Set(r * (m + 1) + c, s)
+        }
+        var t = 0.0
+        for i in range(0, xs.Size(), 1) {
+            t += ys.At(i) * numeric.Pow(xs.At(i), f64.From(r))
+        }
+        a.Set(r * (m + 1) + m, t)
+    }
+    for colValue in range(0, m, 1) {
+        var piv = colValue
+        for r in range(colValue + 1, m, 1) {
+            if numeric.Abs(a.At(r * (m + 1) + colValue)) > numeric.Abs(a.At(piv * (m + 1) + colValue)) {
+                piv = r
+            }
+        }
+        if numeric.Abs(a.At(piv * (m + 1) + colValue)) < 1e-12 return cells.NullList<f64>()
+        if piv != colValue {
+            for k in range(0, m + 1, 1) {
+                const tmp = a.At(colValue * (m + 1) + k)
+                a.Set(colValue * (m + 1) + k, a.At(piv * (m + 1) + k))
+                a.Set(piv * (m + 1) + k, tmp)
+            }
+        }
+        for r in range(0, m, 1) {
+            if r == colValue continue
+            const fac = a.At(r * (m + 1) + colValue) / a.At(colValue * (m + 1) + colValue)
+            for k in range(colValue, m + 1, 1) {
+                a.Set(r * (m + 1) + k, a.At(r * (m + 1) + k) - fac * a.At(colValue * (m + 1) + k))
+            }
+        }
+    }
+    const res = values.RealsFilled(m, 0.0)
+    for r in range(0, m, 1) {
+        res.Set(r, a.At(r * (m + 1) + m) / a.At(r * (m + 1) + r))
+    }
+    return res.Copy()
+}
+
+fn TrendFitMovingAverage(ys cells.List<f64>, period i32) cells.List<f64> {
+    const outV = values.RealsFilled(ys.Size(), 0.0)
+    for i in range(0, ys.Size(), 1) {
+        if i + 1 < period {
+            outV.Set(i, values.Gap())
+            continue
+        }
+        var s = 0.0
+        var k = 0
+        for j in range(i - period + 1, i + 1, 1) {
+            if numeric.IsNaN(ys.At(j)) continue
+            s += ys.At(j)
+            k += 1
+        }
+        outV.Set(i, s / f64.From(k) if k > 0 else values.Gap())
+    }
+    return outV.Copy()
+}

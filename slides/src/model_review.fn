@@ -1,0 +1,714 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.format
+import std.text as strings
+
+enum ActionKind {
+    None
+    NextSlide
+    PreviousSlide
+    FirstSlide
+    LastSlide
+    LastViewed
+    EndShow
+    Slide
+    Url
+    File
+    Program
+    CustomShow
+    PlayMedia
+}
+
+methods ActionKind {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            NextSlide: 1
+            PreviousSlide: 2
+            FirstSlide: 3
+            LastSlide: 4
+            LastViewed: 5
+            EndShow: 6
+            Slide: 7
+            Url: 8
+            File: 9
+            Program: 10
+            CustomShow: 11
+            PlayMedia: 12
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            NextSlide: {
+                return i18n.TrIn("singularity-slides", "Next Slide")
+            }
+            PreviousSlide: {
+                return i18n.TrIn("singularity-slides", "Previous Slide")
+            }
+            FirstSlide: {
+                return i18n.TrIn("singularity-slides", "First Slide")
+            }
+            LastSlide: {
+                return i18n.TrIn("singularity-slides", "Last Slide")
+            }
+            LastViewed: {
+                return i18n.TrIn("singularity-slides", "Last Slide Viewed")
+            }
+            EndShow: {
+                return i18n.TrIn("singularity-slides", "End Show")
+            }
+            Slide: {
+                return i18n.TrIn("singularity-slides", "Slide")
+            }
+            Url: {
+                return i18n.TrIn("singularity-slides", "Web Address")
+            }
+            File: {
+                return i18n.TrIn("singularity-slides", "Other File")
+            }
+            Program: {
+                return i18n.TrIn("singularity-slides", "Run Program")
+            }
+            CustomShow: {
+                return i18n.TrIn("singularity-slides", "Custom Show")
+            }
+            PlayMedia: {
+                return i18n.TrIn("singularity-slides", "Play Media")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "None")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ActionKindOf(value i32) ActionKind {
+    if value == 1 return ActionKind.NextSlide
+    if value == 2 return ActionKind.PreviousSlide
+    if value == 3 return ActionKind.FirstSlide
+    if value == 4 return ActionKind.LastSlide
+    if value == 5 return ActionKind.LastViewed
+    if value == 6 return ActionKind.EndShow
+    if value == 7 return ActionKind.Slide
+    if value == 8 return ActionKind.Url
+    if value == 9 return ActionKind.File
+    if value == 10 return ActionKind.Program
+    if value == 11 return ActionKind.CustomShow
+    if value == 12 return ActionKind.PlayMedia
+    ActionKind.None
+}
+
+fn actionKindAllMade() cells.List<ActionKind> {
+    const items = cells.NewList<ActionKind>(fn(value ActionKind) ActionKind { value }, fn(left ActionKind, right ActionKind) bool { left == right })
+    items.Add(ActionKind.None)
+    items.Add(ActionKind.NextSlide)
+    items.Add(ActionKind.PreviousSlide)
+    items.Add(ActionKind.FirstSlide)
+    items.Add(ActionKind.LastSlide)
+    items.Add(ActionKind.LastViewed)
+    items.Add(ActionKind.EndShow)
+    items.Add(ActionKind.Slide)
+    items.Add(ActionKind.Url)
+    items.Add(ActionKind.File)
+    items.Add(ActionKind.Program)
+    items.Add(ActionKind.CustomShow)
+    items.Clone()
+}
+
+@threadlocal
+var actionKindAllKept cells.List<ActionKind> = actionKindAllMade()
+
+fn ActionKindAll() cells.List<ActionKind> { actionKindAllKept.With(fn(value cells.List<ActionKind>) cells.List<ActionKind> { value.Clone() }) }
+
+struct commentData {
+    id String
+    author String
+    initials String
+    date String
+    text String
+    x f64
+    y f64
+    resolved bool
+    anchor i32
+    replies cells.List<Comment>
+}
+
+struct Comment implements cells.Handle<Comment> {
+    cell cells.Cell<commentData>
+
+    fn Clone(self) Comment { Comment { cell = self.cell.Clone() } }
+
+    fn Same(self, other Comment) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Author(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.author) }) }
+
+    fn SetAuthor(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.author = strings.Copy(value) }) }
+
+    fn Initials(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.initials) }) }
+
+    fn SetInitials(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.initials = strings.Copy(value) }) }
+
+    fn Date(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.date) }) }
+
+    fn SetDate(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.date = strings.Copy(value) }) }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data commentData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data commentData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.y = value }) }
+
+    fn Resolved(self) bool { cells.Read(self.cell, fn(data commentData) bool { data.resolved }) }
+
+    fn SetResolved(self, value bool) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.resolved = value }) }
+
+    fn Anchor(self) i32 { cells.Read(self.cell, fn(data commentData) i32 { data.anchor }) }
+
+    fn SetAnchor(self, value i32) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.anchor = value }) }
+
+    fn Replies(self) cells.List<Comment> { cells.Read(self.cell, fn(data commentData) cells.List<Comment> { data.replies.Clone() }) }
+
+    fn SetReplies(self, value cells.List<Comment>) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.replies = value.Clone() }) }
+
+    fn Duplicate(self) Comment {
+        const c = NewComment()
+        c.SetIdValue(self.IdValue())
+        c.SetAuthor(self.Author())
+        c.SetInitials(self.Initials())
+        c.SetDate(self.Date())
+        c.SetText(self.Text())
+        c.SetX(self.X())
+        c.SetY(self.Y())
+        c.SetResolved(self.Resolved())
+        c.SetAnchor(self.Anchor())
+        for r in self.Replies().Items() {
+            c.Replies().Add(r.Duplicate())
+        }
+        return c
+    }
+
+    fn DisplayDate(self) String {
+        const dt = platform.DateTimeFromIso8601(self.Date() if strings.EndsWith(self.Date(), "Z") || strings.Contains(self.Date(), "+") else self.Date() + "Z", platform.NoTimeZone())
+        if dt.IsNull() return self.Date()
+        return dt.ToLocal().Format("%x %H:%M")
+    }
+
+    fn Mentions(self, who String) bool {
+        return who != "" && strings.Contains(values.Down(self.Text()), "@" + values.Down(who))
+    }
+}
+
+fn NoComment() Comment { Comment { cell = cells.NullCell<commentData>() } }
+
+fn commentFields() commentData {
+
+    commentData {
+        id = ""
+        author = ""
+        initials = ""
+        date = ""
+        text = ""
+        x = 0.0
+        y = 0.0
+        resolved = false
+        anchor = -1
+        replies = cells.Handles<Comment>()
+    }
+}
+
+fn freshComment() Comment {
+
+    Comment { cell = cells.NewCell(commentFields()) }
+}
+
+fn NewComment() Comment {
+    const made = freshComment()
+    made.SetIdValue(values.Up(values.NewUuid()))
+    made
+}
+
+fn CommentInitialsOf(name String) String {
+    const sb = cells.NewWriter()
+    for part in cells.Split(name, " ", 0).Items() {
+        if part == "" continue
+        sb.AppendChar(values.UpperChar(cells.CharAt(part, 0)))
+        if sb.Len() >= 3 break
+    }
+    return sb.Text()
+}
+
+fn CommentNow() String {
+    return platform.DateTimeNowUtc().Format("%Y-%m-%dT%H:%M:%S.000")
+}
+
+struct sectionMarkData {
+    name String
+    id String
+    collapsed bool
+}
+
+struct SectionMark implements cells.Handle<SectionMark> {
+    cell cells.Cell<sectionMarkData>
+
+    fn Clone(self) SectionMark { SectionMark { cell = self.cell.Clone() } }
+
+    fn Same(self, other SectionMark) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data sectionMarkData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data sectionMarkData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data sectionMarkData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data sectionMarkData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Collapsed(self) bool { cells.Read(self.cell, fn(data sectionMarkData) bool { data.collapsed }) }
+
+    fn SetCollapsed(self, value bool) void { self.cell.Edit(fn(&data sectionMarkData) void capture(value) { data.collapsed = value }) }
+
+    fn Duplicate(self) SectionMark {
+        const m = NewSectionMark(self.Name())
+        m.SetIdValue(self.IdValue())
+        m.SetCollapsed(self.Collapsed())
+        return m
+    }
+}
+
+fn NoSectionMark() SectionMark { SectionMark { cell = cells.NullCell<sectionMarkData>() } }
+
+fn sectionMarkFields() sectionMarkData {
+
+    sectionMarkData {
+        name = ""
+        id = ""
+        collapsed = false
+    }
+}
+
+fn freshSectionMark() SectionMark {
+
+    SectionMark { cell = cells.NewCell(sectionMarkFields()) }
+}
+
+fn NewSectionMark(name String) SectionMark {
+    const made = freshSectionMark()
+    made.SetName(strings.Copy(name))
+    made.SetIdValue("{" + values.Up(values.NewUuid()) + "}")
+    made
+}
+
+struct customShowData {
+    name String
+    slides cells.List<i32>
+}
+
+struct CustomShow implements cells.Handle<CustomShow> {
+    cell cells.Cell<customShowData>
+
+    fn Clone(self) CustomShow { CustomShow { cell = self.cell.Clone() } }
+
+    fn Same(self, other CustomShow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data customShowData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data customShowData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Slides(self) cells.List<i32> { cells.Read(self.cell, fn(data customShowData) cells.List<i32> { data.slides.Clone() }) }
+
+    fn SetSlides(self, value cells.List<i32>) void { self.cell.Edit(fn(&data customShowData) void capture(value) { data.slides = value.Clone() }) }
+
+    fn Duplicate(self) CustomShow {
+        const c = NewCustomShow()
+        c.SetName(self.Name())
+        c.Slides().AddAll(self.Slides())
+        return c
+    }
+}
+
+fn NoCustomShow() CustomShow { CustomShow { cell = cells.NullCell<customShowData>() } }
+
+fn customShowFields() customShowData {
+
+    customShowData {
+        name = ""
+        slides = cells.Ints()
+    }
+}
+
+fn freshCustomShow() CustomShow {
+
+    CustomShow { cell = cells.NewCell(customShowFields()) }
+}
+
+fn NewCustomShow() CustomShow {
+    const made = freshCustomShow()
+    made
+}
+
+struct clickActionData {
+    kind ActionKind
+    slideUid i32
+    target String
+    showAndReturn bool
+    sound String
+    highlight bool
+    tooltip String
+}
+
+struct ClickAction implements cells.Handle<ClickAction> {
+    cell cells.Cell<clickActionData>
+
+    fn Clone(self) ClickAction { ClickAction { cell = self.cell.Clone() } }
+
+    fn Same(self, other ClickAction) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) ActionKind { cells.Read(self.cell, fn(data clickActionData) ActionKind { data.kind }) }
+
+    fn SetKind(self, value ActionKind) void { self.cell.Edit(fn(&data clickActionData) void capture(value) { data.kind = value }) }
+
+    fn SlideUid(self) i32 { cells.Read(self.cell, fn(data clickActionData) i32 { data.slideUid }) }
+
+    fn SetSlideUid(self, value i32) void { self.cell.Edit(fn(&data clickActionData) void capture(value) { data.slideUid = value }) }
+
+    fn Target(self) String { cells.Read(self.cell, fn(data clickActionData) String { strings.Copy(data.target) }) }
+
+    fn SetTarget(self, value String) void { self.cell.Edit(fn(&data clickActionData) void capture(value) { data.target = strings.Copy(value) }) }
+
+    fn ShowAndReturn(self) bool { cells.Read(self.cell, fn(data clickActionData) bool { data.showAndReturn }) }
+
+    fn SetShowAndReturn(self, value bool) void { self.cell.Edit(fn(&data clickActionData) void capture(value) { data.showAndReturn = value }) }
+
+    fn Sound(self) String { cells.Read(self.cell, fn(data clickActionData) String { strings.Copy(data.sound) }) }
+
+    fn SetSound(self, value String) void { self.cell.Edit(fn(&data clickActionData) void capture(value) { data.sound = strings.Copy(value) }) }
+
+    fn Highlight(self) bool { cells.Read(self.cell, fn(data clickActionData) bool { data.highlight }) }
+
+    fn SetHighlight(self, value bool) void { self.cell.Edit(fn(&data clickActionData) void capture(value) { data.highlight = value }) }
+
+    fn Tooltip(self) String { cells.Read(self.cell, fn(data clickActionData) String { strings.Copy(data.tooltip) }) }
+
+    fn SetTooltip(self, value String) void { self.cell.Edit(fn(&data clickActionData) void capture(value) { data.tooltip = strings.Copy(value) }) }
+
+    fn Duplicate(self) ClickAction {
+        const a = NewClickAction(self.Kind())
+        a.SetSlideUid(self.SlideUid())
+        a.SetTarget(self.Target())
+        a.SetShowAndReturn(self.ShowAndReturn())
+        a.SetSound(self.Sound())
+        a.SetHighlight(self.Highlight())
+        a.SetTooltip(self.Tooltip())
+        return a
+    }
+
+    fn Ppaction(self) Option<String> {
+        const subject = self.Kind()
+        match subject {
+            NextSlide: {
+                return .Some("ppaction://hlinkshowjump?jump=nextslide")
+            }
+            PreviousSlide: {
+                return .Some("ppaction://hlinkshowjump?jump=previousslide")
+            }
+            FirstSlide: {
+                return .Some("ppaction://hlinkshowjump?jump=firstslide")
+            }
+            LastSlide: {
+                return .Some("ppaction://hlinkshowjump?jump=lastslide")
+            }
+            LastViewed: {
+                return .Some("ppaction://hlinkshowjump?jump=lastslideviewed")
+            }
+            EndShow: {
+                return .Some("ppaction://hlinkshowjump?jump=endshow")
+            }
+            Slide: {
+                return .Some("ppaction://hlinksldjump")
+            }
+            File: {
+                return .Some("ppaction://hlinkfile")
+            }
+            Program: {
+                return .Some("ppaction://program")
+            }
+            CustomShow: {
+                return .Some("ppaction://customshow?id=0" + ("&return=true" if self.ShowAndReturn() else ""))
+            }
+            PlayMedia: {
+                return .Some("ppaction://media")
+            }
+            _: {
+                return .None
+            }
+        }
+    }
+
+    fn Describe(self, p Presentation) String {
+        const subject = self.Kind()
+        if subject == ActionKind.Slide {
+            if !p.IsNull() {
+                var i = 0
+                while i < p.Slides().Size() {
+                    if p.Slides().At(i).Uid() == self.SlideUid() {
+                        const t = p.Slides().At(i).Title()
+                        return i18n.Fill2(i18n.TrIn("singularity-slides", "Slide %d: %s"), format.I32(i + 1), t) if t != "" else i18n.Fill1(i18n.TrIn("singularity-slides", "Slide %d"), format.I32(i + 1))
+                    }
+                    i += 1
+                }
+            }
+            return i18n.TrIn("singularity-slides", "Slide")
+        }
+        if subject == ActionKind.Url || subject == ActionKind.File || subject == ActionKind.Program || subject == ActionKind.CustomShow {
+            return self.Target()
+        }
+        return self.Kind().Label()
+    }
+}
+
+fn NoClickAction() ClickAction { ClickAction { cell = cells.NullCell<clickActionData>() } }
+
+fn clickActionFields() clickActionData {
+
+    clickActionData {
+        kind = ActionKind.None
+        slideUid = 0
+        target = ""
+        showAndReturn = false
+        sound = ""
+        highlight = true
+        tooltip = ""
+    }
+}
+
+fn freshClickAction() ClickAction {
+
+    ClickAction { cell = cells.NewCell(clickActionFields()) }
+}
+
+fn NewClickAction(kind ActionKind) ClickAction {
+    const made = freshClickAction()
+    made.SetKind(kind)
+    made
+}
+
+fn ClickActionFromPpaction(actionValue Option<String>, target Option<String>) ClickAction {
+    const act = cells.Or(actionValue, "")
+    const a = NewClickAction(ActionKind.None)
+    if act == "" || act == "ppaction://noaction" {
+        if target.IsNone() || cells.IsText(target, "") {
+            return NoClickAction() if act == "ppaction://noaction" else NoClickAction()
+        }
+        a.SetKind(ActionKind.Url)
+        a.SetTarget(cells.OrEmpty(target))
+        return a
+    }
+    if strings.StartsWith(act, "ppaction://hlinkshowjump") {
+        if strings.Contains(act, "nextslide") {
+            a.SetKind(ActionKind.NextSlide)
+        } else {
+            if strings.Contains(act, "previousslide") {
+                a.SetKind(ActionKind.PreviousSlide)
+            } else {
+                if strings.Contains(act, "firstslide") {
+                    a.SetKind(ActionKind.FirstSlide)
+                } else {
+                    if strings.Contains(act, "lastslideviewed") {
+                        a.SetKind(ActionKind.LastViewed)
+                    } else {
+                        if strings.Contains(act, "lastslide") {
+                            a.SetKind(ActionKind.LastSlide)
+                        } else {
+                            if strings.Contains(act, "endshow") {
+                                a.SetKind(ActionKind.EndShow)
+                            } else {
+                                return NoClickAction()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return a
+    }
+    if strings.StartsWith(act, "ppaction://hlinksldjump") {
+        a.SetKind(ActionKind.Slide)
+        a.SetTarget(cells.Or(target, ""))
+        return a
+    }
+    if strings.StartsWith(act, "ppaction://hlinkfile") || strings.StartsWith(act, "ppaction://hlinkpres") {
+        a.SetKind(ActionKind.File)
+        a.SetTarget(cells.Or(target, ""))
+        return a
+    }
+    if strings.StartsWith(act, "ppaction://program") {
+        a.SetKind(ActionKind.Program)
+        a.SetTarget(cells.Or(target, ""))
+        return a
+    }
+    if strings.StartsWith(act, "ppaction://customshow") {
+        a.SetKind(ActionKind.CustomShow)
+        a.SetShowAndReturn(strings.Contains(act, "return=true"))
+        const at = cells.IndexOf(act, "id=", 0)
+        if at >= 0 {
+            const rest = cells.Substring(act, at + 3, -1)
+            const amp = cells.IndexOf(rest, "&", 0)
+            a.SetTarget(cells.Substring(rest, 0, amp) if amp >= 0 else strings.Copy(rest))
+        }
+        return a
+    }
+    if strings.StartsWith(act, "ppaction://media") {
+        a.SetKind(ActionKind.PlayMedia)
+        return a
+    }
+    return NoClickAction()
+}
+
+struct linkTargetData {
+    made bool
+}
+
+struct LinkTarget implements cells.Handle<LinkTarget> {
+    cell cells.Cell<linkTargetData>
+
+    fn Clone(self) LinkTarget { LinkTarget { cell = self.cell.Clone() } }
+
+    fn Same(self, other LinkTarget) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoLinkTarget() LinkTarget { LinkTarget { cell = cells.NullCell<linkTargetData>() } }
+
+fn linkTargetFields() linkTargetData {
+
+    linkTargetData {
+        made = true
+    }
+}
+
+fn freshLinkTarget() LinkTarget {
+
+    LinkTarget { cell = cells.NewCell(linkTargetFields()) }
+}
+
+fn NewLinkTarget() LinkTarget {
+    const made = freshLinkTarget()
+    made
+}
+
+fn LinkTargetNext() String { "#next" }
+
+fn LinkTargetPrevious() String { "#previous" }
+
+fn LinkTargetFirst() String { "#first" }
+
+fn LinkTargetLast() String { "#last" }
+
+fn LinkTargetEnd() String { "#end" }
+
+fn LinkTargetSlidePrefix() String { "#slide:" }
+
+fn LinkTargetIsInternal(link String) bool {
+    return strings.StartsWith(link, "#")
+}
+
+fn LinkTargetForSlide(uid i32) String {
+    return LinkTargetSlidePrefix() + format.I32(uid)
+}
+
+fn LinkTargetSlideUid(link String) i32 {
+    if !strings.StartsWith(link, LinkTargetSlidePrefix()) return 0
+    return numeric.ParseInt(cells.Substring(link, cells.Length(LinkTargetSlidePrefix()), -1))
+}
+
+fn LinkTargetToAction(link String) ClickAction {
+    if link == "" return NoClickAction()
+    const a = NewClickAction(ActionKind.None)
+    if link == LinkTargetNext() {
+        a.SetKind(ActionKind.NextSlide)
+    }
+    if link == LinkTargetPrevious() {
+        a.SetKind(ActionKind.PreviousSlide)
+    }
+    if link == LinkTargetFirst() {
+        a.SetKind(ActionKind.FirstSlide)
+    }
+    if link == LinkTargetLast() {
+        a.SetKind(ActionKind.LastSlide)
+    }
+    if link == LinkTargetEnd() {
+        a.SetKind(ActionKind.EndShow)
+    }
+    if link != LinkTargetNext() && link != LinkTargetPrevious() && link != LinkTargetFirst() && link != LinkTargetLast() && link != LinkTargetEnd() {
+        if strings.StartsWith(link, LinkTargetSlidePrefix()) {
+            a.SetKind(ActionKind.Slide)
+            a.SetSlideUid(LinkTargetSlideUid(link))
+        } else {
+            a.SetKind(ActionKind.Url)
+            a.SetTarget(strings.Copy(link))
+        }
+    }
+    return a
+}
+
+fn LinkTargetFromAction(a ClickAction) String {
+    const subject = a.Kind()
+    match subject {
+        NextSlide: {
+            return LinkTargetNext()
+        }
+        PreviousSlide: {
+            return LinkTargetPrevious()
+        }
+        FirstSlide: {
+            return LinkTargetFirst()
+        }
+        LastSlide: {
+            return LinkTargetLast()
+        }
+        EndShow: {
+            return LinkTargetEnd()
+        }
+        Slide: {
+            return LinkTargetForSlide(a.SlideUid())
+        }
+        _: {
+            return a.Target()
+        }
+    }
+}

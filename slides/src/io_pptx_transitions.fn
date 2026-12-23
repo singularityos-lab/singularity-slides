@@ -1,0 +1,564 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.xmldoc
+import std.text as strings
+
+struct transitionCodecData {
+    made bool
+}
+
+struct TransitionCodec implements cells.Handle<TransitionCodec> {
+    cell cells.Cell<transitionCodecData>
+
+    fn Clone(self) TransitionCodec { TransitionCodec { cell = self.cell.Clone() } }
+
+    fn Same(self, other TransitionCodec) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoTransitionCodec() TransitionCodec { TransitionCodec { cell = cells.NullCell<transitionCodecData>() } }
+
+fn transitionCodecFields() transitionCodecData {
+
+    transitionCodecData {
+        made = true
+    }
+}
+
+fn freshTransitionCodec() TransitionCodec {
+
+    TransitionCodec { cell = cells.NewCell(transitionCodecFields()) }
+}
+
+fn NewTransitionCodec() TransitionCodec {
+    const made = freshTransitionCodec()
+    made
+}
+
+@threadlocal
+var transitionCodecPrstKept cells.List<String> = cells.TextsOf(["fallOver", "drape", "curtains", "wind", "prestige", "fracture", "crush", "peelOff", "airplane", "origami"])
+
+fn TransitionCodecPrst() cells.List<String> { transitionCodecPrstKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn transitionCodecPrstKindsMade() cells.List<TransitionKind> {
+    const items = cells.NewList<TransitionKind>(fn(value TransitionKind) TransitionKind { value }, fn(left TransitionKind, right TransitionKind) bool { left == right })
+    items.Add(TransitionKind.FallOver)
+    items.Add(TransitionKind.Drape)
+    items.Add(TransitionKind.Curtains)
+    items.Add(TransitionKind.Wind)
+    items.Add(TransitionKind.Prestige)
+    items.Add(TransitionKind.Fracture)
+    items.Add(TransitionKind.Crush)
+    items.Add(TransitionKind.PeelOff)
+    items.Add(TransitionKind.Airplane)
+    items.Add(TransitionKind.Origami)
+    items.Clone()
+}
+
+@threadlocal
+var transitionCodecPrstKindsKept cells.List<TransitionKind> = transitionCodecPrstKindsMade()
+
+fn TransitionCodecPrstKinds() cells.List<TransitionKind> { transitionCodecPrstKindsKept.With(fn(value cells.List<TransitionKind>) cells.List<TransitionKind> { value.Clone() }) }
+
+fn TransitionCodecDir8From(d Option<String>, fallback i32) i32 {
+    if d.IsNone() || cells.IsText(d, "") return fallback
+    var s = 0
+    if strings.Contains(cells.OrEmpty(d), "l") {
+        s = s | 2
+    }
+    if strings.Contains(cells.OrEmpty(d), "r") {
+        s = s | 8
+    }
+    if strings.Contains(cells.OrEmpty(d), "u") {
+        s = s | 4
+    }
+    if strings.Contains(cells.OrEmpty(d), "d") {
+        s = s | 1
+    }
+    return s if s != 0 else fallback
+}
+
+fn TransitionCodecDir8To(s i32) String {
+    var v = ""
+    if (s & 8) != 0 {
+        v += "r"
+    } else {
+        if (s & 2) != 0 {
+            v += "l"
+        }
+    }
+    var u = ""
+    if (s & 1) != 0 {
+        u = "d"
+    } else {
+        if (s & 4) != 0 {
+            u = "u"
+        }
+    }
+    if v != "" && u != "" return v + u
+    return strings.Copy(v) if v != "" else (strings.Copy(u) if u != "" else "l")
+}
+
+fn TransitionCodecB(n xmldoc.Node, a String) bool {
+    return XmlInBoolAttr(n, a, false)
+}
+
+fn TransitionCodecLr(n xmldoc.Node) i32 {
+    return 1 if cells.IsText(XmlInAttr(n, "dir"), "r") else 0
+}
+
+fn TransitionCodecKnown(k xmldoc.Node) bool {
+    const t = NewTransition()
+    return TransitionCodecRead(k, t)
+}
+
+fn TransitionCodecRead(k xmldoc.Node, t Transition) bool {
+    const name = k.Name()
+    const dir = XmlInAttr(k, "dir")
+    t.SetVariant(0)
+    if name == "fade" {
+        t.SetKind(TransitionKind.FadeBlack if TransitionCodecB(k, "thruBlk") else TransitionKind.Fade)
+        return true
+    }
+    if name == "push" {
+        t.SetKind(TransitionKind.Push)
+        t.SetSubtype(TransitionCodecDir8From(.Some(cells.Or(dir, "u")), 4))
+        return true
+    }
+    if name == "wipe" {
+        t.SetKind(TransitionKind.Wipe)
+        t.SetSubtype(TransitionCodecDir8From(.Some(cells.Or(dir, "l")), 2))
+        return true
+    }
+    if name == "cover" {
+        t.SetKind(TransitionKind.Cover)
+        t.SetSubtype(TransitionCodecDir8From(.Some(cells.Or(dir, "l")), 2))
+        return true
+    }
+    if name == "pull" {
+        t.SetKind(TransitionKind.Uncover)
+        t.SetSubtype(TransitionCodecDir8From(.Some(cells.Or(dir, "l")), 2))
+        return true
+    }
+    if name == "split" {
+        t.SetKind(TransitionKind.Split)
+        const horz = cells.IsText(XmlInAttr(k, "orient"), "horz")
+        const into = cells.IsText(dir, "in")
+        t.SetVariant((2 if horz else 0) + (1 if into else 0))
+        return true
+    }
+    if name == "reveal" {
+        t.SetKind(TransitionKind.Reveal)
+        t.SetVariant(1 if TransitionCodecB(k, "thruBlk") else 0)
+        t.SetSubtype(8 if cells.IsText(dir, "r") else 2)
+        return true
+    }
+    if name == "cut" {
+        t.SetKind(TransitionKind.Cut)
+        t.SetVariant(1 if TransitionCodecB(k, "thruBlk") else 0)
+        return true
+    }
+    if name == "randomBar" {
+        t.SetKind(TransitionKind.RandomBars)
+        t.SetVariant(1 if cells.IsText(dir, "horz") else 0)
+        return true
+    }
+    if name == "circle" {
+        t.SetKind(TransitionKind.Circle)
+        return true
+    }
+    if name == "diamond" {
+        t.SetKind(TransitionKind.Circle)
+        t.SetVariant(1)
+        return true
+    }
+    if name == "plus" {
+        t.SetKind(TransitionKind.Circle)
+        t.SetVariant(2)
+        return true
+    }
+    if name == "zoom" {
+        t.SetKind(TransitionKind.Zoom)
+        t.SetVariant(1 if cells.IsText(dir, "out") else 0)
+        return true
+    }
+    if name == "warp" {
+        t.SetKind(TransitionKind.Zoom)
+        t.SetVariant(1 if cells.IsText(dir, "out") else 0)
+        return true
+    }
+    if name == "flash" {
+        t.SetKind(TransitionKind.Flash)
+        return true
+    }
+    if name == "dissolve" {
+        t.SetKind(TransitionKind.Dissolve)
+        return true
+    }
+    if name == "checker" {
+        t.SetKind(TransitionKind.Checkerboard)
+        t.SetVariant(0 if cells.IsText(dir, "vert") else 1)
+        return true
+    }
+    if name == "blinds" {
+        t.SetKind(TransitionKind.Blinds)
+        t.SetVariant(0 if cells.IsText(dir, "vert") else 1)
+        return true
+    }
+    if name == "comb" {
+        t.SetKind(TransitionKind.Comb)
+        t.SetVariant(0 if cells.IsText(dir, "vert") else 1)
+        return true
+    }
+    if name == "wheel" {
+        t.SetKind(TransitionKind.Clock)
+        return true
+    }
+    if name == "wheelReverse" {
+        t.SetKind(TransitionKind.Clock)
+        t.SetVariant(1)
+        return true
+    }
+    if name == "wedge" {
+        t.SetKind(TransitionKind.Clock)
+        t.SetVariant(2)
+        return true
+    }
+    if name == "random" {
+        t.SetKind(TransitionKind.Random)
+        return true
+    }
+    if name == "strips" {
+        t.SetKind(TransitionKind.Strips)
+        const subject = cells.Or(dir, "lu")
+        if subject == "ld" {
+            t.SetVariant(0)
+        }
+        if subject == "lu" {
+            t.SetVariant(1)
+        }
+        if subject == "rd" {
+            t.SetVariant(2)
+        }
+        if subject != "ld" && subject != "lu" && subject != "rd" {
+            t.SetVariant(3)
+        }
+        return true
+    }
+    if name == "newsflash" {
+        t.SetKind(TransitionKind.Newsflash)
+        return true
+    }
+    if name == "ripple" {
+        t.SetKind(TransitionKind.Ripple)
+        return true
+    }
+    if name == "honeycomb" {
+        t.SetKind(TransitionKind.Honeycomb)
+        return true
+    }
+    if name == "glitter" {
+        t.SetKind(TransitionKind.Glitter)
+        t.SetSubtype(8 if cells.IsText(dir, "r") else 2)
+        return true
+    }
+    if name == "vortex" {
+        t.SetKind(TransitionKind.Vortex)
+        t.SetVariant(TransitionCodecLr(k))
+        return true
+    }
+    if name == "shred" {
+        t.SetKind(TransitionKind.Shred)
+        t.SetVariant(1 if cells.IsText(dir, "out") else 0)
+        return true
+    }
+    if name == "switch" {
+        t.SetKind(TransitionKind.Switch)
+        t.SetVariant(TransitionCodecLr(k))
+        return true
+    }
+    if name == "flip" {
+        t.SetKind(TransitionKind.Flip)
+        t.SetVariant(TransitionCodecLr(k))
+        return true
+    }
+    if name == "gallery" {
+        t.SetKind(TransitionKind.Gallery)
+        t.SetVariant(TransitionCodecLr(k))
+        return true
+    }
+    if name == "prism" {
+        const content = TransitionCodecB(k, "isContent")
+        const inverted = TransitionCodecB(k, "isInverted")
+        if content {
+            t.SetKind(TransitionKind.Orbit if inverted else TransitionKind.Rotate)
+        } else {
+            t.SetKind(TransitionKind.Box if inverted else TransitionKind.Cube)
+        }
+        t.SetVariant(TransitionCodecLr(k))
+        return true
+    }
+    if name == "doors" {
+        t.SetKind(TransitionKind.Doors)
+        t.SetVariant(1 if cells.IsText(dir, "horz") else 0)
+        return true
+    }
+    if name == "window" {
+        t.SetKind(TransitionKind.Window)
+        t.SetSubtype(1 if cells.IsText(dir, "horz") else 2)
+        return true
+    }
+    if name == "ferris" {
+        t.SetKind(TransitionKind.FerrisWheel)
+        t.SetVariant(TransitionCodecLr(k))
+        return true
+    }
+    if name == "conveyor" {
+        t.SetKind(TransitionKind.Conveyor)
+        t.SetVariant(TransitionCodecLr(k))
+        return true
+    }
+    if name == "pan" {
+        t.SetKind(TransitionKind.Pan)
+        t.SetSubtype(TransitionCodecDir8From(.Some(cells.Or(dir, "u")), 4))
+        return true
+    }
+    if name == "flythrough" {
+        t.SetKind(TransitionKind.FlyThrough)
+        t.SetVariant(1 if cells.IsText(dir, "out") else 0)
+        return true
+    }
+    if name == "morph" {
+        t.SetKind(TransitionKind.Morph)
+        const opt = cells.Or(XmlInAttr(k, "option"), "byObject")
+        t.SetVariant(1 if opt == "byWord" else (2 if opt == "byChar" else 0))
+        return true
+    }
+    if name == "prstTrans" {
+        const prst = cells.Or(XmlInAttr(k, "prst"), "")
+        t.SetVariant(1 if TransitionCodecB(k, "invX") else 0)
+        if prst == "pageCurlDouble" || prst == "pageCurlSingle" {
+            t.SetKind(TransitionKind.PageCurl)
+            t.SetVariant((2 if prst == "pageCurlSingle" else 0) + (1 if TransitionCodecB(k, "invX") else 0))
+            return true
+        }
+        for i in range(0, TransitionCodecPrst().Size(), 1) {
+            if TransitionCodecPrst().At(i) == prst {
+                t.SetKind(TransitionCodecPrstKinds().At(i))
+                return true
+            }
+        }
+        return false
+    }
+    return false
+}
+
+fn TransitionCodecRequires(t Transition) String {
+    const subject = t.Kind()
+    if subject == TransitionKind.None || subject == TransitionKind.Fade || subject == TransitionKind.FadeBlack || subject == TransitionKind.Push || subject == TransitionKind.Wipe || subject == TransitionKind.Cover || subject == TransitionKind.Uncover || subject == TransitionKind.Split || subject == TransitionKind.Zoom || subject == TransitionKind.Dissolve || subject == TransitionKind.Circle || subject == TransitionKind.Cut || subject == TransitionKind.RandomBars || subject == TransitionKind.Checkerboard || subject == TransitionKind.Blinds || subject == TransitionKind.Comb || subject == TransitionKind.Random || subject == TransitionKind.Strips || subject == TransitionKind.Newsflash {
+        return ""
+    }
+    if subject == TransitionKind.Morph return "p159"
+    if subject == TransitionKind.FallOver || subject == TransitionKind.Drape || subject == TransitionKind.Curtains || subject == TransitionKind.Wind || subject == TransitionKind.Prestige || subject == TransitionKind.Fracture || subject == TransitionKind.Crush || subject == TransitionKind.PeelOff || subject == TransitionKind.PageCurl || subject == TransitionKind.Airplane || subject == TransitionKind.Origami {
+        return "p15"
+    }
+    if subject == TransitionKind.Clock {
+        return "p14" if t.Variant() == 1 else ""
+    }
+    return "p14"
+}
+
+fn TransitionCodecWrite(x XmlOut, t Transition, rich bool) void {
+    const req = TransitionCodecRequires(t)
+    if !rich && req != "" {
+        discard x.Empty("p:fade")
+        return
+    }
+    const lr = "r" if t.Variant() == 1 else "l"
+    const subject = t.Kind()
+    if subject == TransitionKind.Fade {
+        discard x.Empty("p:fade")
+    }
+    if subject == TransitionKind.FadeBlack {
+        discard x.Start("p:fade").A("thruBlk", "1").End()
+    }
+    if subject == TransitionKind.Push {
+        discard x.Start("p:push").A("dir", TransitionCodecDir4(t.Subtype())).End()
+    }
+    if subject == TransitionKind.Wipe {
+        discard x.Start("p:wipe").A("dir", TransitionCodecDir4(t.Subtype())).End()
+    }
+    if subject == TransitionKind.Cover {
+        discard x.Start("p:cover").A("dir", TransitionCodecDir8To(t.Subtype())).End()
+    }
+    if subject == TransitionKind.Uncover {
+        discard x.Start("p:pull").A("dir", TransitionCodecDir8To(t.Subtype())).End()
+    }
+    if subject == TransitionKind.Split {
+        discard x.Start("p:split").A("orient", "horz" if t.Variant() >= 2 else "vert").A("dir", "in" if t.Variant() % 2 == 1 else "out").End()
+    }
+    if subject == TransitionKind.Zoom {
+        discard x.Start("p:zoom").A("dir", "out" if t.Variant() == 1 else "in").End()
+    }
+    if subject == TransitionKind.Dissolve {
+        discard x.Empty("p:dissolve")
+    }
+    if subject == TransitionKind.Circle {
+        if t.Variant() == 1 {
+            discard x.Empty("p:diamond")
+        } else {
+            if t.Variant() == 2 {
+                discard x.Empty("p:plus")
+            } else {
+                if t.Variant() == 3 {
+                    discard x.Start("p:zoom").A("dir", "in").End()
+                } else {
+                    if t.Variant() == 4 {
+                        discard x.Start("p:zoom").A("dir", "out").End()
+                    } else {
+                        discard x.Empty("p:circle")
+                    }
+                }
+            }
+        }
+    }
+    if subject == TransitionKind.Cut {
+        discard x.Start("p:cut")
+        if t.Variant() == 1 {
+            discard x.A("thruBlk", "1")
+        }
+        discard x.End()
+    }
+    if subject == TransitionKind.RandomBars {
+        discard x.Start("p:randomBar").A("dir", "horz" if t.Variant() == 1 else "vert").End()
+    }
+    if subject == TransitionKind.Checkerboard {
+        discard x.Start("p:checker").A("dir", "vert" if t.Variant() == 0 else "horz").End()
+    }
+    if subject == TransitionKind.Blinds {
+        discard x.Start("p:blinds").A("dir", "vert" if t.Variant() == 0 else "horz").End()
+    }
+    if subject == TransitionKind.Comb {
+        discard x.Start("p:comb").A("dir", "vert" if t.Variant() == 0 else "horz").End()
+    }
+    if subject == TransitionKind.Random {
+        discard x.Empty("p:random")
+    }
+    if subject == TransitionKind.Newsflash {
+        discard x.Empty("p:newsflash")
+    }
+    if subject == TransitionKind.Strips {
+        const sd = cells.TextsOf(["ld", "lu", "rd", "ru"])
+        discard x.Start("p:strips").A("dir", sd.At(numeric.ClampInt(t.Variant(), 0, 3))).End()
+    }
+    if subject == TransitionKind.Clock {
+        if t.Variant() == 1 {
+            discard x.Start("p14:wheelReverse").A("spokes", "1").End()
+        } else {
+            if t.Variant() == 2 {
+                discard x.Empty("p:wedge")
+            } else {
+                discard x.Start("p:wheel").A("spokes", "1").End()
+            }
+        }
+    }
+    if subject == TransitionKind.Morph {
+        const opts = cells.TextsOf(["byObject", "byWord", "byChar"])
+        discard x.Start("p159:morph").A("option", opts.At(numeric.ClampInt(t.Variant(), 0, 2))).End()
+    }
+    if subject == TransitionKind.Reveal {
+        discard x.Start("p14:reveal")
+        if t.Variant() == 1 {
+            discard x.A("thruBlk", "1")
+        }
+        discard x.A("dir", "r" if (t.Subtype() & 8) != 0 else "l").End()
+    }
+    if subject == TransitionKind.Flash {
+        discard x.Empty("p14:flash")
+    }
+    if subject == TransitionKind.Ripple {
+        discard x.Empty("p14:ripple")
+    }
+    if subject == TransitionKind.Honeycomb {
+        discard x.Empty("p14:honeycomb")
+    }
+    if subject == TransitionKind.Glitter {
+        discard x.Start("p14:glitter").A("pattern", "hexagon").A("dir", "r" if (t.Subtype() & 8) != 0 else "l").End()
+    }
+    if subject == TransitionKind.Vortex {
+        discard x.Start("p14:vortex").A("dir", lr).End()
+    }
+    if subject == TransitionKind.Shred {
+        discard x.Start("p14:shred").A("pattern", "strip").A("dir", "out" if t.Variant() == 1 else "in").End()
+    }
+    if subject == TransitionKind.Switch {
+        discard x.Start("p14:switch").A("dir", lr).End()
+    }
+    if subject == TransitionKind.Flip {
+        discard x.Start("p14:flip").A("dir", lr).End()
+    }
+    if subject == TransitionKind.Gallery {
+        discard x.Start("p14:gallery").A("dir", lr).End()
+    }
+    if subject == TransitionKind.Cube {
+        discard x.Start("p14:prism").A("dir", lr).End()
+    }
+    if subject == TransitionKind.Box {
+        discard x.Start("p14:prism").A("dir", lr).A("isInverted", "1").End()
+    }
+    if subject == TransitionKind.Rotate {
+        discard x.Start("p14:prism").A("dir", lr).A("isContent", "1").End()
+    }
+    if subject == TransitionKind.Orbit {
+        discard x.Start("p14:prism").A("dir", lr).A("isContent", "1").A("isInverted", "1").End()
+    }
+    if subject == TransitionKind.Doors {
+        discard x.Start("p14:doors").A("dir", "horz" if t.Variant() == 1 else "vert").End()
+    }
+    if subject == TransitionKind.Window {
+        discard x.Start("p14:window").A("dir", "horz" if (t.Subtype() & 5) != 0 else "vert").End()
+    }
+    if subject == TransitionKind.FerrisWheel {
+        discard x.Start("p14:ferris").A("dir", lr).End()
+    }
+    if subject == TransitionKind.Conveyor {
+        discard x.Start("p14:conveyor").A("dir", lr).End()
+    }
+    if subject == TransitionKind.Pan {
+        discard x.Start("p14:pan").A("dir", TransitionCodecDir4(t.Subtype())).End()
+    }
+    if subject == TransitionKind.FlyThrough {
+        discard x.Start("p14:flythrough").A("dir", "out" if t.Variant() == 1 else "in").End()
+    }
+    if subject == TransitionKind.PageCurl {
+        discard x.Start("p15:prstTrans").A("prst", "pageCurlSingle" if t.Variant() >= 2 else "pageCurlDouble")
+        if t.Variant() % 2 == 1 {
+            discard x.A("invX", "1")
+        }
+        discard x.End()
+    }
+    if subject != TransitionKind.Fade && subject != TransitionKind.FadeBlack && subject != TransitionKind.Push && subject != TransitionKind.Wipe && subject != TransitionKind.Cover && subject != TransitionKind.Uncover && subject != TransitionKind.Split && subject != TransitionKind.Zoom && subject != TransitionKind.Dissolve && subject != TransitionKind.Circle && subject != TransitionKind.Cut && subject != TransitionKind.RandomBars && subject != TransitionKind.Checkerboard && subject != TransitionKind.Blinds && subject != TransitionKind.Comb && subject != TransitionKind.Random && subject != TransitionKind.Newsflash && subject != TransitionKind.Strips && subject != TransitionKind.Clock && subject != TransitionKind.Morph && subject != TransitionKind.Reveal && subject != TransitionKind.Flash && subject != TransitionKind.Ripple && subject != TransitionKind.Honeycomb && subject != TransitionKind.Glitter && subject != TransitionKind.Vortex && subject != TransitionKind.Shred && subject != TransitionKind.Switch && subject != TransitionKind.Flip && subject != TransitionKind.Gallery && subject != TransitionKind.Cube && subject != TransitionKind.Box && subject != TransitionKind.Rotate && subject != TransitionKind.Orbit && subject != TransitionKind.Doors && subject != TransitionKind.Window && subject != TransitionKind.FerrisWheel && subject != TransitionKind.Conveyor && subject != TransitionKind.Pan && subject != TransitionKind.FlyThrough && subject != TransitionKind.PageCurl {
+        for i in range(0, TransitionCodecPrstKinds().Size(), 1) {
+            if TransitionCodecPrstKinds().At(i) == t.Kind() {
+                discard x.Start("p15:prstTrans").A("prst", TransitionCodecPrst().At(i))
+                if t.Variant() == 1 {
+                    discard x.A("invX", "1")
+                }
+                discard x.End()
+                return
+            }
+        }
+    }
+}
+
+fn TransitionCodecDir4(subtype i32) String {
+    if (subtype & 8) != 0 return "r"
+    if (subtype & 2) != 0 return "l"
+    if (subtype & 1) != 0 return "d"
+    return "u"
+}

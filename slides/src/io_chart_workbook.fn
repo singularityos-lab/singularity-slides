@@ -1,0 +1,127 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+
+struct chartWorkbookData {
+    made bool
+}
+
+struct ChartWorkbook implements cells.Handle<ChartWorkbook> {
+    cell cells.Cell<chartWorkbookData>
+
+    fn Clone(self) ChartWorkbook { ChartWorkbook { cell = self.cell.Clone() } }
+
+    fn Same(self, other ChartWorkbook) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoChartWorkbook() ChartWorkbook { ChartWorkbook { cell = cells.NullCell<chartWorkbookData>() } }
+
+fn chartWorkbookFields() chartWorkbookData {
+
+    chartWorkbookData {
+        made = true
+    }
+}
+
+fn freshChartWorkbook() ChartWorkbook {
+
+    ChartWorkbook { cell = cells.NewCell(chartWorkbookFields()) }
+}
+
+fn NewChartWorkbook() ChartWorkbook {
+    const made = freshChartWorkbook()
+    made
+}
+
+fn ChartWorkbookColName(i i32) String {
+    const sb = cells.NewWriter()
+    var n = i + 1
+    while n > 0 {
+        const m = (n - 1) % 26
+        sb.Prepend(cells.CharText(values.UintOfI8(values.SmallOfU8(values.ByteOfI32(65 + m)))))
+        n = (n - 1) / 26
+    }
+    return sb.Text()
+}
+
+fn ChartWorkbookFull(v f64) String {
+    return values.Replaced(values.General(v, 15), ",", ".")
+}
+
+fn ChartWorkbookTextCell(x XmlOut, r String, v String) void {
+    discard x.Start("c").A("r", r).A("t", "inlineStr").Start("is").Start("t").A("xml:space", "preserve").Text(v).End().End().End()
+}
+
+fn ChartWorkbookCatCell(x XmlOut, r String, v String) void {
+    var d = 0.0
+    if v != "" && values.TryReal(v, &d) {
+        discard x.Start("c").A("r", r).Element("v", ChartWorkbookFull(d)).End()
+    } else {
+        ChartWorkbookTextCell(x, r, v)
+    }
+}
+
+fn ChartWorkbookBuild(ch ChartElement) Result<values.Octets, values.Fault> {
+    var ncat = ch.Categories().Size()
+    for s in ch.Series().Items() {
+        ncat = numeric.MaxInt(ncat, s.Values().Size())
+    }
+    const bubble = ch.Chart() == ChartKind.Bubble
+    const cols = 1 + ch.Series().Size() * (2 if bubble else 1)
+    const x = NewXmlOut(true)
+    discard x.Start("worksheet").A("xmlns", "http://schemas.openxmlformats.org/spreadsheetml/2006/main").A("xmlns:r", OoxmlNsR())
+    discard x.Start("dimension").A("ref", "A1:" + ChartWorkbookColName(cols - 1) + format.I32(ncat + 1)).End()
+    discard x.Start("sheetData")
+    discard x.Start("row").Ai("r", 1)
+    ChartWorkbookTextCell(x, "A1", "")
+    var i = 0
+    while i < ch.Series().Size() {
+        const c = 1 + i * 2 if bubble else 1 + i
+        ChartWorkbookTextCell(x, ChartWorkbookColName(c) + "1", ch.Series().At(i).Name())
+        if bubble {
+            ChartWorkbookTextCell(x, ChartWorkbookColName(c + 1) + "1", i18n.TrIn("singularity-slides", "Size"))
+        }
+        i += 1
+    }
+    discard x.End()
+    for r in range(0, ncat, 1) {
+        discard x.Start("row").Ai("r", i64.From(r + 2))
+        ChartWorkbookCatCell(x, "A" + format.I32(r + 2), ch.Categories().At(r) if r < ch.Categories().Size() else "")
+        var i2 = 0
+        while i2 < ch.Series().Size() {
+            const s2 = ch.Series().At(i2)
+            const c = 1 + i2 * 2 if bubble else 1 + i2
+            if r < s2.Values().Size() && !values.IsGap(s2.Values().At(r)) {
+                discard x.Start("c").A("r", ChartWorkbookColName(c) + format.I32(r + 2)).Element("v", ChartWorkbookFull(s2.Values().At(r))).End()
+            }
+            if bubble && r < s2.Sizes().Size() && !values.IsGap(s2.Sizes().At(r)) {
+                discard x.Start("c").A("r", ChartWorkbookColName(c + 1) + format.I32(r + 2)).Element("v", ChartWorkbookFull(s2.Sizes().At(r))).End()
+            }
+            i2 += 1
+        }
+        discard x.End()
+    }
+    discard x.End()
+    discard x.End()
+    const sheet = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" + x.Finish()
+    const zip = NewZipWriter()
+    const done = zip.AddText("[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>", true) else fault { return .Err(fault) }
+    discard done
+    const done2 = zip.AddText("_rels/.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>", true) else fault { return .Err(fault) }
+    discard done2
+    const done3 = zip.AddText("xl/workbook.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>", true) else fault { return .Err(fault) }
+    discard done3
+    const done4 = zip.AddText("xl/_rels/workbook.xml.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>", true) else fault { return .Err(fault) }
+    discard done4
+    const done5 = zip.AddText("xl/worksheets/sheet1.xml", sheet, true) else fault { return .Err(fault) }
+    discard done5
+    return .Ok(zip.Finish())
+}

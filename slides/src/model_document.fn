@@ -1,0 +1,538 @@
+package slides
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.text as strings
+
+enum FileKind {
+    Pptx
+    Odp
+}
+
+methods FileKind {
+    fn Value(self) i32 {
+        match self {
+            Pptx: 0
+            Odp: 1
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn FileKindOf(value i32) FileKind {
+    if value == 1 return FileKind.Odp
+    FileKind.Pptx
+}
+
+fn FileKindFromPath(path String) FileKind {
+    const p = values.Down(path)
+    if strings.EndsWith(p, ".odp") || strings.EndsWith(p, ".otp") return FileKind.Odp
+    return FileKind.Pptx
+}
+
+struct undoStepData {
+    label String
+    stateValue Presentation
+    slide i32
+    key String
+    time i64
+}
+
+struct UndoStep implements cells.Handle<UndoStep> {
+    cell cells.Cell<undoStepData>
+
+    fn Clone(self) UndoStep { UndoStep { cell = self.cell.Clone() } }
+
+    fn Same(self, other UndoStep) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Label(self) String { cells.Read(self.cell, fn(data undoStepData) String { strings.Copy(data.label) }) }
+
+    fn SetLabel(self, value String) void { self.cell.Edit(fn(&data undoStepData) void capture(value) { data.label = strings.Copy(value) }) }
+
+    fn State(self) Presentation { cells.Read(self.cell, fn(data undoStepData) Presentation { data.stateValue.Clone() }) }
+
+    fn SetState(self, value Presentation) void { self.cell.Edit(fn(&data undoStepData) void capture(value) { data.stateValue = value.Clone() }) }
+
+    fn Slide(self) i32 { cells.Read(self.cell, fn(data undoStepData) i32 { data.slide }) }
+
+    fn SetSlide(self, value i32) void { self.cell.Edit(fn(&data undoStepData) void capture(value) { data.slide = value }) }
+
+    fn Key(self) String { cells.Read(self.cell, fn(data undoStepData) String { strings.Copy(data.key) }) }
+
+    fn SetKey(self, value String) void { self.cell.Edit(fn(&data undoStepData) void capture(value) { data.key = strings.Copy(value) }) }
+
+    fn Time(self) i64 { cells.Read(self.cell, fn(data undoStepData) i64 { data.time }) }
+
+    fn SetTime(self, value i64) void { self.cell.Edit(fn(&data undoStepData) void capture(value) { data.time = value }) }
+}
+
+fn NoUndoStep() UndoStep { UndoStep { cell = cells.NullCell<undoStepData>() } }
+
+fn undoStepFields() undoStepData {
+
+    undoStepData {
+        label = ""
+        stateValue = NoPresentation()
+        slide = 0
+        key = ""
+        time = 0
+    }
+}
+
+fn freshUndoStep() UndoStep {
+
+    UndoStep { cell = cells.NewCell(undoStepFields()) }
+}
+
+fn NewUndoStep(label String, stateValue Presentation, slide i32, key String) UndoStep {
+    const made = freshUndoStep()
+    made.SetLabel(strings.Copy(label))
+    made.SetState(stateValue.Clone())
+    made.SetSlide(slide)
+    made.SetKey(strings.Copy(key))
+    made.SetTime(values.MonotonicMicros())
+    made
+}
+
+struct editFuncData {
+    run fn() void
+}
+
+struct EditFunc implements cells.Handle<EditFunc> {
+    cell cells.Cell<editFuncData>
+
+    fn Clone(self) EditFunc { EditFunc { cell = self.cell.Clone() } }
+
+    fn Same(self, other EditFunc) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data editFuncData) void { runEditFunc(data.run) }) }
+}
+
+fn NoEditFunc() EditFunc { EditFunc { cell = cells.NullCell<editFuncData>() } }
+
+fn NewEditFunc($run fn() void) EditFunc { EditFunc { cell = cells.NewCell<editFuncData>(editFuncData { run = run }) } }
+
+fn runEditFunc(call fn() void) void { call() }
+
+struct documentData {
+    path Option<String>
+    password String
+    currentSlide i32
+    undoStack cells.List<UndoStep>
+    redoStack cells.List<UndoStep>
+    pres Presentation
+    modified bool
+    changedEvent cells.Signal<bool>
+    replacedEvent cells.Signal<i32>
+}
+
+struct Document implements cells.Handle<Document> {
+    cell cells.Cell<documentData>
+
+    fn Clone(self) Document { Document { cell = self.cell.Clone() } }
+
+    fn Same(self, other Document) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Path(self) Option<String> { cells.Read(self.cell, fn(data documentData) Option<String> { cells.CopyOption(data.path) }) }
+
+    fn SetPath(self, value Option<String>) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.path = cells.CopyOption(value) }) }
+
+    fn Password(self) String { cells.Read(self.cell, fn(data documentData) String { strings.Copy(data.password) }) }
+
+    fn SetPassword(self, value String) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.password = strings.Copy(value) }) }
+
+    fn CurrentSlide(self) i32 { cells.Read(self.cell, fn(data documentData) i32 { data.currentSlide }) }
+
+    fn SetCurrentSlide(self, value i32) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.currentSlide = value }) }
+
+    fn UndoStack(self) cells.List<UndoStep> { cells.Read(self.cell, fn(data documentData) cells.List<UndoStep> { data.undoStack.Clone() }) }
+
+    fn SetUndoStack(self, value cells.List<UndoStep>) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.undoStack = value.Clone() }) }
+
+    fn RedoStack(self) cells.List<UndoStep> { cells.Read(self.cell, fn(data documentData) cells.List<UndoStep> { data.redoStack.Clone() }) }
+
+    fn SetRedoStack(self, value cells.List<UndoStep>) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.redoStack = value.Clone() }) }
+
+    fn Pres(self) Presentation { cells.Read(self.cell, fn(data documentData) Presentation { data.pres.Clone() }) }
+
+    fn SetPres(self, value Presentation) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.pres = value.Clone() }) }
+
+    fn Modified(self) bool { cells.Read(self.cell, fn(data documentData) bool { data.modified }) }
+
+    fn SetModified(self, value bool) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.modified = value }) }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn OnReplaced(self, $handler fn(i32) void) u64 { cells.Read(self.cell, fn(data documentData) cells.Signal<i32> { data.replacedEvent.Clone() }).Connect($handler) }
+
+    fn EmitReplaced(self, slide i32) void { cells.Read(self.cell, fn(data documentData) cells.Signal<i32> { data.replacedEvent.Clone() }).Emit(slide) }
+
+    fn ForgetReplaced(self, id u64) void { cells.Read(self.cell, fn(data documentData) cells.Signal<i32> { data.replacedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data documentData) cells.Signal<i32> { data.replacedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn CanUndo(self) bool {
+        return self.UndoStack().Size() > 0
+    }
+
+    fn CanRedo(self) bool {
+        return self.RedoStack().Size() > 0
+    }
+
+    fn UndoLabel(self) String {
+        return self.UndoStack().At(self.UndoStack().Size() - 1).Label() if self.UndoStack().Size() > 0 else ""
+    }
+
+    fn RedoLabel(self) String {
+        return self.RedoStack().At(self.RedoStack().Size() - 1).Label() if self.RedoStack().Size() > 0 else ""
+    }
+
+    fn Slide(self) Slide {
+        return self.Pres().Slides().At(self.CurrentSlide()) if self.CurrentSlide() >= 0 && self.CurrentSlide() < self.Pres().Slides().Size() else NoSlide()
+    }
+
+    fn Checkpoint(self, label String, key String) void {
+        if key != "" && self.UndoStack().Size() > 0 {
+            const last = self.UndoStack().At(self.UndoStack().Size() - 1)
+            if last.Key() == key && values.MonotonicMicros() - last.Time() < 1500000 {
+                last.SetTime(values.MonotonicMicros())
+                self.RedoStack().Clear()
+                return
+            }
+        }
+        self.UndoStack().Add(NewUndoStep(label, self.Pres().Duplicate(), self.CurrentSlide(), key))
+        if self.UndoStack().Size() > DocumentMaxUndo() {
+            discard self.UndoStack().RemoveAt(0)
+        }
+        self.RedoStack().Clear()
+    }
+
+    fn DropCheckpoint(self) void {
+        if self.UndoStack().Size() > 0 {
+            discard self.UndoStack().RemoveAt(self.UndoStack().Size() - 1)
+        }
+    }
+
+    fn Touch(self) void {
+        self.SetModified(true)
+        self.EmitChanged()
+    }
+
+    fn Edit(self, label String, f EditFunc, key String) void {
+        self.Checkpoint(label, key)
+        f.Call()
+        self.Touch()
+    }
+
+    fn Undo(self) void {
+        if self.UndoStack().Size() == 0 return
+        const step = self.UndoStack().RemoveAt(self.UndoStack().Size() - 1)
+        self.RedoStack().Add(NewUndoStep(step.Label(), self.Pres(), self.CurrentSlide(), ""))
+        self.SetPres(step.State())
+        self.SetCurrentSlide(numeric.ClampInt(step.Slide(), 0, numeric.MaxInt(self.Pres().Slides().Size() - 1, 0)))
+        self.SetModified(true)
+        self.EmitReplaced(self.CurrentSlide())
+        self.EmitChanged()
+    }
+
+    fn Redo(self) void {
+        if self.RedoStack().Size() == 0 return
+        const step = self.RedoStack().RemoveAt(self.RedoStack().Size() - 1)
+        self.UndoStack().Add(NewUndoStep(step.Label(), self.Pres(), self.CurrentSlide(), ""))
+        self.SetPres(step.State())
+        self.SetCurrentSlide(numeric.ClampInt(step.Slide(), 0, numeric.MaxInt(self.Pres().Slides().Size() - 1, 0)))
+        self.SetModified(true)
+        self.EmitReplaced(self.CurrentSlide())
+        self.EmitChanged()
+    }
+
+    fn ReplacePresentation(self, p Presentation) void {
+        self.SetPres(p.Clone())
+        self.UndoStack().Clear()
+        self.RedoStack().Clear()
+        self.SetCurrentSlide(0)
+        self.EmitReplaced(0)
+        self.EmitChanged()
+    }
+
+    fn SaveTo(self, target String) Result<bool, values.Fault> {
+        const now = platform.DateTimeNowUtc()
+        if self.Pres().Properties().Created() == "" {
+            self.Pres().Properties().SetCreated(now.Format("%Y-%m-%dT%H:%M:%SZ"))
+        }
+        self.Pres().Properties().SetModified(now.Format("%Y-%m-%dT%H:%M:%SZ"))
+        if self.Pres().Properties().Author() == "" {
+            self.Pres().Properties().SetAuthor(values.RealName() if values.RealName() != "Unknown" else values.UserName())
+        }
+        const dot = values.LastIndexOf(target, ".", 0)
+        const ext = values.Down(cells.Substring(target, dot + 1, -1)) if dot >= 0 else "pptx"
+        const got = DocumentSerializeAs(self.Pres(), ext) else fault { return .Err(fault) }
+        const got2 = DocumentEncrypt(got, ext, self.Password()) else fault { return .Err(fault) }
+        const bytes = got2.Clone()
+        const tmp = target + ".part"
+        const done = values.WriteFile(tmp, bytes) else fault { return .Err(fault) }
+        discard done
+        VersionStoreKeepPrevious(target)
+        if values.RenameFile(tmp, target) != 0 {
+            discard values.RemoveFile(tmp)
+            return .Err(values.NewFault("GLib.FileError.FAILED", i18n.Fill1(i18n.TrIn("singularity-slides", "Could not write \"%s\"."), target)))
+        }
+        self.SetPath(.Some(strings.Copy(target)))
+        self.SetModified(false)
+        self.EmitChanged()
+        .Ok(true)
+    }
+
+    fn SaveState(self) Result<appcore.Variant, values.Fault> {
+        const d = appcore.NewVariantDict(appcore.NoVariant())
+        const got = DocumentPacked(self.Pres()) else fault { return .Err(fault) }
+        d.InsertValue("presentation", got)
+        var chosen String = ""
+        if !self.Path().IsNone() {
+            const moved = platform.FileForPath(cells.OrEmpty(self.Path()))
+            chosen = sinty.MigrationPortablePath(cells.Or(moved.GetPath(), moved.GetUri()))
+        } else {
+            chosen = ""
+        }
+        d.InsertValue("path", appcore.VariantString(chosen))
+        d.InsertValue("password", appcore.VariantString(self.Password()))
+        d.InsertValue("modified", appcore.VariantBoolean(self.Modified()))
+        d.InsertValue("slide", appcore.VariantInt32(self.CurrentSlide()))
+        const got2 = DocumentPackSteps(self.UndoStack()) else fault { return .Err(fault) }
+        d.InsertValue("undo", got2)
+        const got3 = DocumentPackSteps(self.RedoStack()) else fault { return .Err(fault) }
+        d.InsertValue("redo", got3)
+        return .Ok(d.End())
+    }
+}
+
+fn NoDocument() Document { Document { cell = cells.NullCell<documentData>() } }
+
+fn documentFields() documentData {
+
+    documentData {
+        path = .None
+        password = ""
+        currentSlide = 0
+        undoStack = cells.Handles<UndoStep>()
+        redoStack = cells.Handles<UndoStep>()
+        pres = NoPresentation()
+        modified = false
+        changedEvent = cells.NewSignal<bool>()
+        replacedEvent = cells.NewSignal<i32>()
+    }
+}
+
+fn freshDocument() Document {
+
+    Document { cell = cells.NewCell(documentFields()) }
+}
+
+fn NewDocument(p Presentation) Document {
+    const made = freshDocument()
+    const found = p.Clone()
+    made.SetPres(found.Clone() if !found.IsNull() else FactoryNewPresentation(ThemePresetAll().At(0), 960.0, 540.0))
+    made
+}
+
+fn DocumentMaxUndo() i32 { 200 }
+
+fn DocumentLoadBytes(data values.Octets, name String) Result<Presentation, values.Fault> {
+    const got = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got.Clone()
+    if zip.Has("ppt/presentation.xml") {
+        const got2 = NewPptxReader(zip).Read() else fault { return .Err(fault) }
+        return .Ok(got2.Clone())
+    }
+    if zip.Has("content.xml") {
+        const got2 = NewOdpReader(zip).Read() else fault { return .Err(fault) }
+        return .Ok(got2.Clone())
+    }
+    if FileKindFromPath(name) == FileKind.Odp {
+        return .Err(values.NewFault("Singularity.Apps.Slides.FormatError.INVALID", i18n.TrIn("singularity-slides", "The file is not an OpenDocument presentation.")))
+    }
+    return .Err(values.NewFault("Singularity.Apps.Slides.FormatError.INVALID", i18n.TrIn("singularity-slides", "The file is not a PowerPoint or OpenDocument presentation.")))
+}
+
+fn DocumentNeedsPassword(path String) bool {
+    var failure Option<values.Fault> = .None
+    while true {
+        var data = values.NoOctets()
+        const got = values.ReadFile(path) else fault {
+            failure = .Some(fault)
+            break
+        }
+        data = got.Clone()
+        return OfficeCryptoIsEncrypted(data) || OdfCryptoIsEncrypted(data)
+    }
+    match failure {
+        Some(e): {
+            return false
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn DocumentDecrypt(data values.Octets, password String) Result<values.Octets, values.Fault> {
+    if OfficeCryptoIsEncrypted(data) {
+        if password == "" {
+            return .Err(values.NewFault("Singularity.Apps.Slides.CryptoError.PASSWORD_REQUIRED", i18n.TrIn("singularity-slides", "This presentation is protected with a password.")))
+        }
+        const got = OfficeCryptoDecrypt(data, password) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if OdfCryptoIsEncrypted(data) {
+        if password == "" {
+            return .Err(values.NewFault("Singularity.Apps.Slides.CryptoError.PASSWORD_REQUIRED", i18n.TrIn("singularity-slides", "This presentation is protected with a password.")))
+        }
+        const got = OdfCryptoDecrypt(data, password) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    return .Ok(data.Copy())
+}
+
+fn DocumentEncrypt(data values.Octets, ext String, password String) Result<values.Octets, values.Fault> {
+    if password == "" return .Ok(data.Copy())
+    if ext == "odp" || ext == "otp" {
+        const got = OdfCryptoEncrypt(data, password) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    return .Ok(OfficeCryptoEncrypt(data, password))
+}
+
+fn DocumentOpen(path String, password String) Result<Document, values.Fault> {
+    var raw = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    raw = got.Clone()
+    const got2 = DocumentDecrypt(raw, password) else fault { return .Err(fault) }
+    const data = got2.Clone()
+    const got3 = DocumentLoadBytes(data, path) else fault { return .Err(fault) }
+    const d = NewDocument(got3)
+    d.SetPassword(strings.Copy(password))
+    const low = values.Down(path)
+    d.SetPath(.None if strings.EndsWith(low, ".potx") || strings.EndsWith(low, ".otp") else .Some(strings.Copy(path)))
+    return .Ok(d)
+}
+
+fn DocumentSerialize(p Presentation, kind FileKind) Result<values.Octets, values.Fault> {
+    if kind == FileKind.Odp {
+        const got = NewOdpWriter(p).Write() else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    const got = NewPptxWriter(p).Write() else fault { return .Err(fault) }
+    return .Ok(got.Clone())
+}
+
+fn DocumentSerializeAs(p Presentation, ext String) Result<values.Octets, values.Fault> {
+    if ext == "ppsx" || ext == "potx" {
+        const w = NewPptxWriter(p)
+        w.SetMainContentType(OoxmlCtSlideshow() if ext == "ppsx" else OoxmlCtTemplate())
+        const got = w.Write() else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if ext == "odp" || ext == "otp" {
+        const got = NewOdpWriter(p).Write() else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    const got = NewPptxWriter(p).Write() else fault { return .Err(fault) }
+    return .Ok(got.Clone())
+}
+
+fn DocumentPacked(p Presentation) Result<appcore.Variant, values.Fault> {
+    const got = DocumentSerialize(p, FileKind.Pptx) else fault { return .Err(fault) }
+    return .Ok(appcore.VariantFromBytes("ay", got.Copy()))
+}
+
+fn DocumentPackSteps(list cells.List<UndoStep>) Result<appcore.Variant, values.Fault> {
+    const b = appcore.NewVariantBuilder("a(sayis)")
+    for step in list.Items() {
+        const got = DocumentPacked(step.State()) else fault { return .Err(fault) }
+        b.AddValue(appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(step.Label()), got, appcore.VariantInt32(step.Slide()), appcore.VariantString(step.Key())])))
+    }
+    return .Ok(b.End())
+}
+
+fn DocumentUnpackSteps(v appcore.Variant, list cells.List<UndoStep>) Result<bool, values.Fault> {
+    list.Clear()
+    const it = appcore.NewVariantIter(v)
+    var label Option<String> = .None
+    var key Option<String> = .None
+    var data = appcore.NoVariant()
+    var slide = 0
+    while true {
+        const entry = it.NextValue()
+        if !entry.IsNull() {
+            label = .Some(entry.GetChildValue(0).GetString())
+            data = entry.GetChildValue(1).Clone()
+            slide = entry.GetChildValue(2).GetInt32()
+            key = .Some(entry.GetChildValue(3).GetString())
+        }
+        if !(!entry.IsNull()) break
+        const got = DocumentLoadBytes(data.GetDataAsBytes(), "moved.pptx") else fault { return .Err(fault) }
+        list.Add(NewUndoStep(cells.OrEmpty(label), got, slide, cells.OrEmpty(key)))
+    }
+    .Ok(true)
+}
+
+fn DocumentFromState(stateValue appcore.Variant) Result<Document, values.Fault> {
+    const d = appcore.NewVariantDict(stateValue)
+    const data = d.LookupValue("presentation", "ay")
+    if data.IsNull() {
+        return .Err(values.NewFault("Singularity.Apps.Slides.FormatError.INVALID", i18n.TrIn("singularity-slides", "The moved presentation is missing.")))
+    }
+    const got = DocumentLoadBytes(data.GetDataAsBytes(), "moved.pptx") else fault { return .Err(fault) }
+    const doc = NewDocument(got)
+    const savedPath = d.LookupValue("path", "s")
+    if !savedPath.IsNull() && savedPath.GetString() != "" {
+        const place = sinty.MigrationLocalPath(savedPath.GetString())
+        doc.SetPath((platform.FileForUri(place) if strings.Contains(place, "://") else platform.FileForPath(place)).GetPath())
+    }
+    const savedPassword = d.LookupValue("password", "s")
+    if !savedPassword.IsNull() {
+        doc.SetPassword(savedPassword.GetString())
+    }
+    const savedModified = d.LookupValue("modified", "b")
+    if !savedModified.IsNull() {
+        doc.SetModified(savedModified.GetBoolean())
+    }
+    const savedSlide = d.LookupValue("slide", "i")
+    if !savedSlide.IsNull() {
+        doc.SetCurrentSlide(numeric.ClampInt(savedSlide.GetInt32(), 0, numeric.MaxInt(doc.Pres().Slides().Size() - 1, 0)))
+    }
+    const undo = d.LookupValue("undo", "a(sayis)")
+    if !undo.IsNull() {
+        const done = DocumentUnpackSteps(undo, doc.UndoStack()) else fault { return .Err(fault) }
+        discard done
+    }
+    const redo = d.LookupValue("redo", "a(sayis)")
+    if !redo.IsNull() {
+        const done = DocumentUnpackSteps(redo, doc.RedoStack()) else fault { return .Err(fault) }
+        discard done
+    }
+    return .Ok(doc)
+}

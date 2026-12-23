@@ -1,0 +1,140 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.format
+import std.text as strings
+
+struct versionStoreData {
+    made bool
+}
+
+struct VersionStore implements cells.Handle<VersionStore> {
+    cell cells.Cell<versionStoreData>
+
+    fn Clone(self) VersionStore { VersionStore { cell = self.cell.Clone() } }
+
+    fn Same(self, other VersionStore) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoVersionStore() VersionStore { VersionStore { cell = cells.NullCell<versionStoreData>() } }
+
+fn versionStoreFields() versionStoreData {
+
+    versionStoreData {
+        made = true
+    }
+}
+
+fn freshVersionStore() VersionStore {
+
+    VersionStore { cell = cells.NewCell(versionStoreFields()) }
+}
+
+fn NewVersionStore() VersionStore {
+    const made = freshVersionStore()
+    made
+}
+
+fn VersionStoreKeep() i32 { 40 }
+
+@threadlocal
+var versionStoreRootOverrideKept Option<String> = .None
+
+fn VersionStoreRootOverride() Option<String> { versionStoreRootOverrideKept.With(fn(value Option<String>) Option<String> { cells.CopyOption(value) }) }
+
+fn SetVersionStoreRootOverride(fresh Option<String>) void {
+    versionStoreRootOverrideKept.Edit(fn(&value Option<String>) void capture(fresh) { value = cells.CopyOption(fresh) })
+}
+
+fn VersionStoreFolderFor(path String) String {
+    const id = cells.Substring(platform.ComputeForText(platform.ChecksumType.Sha256, path), 0, 20)
+    const root = cells.Or(VersionStoreRootOverride(), values.JoinPath([values.UserDataDirectory(), "singularity-slides", "versions"]))
+    return values.JoinPath([strings.Copy(root), strings.Copy(id)])
+}
+
+fn VersionStoreKeepPrevious(path String) void {
+    if !values.IsRegularFile(path) return
+    const dir = VersionStoreFolderFor(path)
+    discard values.MakeDirectories(dir)
+    const dot = values.LastIndexOf(path, ".", 0)
+    const ext = cells.Substring(path, dot, -1) if dot > values.LastIndexOf(path, "/", 0) else ""
+    const now = platform.DateTimeNowLocal()
+    const stamp = now.Format("%Y%m%d-%H%M%S")
+    var target = values.JoinPath([strings.Copy(dir), stamp + ext])
+    var n = 1
+    while values.FileExists(target) {
+        const before = n
+        n += 1
+        target = values.JoinPath([strings.Copy(dir), stamp + "-" + format.I32(before) + ext])
+    }
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = platform.CopyFile(platform.FileForPath(path), platform.FileForPath(target), 1) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const done = values.WriteFile(values.JoinPath([strings.Copy(dir), "source.txt"]), values.OctetsOfText(path)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        break
+    }
+    match failure {
+        Some(e): {
+            values.Warn("versions: " + e.Message)
+            return
+        }
+        None: {}
+    }
+    const all = VersionStoreList(path)
+    for i in range(VersionStoreKeep(), all.Size(), 1) {
+        discard values.RemoveFile(all.At(i))
+    }
+}
+
+fn VersionStoreList(path String) cells.List<String> {
+    const result = cells.Texts()
+    const dir = VersionStoreFolderFor(path)
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = values.OpenFolder(dir) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const d = got.Clone()
+        var name Option<String> = .None
+        while true {
+            name = d.ReadName()
+            if !(!name.IsNone()) break
+            if cells.IsText(name, "source.txt") continue
+            result.Add(values.JoinPath([strings.Copy(dir), cells.OrEmpty(name)]))
+        }
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("GLib.FileError") {
+            } else {
+            }
+        }
+        None: {}
+    }
+    result.Sort(fn(a String, b String) i32 {
+        strings.Compare(strings.Copy(b), strings.Copy(a))
+    })
+    return result
+}
+
+fn VersionStoreTimeOf(file String) platform.DateTime {
+    const b = values.BaseName(file)
+    if cells.Length(b) < 15 return platform.NoDateTime()
+    return platform.DateTimeLocal(numeric.ParseInt(cells.Substring(b, 0, 4)), numeric.ParseInt(cells.Substring(b, 4, 2)), numeric.ParseInt(cells.Substring(b, 6, 2)), numeric.ParseInt(cells.Substring(b, 9, 2)), numeric.ParseInt(cells.Substring(b, 11, 2)), f64.From(numeric.ParseInt(cells.Substring(b, 13, 2))))
+}

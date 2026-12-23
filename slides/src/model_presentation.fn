@@ -1,0 +1,900 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+struct runStyleData {
+    font String
+    size f64
+    bold bool
+    italic bool
+    underline bool
+    strike bool
+    color Rgba
+    highlight String
+    baseline i32
+    caps bool
+}
+
+struct RunStyle implements cells.Handle<RunStyle> {
+    cell cells.Cell<runStyleData>
+
+    fn Clone(self) RunStyle { RunStyle { cell = self.cell.Clone() } }
+
+    fn Same(self, other RunStyle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Font(self) String { cells.Read(self.cell, fn(data runStyleData) String { strings.Copy(data.font) }) }
+
+    fn SetFont(self, value String) void { self.cell.Edit(fn(&data runStyleData) void capture(value) { data.font = strings.Copy(value) }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data runStyleData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data runStyleData) void capture(value) { data.size = value }) }
+
+    fn Bold(self) bool { cells.Read(self.cell, fn(data runStyleData) bool { data.bold }) }
+
+    fn SetBold(self, value bool) void { self.cell.Edit(fn(&data runStyleData) void capture(value) { data.bold = value }) }
+
+    fn Italic(self) bool { cells.Read(self.cell, fn(data runStyleData) bool { data.italic }) }
+
+    fn SetItalic(self, value bool) void { self.cell.Edit(fn(&data runStyleData) void capture(value) { data.italic = value }) }
+
+    fn Underline(self) bool { cells.Read(self.cell, fn(data runStyleData) bool { data.underline }) }
+
+    fn SetUnderline(self, value bool) void { self.cell.Edit(fn(&data runStyleData) void capture(value) { data.underline = value }) }
+
+    fn Strike(self) bool { cells.Read(self.cell, fn(data runStyleData) bool { data.strike }) }
+
+    fn SetStrike(self, value bool) void { self.cell.Edit(fn(&data runStyleData) void capture(value) { data.strike = value }) }
+
+    fn Color(self) Rgba { cells.Read(self.cell, fn(data runStyleData) Rgba { data.color }) }
+
+    fn SetColor(self, value Rgba) void { self.cell.Edit(fn(&data runStyleData) void capture(value) { data.color = value }) }
+
+    fn Highlight(self) String { cells.Read(self.cell, fn(data runStyleData) String { strings.Copy(data.highlight) }) }
+
+    fn SetHighlight(self, value String) void { self.cell.Edit(fn(&data runStyleData) void capture(value) { data.highlight = strings.Copy(value) }) }
+
+    fn Baseline(self) i32 { cells.Read(self.cell, fn(data runStyleData) i32 { data.baseline }) }
+
+    fn SetBaseline(self, value i32) void { self.cell.Edit(fn(&data runStyleData) void capture(value) { data.baseline = value }) }
+
+    fn Caps(self) bool { cells.Read(self.cell, fn(data runStyleData) bool { data.caps }) }
+
+    fn SetCaps(self, value bool) void { self.cell.Edit(fn(&data runStyleData) void capture(value) { data.caps = value }) }
+}
+
+fn NoRunStyle() RunStyle { RunStyle { cell = cells.NullCell<runStyleData>() } }
+
+fn runStyleFields() runStyleData {
+
+    runStyleData {
+        font = "Inter"
+        size = 18.0
+        bold = false
+        italic = false
+        underline = false
+        strike = false
+        color = NewRgba(0.0, 0.0, 0.0, 1.0)
+        highlight = ""
+        baseline = 0
+        caps = false
+    }
+}
+
+fn freshRunStyle() RunStyle {
+
+    RunStyle { cell = cells.NewCell(runStyleFields()) }
+}
+
+fn NewRunStyle() RunStyle {
+    const made = freshRunStyle()
+    made
+}
+
+struct paraStyleData {
+    align TextAlign
+    bullet BulletKind
+    bulletChar String
+    bulletColor String
+    margin f64
+    indent f64
+    spaceBefore f64
+    spaceAfter f64
+    lineSpacing f64
+}
+
+struct ParaStyle implements cells.Handle<ParaStyle> {
+    cell cells.Cell<paraStyleData>
+
+    fn Clone(self) ParaStyle { ParaStyle { cell = self.cell.Clone() } }
+
+    fn Same(self, other ParaStyle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Align(self) TextAlign { cells.Read(self.cell, fn(data paraStyleData) TextAlign { data.align }) }
+
+    fn SetAlign(self, value TextAlign) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.align = value }) }
+
+    fn Bullet(self) BulletKind { cells.Read(self.cell, fn(data paraStyleData) BulletKind { data.bullet }) }
+
+    fn SetBullet(self, value BulletKind) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.bullet = value }) }
+
+    fn BulletChar(self) String { cells.Read(self.cell, fn(data paraStyleData) String { strings.Copy(data.bulletChar) }) }
+
+    fn SetBulletChar(self, value String) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.bulletChar = strings.Copy(value) }) }
+
+    fn BulletColor(self) String { cells.Read(self.cell, fn(data paraStyleData) String { strings.Copy(data.bulletColor) }) }
+
+    fn SetBulletColor(self, value String) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.bulletColor = strings.Copy(value) }) }
+
+    fn Margin(self) f64 { cells.Read(self.cell, fn(data paraStyleData) f64 { data.margin }) }
+
+    fn SetMargin(self, value f64) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.margin = value }) }
+
+    fn Indent(self) f64 { cells.Read(self.cell, fn(data paraStyleData) f64 { data.indent }) }
+
+    fn SetIndent(self, value f64) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.indent = value }) }
+
+    fn SpaceBefore(self) f64 { cells.Read(self.cell, fn(data paraStyleData) f64 { data.spaceBefore }) }
+
+    fn SetSpaceBefore(self, value f64) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.spaceBefore = value }) }
+
+    fn SpaceAfter(self) f64 { cells.Read(self.cell, fn(data paraStyleData) f64 { data.spaceAfter }) }
+
+    fn SetSpaceAfter(self, value f64) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.spaceAfter = value }) }
+
+    fn LineSpacing(self) f64 { cells.Read(self.cell, fn(data paraStyleData) f64 { data.lineSpacing }) }
+
+    fn SetLineSpacing(self, value f64) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.lineSpacing = value }) }
+}
+
+fn NoParaStyle() ParaStyle { ParaStyle { cell = cells.NullCell<paraStyleData>() } }
+
+fn paraStyleFields() paraStyleData {
+
+    paraStyleData {
+        align = TextAlign.Left
+        bullet = BulletKind.None
+        bulletChar = "•"
+        bulletColor = ""
+        margin = 0.0
+        indent = 0.0
+        spaceBefore = 0.0
+        spaceAfter = 0.0
+        lineSpacing = 1.0
+    }
+}
+
+fn freshParaStyle() ParaStyle {
+
+    ParaStyle { cell = cells.NewCell(paraStyleFields()) }
+}
+
+fn NewParaStyle() ParaStyle {
+    const made = freshParaStyle()
+    made
+}
+
+struct docPropertiesData {
+    title String
+    author String
+    subject String
+    keywords String
+    created String
+    modified String
+}
+
+struct DocProperties implements cells.Handle<DocProperties> {
+    cell cells.Cell<docPropertiesData>
+
+    fn Clone(self) DocProperties { DocProperties { cell = self.cell.Clone() } }
+
+    fn Same(self, other DocProperties) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Title(self) String { cells.Read(self.cell, fn(data docPropertiesData) String { strings.Copy(data.title) }) }
+
+    fn SetTitle(self, value String) void { self.cell.Edit(fn(&data docPropertiesData) void capture(value) { data.title = strings.Copy(value) }) }
+
+    fn Author(self) String { cells.Read(self.cell, fn(data docPropertiesData) String { strings.Copy(data.author) }) }
+
+    fn SetAuthor(self, value String) void { self.cell.Edit(fn(&data docPropertiesData) void capture(value) { data.author = strings.Copy(value) }) }
+
+    fn Subject(self) String { cells.Read(self.cell, fn(data docPropertiesData) String { strings.Copy(data.subject) }) }
+
+    fn SetSubject(self, value String) void { self.cell.Edit(fn(&data docPropertiesData) void capture(value) { data.subject = strings.Copy(value) }) }
+
+    fn Keywords(self) String { cells.Read(self.cell, fn(data docPropertiesData) String { strings.Copy(data.keywords) }) }
+
+    fn SetKeywords(self, value String) void { self.cell.Edit(fn(&data docPropertiesData) void capture(value) { data.keywords = strings.Copy(value) }) }
+
+    fn Created(self) String { cells.Read(self.cell, fn(data docPropertiesData) String { strings.Copy(data.created) }) }
+
+    fn SetCreated(self, value String) void { self.cell.Edit(fn(&data docPropertiesData) void capture(value) { data.created = strings.Copy(value) }) }
+
+    fn Modified(self) String { cells.Read(self.cell, fn(data docPropertiesData) String { strings.Copy(data.modified) }) }
+
+    fn SetModified(self, value String) void { self.cell.Edit(fn(&data docPropertiesData) void capture(value) { data.modified = strings.Copy(value) }) }
+
+    fn Duplicate(self) DocProperties {
+        const p = NewDocProperties()
+        p.SetTitle(self.Title())
+        p.SetAuthor(self.Author())
+        p.SetSubject(self.Subject())
+        p.SetKeywords(self.Keywords())
+        p.SetCreated(self.Created())
+        p.SetModified(self.Modified())
+        return p
+    }
+}
+
+fn NoDocProperties() DocProperties { DocProperties { cell = cells.NullCell<docPropertiesData>() } }
+
+fn docPropertiesFields() docPropertiesData {
+
+    docPropertiesData {
+        title = ""
+        author = ""
+        subject = ""
+        keywords = ""
+        created = ""
+        modified = ""
+    }
+}
+
+fn freshDocProperties() DocProperties {
+
+    DocProperties { cell = cells.NewCell(docPropertiesFields()) }
+}
+
+fn NewDocProperties() DocProperties {
+    const made = freshDocProperties()
+    made
+}
+
+struct presentationData {
+    width f64
+    height f64
+    masters cells.List<Master>
+    slides cells.List<Slide>
+    properties DocProperties
+    loop bool
+    useTimings bool
+    footerText String
+    dateText String
+    customShows cells.List<CustomShow>
+    extraParts cells.List<ForeignRel>
+    extras cells.List<ForeignElement>
+    fonts cells.List<EmbeddedFont>
+    embedFonts bool
+    warnings cells.List<String>
+    showKind i32
+    showFrom i32
+    showTo i32
+    showCustom String
+    showNarration bool
+    showAnimation bool
+    penColor String
+    guidesX cells.List<f64>
+    guidesY cells.List<f64>
+    gridSpacing f64
+    snapToGrid bool
+    showGrid bool
+    showGuides bool
+    showRuler bool
+    idCounter i32
+}
+
+struct Presentation implements cells.Handle<Presentation> {
+    cell cells.Cell<presentationData>
+
+    fn Clone(self) Presentation { Presentation { cell = self.cell.Clone() } }
+
+    fn Same(self, other Presentation) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data presentationData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.width = value }) }
+
+    fn Height(self) f64 { cells.Read(self.cell, fn(data presentationData) f64 { data.height }) }
+
+    fn SetHeight(self, value f64) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.height = value }) }
+
+    fn Masters(self) cells.List<Master> { cells.Read(self.cell, fn(data presentationData) cells.List<Master> { data.masters.Clone() }) }
+
+    fn SetMasters(self, value cells.List<Master>) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.masters = value.Clone() }) }
+
+    fn Slides(self) cells.List<Slide> { cells.Read(self.cell, fn(data presentationData) cells.List<Slide> { data.slides.Clone() }) }
+
+    fn SetSlides(self, value cells.List<Slide>) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.slides = value.Clone() }) }
+
+    fn Properties(self) DocProperties { cells.Read(self.cell, fn(data presentationData) DocProperties { data.properties.Clone() }) }
+
+    fn SetProperties(self, value DocProperties) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.properties = value.Clone() }) }
+
+    fn Loop(self) bool { cells.Read(self.cell, fn(data presentationData) bool { data.loop }) }
+
+    fn SetLoop(self, value bool) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.loop = value }) }
+
+    fn UseTimings(self) bool { cells.Read(self.cell, fn(data presentationData) bool { data.useTimings }) }
+
+    fn SetUseTimings(self, value bool) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.useTimings = value }) }
+
+    fn FooterText(self) String { cells.Read(self.cell, fn(data presentationData) String { strings.Copy(data.footerText) }) }
+
+    fn SetFooterText(self, value String) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.footerText = strings.Copy(value) }) }
+
+    fn DateText(self) String { cells.Read(self.cell, fn(data presentationData) String { strings.Copy(data.dateText) }) }
+
+    fn SetDateText(self, value String) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.dateText = strings.Copy(value) }) }
+
+    fn CustomShows(self) cells.List<CustomShow> { cells.Read(self.cell, fn(data presentationData) cells.List<CustomShow> { data.customShows.Clone() }) }
+
+    fn SetCustomShows(self, value cells.List<CustomShow>) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.customShows = value.Clone() }) }
+
+    fn ExtraParts(self) cells.List<ForeignRel> { cells.Read(self.cell, fn(data presentationData) cells.List<ForeignRel> { data.extraParts.Clone() }) }
+
+    fn SetExtraParts(self, value cells.List<ForeignRel>) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.extraParts = value.Clone() }) }
+
+    fn Extras(self) cells.List<ForeignElement> { cells.Read(self.cell, fn(data presentationData) cells.List<ForeignElement> { data.extras.Clone() }) }
+
+    fn SetExtras(self, value cells.List<ForeignElement>) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.extras = value.Clone() }) }
+
+    fn Fonts(self) cells.List<EmbeddedFont> { cells.Read(self.cell, fn(data presentationData) cells.List<EmbeddedFont> { data.fonts.Clone() }) }
+
+    fn SetFonts(self, value cells.List<EmbeddedFont>) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.fonts = value.Clone() }) }
+
+    fn EmbedFonts(self) bool { cells.Read(self.cell, fn(data presentationData) bool { data.embedFonts }) }
+
+    fn SetEmbedFonts(self, value bool) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.embedFonts = value }) }
+
+    fn Warnings(self) cells.List<String> { cells.Read(self.cell, fn(data presentationData) cells.List<String> { data.warnings.Clone() }) }
+
+    fn SetWarnings(self, value cells.List<String>) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.warnings = value.Clone() }) }
+
+    fn ShowKind(self) i32 { cells.Read(self.cell, fn(data presentationData) i32 { data.showKind }) }
+
+    fn SetShowKind(self, value i32) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.showKind = value }) }
+
+    fn ShowFrom(self) i32 { cells.Read(self.cell, fn(data presentationData) i32 { data.showFrom }) }
+
+    fn SetShowFrom(self, value i32) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.showFrom = value }) }
+
+    fn ShowTo(self) i32 { cells.Read(self.cell, fn(data presentationData) i32 { data.showTo }) }
+
+    fn SetShowTo(self, value i32) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.showTo = value }) }
+
+    fn ShowCustom(self) String { cells.Read(self.cell, fn(data presentationData) String { strings.Copy(data.showCustom) }) }
+
+    fn SetShowCustom(self, value String) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.showCustom = strings.Copy(value) }) }
+
+    fn ShowNarration(self) bool { cells.Read(self.cell, fn(data presentationData) bool { data.showNarration }) }
+
+    fn SetShowNarration(self, value bool) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.showNarration = value }) }
+
+    fn ShowAnimation(self) bool { cells.Read(self.cell, fn(data presentationData) bool { data.showAnimation }) }
+
+    fn SetShowAnimation(self, value bool) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.showAnimation = value }) }
+
+    fn PenColor(self) String { cells.Read(self.cell, fn(data presentationData) String { strings.Copy(data.penColor) }) }
+
+    fn SetPenColor(self, value String) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.penColor = strings.Copy(value) }) }
+
+    fn GuidesX(self) cells.List<f64> { cells.Read(self.cell, fn(data presentationData) cells.List<f64> { data.guidesX.Clone() }) }
+
+    fn SetGuidesX(self, value cells.List<f64>) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.guidesX = value.Clone() }) }
+
+    fn GuidesY(self) cells.List<f64> { cells.Read(self.cell, fn(data presentationData) cells.List<f64> { data.guidesY.Clone() }) }
+
+    fn SetGuidesY(self, value cells.List<f64>) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.guidesY = value.Clone() }) }
+
+    fn GridSpacing(self) f64 { cells.Read(self.cell, fn(data presentationData) f64 { data.gridSpacing }) }
+
+    fn SetGridSpacing(self, value f64) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.gridSpacing = value }) }
+
+    fn SnapToGrid(self) bool { cells.Read(self.cell, fn(data presentationData) bool { data.snapToGrid }) }
+
+    fn SetSnapToGrid(self, value bool) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.snapToGrid = value }) }
+
+    fn ShowGrid(self) bool { cells.Read(self.cell, fn(data presentationData) bool { data.showGrid }) }
+
+    fn SetShowGrid(self, value bool) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.showGrid = value }) }
+
+    fn ShowGuides(self) bool { cells.Read(self.cell, fn(data presentationData) bool { data.showGuides }) }
+
+    fn SetShowGuides(self, value bool) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.showGuides = value }) }
+
+    fn ShowRuler(self) bool { cells.Read(self.cell, fn(data presentationData) bool { data.showRuler }) }
+
+    fn SetShowRuler(self, value bool) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.showRuler = value }) }
+
+    fn IdCounter(self) i32 { cells.Read(self.cell, fn(data presentationData) i32 { data.idCounter }) }
+
+    fn SetIdCounter(self, value i32) void { self.cell.Edit(fn(&data presentationData) void capture(value) { data.idCounter = value }) }
+
+    fn Master(self) Master {
+        return self.Masters().At(0)
+    }
+
+    fn Theme(self) Theme {
+        return self.Masters().At(0).Theme()
+    }
+
+    fn Duplicate(self) Presentation {
+        const p = NewPresentation()
+        p.SetWidth(self.Width())
+        p.SetHeight(self.Height())
+        for m in self.Masters().Items() {
+            p.Masters().Add(m.Duplicate())
+        }
+        for s in self.Slides().Items() {
+            p.Slides().Add(s.Duplicate())
+        }
+        p.SetProperties(self.Properties().Duplicate())
+        p.SetLoop(self.Loop())
+        p.SetUseTimings(self.UseTimings())
+        p.SetFooterText(self.FooterText())
+        p.SetDateText(self.DateText())
+        for c in self.CustomShows().Items() {
+            p.CustomShows().Add(c.Duplicate())
+        }
+        p.ExtraParts().AddAll(self.ExtraParts())
+        p.Extras().AddAll(self.Extras())
+        p.Fonts().AddAll(self.Fonts())
+        p.SetEmbedFonts(self.EmbedFonts())
+        p.Warnings().AddAll(self.Warnings())
+        p.SetShowKind(self.ShowKind())
+        p.SetShowFrom(self.ShowFrom())
+        p.SetShowTo(self.ShowTo())
+        p.SetShowCustom(self.ShowCustom())
+        p.SetShowNarration(self.ShowNarration())
+        p.SetShowAnimation(self.ShowAnimation())
+        p.SetPenColor(self.PenColor())
+        p.GuidesX().AddAll(self.GuidesX())
+        p.GuidesY().AddAll(self.GuidesY())
+        p.SetGridSpacing(self.GridSpacing())
+        p.SetSnapToGrid(self.SnapToGrid())
+        p.SetShowGrid(self.ShowGrid())
+        p.SetShowGuides(self.ShowGuides())
+        p.SetShowRuler(self.ShowRuler())
+        return p
+    }
+
+    fn MasterFor(self, s Slide) Master {
+        for m in self.Masters().Items() {
+            if !m.FindLayout(s.LayoutId()).IsNull() return m.Clone()
+        }
+        return self.Masters().At(0)
+    }
+
+    fn LayoutFor(self, s Slide) Layout {
+        for m in self.Masters().Items() {
+            const l = m.FindLayout(s.LayoutId())
+            if !l.IsNull() return l.Clone()
+        }
+        return NoLayout()
+    }
+
+    fn MasterOfLayout(self, l Layout) Master {
+        for m in self.Masters().Items() {
+            if m.Layouts().Contains(l) return m.Clone()
+        }
+        return NoMaster()
+    }
+
+    fn FindLayout(self, id String) Layout {
+        for m in self.Masters().Items() {
+            const l = m.FindLayout(id)
+            if !l.IsNull() return l.Clone()
+        }
+        return NoLayout()
+    }
+
+    fn AllLayouts(self) cells.List<Layout> {
+        const list = cells.Handles<Layout>()
+        for m in self.Masters().Items() {
+            list.AddAll(m.Layouts())
+        }
+        return list
+    }
+
+    fn MaxId(self) i32 {
+        var mx = 0
+        for s in self.Slides().Items() {
+            for e in s.Elements().Items() {
+                mx = numeric.MaxInt(mx, PresentationMaxIn(e))
+            }
+        }
+        for s2 in self.Slides().Items() {
+            SlideReserveUid(s2.Uid())
+        }
+        for m in self.Masters().Items() {
+            for e in m.Elements().Items() {
+                mx = numeric.MaxInt(mx, PresentationMaxIn(e))
+            }
+            for l in m.Layouts().Items() {
+                for e2 in l.Elements().Items() {
+                    mx = numeric.MaxInt(mx, PresentationMaxIn(e2))
+                }
+            }
+        }
+        return mx
+    }
+
+    fn NewId(self) i32 {
+        if self.IdCounter() == 0 {
+            self.SetIdCounter(self.MaxId())
+        }
+        self.SetIdCounter(numeric.MaxInt(self.IdCounter(), self.MaxId()) + 1)
+        return self.IdCounter()
+    }
+
+    fn AssignIds(self, e Element) void {
+        e.SetIdValue(self.NewId())
+        const g = e.AsGroupElement()
+        if !g.IsNull() {
+            for c in g.Children().Items() {
+                self.AssignIds(c)
+            }
+        }
+    }
+
+    fn BackgroundFor(self, s Slide) Fill {
+        if !s.Background().IsNull() return s.Background()
+        const l = self.LayoutFor(s)
+        if !l.IsNull() && !l.Background().IsNull() return l.Background()
+        return self.MasterFor(s).Background()
+    }
+
+    fn InheritedPlaceholder(self, s Slide, layout Layout, m Master, e Element) Element {
+        if e.Placeholder() == PlaceholderKind.None return NoElement()
+        if !s.IsNull() && !layout.IsNull() {
+            const lp = layout.FindPlaceholder(e.Placeholder(), e.PlaceholderIdx())
+            if !lp.IsNull() return lp
+        }
+        if s.IsNull() && !layout.IsNull() return m.FindPlaceholder(e.Placeholder())
+        return m.FindPlaceholder(e.Placeholder())
+    }
+
+    fn PlaceholderChain(self, s Slide, layout Layout, m Master, e Element, chain cells.List<Element>) void {
+        if e.Placeholder() == PlaceholderKind.None return
+        if !s.IsNull() && !layout.IsNull() {
+            const lp = layout.FindPlaceholder(e.Placeholder(), e.PlaceholderIdx())
+            if !lp.IsNull() && !lp.Same(e) {
+                chain.Add(lp.Clone())
+            }
+        }
+        if !s.IsNull() || !layout.IsNull() {
+            const mp = m.FindPlaceholder(e.Placeholder())
+            if !mp.IsNull() && !mp.Same(e) {
+                chain.Add(mp.Clone())
+            }
+        }
+    }
+
+    fn EffectiveGeometry(self, s Slide, layout Layout, m Master, e Element, &x f64, &y f64, &w f64, &h f64) void {
+        x = e.X()
+        y = e.Y()
+        w = e.W()
+        h = e.H()
+        if !e.InheritGeometry() return
+        const chain = cells.Handles<Element>()
+        self.PlaceholderChain(s, layout, m, e, chain)
+        for p in chain.Items() {
+            if !p.InheritGeometry() {
+                x = p.X()
+                y = p.Y()
+                w = p.W()
+                h = p.H()
+                return
+            }
+        }
+    }
+
+    fn BaseStyle(self, m Master, e Element) TextStyle {
+        if e.Placeholder().IsTitle() return m.TitleStyle()
+        if e.Placeholder() == PlaceholderKind.None || e.Placeholder().IsMeta() return m.OtherStyle()
+        return m.BodyStyle()
+    }
+
+    fn LevelStyle(self, s Slide, layout Layout, m Master, e Element, level i32) LevelStyle {
+        const result = NewLevelStyle()
+        result.Overlay(self.BaseStyle(m, e).Level(level))
+        const chain = cells.Handles<Element>()
+        self.PlaceholderChain(s, layout, m, e, chain)
+        for i in range(chain.Size() - 1, 0 - 1, -1) {
+            const sh = chain.At(i).AsShapeElement()
+            if !sh.IsNull() && !sh.ListStyle().IsNull() {
+                result.Overlay(sh.ListStyle().Level(level))
+            }
+        }
+        const ownValue = e.AsShapeElement()
+        if !ownValue.IsNull() && !ownValue.ListStyle().IsNull() {
+            result.Overlay(ownValue.ListStyle().Level(level))
+        }
+        return result
+    }
+
+    fn InheritedBody(self, s Slide, layout Layout, m Master, e Element) TextBody {
+        const chain = cells.Handles<Element>()
+        self.PlaceholderChain(s, layout, m, e, chain)
+        for p in chain.Items() {
+            const body = p.TextBody()
+            if !body.IsNull() && body.AnchorSet() return body.Clone()
+        }
+        return NoTextBody()
+    }
+
+    fn EffectiveAnchor(self, s Slide, layout Layout, m Master, e Element, body TextBody) TextAnchor {
+        if body.AnchorSet() || e.Placeholder() == PlaceholderKind.None return body.Anchor()
+        const ib = self.InheritedBody(s, layout, m, e)
+        if !ib.IsNull() return ib.Anchor()
+        return TextAnchor.Middle if e.Placeholder().IsTitle() else TextAnchor.Top
+    }
+
+    fn ParaStyle(self, ls LevelStyle, p Paragraph, theme Theme) ParaStyle {
+        const ps = NewParaStyle()
+        ps.SetAlign(p.Align() if p.Align() != TextAlign.Inherit else (ls.Align() if ls.Align() != TextAlign.Inherit else TextAlign.Left))
+        const bk = p.Bullet() if p.Bullet() != BulletKind.Inherit else ls.Bullet()
+        ps.SetBullet(BulletKind.None if bk == BulletKind.Inherit else bk)
+        ps.SetBulletChar(p.BulletChar() if p.Bullet() == BulletKind.Char && p.BulletChar() != "" else (ls.BulletChar() if ls.BulletChar() != "" else "•"))
+        ps.SetBulletColor(p.BulletColor())
+        ps.SetMargin(ls.Margin() if ls.Margin() >= 0.0 else 0.0)
+        ps.SetIndent(ls.Indent())
+        if ps.Bullet() == BulletKind.None && p.Bullet() == BulletKind.None && ps.Indent() < 0.0 && ls.Bullet() != BulletKind.None {
+            ps.SetMargin(0.0)
+            ps.SetIndent(0.0)
+        }
+        ps.SetSpaceBefore(p.SpaceBefore() if p.SpaceBefore() >= 0.0 else (ls.SpaceBefore() if ls.SpaceBefore() >= 0.0 else 0.0))
+        ps.SetSpaceAfter(p.SpaceAfter() if p.SpaceAfter() >= 0.0 else (ls.SpaceAfter() if ls.SpaceAfter() >= 0.0 else 0.0))
+        ps.SetLineSpacing(p.LineSpacing() if p.LineSpacing() > 0.0 else (ls.LineSpacing() if ls.LineSpacing() > 0.0 else 1.0))
+        return ps
+    }
+
+    fn RunStyle(self, ls LevelStyle, r TextRun, theme Theme) RunStyle {
+        const rs = NewRunStyle()
+        rs.SetFont(theme.ResolveFont(r.Font() if r.Font() != "" else ls.Font()))
+        rs.SetSize(r.Size() if r.Size() > 0.0 else (ls.Size() if ls.Size() > 0.0 else 18.0))
+        rs.SetBold(r.Bold() == 1 if r.Bold() >= 0 else ls.Bold() == 1)
+        rs.SetItalic(r.Italic() == 1 if r.Italic() >= 0 else ls.Italic() == 1)
+        rs.SetUnderline(r.Underline() == 1 || r.Underline() < 0 && r.Link() != "")
+        rs.SetStrike(r.Strike() == 1)
+        const c = r.Color() if r.Color() != "" else ("hlink" if r.Link() != "" else (ls.Color() if ls.Color() != "" else "tx1"))
+        rs.SetColor(theme.Resolve(c))
+        rs.SetHighlight(r.Highlight())
+        rs.SetBaseline(r.Baseline())
+        rs.SetCaps(ls.Caps())
+        return rs
+    }
+
+    fn SlideByUid(self, uid i32) Slide {
+        for s in self.Slides().Items() {
+            if s.Uid() == uid return s.Clone()
+        }
+        return NoSlide()
+    }
+
+    fn IndexOfUid(self, uid i32) i32 {
+        for i in range(0, self.Slides().Size(), 1) {
+            if self.Slides().At(i).Uid() == uid return i
+        }
+        return -1
+    }
+
+    fn SectionNameOf(self, index i32) String {
+        var i = index
+        while i >= 0 && i < self.Slides().Size() {
+            if !self.Slides().At(i).Section().IsNull() return self.Slides().At(i).Section().Name()
+            i -= 1
+        }
+        return ""
+    }
+
+    fn SectionStart(self, index i32) i32 {
+        var i = index
+        while i >= 0 && i < self.Slides().Size() {
+            if !self.Slides().At(i).Section().IsNull() return i
+            i -= 1
+        }
+        return -1
+    }
+
+    fn SectionEnd(self, start i32) i32 {
+        var i = start + 1
+        while i < self.Slides().Size() && self.Slides().At(i).Section().IsNull() {
+            i += 1
+        }
+        return i
+    }
+
+    fn SectionSlides(self, id String) cells.List<Slide> {
+        const list = cells.Handles<Slide>()
+        var i = 0
+        while i < self.Slides().Size() {
+            if !self.Slides().At(i).Section().IsNull() && self.Slides().At(i).Section().IdValue() == id {
+                const end = self.SectionEnd(i)
+                for k in range(i, end, 1) {
+                    list.Add(self.Slides().At(k))
+                }
+                break
+            }
+            i += 1
+        }
+        return list
+    }
+
+    fn HasSections(self) bool {
+        for s in self.Slides().Items() {
+            if !s.Section().IsNull() return true
+        }
+        return false
+    }
+
+    fn FindCustomShow(self, name String) CustomShow {
+        for c in self.CustomShows().Items() {
+            if c.Name() == name return c.Clone()
+        }
+        return NoCustomShow()
+    }
+
+    fn CommentCount(self) i32 {
+        var n = 0
+        for s in self.Slides().Items() {
+            n += s.Comments().Size()
+        }
+        return n
+    }
+
+    fn SlideNumber(self, s Slide) i32 {
+        return self.Slides().IndexOf(s) + 1
+    }
+
+    fn AspectLabel(self) String {
+        const r = self.Width() / self.Height()
+        if numeric.Abs(r - 16.0 / 9.0) < 0.02 return "16:9"
+        if numeric.Abs(r - 4.0 / 3.0) < 0.02 return "4:3"
+        if numeric.Abs(r - 16.0 / 10.0) < 0.02 return "16:10"
+        return values.General(numeric.Round(self.Width()), 6) + ":" + values.General(numeric.Round(self.Height()), 6)
+    }
+}
+
+fn NoPresentation() Presentation { Presentation { cell = cells.NullCell<presentationData>() } }
+
+fn presentationFields() presentationData {
+
+    presentationData {
+        width = 960.0
+        height = 540.0
+        masters = cells.Handles<Master>()
+        slides = cells.Handles<Slide>()
+        properties = NewDocProperties()
+        loop = false
+        useTimings = true
+        footerText = ""
+        dateText = ""
+        customShows = cells.Handles<CustomShow>()
+        extraParts = cells.Handles<ForeignRel>()
+        extras = cells.Handles<ForeignElement>()
+        fonts = cells.Handles<EmbeddedFont>()
+        embedFonts = false
+        warnings = cells.Texts()
+        showKind = 0
+        showFrom = 0
+        showTo = 0
+        showCustom = ""
+        showNarration = true
+        showAnimation = true
+        penColor = "#ff0000"
+        guidesX = cells.Reals()
+        guidesY = cells.Reals()
+        gridSpacing = 12.0
+        snapToGrid = false
+        showGrid = false
+        showGuides = false
+        showRuler = false
+        idCounter = 0
+    }
+}
+
+fn freshPresentation() Presentation {
+
+    Presentation { cell = cells.NewCell(presentationFields()) }
+}
+
+fn NewPresentation() Presentation {
+    const made = freshPresentation()
+    made
+}
+
+fn PresentationMaxIn(e Element) i32 {
+    var mx = e.IdValue()
+    const g = e.AsGroupElement()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            mx = numeric.MaxInt(mx, PresentationMaxIn(c))
+        }
+    }
+    return mx
+}
+
+struct embeddedFontData {
+    family String
+    regular values.Octets
+    bold values.Octets
+    italic values.Octets
+    boldItalic values.Octets
+}
+
+struct EmbeddedFont implements cells.Handle<EmbeddedFont> {
+    cell cells.Cell<embeddedFontData>
+
+    fn Clone(self) EmbeddedFont { EmbeddedFont { cell = self.cell.Clone() } }
+
+    fn Same(self, other EmbeddedFont) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Family(self) String { cells.Read(self.cell, fn(data embeddedFontData) String { strings.Copy(data.family) }) }
+
+    fn SetFamily(self, value String) void { self.cell.Edit(fn(&data embeddedFontData) void capture(value) { data.family = strings.Copy(value) }) }
+
+    fn Regular(self) values.Octets { cells.Read(self.cell, fn(data embeddedFontData) values.Octets { data.regular.Clone() }) }
+
+    fn SetRegular(self, value values.Octets) void { self.cell.Edit(fn(&data embeddedFontData) void capture(value) { data.regular = value.Clone() }) }
+
+    fn Bold(self) values.Octets { cells.Read(self.cell, fn(data embeddedFontData) values.Octets { data.bold.Clone() }) }
+
+    fn SetBold(self, value values.Octets) void { self.cell.Edit(fn(&data embeddedFontData) void capture(value) { data.bold = value.Clone() }) }
+
+    fn Italic(self) values.Octets { cells.Read(self.cell, fn(data embeddedFontData) values.Octets { data.italic.Clone() }) }
+
+    fn SetItalic(self, value values.Octets) void { self.cell.Edit(fn(&data embeddedFontData) void capture(value) { data.italic = value.Clone() }) }
+
+    fn BoldItalic(self) values.Octets { cells.Read(self.cell, fn(data embeddedFontData) values.Octets { data.boldItalic.Clone() }) }
+
+    fn SetBoldItalic(self, value values.Octets) void { self.cell.Edit(fn(&data embeddedFontData) void capture(value) { data.boldItalic = value.Clone() }) }
+}
+
+fn NoEmbeddedFont() EmbeddedFont { EmbeddedFont { cell = cells.NullCell<embeddedFontData>() } }
+
+fn embeddedFontFields() embeddedFontData {
+
+    embeddedFontData {
+        family = ""
+        regular = values.NoOctets()
+        bold = values.NoOctets()
+        italic = values.NoOctets()
+        boldItalic = values.NoOctets()
+    }
+}
+
+fn freshEmbeddedFont() EmbeddedFont {
+
+    EmbeddedFont { cell = cells.NewCell(embeddedFontFields()) }
+}
+
+fn NewEmbeddedFont(family String, regular values.Octets) EmbeddedFont {
+    const made = freshEmbeddedFont()
+    made.SetFamily(strings.Copy(family))
+    made.SetRegular(regular.Clone())
+    made
+}

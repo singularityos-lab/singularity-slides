@@ -1,0 +1,253 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+enum Kind {
+    AltText
+    NoTitle
+    DuplicateTitle
+    Contrast
+    TableHeader
+    MediaCaptions
+    LinkText
+    ReadingOrder
+}
+
+methods Kind {
+    fn Value(self) i32 {
+        match self {
+            AltText: 0
+            NoTitle: 1
+            DuplicateTitle: 2
+            Contrast: 3
+            TableHeader: 4
+            MediaCaptions: 5
+            LinkText: 6
+            ReadingOrder: 7
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn KindOf(value i32) Kind {
+    if value == 1 return Kind.NoTitle
+    if value == 2 return Kind.DuplicateTitle
+    if value == 3 return Kind.Contrast
+    if value == 4 return Kind.TableHeader
+    if value == 5 return Kind.MediaCaptions
+    if value == 6 return Kind.LinkText
+    if value == 7 return Kind.ReadingOrder
+    Kind.AltText
+}
+
+struct issueData {
+    kind Kind
+    severity i32
+    slide i32
+    element Element
+    title String
+    detail String
+}
+
+struct Issue implements cells.Handle<Issue> {
+    cell cells.Cell<issueData>
+
+    fn Clone(self) Issue { Issue { cell = self.cell.Clone() } }
+
+    fn Same(self, other Issue) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) Kind { cells.Read(self.cell, fn(data issueData) Kind { data.kind }) }
+
+    fn SetKind(self, value Kind) void { self.cell.Edit(fn(&data issueData) void capture(value) { data.kind = value }) }
+
+    fn Severity(self) i32 { cells.Read(self.cell, fn(data issueData) i32 { data.severity }) }
+
+    fn SetSeverity(self, value i32) void { self.cell.Edit(fn(&data issueData) void capture(value) { data.severity = value }) }
+
+    fn Slide(self) i32 { cells.Read(self.cell, fn(data issueData) i32 { data.slide }) }
+
+    fn SetSlide(self, value i32) void { self.cell.Edit(fn(&data issueData) void capture(value) { data.slide = value }) }
+
+    fn Element(self) Element { cells.Read(self.cell, fn(data issueData) Element { data.element.Clone() }) }
+
+    fn SetElement(self, value Element) void { self.cell.Edit(fn(&data issueData) void capture(value) { data.element = value.Clone() }) }
+
+    fn Title(self) String { cells.Read(self.cell, fn(data issueData) String { strings.Copy(data.title) }) }
+
+    fn SetTitle(self, value String) void { self.cell.Edit(fn(&data issueData) void capture(value) { data.title = strings.Copy(value) }) }
+
+    fn Detail(self) String { cells.Read(self.cell, fn(data issueData) String { strings.Copy(data.detail) }) }
+
+    fn SetDetail(self, value String) void { self.cell.Edit(fn(&data issueData) void capture(value) { data.detail = strings.Copy(value) }) }
+}
+
+fn NoIssue() Issue { Issue { cell = cells.NullCell<issueData>() } }
+
+fn issueFields() issueData {
+
+    issueData {
+        kind = Kind.AltText
+        severity = 0
+        slide = 0
+        element = NoElement()
+        title = ""
+        detail = ""
+    }
+}
+
+fn freshIssue() Issue {
+
+    Issue { cell = cells.NewCell(issueFields()) }
+}
+
+fn NewIssue(kind Kind, severity i32, slide i32, element Element, title String, detail String) Issue {
+    const made = freshIssue()
+    made.SetKind(kind)
+    made.SetSeverity(severity)
+    made.SetSlide(slide)
+    made.SetElement(element.Clone())
+    made.SetTitle(strings.Copy(title))
+    made.SetDetail(strings.Copy(detail))
+    made
+}
+
+struct accessibilityCheckData {
+    made bool
+}
+
+struct AccessibilityCheck implements cells.Handle<AccessibilityCheck> {
+    cell cells.Cell<accessibilityCheckData>
+
+    fn Clone(self) AccessibilityCheck { AccessibilityCheck { cell = self.cell.Clone() } }
+
+    fn Same(self, other AccessibilityCheck) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoAccessibilityCheck() AccessibilityCheck { AccessibilityCheck { cell = cells.NullCell<accessibilityCheckData>() } }
+
+fn accessibilityCheckFields() accessibilityCheckData {
+
+    accessibilityCheckData {
+        made = true
+    }
+}
+
+fn freshAccessibilityCheck() AccessibilityCheck {
+
+    AccessibilityCheck { cell = cells.NewCell(accessibilityCheckFields()) }
+}
+
+fn NewAccessibilityCheck() AccessibilityCheck {
+    const made = freshAccessibilityCheck()
+    made
+}
+
+fn AccessibilityCheckContrast(a Rgba, b Rgba) f64 {
+    const la = AccessibilityCheckRel(a)
+    const lb = AccessibilityCheckRel(b)
+    const hi = numeric.Max(la, lb)
+    const lo = numeric.Min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+}
+
+fn AccessibilityCheckChan(c f64) f64 {
+    return c / 12.92 if c <= 0.03928 else numeric.Pow((c + 0.055) / 1.055, 2.4)
+}
+
+fn AccessibilityCheckRel(c Rgba) f64 {
+    return 0.2126 * AccessibilityCheckChan(c.R) + 0.7152 * AccessibilityCheckChan(c.G) + 0.0722 * AccessibilityCheckChan(c.B)
+}
+
+fn AccessibilityCheckNeedsAlt(e Element) bool {
+    if e.Placeholder() != PlaceholderKind.None return false
+    if e.IsImageElement() || e.IsChartElement() || e.IsMediaElement() || e.IsDiagramElement() || e.IsEquationElement() || e.IsZoomElement() return true
+    if e.IsGroupElement() return true
+    const s = e.AsShapeElement()
+    if !s.IsNull() && (s.Text().IsNull() || s.Text().IsEmpty()) && s.Fill().Kind() == FillKind.Image return true
+    return false
+}
+
+fn AccessibilityCheckRun(p Presentation) cells.List<Issue> {
+    const list = cells.Handles<Issue>()
+    const titles = cells.TextMap<i32>(fn(value i32) i32 { value })
+    var i = 0
+    while i < p.Slides().Size() {
+        const s = p.Slides().At(i)
+        const t = cells.Strip(s.Title())
+        if t == "" {
+            list.Add(NewIssue(Kind.NoTitle, 0, i, NoElement(), i18n.TrIn("singularity-slides", "Missing Slide Title"), i18n.TrIn("singularity-slides", "Give every slide a unique title")))
+        } else {
+            if titles.Has(values.Down(t)) {
+                list.Add(NewIssue(Kind.DuplicateTitle, 1, i, s.Placeholder(PlaceholderKind.Title), i18n.TrIn("singularity-slides", "Duplicate Slide Title"), i18n.Fill1(i18n.TrIn("singularity-slides", "Same title as slide %d"), format.I32(values.ValueOr<i32>(titles.Get(values.Down(t)), 0) + 1))))
+            } else {
+                titles.Set(values.Down(t), i)
+            }
+        }
+        const master = p.MasterFor(s)
+        const layout = p.LayoutFor(s)
+        var bg = p.Theme().Resolve("lt1")
+        const bf = p.BackgroundFor(s)
+        if bf.Kind() == FillKind.Solid {
+            bg = master.Theme().Resolve(bf.Color())
+        }
+        for e in s.Elements().Items() {
+            if AccessibilityCheckNeedsAlt(e) && cells.Strip(e.Description()) == "" {
+                list.Add(NewIssue(Kind.AltText, 0, i, e, i18n.TrIn("singularity-slides", "Missing Alternative Text"), e.DisplayName()))
+            }
+            const tb = e.AsTableElement()
+            if !tb.IsNull() && !tb.FirstRow() {
+                list.Add(NewIssue(Kind.TableHeader, 0, i, e, i18n.TrIn("singularity-slides", "No Header Row"), i18n.TrIn("singularity-slides", "Mark the first row of the table as a header")))
+            }
+            const m = e.AsMediaElement()
+            if !m.IsNull() && m.IsVideo() {
+                list.Add(NewIssue(Kind.MediaCaptions, 2, i, e, i18n.TrIn("singularity-slides", "Check Video Captions"), i18n.TrIn("singularity-slides", "Make sure the video includes captions")))
+            }
+            const sh = e.AsShapeElement()
+            if sh.IsNull() || sh.Text().IsNull() || sh.Text().IsEmpty() continue
+            var back = bg
+            if sh.Fill().Kind() == FillKind.Solid {
+                back = master.Theme().Resolve(sh.Fill().Color())
+            }
+            var low = false
+            var vague = false
+            for para in sh.Text().Paragraphs().Items() {
+                const ls = p.LevelStyle(s, layout, master, e, para.Level())
+                for r in para.Runs().Items() {
+                    if cells.Strip(r.Text()) == "" continue
+                    const rs = p.RunStyle(ls, r, master.Theme())
+                    const need = 3.0 if rs.Size() >= 18.0 || rs.Bold() && rs.Size() >= 14.0 else 4.5
+                    if rs.Color().A > 0.5 && AccessibilityCheckContrast(rs.Color(), back) < need {
+                        low = true
+                    }
+                    if r.Link() != "" {
+                        const lt = values.Down(cells.Strip(r.Text()))
+                        if lt == "click here" || lt == "here" || lt == "link" || lt == "more" || strings.StartsWith(lt, "http") {
+                            vague = true
+                        }
+                    }
+                }
+            }
+            if low {
+                list.Add(NewIssue(Kind.Contrast, 1, i, e, i18n.TrIn("singularity-slides", "Hard-to-Read Text Contrast"), e.DisplayName()))
+            }
+            if vague {
+                list.Add(NewIssue(Kind.LinkText, 1, i, e, i18n.TrIn("singularity-slides", "Unclear Hyperlink Text"), i18n.TrIn("singularity-slides", "Use link text that describes the destination")))
+            }
+        }
+        i += 1
+    }
+    return list
+}

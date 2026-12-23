@@ -1,0 +1,522 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import std.format
+import std.text as strings
+
+struct templateData {
+    id String
+    name String
+    description String
+    theme String
+}
+
+struct Template implements cells.Handle<Template> {
+    cell cells.Cell<templateData>
+
+    fn Clone(self) Template { Template { cell = self.cell.Clone() } }
+
+    fn Same(self, other Template) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data templateData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data templateData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data templateData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data templateData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Description(self) String { cells.Read(self.cell, fn(data templateData) String { strings.Copy(data.description) }) }
+
+    fn SetDescription(self, value String) void { self.cell.Edit(fn(&data templateData) void capture(value) { data.description = strings.Copy(value) }) }
+
+    fn Theme(self) String { cells.Read(self.cell, fn(data templateData) String { strings.Copy(data.theme) }) }
+
+    fn SetTheme(self, value String) void { self.cell.Edit(fn(&data templateData) void capture(value) { data.theme = strings.Copy(value) }) }
+}
+
+fn NoTemplate() Template { Template { cell = cells.NullCell<templateData>() } }
+
+fn templateFields() templateData {
+
+    templateData {
+        id = ""
+        name = ""
+        description = ""
+        theme = ""
+    }
+}
+
+fn freshTemplate() Template {
+
+    Template { cell = cells.NewCell(templateFields()) }
+}
+
+fn NewTemplate(id String, name String, description String, theme String) Template {
+    const made = freshTemplate()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made.SetDescription(strings.Copy(description))
+    made.SetTheme(strings.Copy(theme))
+    made
+}
+
+struct templatesData {
+    made bool
+}
+
+struct Templates implements cells.Handle<Templates> {
+    cell cells.Cell<templatesData>
+
+    fn Clone(self) Templates { Templates { cell = self.cell.Clone() } }
+
+    fn Same(self, other Templates) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoTemplates() Templates { Templates { cell = cells.NullCell<templatesData>() } }
+
+fn templatesFields() templatesData {
+
+    templatesData {
+        made = true
+    }
+}
+
+fn freshTemplates() Templates {
+
+    Templates { cell = cells.NewCell(templatesFields()) }
+}
+
+fn NewTemplates() Templates {
+    const made = freshTemplates()
+    made
+}
+
+fn TemplatesAll() cells.List<Template> {
+    const list = cells.Handles<Template>()
+    list.Add(NewTemplate("blank", i18n.TrIn("singularity-slides", "Blank"), i18n.TrIn("singularity-slides", "An empty presentation"), "clean"))
+    list.Add(NewTemplate("pitch", i18n.TrIn("singularity-slides", "Pitch Deck"), i18n.TrIn("singularity-slides", "Problem, solution, market and team"), "vivid"))
+    list.Add(NewTemplate("lecture", i18n.TrIn("singularity-slides", "Lecture"), i18n.TrIn("singularity-slides", "Agenda, sections and a summary"), "paper"))
+    list.Add(NewTemplate("status", i18n.TrIn("singularity-slides", "Project Status"), i18n.TrIn("singularity-slides", "Timeline, tasks and budget"), "forest"))
+    list.Add(NewTemplate("review", i18n.TrIn("singularity-slides", "Quarterly Review"), i18n.TrIn("singularity-slides", "Key figures and charts"), "slate"))
+    list.Add(NewTemplate("portfolio", i18n.TrIn("singularity-slides", "Portfolio"), i18n.TrIn("singularity-slides", "Showcase work with large visuals"), "midnight"))
+    list.Add(NewTemplate("workshop", i18n.TrIn("singularity-slides", "Workshop"), i18n.TrIn("singularity-slides", "Agenda, activities and takeaways"), "coral"))
+    list.Add(NewTemplate("minimal", i18n.TrIn("singularity-slides", "Minimal"), i18n.TrIn("singularity-slides", "Black and white with one accent"), "mono"))
+    return list
+}
+
+fn TemplatesBuild(id String) Presentation {
+    if id == "pitch" return TemplatesPitch()
+    if id == "lecture" return TemplatesLecture()
+    if id == "status" return TemplatesStatus()
+    if id == "review" return TemplatesReview()
+    if id == "portfolio" return TemplatesPortfolio()
+    if id == "workshop" return TemplatesWorkshop()
+    if id == "minimal" return TemplatesMinimal()
+    return FactoryNewPresentation(ThemePresetFind("clean"), 960.0, 540.0)
+}
+
+fn TemplatesSetText(s Slide, k PlaceholderKind, text String, nth i32) void {
+    var seen = 0
+    for e in s.Elements().Items() {
+        if !e.Placeholder().Matches(k) continue
+        const before = seen
+        seen += 1
+        if before < nth continue
+        const sh = e.AsShapeElement()
+        if sh.IsNull() continue
+        sh.Text().SetPlain(text)
+        return
+    }
+}
+
+fn TemplatesBullets(s Slide, lines cells.List<String>, nth i32) void {
+    var seen = 0
+    for e in s.Elements().Items() {
+        if e.Placeholder() != PlaceholderKind.Object && e.Placeholder() != PlaceholderKind.Body continue
+        const before = seen
+        seen += 1
+        if before < nth continue
+        const sh = e.AsShapeElement()
+        sh.Text().Paragraphs().Clear()
+        for l in lines.Items() {
+            const p = NewParagraph("")
+            var t = strings.Copy(l)
+            while strings.StartsWith(t, "  ") {
+                p.SetLevel(p.Level() + 1)
+                t = cells.Substring(t, 2, -1)
+            }
+            p.Runs().Add(NewTextRun(t))
+            sh.Text().Paragraphs().Add(p.Clone())
+        }
+        return
+    }
+}
+
+fn TemplatesAdd(p Presentation, k LayoutKind) Slide {
+    return FactoryAddSlide(p, p.Master().LayoutOfKind(k), p.Slides().Size())
+}
+
+fn TemplatesTransition(p Presentation, k TransitionKind, d Direction) void {
+    for s in p.Slides().Items() {
+        s.Transition().SetKind(k)
+        s.Transition().SetDirection(d)
+    }
+}
+
+fn TemplatesAnimate(s Slide, e Element, effect AnimEffect, trigger AnimTrigger, dir Direction) void {
+    const a = NewAnimation(e.IdValue())
+    a.SetEffect(effect)
+    a.SetTrigger(trigger)
+    a.SetDirection(dir)
+    s.Animations().Add(a.Clone())
+}
+
+fn TemplatesCard(p Presentation, s Slide, x f64, y f64, w f64, h f64, fill String, title String, body String) ShapeElement {
+    const c = FactoryShape(p, ShapeKind.RoundRect, x, y, w, h)
+    c.SetFill(NewFillSolid(fill))
+    c.SetCorner(0.08)
+    c.Text().Paragraphs().Clear()
+    const t = NewParagraph(title)
+    t.SetAlign(TextAlign.Left)
+    t.Runs().At(0).SetBold(1)
+    t.Runs().At(0).SetSize(22.0 * p.Height() / 540.0)
+    c.Text().Paragraphs().Add(t.Clone())
+    const b = NewParagraph(body)
+    b.SetAlign(TextAlign.Left)
+    b.Runs().At(0).SetSize(14.0 * p.Height() / 540.0)
+    b.SetSpaceBefore(6.0)
+    c.Text().Paragraphs().Add(b.Clone())
+    c.Text().SetAnchor(TextAnchor.Top)
+    c.Text().SetInsetLeft(16.0)
+    c.Text().SetInsetRight(16.0)
+    c.Text().SetInsetTop(16.0)
+    s.Elements().Add(c.base.Clone())
+    return c
+}
+
+fn TemplatesChart(p Presentation, s Slide, kind ChartKind, x f64, y f64, w f64, h f64) ChartElement {
+    const c = NewChartElement(kind)
+    c.base.SetGeometry(x, y, w, h)
+    c.SampleData()
+    p.AssignIds(c.base)
+    s.Elements().Add(c.base.Clone())
+    return c
+}
+
+fn TemplatesRemovePlaceholder(s Slide, k PlaceholderKind, nth i32) void {
+    var seen = 0
+    var i = 0
+    while i < s.Elements().Size() {
+        if !s.Elements().At(i).Placeholder().Matches(k) {
+            i += 1
+            continue
+        }
+        const before = seen
+        seen += 1
+        if before < nth {
+            i += 1
+            continue
+        }
+        discard s.Elements().RemoveAt(i)
+        return
+    }
+}
+
+fn TemplatesPitch() Presentation {
+    const p = FactoryNewPresentation(ThemePresetFind("vivid"), 960.0, 540.0)
+    var s = p.Slides().At(0)
+    TemplatesSetText(s, PlaceholderKind.CenterTitle, i18n.TrIn("singularity-slides", "Orbit"), 0)
+    TemplatesSetText(s, PlaceholderKind.Subtitle, i18n.TrIn("singularity-slides", "Groceries delivered in fifteen minutes"), 0)
+    s = TemplatesAdd(p, LayoutKind.TitleContent)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "The Problem"), 0)
+    TemplatesBullets(s, cells.TextsOf([i18n.TrIn("singularity-slides", "Weekly shopping takes more than two hours"), i18n.TrIn("singularity-slides", "Delivery windows are hours long"), i18n.TrIn("singularity-slides", "Small shops cannot reach online customers")]), 0)
+    s = TemplatesAdd(p, LayoutKind.TitleOnly)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Our Solution"), 0)
+    const w = p.Width()
+    const c1 = TemplatesCard(p, s, 60.0, 150.0, (w - 160.0) / 3.0, 280.0, "lt1@0.14", i18n.TrIn("singularity-slides", "Order"), i18n.TrIn("singularity-slides", "Pick from local shops in one app."))
+    const c2 = TemplatesCard(p, s, 80.0 + (w - 160.0) / 3.0, 150.0, (w - 160.0) / 3.0, 280.0, "lt1@0.14", i18n.TrIn("singularity-slides", "Match"), i18n.TrIn("singularity-slides", "The nearest rider takes the order."))
+    const c3 = TemplatesCard(p, s, 100.0 + 2.0 * (w - 160.0) / 3.0, 150.0, (w - 160.0) / 3.0, 280.0, "lt1@0.14", i18n.TrIn("singularity-slides", "Deliver"), i18n.TrIn("singularity-slides", "At your door in fifteen minutes."))
+    TemplatesAnimate(s, c1.base, AnimEffect.Fly, AnimTrigger.OnClick, Direction.FromBottom)
+    TemplatesAnimate(s, c2.base, AnimEffect.Fly, AnimTrigger.AfterPrevious, Direction.FromBottom)
+    TemplatesAnimate(s, c3.base, AnimEffect.Fly, AnimTrigger.AfterPrevious, Direction.FromBottom)
+    s = TemplatesAdd(p, LayoutKind.BigNumber)
+    TemplatesSetText(s, PlaceholderKind.Title, "€4.2B", 0)
+    TemplatesSetText(s, PlaceholderKind.Body, i18n.TrIn("singularity-slides", "Addressable market in our first three cities"), 0)
+    s = TemplatesAdd(p, LayoutKind.TitleOnly)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Growth"), 0)
+    const ch = TemplatesChart(p, s, ChartKind.Column, 60.0, 130.0, w - 120.0, 360.0)
+    ch.Categories().Clear()
+    ch.Series().Clear()
+    for m in cells.TextsOf([i18n.TrIn("singularity-slides", "Jan"), i18n.TrIn("singularity-slides", "Feb"), i18n.TrIn("singularity-slides", "Mar"), i18n.TrIn("singularity-slides", "Apr"), i18n.TrIn("singularity-slides", "May"), i18n.TrIn("singularity-slides", "Jun")]).Items() {
+        ch.Categories().Add(strings.Copy(m))
+    }
+    const ser = NewChartSeries(i18n.TrIn("singularity-slides", "Orders (thousands)"))
+    for v in cells.RealsOf([12.0, 18.0, 26.0, 35.0, 49.0, 64.0]).Items() {
+        ser.Values().Add(v)
+    }
+    ser.SetColor("lt1")
+    ch.Series().Add(ser.Clone())
+    ch.SetDataLabels(true)
+    ch.SetLegend(LegendPosition.None)
+    TemplatesAnimate(s, ch.base, AnimEffect.Wipe, AnimTrigger.AfterPrevious, Direction.FromBottom)
+    s = TemplatesAdd(p, LayoutKind.Section)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Thank You"), 0)
+    TemplatesSetText(s, PlaceholderKind.Body, i18n.TrIn("singularity-slides", "hello@orbit.example"), 0)
+    TemplatesTransition(p, TransitionKind.Push, Direction.FromRight)
+    p.Slides().At(0).Transition().SetKind(TransitionKind.Fade)
+    p.Properties().SetTitle(i18n.TrIn("singularity-slides", "Pitch Deck"))
+    return p
+}
+
+fn TemplatesLecture() Presentation {
+    const p = FactoryNewPresentation(ThemePresetFind("paper"), 960.0, 540.0)
+    var s = p.Slides().At(0)
+    TemplatesSetText(s, PlaceholderKind.CenterTitle, i18n.TrIn("singularity-slides", "Introduction to Astronomy"), 0)
+    TemplatesSetText(s, PlaceholderKind.Subtitle, i18n.TrIn("singularity-slides", "Lecture 1: The Night Sky"), 0)
+    s = TemplatesAdd(p, LayoutKind.TitleContent)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Agenda"), 0)
+    TemplatesBullets(s, cells.TextsOf([i18n.TrIn("singularity-slides", "Constellations and how to find them"), i18n.TrIn("singularity-slides", "The motion of the stars"), "  " + i18n.TrIn("singularity-slides", "Daily and yearly cycles"), i18n.TrIn("singularity-slides", "Planets and the ecliptic"), i18n.TrIn("singularity-slides", "Questions")]), 0)
+    for par in s.Elements().At(1).AsShapeElement().Text().Paragraphs().Items() {
+        par.SetBullet(BulletKind.Number)
+    }
+    s = TemplatesAdd(p, LayoutKind.Section)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Constellations"), 0)
+    TemplatesSetText(s, PlaceholderKind.Body, i18n.TrIn("singularity-slides", "Patterns we draw between the stars"), 0)
+    s = TemplatesAdd(p, LayoutKind.TwoContent)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Northern and Southern Sky"), 0)
+    TemplatesBullets(s, cells.TextsOf([i18n.TrIn("singularity-slides", "Ursa Major"), i18n.TrIn("singularity-slides", "Cassiopeia"), i18n.TrIn("singularity-slides", "Orion"), i18n.TrIn("singularity-slides", "Cygnus")]), 0)
+    TemplatesBullets(s, cells.TextsOf([i18n.TrIn("singularity-slides", "Crux"), i18n.TrIn("singularity-slides", "Centaurus"), i18n.TrIn("singularity-slides", "Carina"), i18n.TrIn("singularity-slides", "Scorpius")]), 1)
+    s = TemplatesAdd(p, LayoutKind.Quote)
+    TemplatesSetText(s, PlaceholderKind.Body, i18n.TrIn("singularity-slides", "Look up at the stars and not down at your feet."), 0)
+    TemplatesSetText(s, PlaceholderKind.Body, i18n.TrIn("singularity-slides", "Stephen Hawking"), 1)
+    s = TemplatesAdd(p, LayoutKind.TitleContent)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Summary"), 0)
+    TemplatesBullets(s, cells.TextsOf([i18n.TrIn("singularity-slides", "Stars rise in the east and set in the west"), i18n.TrIn("singularity-slides", "Constellations help us navigate"), i18n.TrIn("singularity-slides", "Planets wander along the ecliptic")]), 0)
+    s.SetNotes(i18n.TrIn("singularity-slides", "Remind the class about the observation night on Friday."))
+    TemplatesTransition(p, TransitionKind.Fade, Direction.FromRight)
+    p.Properties().SetTitle(i18n.TrIn("singularity-slides", "Lecture"))
+    return p
+}
+
+fn TemplatesStatus() Presentation {
+    const p = FactoryNewPresentation(ThemePresetFind("forest"), 960.0, 540.0)
+    const w = p.Width()
+    var s = p.Slides().At(0)
+    TemplatesSetText(s, PlaceholderKind.CenterTitle, i18n.TrIn("singularity-slides", "Project Status"), 0)
+    TemplatesSetText(s, PlaceholderKind.Subtitle, i18n.TrIn("singularity-slides", "Website redesign, week 12"), 0)
+    s = TemplatesAdd(p, LayoutKind.TitleOnly)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Timeline"), 0)
+    const phases = cells.TextsOf([i18n.TrIn("singularity-slides", "Research"), i18n.TrIn("singularity-slides", "Design"), i18n.TrIn("singularity-slides", "Build"), i18n.TrIn("singularity-slides", "Launch")])
+    const cw = (w - 120.0) / 4.0
+    for i in range(0, 4, 1) {
+        const c = FactoryShape(p, ShapeKind.HomePlate if i == 0 else ShapeKind.Chevron, 60.0 + f64.From(i) * cw, 200.0, cw + 10.0, 90.0)
+        c.SetFill(NewFillSolid("accent1" if i < 2 else ("accent3" if i == 2 else "lt2~0.85")))
+        c.Text().SetPlain(phases.At(i))
+        c.Text().Paragraphs().At(0).SetAlign(TextAlign.Center)
+        c.Text().Paragraphs().At(0).Runs().At(0).SetBold(1)
+        s.Elements().Add(c.base.Clone())
+        TemplatesAnimate(s, c.base, AnimEffect.Wipe, AnimTrigger.OnClick if i == 0 else AnimTrigger.AfterPrevious, Direction.FromLeft)
+    }
+    const note = FactoryTextBox(p, 60.0, 330.0, w - 120.0, i18n.TrIn("singularity-slides", "We are here: building the new checkout."), 18.0)
+    s.Elements().Add(note.base.Clone())
+    s = TemplatesAdd(p, LayoutKind.TitleOnly)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Tasks"), 0)
+    const t = NewTableElement(5, 3, w - 120.0, 48.0)
+    t.base.SetGeometry(60.0, 140.0, w - 120.0, 240.0)
+    const cellsValue = values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-slides", "Task"), i18n.TrIn("singularity-slides", "Owner"), i18n.TrIn("singularity-slides", "Status"), i18n.TrIn("singularity-slides", "Checkout flow"), "Ada", i18n.TrIn("singularity-slides", "In progress"), i18n.TrIn("singularity-slides", "Product pages"), "Luca", i18n.TrIn("singularity-slides", "Done"), i18n.TrIn("singularity-slides", "Search"), "Sara", i18n.TrIn("singularity-slides", "In review"), i18n.TrIn("singularity-slides", "Analytics"), "Marco", i18n.TrIn("singularity-slides", "Not started")]), 3)
+    for r in range(0, 5, 1) {
+        for c in range(0, 3, 1) {
+            t.Cells().At(r).At(c).Text().SetPlain(cellsValue.At(r, c))
+        }
+    }
+    p.AssignIds(t.base)
+    s.Elements().Add(t.base.Clone())
+    s = TemplatesAdd(p, LayoutKind.TitleOnly)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Budget"), 0)
+    const ch = TemplatesChart(p, s, ChartKind.Bar, 60.0, 130.0, w - 120.0, 360.0)
+    ch.Categories().Clear()
+    ch.Series().Clear()
+    for c in phases.Items() {
+        ch.Categories().Add(strings.Copy(c))
+    }
+    const planned = NewChartSeries(i18n.TrIn("singularity-slides", "Planned"))
+    const spent = NewChartSeries(i18n.TrIn("singularity-slides", "Spent"))
+    for v in cells.RealsOf([20.0, 45.0, 80.0, 25.0]).Items() {
+        planned.Values().Add(v)
+    }
+    for v2 in cells.RealsOf([18.0, 49.0, 52.0, 0.0]).Items() {
+        spent.Values().Add(v2)
+    }
+    ch.Series().Add(planned.Clone())
+    ch.Series().Add(spent.Clone())
+    s = TemplatesAdd(p, LayoutKind.TitleContent)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Next Steps"), 0)
+    TemplatesBullets(s, cells.TextsOf([i18n.TrIn("singularity-slides", "Finish checkout by Friday"), i18n.TrIn("singularity-slides", "Usability test with ten customers"), i18n.TrIn("singularity-slides", "Plan the launch campaign")]), 0)
+    TemplatesTransition(p, TransitionKind.Wipe, Direction.FromRight)
+    p.Properties().SetTitle(i18n.TrIn("singularity-slides", "Project Status"))
+    return p
+}
+
+fn TemplatesReview() Presentation {
+    const p = FactoryNewPresentation(ThemePresetFind("slate"), 960.0, 540.0)
+    const w = p.Width()
+    var s = p.Slides().At(0)
+    TemplatesSetText(s, PlaceholderKind.CenterTitle, i18n.TrIn("singularity-slides", "Quarterly Review"), 0)
+    TemplatesSetText(s, PlaceholderKind.Subtitle, i18n.TrIn("singularity-slides", "Third quarter results"), 0)
+    s = TemplatesAdd(p, LayoutKind.TitleOnly)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Key Figures"), 0)
+    const nums = cells.TextsOf(["+18%", "2.4M", "96%"])
+    const labels = cells.TextsOf([i18n.TrIn("singularity-slides", "Revenue growth"), i18n.TrIn("singularity-slides", "Active users"), i18n.TrIn("singularity-slides", "Customer satisfaction")])
+    const cw = (w - 160.0) / 3.0
+    for i in range(0, 3, 1) {
+        const c = TemplatesCard(p, s, 60.0 + f64.From(i) * (cw + 20.0), 170.0, cw, 220.0, "dk2", nums.At(i), labels.At(i))
+        c.Text().Paragraphs().At(0).Runs().At(0).SetSize(54.0)
+        c.Text().Paragraphs().At(0).Runs().At(0).SetColor("accent" + format.I32(i + 1))
+        c.Text().SetAnchor(TextAnchor.Middle)
+        c.base.Shadow().SetEnabled(true)
+        c.base.Shadow().SetBlur(14.0)
+        c.base.Shadow().SetDistance(6.0)
+        TemplatesAnimate(s, c.base, AnimEffect.Zoom, AnimTrigger.OnClick if i == 0 else AnimTrigger.WithPrevious, Direction.FromBottom)
+        s.Animations().At(s.Animations().Size() - 1).SetDelay(f64.From(i) * 0.15)
+    }
+    s = TemplatesAdd(p, LayoutKind.TitleOnly)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Revenue by Month"), 0)
+    const ch = TemplatesChart(p, s, ChartKind.Line, 60.0, 130.0, w - 120.0, 360.0)
+    ch.Categories().Clear()
+    ch.Series().Clear()
+    for m in cells.TextsOf([i18n.TrIn("singularity-slides", "Jul"), i18n.TrIn("singularity-slides", "Aug"), i18n.TrIn("singularity-slides", "Sep")]).Items() {
+        ch.Categories().Add(strings.Copy(m))
+    }
+    const a = NewChartSeries(i18n.TrIn("singularity-slides", "This year"))
+    const b = NewChartSeries(i18n.TrIn("singularity-slides", "Last year"))
+    for v in cells.RealsOf([1.2, 1.5, 1.9]).Items() {
+        a.Values().Add(v)
+    }
+    for v2 in cells.RealsOf([1.0, 1.2, 1.4]).Items() {
+        b.Values().Add(v2)
+    }
+    ch.Series().Add(a.Clone())
+    ch.Series().Add(b.Clone())
+    ch.SetSmooth(true)
+    s = TemplatesAdd(p, LayoutKind.TwoContent)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Where Users Come From"), 0)
+    TemplatesRemovePlaceholder(s, PlaceholderKind.Object, 1)
+    const pie = TemplatesChart(p, s, ChartKind.Doughnut, w / 2.0 + 20.0, 130.0, w / 2.0 - 80.0, 360.0)
+    pie.Categories().Clear()
+    pie.Series().Clear()
+    for c in cells.TextsOf([i18n.TrIn("singularity-slides", "Search"), i18n.TrIn("singularity-slides", "Social"), i18n.TrIn("singularity-slides", "Direct"), i18n.TrIn("singularity-slides", "Email")]).Items() {
+        pie.Categories().Add(strings.Copy(c))
+    }
+    const ps = NewChartSeries(i18n.TrIn("singularity-slides", "Share"))
+    for v3 in cells.RealsOf([42.0, 27.0, 21.0, 10.0]).Items() {
+        ps.Values().Add(v3)
+    }
+    pie.Series().Add(ps.Clone())
+    pie.SetDataLabels(true)
+    pie.SetLegend(LegendPosition.Right)
+    TemplatesBullets(s, cells.TextsOf([i18n.TrIn("singularity-slides", "Search keeps growing"), i18n.TrIn("singularity-slides", "Social doubled since spring"), i18n.TrIn("singularity-slides", "Email is steady")]), 0)
+    TemplatesTransition(p, TransitionKind.Zoom, Direction.FromRight)
+    p.Properties().SetTitle(i18n.TrIn("singularity-slides", "Quarterly Review"))
+    return p
+}
+
+fn TemplatesPortfolio() Presentation {
+    const p = FactoryNewPresentation(ThemePresetFind("midnight"), 960.0, 540.0)
+    const w = p.Width()
+    const h = p.Height()
+    var s = p.Slides().At(0)
+    TemplatesSetText(s, PlaceholderKind.CenterTitle, i18n.TrIn("singularity-slides", "Selected Work"), 0)
+    TemplatesSetText(s, PlaceholderKind.Subtitle, i18n.TrIn("singularity-slides", "Brand and product design, 2020 to 2026"), 0)
+    s = TemplatesAdd(p, LayoutKind.Blank)
+    const grads = values.GridOf<String>(cells.TextsOf(["accent1", "accent5", "accent2", "accent6", "accent3", "accent4"]), 2)
+    const titles = cells.TextsOf([i18n.TrIn("singularity-slides", "Aurora"), i18n.TrIn("singularity-slides", "Tidal"), i18n.TrIn("singularity-slides", "Canopy")])
+    const cw = (w - 160.0) / 3.0
+    for i in range(0, 3, 1) {
+        const c = FactoryShape(p, ShapeKind.RoundRect, 60.0 + f64.From(i) * (cw + 20.0), 70.0, cw, h - 170.0)
+        c.SetFill(NewFillGradient(grads.At(i, 0), grads.At(i, 1), f64.From(60 + i * 30), false))
+        c.SetCorner(0.06)
+        c.Text().SetPlain(titles.At(i))
+        c.Text().SetAnchor(TextAnchor.Bottom)
+        c.Text().SetInsetBottom(18.0)
+        c.Text().Paragraphs().At(0).Runs().At(0).SetSize(26.0)
+        c.Text().Paragraphs().At(0).Runs().At(0).SetBold(1)
+        c.base.Shadow().SetEnabled(true)
+        c.base.Shadow().SetBlur(20.0)
+        c.base.Shadow().SetDistance(10.0)
+        c.base.Shadow().SetOpacity(0.5)
+        s.Elements().Add(c.base.Clone())
+        TemplatesAnimate(s, c.base, AnimEffect.Float, AnimTrigger.OnClick if i == 0 else AnimTrigger.AfterPrevious, Direction.FromBottom)
+    }
+    s = TemplatesAdd(p, LayoutKind.Section)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Aurora"), 0)
+    TemplatesSetText(s, PlaceholderKind.Body, i18n.TrIn("singularity-slides", "A calm identity for a meditation app"), 0)
+    s = TemplatesAdd(p, LayoutKind.Quote)
+    TemplatesSetText(s, PlaceholderKind.Body, i18n.TrIn("singularity-slides", "Design is not just what it looks like. Design is how it works."), 0)
+    TemplatesSetText(s, PlaceholderKind.Body, i18n.TrIn("singularity-slides", "Steve Jobs"), 1)
+    TemplatesTransition(p, TransitionKind.FadeBlack, Direction.FromRight)
+    p.Properties().SetTitle(i18n.TrIn("singularity-slides", "Portfolio"))
+    return p
+}
+
+fn TemplatesWorkshop() Presentation {
+    const p = FactoryNewPresentation(ThemePresetFind("coral"), 960.0, 540.0)
+    const w = p.Width()
+    var s = p.Slides().At(0)
+    TemplatesSetText(s, PlaceholderKind.CenterTitle, i18n.TrIn("singularity-slides", "Design Sprint Workshop"), 0)
+    TemplatesSetText(s, PlaceholderKind.Subtitle, i18n.TrIn("singularity-slides", "Five days from problem to tested prototype"), 0)
+    s = TemplatesAdd(p, LayoutKind.TitleOnly)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "The Week"), 0)
+    const days = cells.TextsOf([i18n.TrIn("singularity-slides", "Map"), i18n.TrIn("singularity-slides", "Sketch"), i18n.TrIn("singularity-slides", "Decide"), i18n.TrIn("singularity-slides", "Prototype"), i18n.TrIn("singularity-slides", "Test")])
+    const cw = (w - 120.0 - f64.From(4 * 16)) / 5.0
+    for i in range(0, 5, 1) {
+        const c = FactoryShape(p, ShapeKind.Ellipse, 60.0 + f64.From(i) * (cw + 16.0), 190.0, cw, cw)
+        c.SetFill(NewFillSolid("accent" + format.I32(i + 1)))
+        c.Text().SetPlain(format.I32(i + 1) + "\n" + days.At(i))
+        for par in c.Text().Paragraphs().Items() {
+            par.SetAlign(TextAlign.Center)
+        }
+        c.Text().Paragraphs().At(0).Runs().At(0).SetSize(32.0)
+        c.Text().Paragraphs().At(0).Runs().At(0).SetBold(1)
+        s.Elements().Add(c.base.Clone())
+        TemplatesAnimate(s, c.base, AnimEffect.Zoom, AnimTrigger.OnClick if i == 0 else AnimTrigger.AfterPrevious, Direction.FromBottom)
+    }
+    s = TemplatesAdd(p, LayoutKind.Comparison)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Roles"), 0)
+    TemplatesSetText(s, PlaceholderKind.Body, i18n.TrIn("singularity-slides", "Decider"), 0)
+    TemplatesBullets(s, cells.TextsOf([i18n.TrIn("singularity-slides", "Makes the final call"), i18n.TrIn("singularity-slides", "Keeps the team focused")]), 1)
+    TemplatesSetText(s, PlaceholderKind.Body, i18n.TrIn("singularity-slides", "Facilitator"), 2)
+    TemplatesBullets(s, cells.TextsOf([i18n.TrIn("singularity-slides", "Runs the schedule"), i18n.TrIn("singularity-slides", "Keeps discussions short")]), 3)
+    s = TemplatesAdd(p, LayoutKind.TitleContent)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Takeaways"), 0)
+    TemplatesBullets(s, cells.TextsOf([i18n.TrIn("singularity-slides", "Start with the long-term goal"), i18n.TrIn("singularity-slides", "Sketch alone, decide together"), i18n.TrIn("singularity-slides", "Test with five real users")]), 0)
+    TemplatesTransition(p, TransitionKind.Cover, Direction.FromBottom)
+    p.Properties().SetTitle(i18n.TrIn("singularity-slides", "Workshop"))
+    return p
+}
+
+fn TemplatesMinimal() Presentation {
+    const p = FactoryNewPresentation(ThemePresetFind("mono"), 960.0, 540.0)
+    var s = p.Slides().At(0)
+    TemplatesSetText(s, PlaceholderKind.CenterTitle, i18n.TrIn("singularity-slides", "Less, but Better"), 0)
+    TemplatesSetText(s, PlaceholderKind.Subtitle, i18n.TrIn("singularity-slides", "Ten principles for good design"), 0)
+    s = TemplatesAdd(p, LayoutKind.TitleContent)
+    TemplatesSetText(s, PlaceholderKind.Title, i18n.TrIn("singularity-slides", "Principles"), 0)
+    TemplatesBullets(s, cells.TextsOf([i18n.TrIn("singularity-slides", "Good design is innovative"), i18n.TrIn("singularity-slides", "Good design makes a product useful"), i18n.TrIn("singularity-slides", "Good design is unobtrusive"), i18n.TrIn("singularity-slides", "Good design is honest")]), 0)
+    s = TemplatesAdd(p, LayoutKind.BigNumber)
+    TemplatesSetText(s, PlaceholderKind.Title, "10", 0)
+    TemplatesSetText(s, PlaceholderKind.Body, i18n.TrIn("singularity-slides", "principles, one idea"), 0)
+    TemplatesTransition(p, TransitionKind.Dissolve, Direction.FromRight)
+    p.Properties().SetTitle(i18n.TrIn("singularity-slides", "Minimal"))
+    return p
+}

@@ -1,0 +1,1010 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.format
+import std.text as strings
+
+enum TextAlign {
+    Inherit
+    Left
+    Center
+    Right
+    Justify
+}
+
+methods TextAlign {
+    fn Value(self) i32 {
+        match self {
+            Inherit: 0
+            Left: 1
+            Center: 2
+            Right: 3
+            Justify: 4
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn TextAlignOf(value i32) TextAlign {
+    if value == 1 return TextAlign.Left
+    if value == 2 return TextAlign.Center
+    if value == 3 return TextAlign.Right
+    if value == 4 return TextAlign.Justify
+    TextAlign.Inherit
+}
+
+enum TextAnchor {
+    Top
+    Middle
+    Bottom
+}
+
+methods TextAnchor {
+    fn Value(self) i32 {
+        match self {
+            Top: 0
+            Middle: 1
+            Bottom: 2
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn TextAnchorOf(value i32) TextAnchor {
+    if value == 1 return TextAnchor.Middle
+    if value == 2 return TextAnchor.Bottom
+    TextAnchor.Top
+}
+
+enum AutoFit {
+    None
+    Shrink
+    Resize
+}
+
+methods AutoFit {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Shrink: 1
+            Resize: 2
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn AutoFitOf(value i32) AutoFit {
+    if value == 1 return AutoFit.Shrink
+    if value == 2 return AutoFit.Resize
+    AutoFit.None
+}
+
+enum BulletKind {
+    Inherit
+    None
+    Char
+    Number
+}
+
+methods BulletKind {
+    fn Value(self) i32 {
+        match self {
+            Inherit: 0
+            None: 1
+            Char: 2
+            Number: 3
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn BulletKindOf(value i32) BulletKind {
+    if value == 1 return BulletKind.None
+    if value == 2 return BulletKind.Char
+    if value == 3 return BulletKind.Number
+    BulletKind.Inherit
+}
+
+enum NumberStyle {
+    ArabicPeriod
+    ArabicParen
+    AlphaLower
+    AlphaUpper
+    RomanLower
+    RomanUpper
+}
+
+methods NumberStyle {
+    fn Value(self) i32 {
+        match self {
+            ArabicPeriod: 0
+            ArabicParen: 1
+            AlphaLower: 2
+            AlphaUpper: 3
+            RomanLower: 4
+            RomanUpper: 5
+        }
+    }
+
+    fn ToOoxml(self) String {
+        match self {
+            ArabicParen: {
+                return "arabicParenR"
+            }
+            AlphaLower: {
+                return "alphaLcPeriod"
+            }
+            AlphaUpper: {
+                return "alphaUcPeriod"
+            }
+            RomanLower: {
+                return "romanLcPeriod"
+            }
+            RomanUpper: {
+                return "romanUcPeriod"
+            }
+            _: {
+                return "arabicPeriod"
+            }
+        }
+    }
+
+    fn Label(self, n i32) String {
+        match self {
+            ArabicParen: {
+                return format.I32(n) + ")"
+            }
+            AlphaLower: {
+                return values.ByteText(values.ByteOfI32(97 + (n - 1) % 26)) + "."
+            }
+            AlphaUpper: {
+                return values.ByteText(values.ByteOfI32(65 + (n - 1) % 26)) + "."
+            }
+            RomanLower: {
+                return NumberStyleRoman(n) + "."
+            }
+            RomanUpper: {
+                return values.Up(NumberStyleRoman(n)) + "."
+            }
+            _: {
+                return format.I32(n) + "."
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn NumberStyleOf(value i32) NumberStyle {
+    if value == 1 return NumberStyle.ArabicParen
+    if value == 2 return NumberStyle.AlphaLower
+    if value == 3 return NumberStyle.AlphaUpper
+    if value == 4 return NumberStyle.RomanLower
+    if value == 5 return NumberStyle.RomanUpper
+    NumberStyle.ArabicPeriod
+}
+
+fn NumberStyleFromOoxml(s String) NumberStyle {
+    if strings.StartsWith(s, "arabicParen") return NumberStyle.ArabicParen
+    if strings.StartsWith(s, "alphaLc") return NumberStyle.AlphaLower
+    if strings.StartsWith(s, "alphaUc") return NumberStyle.AlphaUpper
+    if strings.StartsWith(s, "romanLc") return NumberStyle.RomanLower
+    if strings.StartsWith(s, "romanUc") return NumberStyle.RomanUpper
+    return NumberStyle.ArabicPeriod
+}
+
+fn NumberStyleRoman(n i32) String {
+    var n2 = n
+    const vals = cells.IntsOf([1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1])
+    const syms = cells.TextsOf(["m", "cm", "d", "cd", "c", "xc", "l", "xl", "x", "ix", "v", "iv", "i"])
+    const sb = cells.NewWriter()
+    for i in range(0, vals.Size(), 1) {
+        while n2 >= vals.At(i) {
+            sb.Append(syms.At(i))
+            n2 -= vals.At(i)
+        }
+    }
+    return sb.Text()
+}
+
+struct runEditData {
+    run fn(TextRun) void
+}
+
+struct RunEdit implements cells.Handle<RunEdit> {
+    cell cells.Cell<runEditData>
+
+    fn Clone(self) RunEdit { RunEdit { cell = self.cell.Clone() } }
+
+    fn Same(self, other RunEdit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, run TextRun) void { self.cell.With(fn(data runEditData) void capture(run) { runRunEdit(data.run, run) }) }
+}
+
+fn NoRunEdit() RunEdit { RunEdit { cell = cells.NullCell<runEditData>() } }
+
+fn NewRunEdit($run fn(TextRun) void) RunEdit { RunEdit { cell = cells.NewCell<runEditData>(runEditData { run = run }) } }
+
+fn runRunEdit(call fn(TextRun) void, run TextRun) void { call(run) }
+
+struct paragraphEditData {
+    run fn(Paragraph) void
+}
+
+struct ParagraphEdit implements cells.Handle<ParagraphEdit> {
+    cell cells.Cell<paragraphEditData>
+
+    fn Clone(self) ParagraphEdit { ParagraphEdit { cell = self.cell.Clone() } }
+
+    fn Same(self, other ParagraphEdit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, p Paragraph) void { self.cell.With(fn(data paragraphEditData) void capture(p) { runParagraphEdit(data.run, p) }) }
+}
+
+fn NoParagraphEdit() ParagraphEdit { ParagraphEdit { cell = cells.NullCell<paragraphEditData>() } }
+
+fn NewParagraphEdit($run fn(Paragraph) void) ParagraphEdit { ParagraphEdit { cell = cells.NewCell<paragraphEditData>(paragraphEditData { run = run }) } }
+
+fn runParagraphEdit(call fn(Paragraph) void, p Paragraph) void { call(p) }
+
+struct textRunData {
+    text String
+    bold i32
+    italic i32
+    underline i32
+    strike i32
+    size f64
+    font String
+    color String
+    highlight String
+    baseline i32
+    link String
+    field String
+}
+
+struct TextRun implements cells.Handle<TextRun> {
+    cell cells.Cell<textRunData>
+
+    fn Clone(self) TextRun { TextRun { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextRun) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data textRunData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn Bold(self) i32 { cells.Read(self.cell, fn(data textRunData) i32 { data.bold }) }
+
+    fn SetBold(self, value i32) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.bold = value }) }
+
+    fn Italic(self) i32 { cells.Read(self.cell, fn(data textRunData) i32 { data.italic }) }
+
+    fn SetItalic(self, value i32) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.italic = value }) }
+
+    fn Underline(self) i32 { cells.Read(self.cell, fn(data textRunData) i32 { data.underline }) }
+
+    fn SetUnderline(self, value i32) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.underline = value }) }
+
+    fn Strike(self) i32 { cells.Read(self.cell, fn(data textRunData) i32 { data.strike }) }
+
+    fn SetStrike(self, value i32) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.strike = value }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data textRunData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.size = value }) }
+
+    fn Font(self) String { cells.Read(self.cell, fn(data textRunData) String { strings.Copy(data.font) }) }
+
+    fn SetFont(self, value String) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.font = strings.Copy(value) }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data textRunData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Highlight(self) String { cells.Read(self.cell, fn(data textRunData) String { strings.Copy(data.highlight) }) }
+
+    fn SetHighlight(self, value String) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.highlight = strings.Copy(value) }) }
+
+    fn Baseline(self) i32 { cells.Read(self.cell, fn(data textRunData) i32 { data.baseline }) }
+
+    fn SetBaseline(self, value i32) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.baseline = value }) }
+
+    fn Link(self) String { cells.Read(self.cell, fn(data textRunData) String { strings.Copy(data.link) }) }
+
+    fn SetLink(self, value String) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.link = strings.Copy(value) }) }
+
+    fn Field(self) String { cells.Read(self.cell, fn(data textRunData) String { strings.Copy(data.field) }) }
+
+    fn SetField(self, value String) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.field = strings.Copy(value) }) }
+
+    fn Duplicate(self) TextRun {
+        const r = NewTextRun(self.Text())
+        r.CopyFormat(self)
+        return r
+    }
+
+    fn CopyFormat(self, o TextRun) void {
+        self.SetBold(o.Bold())
+        self.SetItalic(o.Italic())
+        self.SetUnderline(o.Underline())
+        self.SetStrike(o.Strike())
+        self.SetSize(o.Size())
+        self.SetFont(o.Font())
+        self.SetColor(o.Color())
+        self.SetHighlight(o.Highlight())
+        self.SetBaseline(o.Baseline())
+        self.SetLink(o.Link())
+        self.SetField(o.Field())
+    }
+
+    fn SameFormat(self, o TextRun) bool {
+        return self.Bold() == o.Bold() && self.Italic() == o.Italic() && self.Underline() == o.Underline() && self.Strike() == o.Strike() && self.Size() == o.Size() && self.Font() == o.Font() && self.Color() == o.Color() && self.Highlight() == o.Highlight() && self.Baseline() == o.Baseline() && self.Link() == o.Link() && self.Field() == "" && o.Field() == ""
+    }
+}
+
+fn NoTextRun() TextRun { TextRun { cell = cells.NullCell<textRunData>() } }
+
+fn textRunFields() textRunData {
+
+    textRunData {
+        text = ""
+        bold = -1
+        italic = -1
+        underline = -1
+        strike = -1
+        size = 0.0
+        font = ""
+        color = ""
+        highlight = ""
+        baseline = 0
+        link = ""
+        field = ""
+    }
+}
+
+fn freshTextRun() TextRun {
+
+    TextRun { cell = cells.NewCell(textRunFields()) }
+}
+
+fn NewTextRun(text String) TextRun {
+    const made = freshTextRun()
+    made.SetText(strings.Copy(text))
+    made
+}
+
+struct paragraphData {
+    runs cells.List<TextRun>
+    align TextAlign
+    level i32
+    bullet BulletKind
+    bulletChar String
+    bulletColor String
+    numberStyle NumberStyle
+    numberStart i32
+    spaceBefore f64
+    spaceAfter f64
+    lineSpacing f64
+    endFormat TextRun
+}
+
+struct Paragraph implements cells.Handle<Paragraph> {
+    cell cells.Cell<paragraphData>
+
+    fn Clone(self) Paragraph { Paragraph { cell = self.cell.Clone() } }
+
+    fn Same(self, other Paragraph) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Runs(self) cells.List<TextRun> { cells.Read(self.cell, fn(data paragraphData) cells.List<TextRun> { data.runs.Clone() }) }
+
+    fn SetRuns(self, value cells.List<TextRun>) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.runs = value.Clone() }) }
+
+    fn Align(self) TextAlign { cells.Read(self.cell, fn(data paragraphData) TextAlign { data.align }) }
+
+    fn SetAlign(self, value TextAlign) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.align = value }) }
+
+    fn Level(self) i32 { cells.Read(self.cell, fn(data paragraphData) i32 { data.level }) }
+
+    fn SetLevel(self, value i32) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.level = value }) }
+
+    fn Bullet(self) BulletKind { cells.Read(self.cell, fn(data paragraphData) BulletKind { data.bullet }) }
+
+    fn SetBullet(self, value BulletKind) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.bullet = value }) }
+
+    fn BulletChar(self) String { cells.Read(self.cell, fn(data paragraphData) String { strings.Copy(data.bulletChar) }) }
+
+    fn SetBulletChar(self, value String) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.bulletChar = strings.Copy(value) }) }
+
+    fn BulletColor(self) String { cells.Read(self.cell, fn(data paragraphData) String { strings.Copy(data.bulletColor) }) }
+
+    fn SetBulletColor(self, value String) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.bulletColor = strings.Copy(value) }) }
+
+    fn NumberStyle(self) NumberStyle { cells.Read(self.cell, fn(data paragraphData) NumberStyle { data.numberStyle }) }
+
+    fn SetNumberStyle(self, value NumberStyle) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.numberStyle = value }) }
+
+    fn NumberStart(self) i32 { cells.Read(self.cell, fn(data paragraphData) i32 { data.numberStart }) }
+
+    fn SetNumberStart(self, value i32) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.numberStart = value }) }
+
+    fn SpaceBefore(self) f64 { cells.Read(self.cell, fn(data paragraphData) f64 { data.spaceBefore }) }
+
+    fn SetSpaceBefore(self, value f64) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.spaceBefore = value }) }
+
+    fn SpaceAfter(self) f64 { cells.Read(self.cell, fn(data paragraphData) f64 { data.spaceAfter }) }
+
+    fn SetSpaceAfter(self, value f64) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.spaceAfter = value }) }
+
+    fn LineSpacing(self) f64 { cells.Read(self.cell, fn(data paragraphData) f64 { data.lineSpacing }) }
+
+    fn SetLineSpacing(self, value f64) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.lineSpacing = value }) }
+
+    fn EndFormat(self) TextRun { cells.Read(self.cell, fn(data paragraphData) TextRun { data.endFormat.Clone() }) }
+
+    fn SetEndFormat(self, value TextRun) void { self.cell.Edit(fn(&data paragraphData) void capture(value) { data.endFormat = value.Clone() }) }
+
+    fn Duplicate(self) Paragraph {
+        const p = NewParagraph("")
+        for r in self.Runs().Items() {
+            p.Runs().Add(r.Duplicate())
+        }
+        p.CopyFormat(self)
+        p.SetEndFormat(self.EndFormat().Duplicate())
+        return p
+    }
+
+    fn CopyFormat(self, o Paragraph) void {
+        self.SetAlign(o.Align())
+        self.SetLevel(o.Level())
+        self.SetBullet(o.Bullet())
+        self.SetBulletChar(o.BulletChar())
+        self.SetBulletColor(o.BulletColor())
+        self.SetNumberStyle(o.NumberStyle())
+        self.SetNumberStart(o.NumberStart())
+        self.SetSpaceBefore(o.SpaceBefore())
+        self.SetSpaceAfter(o.SpaceAfter())
+        self.SetLineSpacing(o.LineSpacing())
+    }
+
+    fn Text(self) String {
+        const sb = cells.NewWriter()
+        for r in self.Runs().Items() {
+            sb.Append(r.Text())
+        }
+        return sb.Text()
+    }
+
+    fn Normalize(self) void {
+        for i in range(self.Runs().Size() - 1, 0 - 1, -1) {
+            if self.Runs().At(i).Text() == "" && self.Runs().Size() > 1 {
+                discard self.Runs().RemoveAt(i)
+                continue
+            }
+            if i > 0 && self.Runs().At(i - 1).SameFormat(self.Runs().At(i)) {
+                const held = self.Runs().At(i - 1)
+                held.SetText(held.Text() + self.Runs().At(i).Text())
+                discard self.Runs().RemoveAt(i)
+            }
+        }
+    }
+}
+
+fn NoParagraph() Paragraph { Paragraph { cell = cells.NullCell<paragraphData>() } }
+
+fn paragraphFields() paragraphData {
+
+    paragraphData {
+        runs = cells.Handles<TextRun>()
+        align = TextAlign.Inherit
+        level = 0
+        bullet = BulletKind.Inherit
+        bulletChar = ""
+        bulletColor = ""
+        numberStyle = NumberStyle.ArabicPeriod
+        numberStart = 1
+        spaceBefore = -1.0
+        spaceAfter = -1.0
+        lineSpacing = 0.0
+        endFormat = NewTextRun("")
+    }
+}
+
+fn freshParagraph() Paragraph {
+
+    Paragraph { cell = cells.NewCell(paragraphFields()) }
+}
+
+fn NewParagraph(text String) Paragraph {
+    const made = freshParagraph()
+    if text != "" {
+        made.Runs().Add(NewTextRun(text))
+    }
+    made
+}
+
+struct textBodyData {
+    paragraphs cells.List<Paragraph>
+    anchor TextAnchor
+    anchorSet bool
+    insetLeft f64
+    insetTop f64
+    insetRight f64
+    insetBottom f64
+    wrap bool
+    autofit AutoFit
+    fontScale f64
+    lineReduction f64
+    columns i32
+    vertical bool
+}
+
+struct TextBody implements cells.Handle<TextBody> {
+    cell cells.Cell<textBodyData>
+
+    fn Clone(self) TextBody { TextBody { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextBody) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Paragraphs(self) cells.List<Paragraph> { cells.Read(self.cell, fn(data textBodyData) cells.List<Paragraph> { data.paragraphs.Clone() }) }
+
+    fn SetParagraphs(self, value cells.List<Paragraph>) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.paragraphs = value.Clone() }) }
+
+    fn Anchor(self) TextAnchor { cells.Read(self.cell, fn(data textBodyData) TextAnchor { data.anchor }) }
+
+    fn SetAnchor(self, value TextAnchor) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.anchor = value }) }
+
+    fn AnchorSet(self) bool { cells.Read(self.cell, fn(data textBodyData) bool { data.anchorSet }) }
+
+    fn SetAnchorSet(self, value bool) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.anchorSet = value }) }
+
+    fn InsetLeft(self) f64 { cells.Read(self.cell, fn(data textBodyData) f64 { data.insetLeft }) }
+
+    fn SetInsetLeft(self, value f64) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.insetLeft = value }) }
+
+    fn InsetTop(self) f64 { cells.Read(self.cell, fn(data textBodyData) f64 { data.insetTop }) }
+
+    fn SetInsetTop(self, value f64) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.insetTop = value }) }
+
+    fn InsetRight(self) f64 { cells.Read(self.cell, fn(data textBodyData) f64 { data.insetRight }) }
+
+    fn SetInsetRight(self, value f64) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.insetRight = value }) }
+
+    fn InsetBottom(self) f64 { cells.Read(self.cell, fn(data textBodyData) f64 { data.insetBottom }) }
+
+    fn SetInsetBottom(self, value f64) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.insetBottom = value }) }
+
+    fn Wrap(self) bool { cells.Read(self.cell, fn(data textBodyData) bool { data.wrap }) }
+
+    fn SetWrap(self, value bool) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.wrap = value }) }
+
+    fn Autofit(self) AutoFit { cells.Read(self.cell, fn(data textBodyData) AutoFit { data.autofit }) }
+
+    fn SetAutofit(self, value AutoFit) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.autofit = value }) }
+
+    fn FontScale(self) f64 { cells.Read(self.cell, fn(data textBodyData) f64 { data.fontScale }) }
+
+    fn SetFontScale(self, value f64) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.fontScale = value }) }
+
+    fn LineReduction(self) f64 { cells.Read(self.cell, fn(data textBodyData) f64 { data.lineReduction }) }
+
+    fn SetLineReduction(self, value f64) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.lineReduction = value }) }
+
+    fn Columns(self) i32 { cells.Read(self.cell, fn(data textBodyData) i32 { data.columns }) }
+
+    fn SetColumns(self, value i32) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.columns = value }) }
+
+    fn Vertical(self) bool { cells.Read(self.cell, fn(data textBodyData) bool { data.vertical }) }
+
+    fn SetVertical(self, value bool) void { self.cell.Edit(fn(&data textBodyData) void capture(value) { data.vertical = value }) }
+
+    fn Duplicate(self) TextBody {
+        const t = NewTextBody()
+        for p in self.Paragraphs().Items() {
+            t.Paragraphs().Add(p.Duplicate())
+        }
+        t.SetAnchor(self.Anchor())
+        t.SetAnchorSet(self.AnchorSet())
+        t.SetInsetLeft(self.InsetLeft())
+        t.SetInsetTop(self.InsetTop())
+        t.SetInsetRight(self.InsetRight())
+        t.SetInsetBottom(self.InsetBottom())
+        t.SetWrap(self.Wrap())
+        t.SetAutofit(self.Autofit())
+        t.SetFontScale(self.FontScale())
+        t.SetLineReduction(self.LineReduction())
+        t.SetColumns(self.Columns())
+        t.SetVertical(self.Vertical())
+        return t
+    }
+
+    fn SetPlain(self, text String) void {
+        self.Paragraphs().Clear()
+        for line in cells.Split(text, "\n", 0).Items() {
+            self.Paragraphs().Add(NewParagraph(line))
+        }
+        if self.Paragraphs().Size() == 0 {
+            self.Paragraphs().Add(NewParagraph(""))
+        }
+    }
+
+    fn PlainText(self) String {
+        const sb = cells.NewWriter()
+        var i = 0
+        while i < self.Paragraphs().Size() {
+            if i > 0 {
+                sb.Append("\n")
+            }
+            sb.Append(self.Paragraphs().At(i).Text())
+            i += 1
+        }
+        return sb.Text()
+    }
+
+    fn IsEmpty(self) bool {
+        for p in self.Paragraphs().Items() {
+            if p.Text() != "" return false
+        }
+        return true
+    }
+
+    fn ApplyToRuns(self, editValue RunEdit) void {
+        for p in self.Paragraphs().Items() {
+            for r in p.Runs().Items() {
+                editValue.Call(r)
+            }
+            editValue.Call(p.EndFormat())
+        }
+    }
+
+    fn ApplyToParagraphs(self, editValue ParagraphEdit) void {
+        for p in self.Paragraphs().Items() {
+            editValue.Call(p)
+        }
+    }
+
+    fn ReplaceAll(self, find String, replacement String, matchCase bool) i32 {
+        var count = 0
+        for p in self.Paragraphs().Items() {
+            for r in p.Runs().Items() {
+                var n = 0
+                r.SetText(TextBodyReplaceIn(r.Text(), find, replacement, matchCase, &n))
+                count += n
+            }
+        }
+        return count
+    }
+
+    fn FirstRunFormat(self, into TextRun) void {
+        for p in self.Paragraphs().Items() {
+            if p.Runs().Size() > 0 {
+                into.CopyFormat(p.Runs().At(0))
+                return
+            }
+        }
+        if self.Paragraphs().Size() > 0 {
+            into.CopyFormat(self.Paragraphs().At(0).EndFormat())
+        }
+    }
+}
+
+fn NoTextBody() TextBody { TextBody { cell = cells.NullCell<textBodyData>() } }
+
+fn textBodyFields() textBodyData {
+
+    textBodyData {
+        paragraphs = cells.Handles<Paragraph>()
+        anchor = TextAnchor.Top
+        anchorSet = false
+        insetLeft = 7.2
+        insetTop = 3.6
+        insetRight = 7.2
+        insetBottom = 3.6
+        wrap = true
+        autofit = AutoFit.None
+        fontScale = 1.0
+        lineReduction = 0.0
+        columns = 1
+        vertical = false
+    }
+}
+
+fn freshTextBody() TextBody {
+
+    TextBody { cell = cells.NewCell(textBodyFields()) }
+}
+
+fn NewTextBody() TextBody {
+    const made = freshTextBody()
+    made
+}
+
+fn NewTextBodyWithText(text String) TextBody {
+    const made = freshTextBody()
+    made.SetPlain(text)
+    made
+}
+
+fn TextBodyReplaceIn(text String, find String, replacement String, matchCase bool, &count i32) String {
+    count = 0
+    if find == "" return strings.Copy(text)
+    const sb = cells.NewWriter()
+    var hay = strings.Copy(text) if matchCase else platform.CaseFold(text)
+    var needle = strings.Copy(find) if matchCase else platform.CaseFold(find)
+    if cells.Length(hay) != cells.Length(text) {
+        hay = strings.Copy(text)
+        needle = strings.Copy(find)
+    }
+    var pos = 0
+    while true {
+        const i = cells.IndexOf(hay, needle, pos)
+        if i < 0 break
+        sb.Append(cells.Substring(text, pos, i - pos))
+        sb.Append(replacement)
+        pos = i + cells.Length(find)
+        count += 1
+    }
+    sb.Append(cells.Substring(text, pos, -1))
+    return sb.Text()
+}
+
+struct levelStyleData {
+    size f64
+    font String
+    color String
+    bold i32
+    italic i32
+    align TextAlign
+    bullet BulletKind
+    bulletChar String
+    margin f64
+    indent f64
+    spaceBefore f64
+    spaceAfter f64
+    lineSpacing f64
+    caps bool
+}
+
+struct LevelStyle implements cells.Handle<LevelStyle> {
+    cell cells.Cell<levelStyleData>
+
+    fn Clone(self) LevelStyle { LevelStyle { cell = self.cell.Clone() } }
+
+    fn Same(self, other LevelStyle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data levelStyleData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.size = value }) }
+
+    fn Font(self) String { cells.Read(self.cell, fn(data levelStyleData) String { strings.Copy(data.font) }) }
+
+    fn SetFont(self, value String) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.font = strings.Copy(value) }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data levelStyleData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Bold(self) i32 { cells.Read(self.cell, fn(data levelStyleData) i32 { data.bold }) }
+
+    fn SetBold(self, value i32) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.bold = value }) }
+
+    fn Italic(self) i32 { cells.Read(self.cell, fn(data levelStyleData) i32 { data.italic }) }
+
+    fn SetItalic(self, value i32) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.italic = value }) }
+
+    fn Align(self) TextAlign { cells.Read(self.cell, fn(data levelStyleData) TextAlign { data.align }) }
+
+    fn SetAlign(self, value TextAlign) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.align = value }) }
+
+    fn Bullet(self) BulletKind { cells.Read(self.cell, fn(data levelStyleData) BulletKind { data.bullet }) }
+
+    fn SetBullet(self, value BulletKind) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.bullet = value }) }
+
+    fn BulletChar(self) String { cells.Read(self.cell, fn(data levelStyleData) String { strings.Copy(data.bulletChar) }) }
+
+    fn SetBulletChar(self, value String) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.bulletChar = strings.Copy(value) }) }
+
+    fn Margin(self) f64 { cells.Read(self.cell, fn(data levelStyleData) f64 { data.margin }) }
+
+    fn SetMargin(self, value f64) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.margin = value }) }
+
+    fn Indent(self) f64 { cells.Read(self.cell, fn(data levelStyleData) f64 { data.indent }) }
+
+    fn SetIndent(self, value f64) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.indent = value }) }
+
+    fn SpaceBefore(self) f64 { cells.Read(self.cell, fn(data levelStyleData) f64 { data.spaceBefore }) }
+
+    fn SetSpaceBefore(self, value f64) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.spaceBefore = value }) }
+
+    fn SpaceAfter(self) f64 { cells.Read(self.cell, fn(data levelStyleData) f64 { data.spaceAfter }) }
+
+    fn SetSpaceAfter(self, value f64) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.spaceAfter = value }) }
+
+    fn LineSpacing(self) f64 { cells.Read(self.cell, fn(data levelStyleData) f64 { data.lineSpacing }) }
+
+    fn SetLineSpacing(self, value f64) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.lineSpacing = value }) }
+
+    fn Caps(self) bool { cells.Read(self.cell, fn(data levelStyleData) bool { data.caps }) }
+
+    fn SetCaps(self, value bool) void { self.cell.Edit(fn(&data levelStyleData) void capture(value) { data.caps = value }) }
+
+    fn Duplicate(self) LevelStyle {
+        const l = NewLevelStyle()
+        l.SetSize(self.Size())
+        l.SetFont(self.Font())
+        l.SetColor(self.Color())
+        l.SetBold(self.Bold())
+        l.SetItalic(self.Italic())
+        l.SetAlign(self.Align())
+        l.SetBullet(self.Bullet())
+        l.SetBulletChar(self.BulletChar())
+        l.SetMargin(self.Margin())
+        l.SetIndent(self.Indent())
+        l.SetSpaceBefore(self.SpaceBefore())
+        l.SetSpaceAfter(self.SpaceAfter())
+        l.SetLineSpacing(self.LineSpacing())
+        l.SetCaps(self.Caps())
+        return l
+    }
+
+    fn Overlay(self, o LevelStyle) void {
+        if o.Size() > 0.0 {
+            self.SetSize(o.Size())
+        }
+        if o.Font() != "" {
+            self.SetFont(o.Font())
+        }
+        if o.Color() != "" {
+            self.SetColor(o.Color())
+        }
+        if o.Bold() >= 0 {
+            self.SetBold(o.Bold())
+        }
+        if o.Italic() >= 0 {
+            self.SetItalic(o.Italic())
+        }
+        if o.Align() != TextAlign.Inherit {
+            self.SetAlign(o.Align())
+        }
+        if o.Bullet() != BulletKind.Inherit {
+            self.SetBullet(o.Bullet())
+            self.SetBulletChar(o.BulletChar())
+        }
+        if o.Margin() >= 0.0 {
+            self.SetMargin(o.Margin())
+            self.SetIndent(o.Indent())
+        }
+        if o.SpaceBefore() >= 0.0 {
+            self.SetSpaceBefore(o.SpaceBefore())
+        }
+        if o.SpaceAfter() >= 0.0 {
+            self.SetSpaceAfter(o.SpaceAfter())
+        }
+        if o.LineSpacing() > 0.0 {
+            self.SetLineSpacing(o.LineSpacing())
+        }
+    }
+
+    fn IsEmpty(self) bool {
+        return self.Size() <= 0.0 && self.Font() == "" && self.Color() == "" && self.Bold() < 0 && self.Italic() < 0 && self.Align() == TextAlign.Inherit && self.Bullet() == BulletKind.Inherit && self.Margin() < 0.0 && self.SpaceBefore() < 0.0 && self.SpaceAfter() < 0.0 && self.LineSpacing() <= 0.0
+    }
+}
+
+fn NoLevelStyle() LevelStyle { LevelStyle { cell = cells.NullCell<levelStyleData>() } }
+
+fn levelStyleFields() levelStyleData {
+
+    levelStyleData {
+        size = 0.0
+        font = ""
+        color = ""
+        bold = -1
+        italic = -1
+        align = TextAlign.Inherit
+        bullet = BulletKind.Inherit
+        bulletChar = ""
+        margin = -1.0
+        indent = 0.0
+        spaceBefore = -1.0
+        spaceAfter = -1.0
+        lineSpacing = 0.0
+        caps = false
+    }
+}
+
+fn freshLevelStyle() LevelStyle {
+
+    LevelStyle { cell = cells.NewCell(levelStyleFields()) }
+}
+
+fn NewLevelStyle() LevelStyle {
+    const made = freshLevelStyle()
+    made
+}
+
+struct textStyleData {
+    levels cells.List<LevelStyle>
+}
+
+struct TextStyle implements cells.Handle<TextStyle> {
+    cell cells.Cell<textStyleData>
+
+    fn Clone(self) TextStyle { TextStyle { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextStyle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Levels(self) cells.List<LevelStyle> { cells.Read(self.cell, fn(data textStyleData) cells.List<LevelStyle> { data.levels.Clone() }) }
+
+    fn SetLevels(self, value cells.List<LevelStyle>) void { self.cell.Edit(fn(&data textStyleData) void capture(value) { data.levels = value.Clone() }) }
+
+    fn Duplicate(self) TextStyle {
+        const t = NewTextStyle()
+        for i in range(0, 9, 1) {
+            t.Levels().Set(i, self.Levels().At(i).Duplicate())
+        }
+        return t
+    }
+
+    fn Level(self, i i32) LevelStyle {
+        return self.Levels().At(numeric.ClampInt(i, 0, 8))
+    }
+
+    fn IsEmpty(self) bool {
+        for l in self.Levels().Items() {
+            if !l.IsEmpty() return false
+        }
+        return true
+    }
+}
+
+fn NoTextStyle() TextStyle { TextStyle { cell = cells.NullCell<textStyleData>() } }
+
+fn textStyleFields() textStyleData {
+    const items = cells.Handles<LevelStyle>()
+    items.Resize(9, NoLevelStyle())
+    textStyleData {
+        levels = items.Clone()
+    }
+}
+
+fn freshTextStyle() TextStyle {
+
+    TextStyle { cell = cells.NewCell(textStyleFields()) }
+}
+
+fn NewTextStyle() TextStyle {
+    const made = freshTextStyle()
+    for i in range(0, 9, 1) {
+        made.Levels().Set(i, NewLevelStyle())
+    }
+    made
+}

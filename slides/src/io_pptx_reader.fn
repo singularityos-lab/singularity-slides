@@ -1,0 +1,4094 @@
+package slides
+
+import sinty.cells
+import sinty.chartdoc
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sinty.xmldoc
+import std.format
+import std.text as strings
+
+struct pptxReaderRelData {
+    typeValue String
+    target String
+    external bool
+}
+
+struct PptxReaderRel implements cells.Handle<PptxReaderRel> {
+    cell cells.Cell<pptxReaderRelData>
+
+    fn Clone(self) PptxReaderRel { PptxReaderRel { cell = self.cell.Clone() } }
+
+    fn Same(self, other PptxReaderRel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Type(self) String { cells.Read(self.cell, fn(data pptxReaderRelData) String { strings.Copy(data.typeValue) }) }
+
+    fn SetType(self, value String) void { self.cell.Edit(fn(&data pptxReaderRelData) void capture(value) { data.typeValue = strings.Copy(value) }) }
+
+    fn Target(self) String { cells.Read(self.cell, fn(data pptxReaderRelData) String { strings.Copy(data.target) }) }
+
+    fn SetTarget(self, value String) void { self.cell.Edit(fn(&data pptxReaderRelData) void capture(value) { data.target = strings.Copy(value) }) }
+
+    fn External(self) bool { cells.Read(self.cell, fn(data pptxReaderRelData) bool { data.external }) }
+
+    fn SetExternal(self, value bool) void { self.cell.Edit(fn(&data pptxReaderRelData) void capture(value) { data.external = value }) }
+}
+
+fn NoPptxReaderRel() PptxReaderRel { PptxReaderRel { cell = cells.NullCell<pptxReaderRelData>() } }
+
+fn pptxReaderRelFields() pptxReaderRelData {
+
+    pptxReaderRelData {
+        typeValue = ""
+        target = ""
+        external = false
+    }
+}
+
+fn freshPptxReaderRel() PptxReaderRel {
+
+    PptxReaderRel { cell = cells.NewCell(pptxReaderRelFields()) }
+}
+
+fn NewPptxReaderRel() PptxReaderRel {
+    const made = freshPptxReaderRel()
+    made
+}
+
+struct xformData {
+    sx f64
+    sy f64
+    tx f64
+    ty f64
+}
+
+struct Xform implements cells.Handle<Xform> {
+    cell cells.Cell<xformData>
+
+    fn Clone(self) Xform { Xform { cell = self.cell.Clone() } }
+
+    fn Same(self, other Xform) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Sx(self) f64 { cells.Read(self.cell, fn(data xformData) f64 { data.sx }) }
+
+    fn SetSx(self, value f64) void { self.cell.Edit(fn(&data xformData) void capture(value) { data.sx = value }) }
+
+    fn Sy(self) f64 { cells.Read(self.cell, fn(data xformData) f64 { data.sy }) }
+
+    fn SetSy(self, value f64) void { self.cell.Edit(fn(&data xformData) void capture(value) { data.sy = value }) }
+
+    fn Tx(self) f64 { cells.Read(self.cell, fn(data xformData) f64 { data.tx }) }
+
+    fn SetTx(self, value f64) void { self.cell.Edit(fn(&data xformData) void capture(value) { data.tx = value }) }
+
+    fn Ty(self) f64 { cells.Read(self.cell, fn(data xformData) f64 { data.ty }) }
+
+    fn SetTy(self, value f64) void { self.cell.Edit(fn(&data xformData) void capture(value) { data.ty = value }) }
+
+    fn X(self, v f64) f64 {
+        return v * self.Sx() + self.Tx()
+    }
+
+    fn Y(self, v f64) f64 {
+        return v * self.Sy() + self.Ty()
+    }
+}
+
+fn NoXform() Xform { Xform { cell = cells.NullCell<xformData>() } }
+
+fn xformFields() xformData {
+
+    xformData {
+        sx = 1.0
+        sy = 1.0
+        tx = 0.0
+        ty = 0.0
+    }
+}
+
+fn freshXform() Xform {
+
+    Xform { cell = cells.NewCell(xformFields()) }
+}
+
+fn NewXform() Xform {
+    const made = freshXform()
+    made
+}
+
+struct pptxReaderData {
+    zip ZipReader
+    pres Presentation
+    layoutByPart cells.Map<String, Layout>
+    masterMaps cells.Map<Master, cells.Map<String, String>>
+    masterWidths cells.Map<Master, cells.List<f64>>
+    layoutIds cells.Set<String>
+    part String
+    rels cells.Map<String, PptxReaderRel>
+    clrMap cells.Map<String, String>
+    lineWidths cells.List<f64>
+    phColor String
+    layoutCounter i32
+    ctDefaults cells.Map<String, String>
+    ctOverrides cells.Map<String, String>
+    foreignCache cells.Map<String, ForeignPart>
+    uidByPart cells.Map<String, i32>
+    partBySldid cells.Map<String, String>
+    pendingActions cells.List<ClickAction>
+    pendingLinks cells.List<TextRun>
+    authorNames cells.Map<String, String>
+    authorInitials cells.Map<String, String>
+    customShowNames cells.Map<String, String>
+    currentSlide Slide
+    mediaById cells.Map<i32, MediaElement>
+    foreignCount i32
+    pendingZoom cells.Map<ZoomElement, String>
+}
+
+struct PptxReader implements cells.Handle<PptxReader> {
+    cell cells.Cell<pptxReaderData>
+
+    fn Clone(self) PptxReader { PptxReader { cell = self.cell.Clone() } }
+
+    fn Same(self, other PptxReader) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Zip(self) ZipReader { cells.Read(self.cell, fn(data pptxReaderData) ZipReader { data.zip.Clone() }) }
+
+    fn SetZip(self, value ZipReader) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.zip = value.Clone() }) }
+
+    fn Pres(self) Presentation { cells.Read(self.cell, fn(data pptxReaderData) Presentation { data.pres.Clone() }) }
+
+    fn SetPres(self, value Presentation) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.pres = value.Clone() }) }
+
+    fn LayoutByPart(self) cells.Map<String, Layout> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<String, Layout> { data.layoutByPart.Clone() }) }
+
+    fn SetLayoutByPart(self, value cells.Map<String, Layout>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.layoutByPart = value.Clone() }) }
+
+    fn MasterMaps(self) cells.Map<Master, cells.Map<String, String>> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<Master, cells.Map<String, String>> { data.masterMaps.Clone() }) }
+
+    fn SetMasterMaps(self, value cells.Map<Master, cells.Map<String, String>>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.masterMaps = value.Clone() }) }
+
+    fn MasterWidths(self) cells.Map<Master, cells.List<f64>> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<Master, cells.List<f64>> { data.masterWidths.Clone() }) }
+
+    fn SetMasterWidths(self, value cells.Map<Master, cells.List<f64>>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.masterWidths = value.Clone() }) }
+
+    fn LayoutIds(self) cells.Set<String> { cells.Read(self.cell, fn(data pptxReaderData) cells.Set<String> { data.layoutIds.Clone() }) }
+
+    fn SetLayoutIds(self, value cells.Set<String>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.layoutIds = value.Clone() }) }
+
+    fn Part(self) String { cells.Read(self.cell, fn(data pptxReaderData) String { strings.Copy(data.part) }) }
+
+    fn SetPart(self, value String) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.part = strings.Copy(value) }) }
+
+    fn Rels(self) cells.Map<String, PptxReaderRel> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<String, PptxReaderRel> { data.rels.Clone() }) }
+
+    fn SetRels(self, value cells.Map<String, PptxReaderRel>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.rels = value.Clone() }) }
+
+    fn ClrMap(self) cells.Map<String, String> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<String, String> { data.clrMap.Clone() }) }
+
+    fn SetClrMap(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.clrMap = value.Clone() }) }
+
+    fn LineWidths(self) cells.List<f64> { cells.Read(self.cell, fn(data pptxReaderData) cells.List<f64> { data.lineWidths.Clone() }) }
+
+    fn SetLineWidths(self, value cells.List<f64>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.lineWidths = value.Clone() }) }
+
+    fn PhColor(self) String { cells.Read(self.cell, fn(data pptxReaderData) String { strings.Copy(data.phColor) }) }
+
+    fn SetPhColor(self, value String) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.phColor = strings.Copy(value) }) }
+
+    fn LayoutCounter(self) i32 { cells.Read(self.cell, fn(data pptxReaderData) i32 { data.layoutCounter }) }
+
+    fn SetLayoutCounter(self, value i32) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.layoutCounter = value }) }
+
+    fn CtDefaults(self) cells.Map<String, String> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<String, String> { data.ctDefaults.Clone() }) }
+
+    fn SetCtDefaults(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.ctDefaults = value.Clone() }) }
+
+    fn CtOverrides(self) cells.Map<String, String> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<String, String> { data.ctOverrides.Clone() }) }
+
+    fn SetCtOverrides(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.ctOverrides = value.Clone() }) }
+
+    fn ForeignCache(self) cells.Map<String, ForeignPart> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<String, ForeignPart> { data.foreignCache.Clone() }) }
+
+    fn SetForeignCache(self, value cells.Map<String, ForeignPart>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.foreignCache = value.Clone() }) }
+
+    fn UidByPart(self) cells.Map<String, i32> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<String, i32> { data.uidByPart.Clone() }) }
+
+    fn SetUidByPart(self, value cells.Map<String, i32>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.uidByPart = value.Clone() }) }
+
+    fn PartBySldid(self) cells.Map<String, String> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<String, String> { data.partBySldid.Clone() }) }
+
+    fn SetPartBySldid(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.partBySldid = value.Clone() }) }
+
+    fn PendingActions(self) cells.List<ClickAction> { cells.Read(self.cell, fn(data pptxReaderData) cells.List<ClickAction> { data.pendingActions.Clone() }) }
+
+    fn SetPendingActions(self, value cells.List<ClickAction>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.pendingActions = value.Clone() }) }
+
+    fn PendingLinks(self) cells.List<TextRun> { cells.Read(self.cell, fn(data pptxReaderData) cells.List<TextRun> { data.pendingLinks.Clone() }) }
+
+    fn SetPendingLinks(self, value cells.List<TextRun>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.pendingLinks = value.Clone() }) }
+
+    fn AuthorNames(self) cells.Map<String, String> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<String, String> { data.authorNames.Clone() }) }
+
+    fn SetAuthorNames(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.authorNames = value.Clone() }) }
+
+    fn AuthorInitials(self) cells.Map<String, String> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<String, String> { data.authorInitials.Clone() }) }
+
+    fn SetAuthorInitials(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.authorInitials = value.Clone() }) }
+
+    fn CustomShowNames(self) cells.Map<String, String> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<String, String> { data.customShowNames.Clone() }) }
+
+    fn SetCustomShowNames(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.customShowNames = value.Clone() }) }
+
+    fn CurrentSlide(self) Slide { cells.Read(self.cell, fn(data pptxReaderData) Slide { data.currentSlide.Clone() }) }
+
+    fn SetCurrentSlide(self, value Slide) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.currentSlide = value.Clone() }) }
+
+    fn MediaById(self) cells.Map<i32, MediaElement> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<i32, MediaElement> { data.mediaById.Clone() }) }
+
+    fn SetMediaById(self, value cells.Map<i32, MediaElement>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.mediaById = value.Clone() }) }
+
+    fn ForeignCount(self) i32 { cells.Read(self.cell, fn(data pptxReaderData) i32 { data.foreignCount }) }
+
+    fn SetForeignCount(self, value i32) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.foreignCount = value }) }
+
+    fn PendingZoom(self) cells.Map<ZoomElement, String> { cells.Read(self.cell, fn(data pptxReaderData) cells.Map<ZoomElement, String> { data.pendingZoom.Clone() }) }
+
+    fn SetPendingZoom(self, value cells.Map<ZoomElement, String>) void { self.cell.Edit(fn(&data pptxReaderData) void capture(value) { data.pendingZoom = value.Clone() }) }
+
+    fn Load(self, path String) Result<xmldoc.Document, values.Fault> {
+        const got = self.Zip().ReadText(path) else fault { return .Err(fault) }
+        const text = cells.CopyOption(got)
+        if text.IsNone() return .Ok(xmldoc.NoDocument())
+        const doc = xmldoc.Parse(cells.OrEmpty(text), ((xmldoc.NoNet() | xmldoc.Huge()) | xmldoc.NoError()) | xmldoc.NoWarning())
+        if doc.IsNull() || doc.Root().IsNull() {
+            if !doc.IsNull() {
+            }
+            return .Err(values.NewFault("Singularity.Apps.Slides.FormatError.INVALID", i18n.Fill1(i18n.TrIn("singularity-slides", "The presentation contains a damaged part: %s"), path)))
+        }
+        return .Ok(doc)
+    }
+
+    fn LoadRels(self, path String) Result<cells.Map<String, PptxReaderRel>, values.Fault> {
+        const map = cells.TextMap<PptxReaderRel>(fn(value PptxReaderRel) PptxReaderRel { value.Clone() })
+        var doc = xmldoc.NoDocument()
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Load(OoxmlRelsRelsPath(path)) else fault {
+                failure = .Some(fault)
+                break
+            }
+            doc = got.Clone()
+            break
+        }
+        match failure {
+            Some(e): {
+                return .Ok(map)
+            }
+            None: {}
+        }
+        if doc.IsNull() return .Ok(map)
+        for n in XmlInElements(doc.Root(), .Some("Relationship")).Items() {
+            const r = NewPptxReaderRel()
+            r.SetType(cells.Or(XmlInAttr(n, "Type"), ""))
+            const target = cells.Or(XmlInAttr(n, "Target"), "")
+            r.SetExternal(cells.IsText(XmlInAttr(n, "TargetMode"), "External"))
+            r.SetTarget(strings.Copy(target) if r.External() else OoxmlRelsResolve(path, target))
+            const id = XmlInAttr(n, "Id")
+            if !id.IsNone() {
+                map.Set(cells.OrEmpty(id), r.Clone())
+            }
+        }
+        return .Ok(map)
+    }
+
+    fn Enter(self, path String) Result<bool, values.Fault> {
+        self.SetPart(strings.Copy(path))
+        const got = self.LoadRels(path) else fault { return .Err(fault) }
+        self.SetRels(got.Clone())
+        .Ok(true)
+    }
+
+    fn RelTarget(self, id Option<String>) Option<String> {
+        if id.IsNone() || !self.Rels().Has(cells.OrEmpty(id)) return .None
+        return .Some(values.ValueOr<PptxReaderRel>(self.Rels().Get(cells.OrEmpty(id)), NoPptxReaderRel()).Target())
+    }
+
+    fn Read(self) Result<Presentation, values.Fault> {
+        self.SetPres(NewPresentation())
+        self.LoadContentTypes()
+        const got = self.LoadRels("") else fault { return .Err(fault) }
+        const rootRels = got.Clone()
+        var presPath = "ppt/presentation.xml"
+        for r in rootRels.Values().Items() {
+            if strings.EndsWith(r.Type(), "/officeDocument") {
+                presPath = r.Target()
+            }
+        }
+        const done = self.Enter(presPath) else fault { return .Err(fault) }
+        discard done
+        const presRels = self.Rels()
+        const got2 = self.Load(presPath) else fault { return .Err(fault) }
+        const doc = got2.Clone()
+        if doc.IsNull() {
+            return .Err(values.NewFault("Singularity.Apps.Slides.FormatError.INVALID", i18n.TrIn("singularity-slides", "The file is not a PowerPoint presentation.")))
+        }
+        const root = doc.Root()
+        const sz = XmlInChild(root, "sldSz")
+        if !sz.IsNull() {
+            self.Pres().SetWidth(OoxmlPt(PptxReaderLattr(sz, "cx", 12192000)))
+            self.Pres().SetHeight(OoxmlPt(PptxReaderLattr(sz, "cy", 6858000)))
+        }
+        const masterPaths = cells.Texts()
+        for m in XmlInElements(XmlInChild(root, "sldMasterIdLst"), .Some("sldMasterId")).Items() {
+            const t Option<String> = .Some(values.ValueOr<PptxReaderRel>(presRels.Get(cells.OrEmpty(PptxReaderRid(m, "id"))), NoPptxReaderRel()).Target()) if presRels.Has(cells.Or(PptxReaderRid(m, "id"), "")) else .None
+            if !t.IsNone() {
+                masterPaths.Add(cells.OrEmpty(t))
+            }
+        }
+        if masterPaths.Size() == 0 {
+            for r2 in presRels.Values().Items() {
+                if strings.EndsWith(r2.Type(), "/slideMaster") {
+                    masterPaths.Add(r2.Target())
+                }
+            }
+        }
+        const slidePaths = cells.Texts()
+        const slideNumbers = cells.NewList<i64>(fn(value i64) i64 { value }, fn(left i64, right i64) bool { left == right })
+        for s in XmlInElements(XmlInChild(root, "sldIdLst"), .Some("sldId")).Items() {
+            const id = PptxReaderRid(s, "id")
+            if !id.IsNone() && presRels.Has(cells.OrEmpty(id)) {
+                slidePaths.Add(values.ValueOr<PptxReaderRel>(presRels.Get(cells.OrEmpty(id)), NoPptxReaderRel()).Target())
+                slideNumbers.Add(values.LongOfF64(XmlInDoubleAttr(s, "id", 0.0)))
+                self.PartBySldid().Set(cells.Or(XmlInAttr(s, "id"), ""), values.ValueOr<PptxReaderRel>(presRels.Get(cells.OrEmpty(id)), NoPptxReaderRel()).Target())
+            }
+        }
+        var sectionsXml Option<String> = .None
+        var showsXml Option<String> = .None
+        const showsNode = XmlInChild(root, "custShowLst")
+        if !showsNode.IsNull() {
+            showsXml = .Some(XmlInSerialize(showsNode))
+        }
+        for e in XmlInElements(XmlInChild(root, "extLst"), .Some("ext")).Items() {
+            if cells.IsText(XmlInAttr(e, "uri"), OoxmlExtSections()) {
+                const sl = XmlInChild(e, "sectionLst")
+                if !sl.IsNull() {
+                    sectionsXml = .Some(XmlInSerialize(sl))
+                }
+            }
+        }
+        for c in XmlInElements(root, .None).Items() {
+            const subject = c.Name()
+            if subject == "sldMasterIdLst" || subject == "notesMasterIdLst" || subject == "handoutMasterIdLst" || subject == "sldIdLst" || subject == "sldSz" || subject == "notesSz" || subject == "defaultTextStyle" || subject == "extLst" || subject == "custShowLst" || subject == "embeddedFontLst" {
+            }
+            if subject != "sldMasterIdLst" && subject != "notesMasterIdLst" && subject != "handoutMasterIdLst" && subject != "sldIdLst" && subject != "sldSz" && subject != "notesSz" && subject != "defaultTextStyle" && subject != "extLst" && subject != "custShowLst" && subject != "embeddedFontLst" {
+                self.Pres().Extras().Add(self.MakeExtra(c))
+            }
+        }
+        for e2 in XmlInElements(XmlInChild(root, "extLst"), .Some("ext")).Items() {
+            const uri = cells.Or(XmlInAttr(e2, "uri"), "")
+            if uri == OoxmlExtSections() || uri == OoxmlExtUri() continue
+            self.Pres().Extras().Add(self.MakeExtra(e2))
+        }
+        self.ReadFonts(XmlInChild(root, "embeddedFontLst"))
+        var defaultStyle = NoTextStyle()
+        const dts = XmlInChild(root, "defaultTextStyle")
+        if !dts.IsNull() {
+            defaultStyle = self.ParseLst(dts)
+        }
+        const ext = self.FindExt(root)
+        if !ext.IsNull() {
+            const hf = XmlInChild(ext, "headerFooter")
+            if !hf.IsNull() {
+                self.Pres().SetFooterText(cells.Or(XmlInAttr(hf, "footer"), ""))
+                self.Pres().SetDateText(cells.Or(XmlInAttr(hf, "date"), ""))
+            }
+        }
+        for mp in masterPaths.Items() {
+            const done2 = self.ReadMaster(mp) else fault { return .Err(fault) }
+            discard done2
+        }
+        if self.Pres().Masters().Size() == 0 {
+            self.Pres().Masters().Add(FactoryBuildMaster(ThemePresetAll().At(0), self.Pres().Width(), self.Pres().Height()))
+        }
+        if !defaultStyle.IsNull() {
+            for m2 in self.Pres().Masters().Items() {
+                if m2.OtherStyle().IsEmpty() {
+                    m2.SetOtherStyle(defaultStyle.Duplicate())
+                }
+            }
+        }
+        for r2 in presRels.Values().Items() {
+            if strings.EndsWith(r2.Type(), "/presProps") {
+                const done2 = self.ReadPresProps(r2.Target()) else fault { return .Err(fault) }
+                discard done2
+            } else {
+                if r2.Type() == OoxmlRelCommentAuthors() {
+                    self.ReadAuthors(r2.Target(), false)
+                } else {
+                    if r2.Type() == OoxmlRelModernAuthors() {
+                        self.ReadAuthors(r2.Target(), true)
+                    }
+                }
+            }
+        }
+        for key in presRels.Keys().Items() {
+            const entry = presRels.At(key)
+            const r3 = entry.Clone()
+            if r3.External() || PptxReaderStructural(r3.Type()) || r3.Type() == OoxmlRelModernAuthors() || r3.Type() == OoxmlRelFont() continue
+            var used = false
+            for x in self.Pres().Extras().Items() {
+                for fr in x.Rels().Items() {
+                    if fr.IdValue() == key {
+                        used = true
+                    }
+                }
+            }
+            if used continue
+            const fr = NewForeignRel(key, r3.Type(), r3.Target(), false)
+            fr.SetPart(self.LoadPart(r3.Target()))
+            if !fr.Part().IsNull() {
+                self.Pres().ExtraParts().Add(fr.Clone())
+            }
+        }
+        for r3 in rootRels.Values().Items() {
+            if strings.EndsWith(r3.Type(), "/core-properties") {
+                const done2 = self.ReadCore(r3.Target()) else fault { return .Err(fault) }
+                discard done2
+            }
+        }
+        for sp in slidePaths.Items() {
+            const done2 = self.ReadSlide(sp) else fault { return .Err(fault) }
+            discard done2
+        }
+        const taken = cells.IntSet()
+        if self.Pres().Slides().Size() == slideNumbers.Size() {
+            var i = 0
+            while i < self.Pres().Slides().Size() {
+                const n = slideNumbers.At(i) - 255
+                if n < 1 || n > i64.From(2147483647 / 2) || taken.Has(values.IntOfI64(n)) {
+                    i += 1
+                    continue
+                }
+                discard taken.Add(values.IntOfI64(n))
+                self.Pres().Slides().At(i).SetUid(values.IntOfI64(n))
+                SlideReserveUid(values.IntOfI64(n))
+                self.UidByPart().Set(slidePaths.At(i), values.IntOfI64(n))
+                i += 1
+            }
+        }
+        if !sectionsXml.IsNone() {
+            const got3 = XmlInParse(cells.OrEmpty(sectionsXml)) else fault { return .Err(fault) }
+            const sd = got3.Clone()
+            self.ReadSections(sd.Root())
+        }
+        if !showsXml.IsNone() {
+            const done2 = self.Enter(presPath) else fault { return .Err(fault) }
+            discard done2
+            const got3 = XmlInParse(cells.OrEmpty(showsXml)) else fault { return .Err(fault) }
+            const cd = got3.Clone()
+            self.ReadCustomShows(cd.Root())
+        }
+        self.ResolveLinks()
+        FactoryRefreshInherited(self.Pres())
+        self.FixIds()
+        if self.ForeignCount() > 0 {
+            self.Pres().Warnings().Add(i18n.Fill1(i18n.TrNIn("singularity-slides", "%d object is kept as it is but cannot be edited here.", "%d objects are kept as they are but cannot be edited here.", self.ForeignCount()), format.I32(self.ForeignCount())))
+        }
+        return .Ok(self.Pres())
+    }
+
+    fn LoadContentTypes(self) void {
+        var text Option<String> = .None
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Zip().ReadText("[Content_Types].xml") else fault {
+                failure = .Some(fault)
+                break
+            }
+            text = cells.CopyOption(got)
+            break
+        }
+        match failure {
+            Some(e): {
+                return
+            }
+            None: {}
+        }
+        if text.IsNone() return
+        const doc = xmldoc.Parse(cells.OrEmpty(text), (xmldoc.NoNet() | xmldoc.NoError()) | xmldoc.NoWarning())
+        if doc.IsNull() return
+        for n in XmlInElements(doc.Root(), .None).Items() {
+            if n.Name() == "Default" {
+                self.CtDefaults().Set(values.Down(cells.Or(XmlInAttr(n, "Extension"), "")), cells.Or(XmlInAttr(n, "ContentType"), ""))
+            } else {
+                if n.Name() == "Override" {
+                    self.CtOverrides().Set(cells.Substring(cells.Or(XmlInAttr(n, "PartName"), ""), 1, -1), cells.Or(XmlInAttr(n, "ContentType"), ""))
+                }
+            }
+        }
+    }
+
+    fn ContentType(self, path String) String {
+        if self.CtOverrides().Has(path) return cells.OrEmpty(self.CtOverrides().Get(path))
+        const dot = values.LastIndexOf(path, ".", 0)
+        const ext = values.Down(cells.Substring(path, dot + 1, -1)) if dot >= 0 else ""
+        if self.CtDefaults().Has(ext) return cells.OrEmpty(self.CtDefaults().Get(ext))
+        return "application/octet-stream"
+    }
+
+    fn LoadPart(self, path String) ForeignPart {
+        if self.ForeignCache().Has(path) return values.ValueOr<ForeignPart>(self.ForeignCache().Get(path), NoForeignPart())
+        var data = values.NoOctets()
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Zip().Read(path) else fault {
+                failure = .Some(fault)
+                break
+            }
+            data = got.Clone()
+            break
+        }
+        match failure {
+            Some(e): {
+                return NoForeignPart()
+            }
+            None: {}
+        }
+        if data.IsNull() return NoForeignPart()
+        const fp = NewForeignPart(path, data.Copy(), self.ContentType(path))
+        self.ForeignCache().Set(strings.Copy(path), fp.Clone())
+        var r = cells.NullMap<String, PptxReaderRel>()
+        var failure2 Option<values.Fault> = .None
+        while true {
+            const got = self.LoadRels(path) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            r = got.Clone()
+            break
+        }
+        match failure2 {
+            Some(e): {
+                r = cells.TextMap<PptxReaderRel>(fn(value PptxReaderRel) PptxReaderRel { value.Clone() })
+            }
+            None: {}
+        }
+        for key in r.Keys().Items() {
+            const entry = r.At(key)
+            const fr = NewForeignRel(key, entry.Type(), entry.Target(), entry.External())
+            if !entry.External() && !PptxReaderStructural(entry.Type()) {
+                fr.SetPart(self.LoadPart(entry.Target()))
+            } else {
+                if !entry.External() continue
+            }
+            fp.Rels().Add(fr.Clone())
+        }
+        return fp
+    }
+
+    fn MakeForeign(self, n xmldoc.Node, label String, xf Xform) ForeignElement {
+        const f = NewForeignElement()
+        f.SetXml(XmlInSerialize(n))
+        f.SetLabel(strings.Copy(label))
+        const ids = cells.TextSet()
+        PptxReaderCollectRids(n, ids)
+        for id in ids.Keys().Items() {
+            if !self.Rels().Has(id) continue
+            const r = values.ValueOr<PptxReaderRel>(self.Rels().Get(id), NoPptxReaderRel())
+            const fr = NewForeignRel(id, r.Type(), r.Target(), r.External())
+            if !r.External() {
+                if PptxReaderStructural(r.Type()) {
+                    if strings.EndsWith(r.Type(), "/slide") {
+                        fr.SetTarget(r.Target())
+                    } else {
+                        continue
+                    }
+                } else {
+                    fr.SetPart(self.LoadPart(r.Target()))
+                    if fr.Part().IsNull() continue
+                }
+            }
+            f.Rels().Add(fr.Clone())
+        }
+        const nv = PptxReaderFindDesc(n, "cNvPr")
+        if !nv.IsNull() {
+            f.base.SetIdValue(XmlInIntAttr(nv, "id", 0))
+            f.base.SetName(cells.Or(XmlInAttr(nv, "name"), ""))
+            f.base.SetDescription(cells.Or(XmlInAttr(nv, "descr"), ""))
+        }
+        const x = PptxReaderFindDesc(n, "xfrm")
+        if !x.IsNull() {
+            discard self.ParseXfrm(x, f.base, xf)
+        }
+        f.SetOrigX(f.base.X())
+        f.SetOrigY(f.base.Y())
+        f.SetOrigW(f.base.W())
+        f.SetOrigH(f.base.H())
+        f.SetOrigRot(f.base.Rotation())
+        self.SetForeignCount(self.ForeignCount() + 1)
+        return f
+    }
+
+    fn MakeExtra(self, n xmldoc.Node) ForeignElement {
+        const f = self.MakeForeign(n, n.Name(), NewXform())
+        self.SetForeignCount(self.ForeignCount() - 1)
+        return f
+    }
+
+    fn FindExt(self, parent xmldoc.Node) xmldoc.Node {
+        const lst = XmlInChild(parent, "extLst")
+        for e in XmlInElements(lst, .Some("ext")).Items() {
+            if cells.IsText(XmlInAttr(e, "uri"), OoxmlExtUri()) return e
+        }
+        return xmldoc.NoNode()
+    }
+
+    fn ReadFonts(self, lst xmldoc.Node) void {
+        if lst.IsNull() return
+        for f in XmlInElements(lst, .Some("embeddedFont")).Items() {
+            const family = cells.Or(XmlInAttr(XmlInChild(f, "font"), "typeface"), "")
+            var reg = values.NoOctets()
+            var bold = values.NoOctets()
+            var ital = values.NoOctets()
+            var bi = values.NoOctets()
+            for c in XmlInElements(f, .None).Items() {
+                const t = self.RelTarget(PptxReaderRid(c, "id"))
+                if t.IsNone() continue
+                var data = values.NoOctets()
+                var failure Option<values.Fault> = .None
+                while true {
+                    const got = self.Zip().Read(cells.OrEmpty(t)) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    const raw = got.Clone()
+                    if !raw.IsNull() {
+                        data = raw.Copy()
+                    }
+                    break
+                }
+                match failure {
+                    Some(e): {
+                        data = values.NoOctets()
+                    }
+                    None: {}
+                }
+                const subject = c.Name()
+                if subject == "regular" {
+                    reg = data.Clone()
+                }
+                if subject == "bold" {
+                    bold = data.Clone()
+                }
+                if subject == "italic" {
+                    ital = data.Clone()
+                }
+                if subject == "boldItalic" {
+                    bi = data.Clone()
+                }
+            }
+            if family == "" || reg.IsNull() && bold.IsNull() continue
+            const found = reg.Clone()
+            const ef = NewEmbeddedFont(family, found.Clone() if !found.IsNull() else bold.Clone())
+            ef.SetBold(bold.Clone())
+            ef.SetItalic(ital.Clone())
+            ef.SetBoldItalic(bi.Clone())
+            self.Pres().Fonts().Add(ef.Clone())
+            self.Pres().SetEmbedFonts(true)
+        }
+    }
+
+    fn ReadAuthors(self, path String, modern bool) void {
+        var doc = xmldoc.NoDocument()
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Load(path) else fault {
+                failure = .Some(fault)
+                break
+            }
+            doc = got.Clone()
+            break
+        }
+        match failure {
+            Some(e): {
+                return
+            }
+            None: {}
+        }
+        if doc.IsNull() return
+        for a in XmlInElements(doc.Root(), .None).Items() {
+            const id = cells.Or(XmlInAttr(a, "id"), "")
+            self.AuthorNames().Set(("m" if modern else "l") + id, cells.Or(XmlInAttr(a, "name"), ""))
+            self.AuthorInitials().Set(("m" if modern else "l") + id, cells.Or(XmlInAttr(a, "initials"), ""))
+        }
+    }
+
+    fn ReadComments(self, path String, s Slide, modern bool) void {
+        var doc = xmldoc.NoDocument()
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Load(path) else fault {
+                failure = .Some(fault)
+                break
+            }
+            doc = got.Clone()
+            break
+        }
+        match failure {
+            Some(e): {
+                return
+            }
+            None: {}
+        }
+        if doc.IsNull() return
+        if !modern {
+            const byKey = cells.TextMap<Comment>(fn(value Comment) Comment { value.Clone() })
+            const pending = cells.Handles<Comment>()
+            const parents = cells.Texts()
+            for cm in XmlInElements(doc.Root(), .Some("cm")).Items() {
+                const c = NewComment()
+                const aid = cells.Or(XmlInAttr(cm, "authorId"), "0")
+                c.SetAuthor(cells.Or(self.AuthorNames().Get("l" + aid), ""))
+                c.SetInitials(cells.Or(self.AuthorInitials().Get("l" + aid), CommentInitialsOf(c.Author())))
+                c.SetDate(cells.Or(XmlInAttr(cm, "dt"), ""))
+                const pos = XmlInChild(cm, "pos")
+                c.SetX(XmlInDoubleAttr(pos, "x", 0.0) / 8.0)
+                c.SetY(XmlInDoubleAttr(pos, "y", 0.0) / 8.0)
+                c.SetText(XmlInText(XmlInChild(cm, "text")))
+                byKey.Set(aid + ":" + cells.Or(XmlInAttr(cm, "idx"), ""), c.Clone())
+                var parent = ""
+                for e in XmlInElements(XmlInChild(cm, "extLst"), .Some("ext")).Items() {
+                    const sgc = XmlInChild(e, "comment")
+                    if !sgc.IsNull() && cells.IsText(XmlInAttr(e, "uri"), OoxmlExtUri()) {
+                        c.SetResolved(PptxReaderBattr(sgc, "resolved", false))
+                        const guid = XmlInAttr(sgc, "guid")
+                        if !guid.IsNone() && !cells.IsText(guid, "") {
+                            c.SetIdValue(cells.OrEmpty(guid))
+                        }
+                    }
+                    const ti = XmlInChild(e, "threadingInfo")
+                    const pc = XmlInChild(ti, "parentCm")
+                    if !pc.IsNull() {
+                        parent = cells.Or(XmlInAttr(pc, "authorId"), "") + ":" + cells.Or(XmlInAttr(pc, "idx"), "")
+                    }
+                }
+                pending.Add(c.Clone())
+                parents.Add(strings.Copy(parent))
+            }
+            for i in range(0, pending.Size(), 1) {
+                if parents.At(i) != "" && byKey.Has(parents.At(i)) {
+                    values.ValueOr<Comment>(byKey.Get(parents.At(i)), NoComment()).Replies().Add(pending.At(i))
+                } else {
+                    s.Comments().Add(pending.At(i))
+                }
+            }
+        } else {
+            for cm in XmlInElements(doc.Root(), .Some("cm")).Items() {
+                const c = self.ModernComment(cm)
+                const pos = XmlInChild(cm, "pos")
+                if !pos.IsNull() {
+                    c.SetX(OoxmlPt(PptxReaderLattr(pos, "x", 0)))
+                    c.SetY(OoxmlPt(PptxReaderLattr(pos, "y", 0)))
+                }
+                c.SetResolved(cells.IsText(XmlInAttr(cm, "status"), "resolved"))
+                for r in XmlInElements(XmlInChild(cm, "replyLst"), .Some("reply")).Items() {
+                    c.Replies().Add(self.ModernComment(r))
+                }
+                s.Comments().Add(c.Clone())
+            }
+        }
+    }
+
+    fn ModernComment(self, cm xmldoc.Node) Comment {
+        const c = NewComment()
+        c.SetIdValue(values.Replaced(values.Replaced(cells.Or(XmlInAttr(cm, "id"), c.IdValue()), "{", ""), "}", ""))
+        const aid = cells.Or(XmlInAttr(cm, "authorId"), "")
+        c.SetAuthor(cells.Or(self.AuthorNames().Get("m" + aid), ""))
+        c.SetInitials(cells.Or(self.AuthorInitials().Get("m" + aid), CommentInitialsOf(c.Author())))
+        c.SetDate(cells.Or(XmlInAttr(cm, "created"), ""))
+        c.SetText(PptxReaderRichText(XmlInChild(cm, "txBody")))
+        return c
+    }
+
+    fn ReadSections(self, lst xmldoc.Node) void {
+        for sec in XmlInElements(lst, .Some("section")).Items() {
+            const ids = XmlInElements(XmlInChild(sec, "sldIdLst"), .Some("sldId"))
+            var first = NoSlide()
+            for sid in ids.Items() {
+                const part = self.PartBySldid().Get(cells.Or(XmlInAttr(sid, "id"), ""))
+                if part.IsNone() || !self.UidByPart().Has(cells.OrEmpty(part)) continue
+                first = self.Pres().SlideByUid(values.ValueOr<i32>(self.UidByPart().Get(cells.OrEmpty(part)), 0))
+                break
+            }
+            if first.IsNull() continue
+            const m = NewSectionMark(cells.Or(XmlInAttr(sec, "name"), ""))
+            const gid = XmlInAttr(sec, "id")
+            if !gid.IsNone() && !cells.IsText(gid, "") {
+                m.SetIdValue(cells.OrEmpty(gid))
+            }
+            first.SetSection(m.Clone())
+        }
+        if self.Pres().Slides().Size() > 0 && self.Pres().HasSections() && self.Pres().Slides().At(0).Section().IsNull() {
+            self.Pres().Slides().At(0).SetSection(NewSectionMark(i18n.TrIn("singularity-slides", "Default Section")))
+        }
+    }
+
+    fn ReadCustomShows(self, lst xmldoc.Node) void {
+        for cs in XmlInElements(lst, .Some("custShow")).Items() {
+            const show = NewCustomShow()
+            show.SetName(cells.Or(XmlInAttr(cs, "name"), ""))
+            self.CustomShowNames().Set(cells.Or(XmlInAttr(cs, "id"), ""), show.Name())
+            for sl in XmlInElements(XmlInChild(cs, "sldLst"), .Some("sld")).Items() {
+                const t = self.RelTarget(PptxReaderRid(sl, "id"))
+                if !t.IsNone() && self.UidByPart().Has(cells.OrEmpty(t)) {
+                    show.Slides().Add(values.ValueOr<i32>(self.UidByPart().Get(cells.OrEmpty(t)), 0))
+                }
+            }
+            self.Pres().CustomShows().Add(show.Clone())
+        }
+    }
+
+    fn ResolveLinks(self) void {
+        if self.Pres().ShowCustom() != "" {
+            self.Pres().SetShowCustom(cells.Or(self.CustomShowNames().Get(self.Pres().ShowCustom()), ""))
+        }
+        for a in self.PendingActions().Items() {
+            if a.Kind() == ActionKind.Slide {
+                a.SetSlideUid(values.ValueOr<i32>(self.UidByPart().Get(a.Target()), 0) if self.UidByPart().Has(a.Target()) else 0)
+                a.SetTarget("")
+            } else {
+                if a.Kind() == ActionKind.CustomShow {
+                    a.SetTarget(cells.Or(self.CustomShowNames().Get(a.Target()), a.Target()))
+                }
+            }
+        }
+        const table = self.PendingZoom()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            key.SetTargetUid(values.ValueOr<i32>(self.UidByPart().Get(entry), 0) if self.UidByPart().Has(entry) else 0)
+        }
+        for r in self.PendingLinks().Items() {
+            const part = cells.Substring(r.Link(), 6, -1)
+            r.SetLink(LinkTargetForSlide(values.ValueOr<i32>(self.UidByPart().Get(part), 0)) if self.UidByPart().Has(part) else "")
+        }
+        for s in self.Pres().Slides().Items() {
+            const all = cells.Handles<Element>()
+            for e in s.Elements().Items() {
+                PptxReaderFlatten(e, all)
+            }
+            for e2 in all.Items() {
+                var f = e2.AsForeignElement()
+                if f.IsNull() {
+                    const dg = e2.AsDiagramElement()
+                    if !dg.IsNull() {
+                        f = dg.Original()
+                    }
+                }
+                if f.IsNull() continue
+                for fr in f.Rels().Items() {
+                    if fr.Part().IsNull() && !fr.External() && self.UidByPart().Has(fr.Target()) {
+                        fr.SetTarget("uid:" + format.I32(values.ValueOr<i32>(self.UidByPart().Get(fr.Target()), 0)))
+                    }
+                }
+            }
+        }
+    }
+
+    fn ReadAction(self, h xmldoc.Node) ClickAction {
+        if h.IsNull() return NoClickAction()
+        const id = PptxReaderRid(h, "id")
+        const target = self.RelTarget(id) if !id.IsNone() && !cells.IsText(id, "") else .None
+        const a = ClickActionFromPpaction(XmlInAttr(h, "action"), target)
+        if a.IsNull() return NoClickAction()
+        a.SetHighlight(XmlInBoolAttr(h, "highlightClick", false))
+        a.SetTooltip(cells.Or(XmlInAttr(h, "tooltip"), ""))
+        const snd = XmlInChild(h, "snd")
+        if !snd.IsNull() {
+            a.SetSound(cells.Or(XmlInAttr(snd, "name"), ""))
+        }
+        if a.Kind() == ActionKind.Slide || a.Kind() == ActionKind.CustomShow {
+            self.PendingActions().Add(a.Clone())
+        }
+        return a
+    }
+
+    fn ReadPresProps(self, path String) Result<bool, values.Fault> {
+        const got = self.Load(path) else fault { return .Err(fault) }
+        const doc = got.Clone()
+        if doc.IsNull() return .Ok(true)
+        const show = XmlInChild(doc.Root(), "showPr")
+        if !show.IsNull() {
+            self.Pres().SetLoop(PptxReaderBattr(show, "loop", false))
+            self.Pres().SetUseTimings(PptxReaderBattr(show, "useTimings", true))
+            if !XmlInAttr(show, "showNarration").IsNone() {
+                self.Pres().SetShowNarration(PptxReaderBattr(show, "showNarration", true))
+            }
+            self.Pres().SetShowAnimation(PptxReaderBattr(show, "showAnimation", true))
+            if !XmlInChild(show, "kiosk").IsNull() {
+                self.Pres().SetShowKind(2)
+            } else {
+                if !XmlInChild(show, "browse").IsNull() {
+                    self.Pres().SetShowKind(1)
+                }
+            }
+            const rangeValue = XmlInChild(show, "sldRg")
+            if !rangeValue.IsNull() {
+                self.Pres().SetShowFrom(XmlInIntAttr(rangeValue, "st", 0))
+                self.Pres().SetShowTo(XmlInIntAttr(rangeValue, "end", 0))
+            }
+            const cs = XmlInChild(show, "custShow")
+            if !cs.IsNull() {
+                self.Pres().SetShowCustom(cells.Or(XmlInAttr(cs, "id"), ""))
+            }
+            const pen = self.ColorChild(XmlInChild(show, "penClr"))
+            if pen != "" && strings.StartsWith(pen, "#") {
+                self.Pres().SetPenColor(strings.Copy(pen))
+            }
+        }
+        .Ok(true)
+    }
+
+    fn ReadCore(self, path String) Result<bool, values.Fault> {
+        const got = self.Load(path) else fault { return .Err(fault) }
+        const doc = got.Clone()
+        if doc.IsNull() return .Ok(true)
+        for n in XmlInElements(doc.Root(), .None).Items() {
+            const v = cells.Strip(XmlInText(n))
+            const subject = n.Name()
+            if subject == "title" {
+                self.Pres().Properties().SetTitle(strings.Copy(v))
+            }
+            if subject == "creator" {
+                self.Pres().Properties().SetAuthor(strings.Copy(v))
+            }
+            if subject == "subject" {
+                self.Pres().Properties().SetSubject(strings.Copy(v))
+            }
+            if subject == "keywords" {
+                self.Pres().Properties().SetKeywords(strings.Copy(v))
+            }
+            if subject == "created" {
+                self.Pres().Properties().SetCreated(strings.Copy(v))
+            }
+            if subject == "modified" {
+                self.Pres().Properties().SetModified(strings.Copy(v))
+            }
+        }
+        .Ok(true)
+    }
+
+    fn ReadThemePart(self) Result<Theme, values.Fault> {
+        var path Option<String> = .None
+        for n in self.Zip().Names().Keys().Items() {
+            if strings.EndsWith(n, ".xml") && strings.Contains(n, "theme/theme") && !strings.Contains(n, "_rels") {
+                if path.IsNone() || strings.Compare(n, cells.OrEmpty(path)) < 0 {
+                    path = .Some(strings.Copy(n))
+                }
+            }
+        }
+        if path.IsNone() return .Ok(NoTheme())
+        self.SetClrMap(self.ParseClrMap(xmldoc.NoNode()))
+        const got = self.ReadTheme(cells.OrEmpty(path), cells.Reals()) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+
+    fn ReadTheme(self, path String, widths cells.List<f64>) Result<Theme, values.Fault> {
+        const t = NewTheme()
+        const got = self.Load(path) else fault { return .Err(fault) }
+        const doc = got.Clone()
+        if doc.IsNull() return .Ok(t)
+        const root = doc.Root()
+        t.SetName(cells.Or(XmlInAttr(root, "name"), "Office"))
+        t.SetIdValue(values.Replaced(values.Down(t.Name()), " ", "-"))
+        const elements = XmlInChild(root, "themeElements")
+        const saved = self.ClrMap()
+        self.SetClrMap(cells.TextTable())
+        for c in XmlInElements(XmlInChild(elements, "clrScheme"), .None).Items() {
+            const spec = self.ColorChild(c)
+            if spec != "" && strings.StartsWith(spec, "#") {
+                t.Colors().Set(c.Name(), ColorSpecParse(spec).BaseName())
+            }
+        }
+        self.SetClrMap(saved.Clone())
+        const fonts = XmlInChild(elements, "fontScheme")
+        const major = XmlInAttr(XmlInFind(fonts, "majorFont/latin"), "typeface")
+        const minor = XmlInAttr(XmlInFind(fonts, "minorFont/latin"), "typeface")
+        if !major.IsNone() && !cells.IsText(major, "") {
+            t.SetMajorFont(cells.OrEmpty(major))
+        }
+        if !minor.IsNone() && !cells.IsText(minor, "") {
+            t.SetMinorFont(cells.OrEmpty(minor))
+        }
+        for ln in XmlInElements(XmlInFind(elements, "fmtScheme/lnStyleLst"), .Some("ln")).Items() {
+            widths.Add(OoxmlPt(PptxReaderLattr(ln, "w", 9525)))
+        }
+        const ext = self.FindExt(root)
+        if !ext.IsNull() {
+            const id = XmlInAttr(XmlInChild(ext, "theme"), "id")
+            if !id.IsNone() && !cells.IsText(id, "") {
+                t.SetIdValue(cells.OrEmpty(id))
+            }
+        }
+        return .Ok(t)
+    }
+
+    fn ParseClrMap(self, n xmldoc.Node) cells.Map<String, String> {
+        const map = cells.TextTable()
+        map.Set("bg1", "lt1")
+        map.Set("tx1", "dk1")
+        map.Set("bg2", "lt2")
+        map.Set("tx2", "dk2")
+        if n.IsNull() return map
+        for k in cells.TextsOf(["bg1", "tx1", "bg2", "tx2"]).Items() {
+            const v = XmlInAttr(n, k)
+            if !v.IsNone() && !cells.IsText(v, "") {
+                map.Set(strings.Copy(k), cells.OrEmpty(v))
+            }
+        }
+        return map
+    }
+
+    fn ReadMaster(self, path String) Result<bool, values.Fault> {
+        const done = self.Enter(path) else fault { return .Err(fault) }
+        discard done
+        const got = self.Load(path) else fault { return .Err(fault) }
+        const doc = got.Clone()
+        if doc.IsNull() return .Ok(true)
+        const m = NewMaster()
+        m.SetIdValue("master" + format.I32(self.Pres().Masters().Size() + 1))
+        const widths = cells.Reals()
+        var themePath Option<String> = .None
+        for r in self.Rels().Values().Items() {
+            if strings.EndsWith(r.Type(), "/theme") {
+                themePath = .Some(r.Target())
+            }
+        }
+        if !themePath.IsNone() {
+            const got2 = self.ReadTheme(cells.OrEmpty(themePath), widths) else fault { return .Err(fault) }
+            m.SetTheme(got2.Clone())
+        }
+        const done2 = self.Enter(path) else fault { return .Err(fault) }
+        discard done2
+        const root = doc.Root()
+        self.SetClrMap(self.ParseClrMap(XmlInChild(root, "clrMap")))
+        self.MasterMaps().Set(m.Clone(), self.ClrMap())
+        self.MasterWidths().Set(m.Clone(), widths.Clone())
+        self.SetLineWidths(widths.Clone())
+        const csld = XmlInChild(root, "cSld")
+        m.SetName(cells.Or(XmlInAttr(csld, "name"), m.Theme().Name()))
+        const bg = self.ParseBackground(XmlInChild(csld, "bg"))
+        if !bg.IsNull() {
+            m.SetBackground(bg.Clone())
+        }
+        self.ParseTree(XmlInChild(csld, "spTree"), m.Elements(), NewXform())
+        const tx = XmlInChild(root, "txStyles")
+        if !tx.IsNull() {
+            const ts = XmlInChild(tx, "titleStyle")
+            if !ts.IsNull() {
+                m.SetTitleStyle(self.ParseLst(ts))
+            }
+            const bs = XmlInChild(tx, "bodyStyle")
+            if !bs.IsNull() {
+                m.SetBodyStyle(self.ParseLst(bs))
+            }
+            const os = XmlInChild(tx, "otherStyle")
+            if !os.IsNull() {
+                m.SetOtherStyle(self.ParseLst(os))
+            }
+        }
+        const layoutPaths = cells.Texts()
+        for l in XmlInElements(XmlInChild(root, "sldLayoutIdLst"), .Some("sldLayoutId")).Items() {
+            const t = self.RelTarget(PptxReaderRid(l, "id"))
+            if !t.IsNone() {
+                layoutPaths.Add(cells.OrEmpty(t))
+            }
+        }
+        if layoutPaths.Size() == 0 {
+            for r2 in self.Rels().Values().Items() {
+                if strings.EndsWith(r2.Type(), "/slideLayout") {
+                    layoutPaths.Add(r2.Target())
+                }
+            }
+        }
+        self.Pres().Masters().Add(m.Clone())
+        for lp in layoutPaths.Items() {
+            const done3 = self.ReadLayout(lp, m) else fault { return .Err(fault) }
+            discard done3
+        }
+        .Ok(true)
+    }
+
+    fn ReadLayout(self, path String, m Master) Result<bool, values.Fault> {
+        const done = self.Enter(path) else fault { return .Err(fault) }
+        discard done
+        const got = self.Load(path) else fault { return .Err(fault) }
+        const doc = got.Clone()
+        if doc.IsNull() return .Ok(true)
+        const root = doc.Root()
+        self.SetClrMap(values.ValueOr<cells.Map<String, String>>(self.MasterMaps().Get(m), cells.NullMap<String, String>()))
+        self.SetLineWidths(values.ValueOr<cells.List<f64>>(self.MasterWidths().Get(m), cells.NullList<f64>()))
+        const ovr = XmlInFind(root, "clrMapOvr/overrideClrMapping")
+        if !ovr.IsNull() {
+            self.SetClrMap(self.ParseClrMap(ovr))
+        }
+        const l = NewLayout()
+        self.SetLayoutCounter(self.LayoutCounter() + 1)
+        l.SetKind(LayoutKindFromOoxml(XmlInAttr(root, "type")))
+        l.SetShowMasterShapes(PptxReaderBattr(root, "showMasterSp", true))
+        var id Option<String> = .Some("layout" + format.I32(self.LayoutCounter()))
+        const ext = self.FindExt(root)
+        if !ext.IsNull() {
+            const sg = XmlInChild(ext, "layout")
+            if !sg.IsNull() {
+                const k = XmlInIntAttr(sg, "kind", -1)
+                if k >= 0 && k <= LayoutKind.Custom.Value() {
+                    l.SetKind(LayoutKindOf(k))
+                }
+                const sid = XmlInAttr(sg, "id")
+                if !sid.IsNone() && !cells.IsText(sid, "") && !self.LayoutIds().Has(cells.OrEmpty(sid)) {
+                    id = cells.CopyOption(sid)
+                }
+            }
+        }
+        if self.LayoutIds().Has(cells.OrEmpty(id)) {
+            id = .Some("layout-" + format.I32(self.LayoutCounter()))
+        }
+        discard self.LayoutIds().Add(cells.OrEmpty(id))
+        l.SetIdValue(cells.OrEmpty(id))
+        const csld = XmlInChild(root, "cSld")
+        l.SetName(cells.Or(XmlInAttr(csld, "name"), ""))
+        l.SetBackground(self.ParseBackground(XmlInChild(csld, "bg")))
+        self.ParseTree(XmlInChild(csld, "spTree"), l.Elements(), NewXform())
+        m.Layouts().Add(l.Clone())
+        self.LayoutByPart().Set(strings.Copy(path), l.Clone())
+        .Ok(true)
+    }
+
+    fn ReadSlide(self, path String) Result<bool, values.Fault> {
+        const done = self.Enter(path) else fault { return .Err(fault) }
+        discard done
+        const got = self.Load(path) else fault { return .Err(fault) }
+        const doc = got.Clone()
+        if doc.IsNull() return .Ok(true)
+        const root = doc.Root()
+        const s = NewSlide()
+        self.SetCurrentSlide(s.Clone())
+        self.MediaById().Clear()
+        self.UidByPart().Set(strings.Copy(path), s.Uid())
+        var layout = NoLayout()
+        for r in self.Rels().Values().Items() {
+            if strings.EndsWith(r.Type(), "/slideLayout") && self.LayoutByPart().Has(r.Target()) {
+                layout = values.ValueOr<Layout>(self.LayoutByPart().Get(r.Target()), NoLayout())
+            }
+        }
+        var chosen Master = NoMaster()
+        if !layout.IsNull() {
+            const found = self.Pres().MasterOfLayout(layout)
+            chosen = found.Clone() if !found.IsNull() else self.Pres().Masters().At(0)
+        } else {
+            chosen = self.Pres().Masters().At(0)
+        }
+        const m = chosen.Clone()
+        s.SetLayoutId(layout.IdValue() if !layout.IsNull() else "")
+        self.SetClrMap(values.ValueOr<cells.Map<String, String>>(self.MasterMaps().Get(m), cells.NullMap<String, String>()) if self.MasterMaps().Has(m) else self.ParseClrMap(xmldoc.NoNode()))
+        self.SetLineWidths(values.ValueOr<cells.List<f64>>(self.MasterWidths().Get(m), cells.NullList<f64>()) if self.MasterWidths().Has(m) else cells.Reals())
+        const ovr = XmlInFind(root, "clrMapOvr/overrideClrMapping")
+        if !ovr.IsNull() {
+            self.SetClrMap(self.ParseClrMap(ovr))
+        }
+        s.SetHidden(!PptxReaderBattr(root, "show", true))
+        s.SetShowMasterShapes(PptxReaderBattr(root, "showMasterSp", true))
+        const csld = XmlInChild(root, "cSld")
+        s.SetName(cells.Or(XmlInAttr(csld, "name"), ""))
+        s.SetBackground(self.ParseBackground(XmlInChild(csld, "bg")))
+        self.ParseTree(XmlInChild(csld, "spTree"), s.Elements(), NewXform())
+        for c in XmlInElements(root, .None).Items() {
+            if c.Name() == "transition" {
+                self.ParseTransition(c, s.Transition())
+            } else {
+                if c.Name() == "AlternateContent" {
+                    const tr = self.PickTransition(c)
+                    if !tr.IsNull() {
+                        self.ParseTransition(tr, s.Transition())
+                    }
+                } else {
+                    if c.Name() == "timing" {
+                        self.ParseTiming(c, s)
+                    } else {
+                        if c.Name() != "cSld" && c.Name() != "clrMapOvr" {
+                            s.Extras().Add(self.MakeExtra(c))
+                        }
+                    }
+                }
+            }
+        }
+        for c2 in XmlInElements(csld, .None).Items() {
+            if c2.Name() == "custDataLst" || c2.Name() == "controls" {
+                s.Extras().Add(self.MakeExtra(c2))
+            }
+        }
+        var notes Option<String> = .None
+        const commentParts = cells.Texts()
+        const modernParts = cells.Texts()
+        for r2 in self.Rels().Values().Items() {
+            if strings.EndsWith(r2.Type(), "/notesSlide") {
+                notes = .Some(r2.Target())
+            } else {
+                if r2.Type() == OoxmlRelComments() {
+                    commentParts.Add(r2.Target())
+                } else {
+                    if r2.Type() == OoxmlRelModernComments() {
+                        modernParts.Add(r2.Target())
+                    }
+                }
+            }
+        }
+        if !notes.IsNone() {
+            const got2 = self.ReadNotes(cells.OrEmpty(notes)) else fault { return .Err(fault) }
+            s.SetNotes(strings.Copy(got2))
+        }
+        for cp in commentParts.Items() {
+            self.ReadComments(cp, s, false)
+        }
+        for cp2 in modernParts.Items() {
+            self.ReadComments(cp2, s, true)
+        }
+        self.Pres().Slides().Add(s.Clone())
+        .Ok(true)
+    }
+
+    fn ReadNotes(self, path String) Result<String, values.Fault> {
+        const got = self.Load(path) else fault { return .Err(fault) }
+        const doc = got.Clone()
+        if doc.IsNull() return .Ok("")
+        var result = ""
+        const tree = XmlInFind(doc.Root(), "cSld/spTree")
+        for sp in XmlInElements(tree, .Some("sp")).Items() {
+            const ph = XmlInFind(sp, "nvSpPr/nvPr/ph")
+            if ph.IsNull() || !cells.IsText(XmlInAttr(ph, "type"), "body") continue
+            const tx = XmlInChild(sp, "txBody")
+            const lines = cells.Texts()
+            for p in XmlInElements(tx, .Some("p")).Items() {
+                const sb = cells.NewWriter()
+                for r in XmlInElements(p, .None).Items() {
+                    if r.Name() == "r" || r.Name() == "fld" {
+                        sb.Append(XmlInText(XmlInChild(r, "t")))
+                    } else {
+                        if r.Name() == "br" {
+                            sb.Append("\n")
+                        }
+                    }
+                }
+                lines.Add(sb.Text())
+            }
+            while lines.Size() > 0 && lines.At(lines.Size() - 1) == "" {
+                discard lines.RemoveAt(lines.Size() - 1)
+            }
+            result = cells.Join("\n", lines.Copy())
+            break
+        }
+        return .Ok(result)
+    }
+
+    fn PickTransition(self, ac xmldoc.Node) xmldoc.Node {
+        for ch in XmlInElements(ac, .Some("Choice")).Items() {
+            const tr = XmlInChild(ch, "transition")
+            if tr.IsNull() continue
+            var ok = true
+            for k in XmlInElements(tr, .None).Items() {
+                if k.Name() == "sndAc" || k.Name() == "extLst" continue
+                if !TransitionCodecKnown(k) {
+                    ok = false
+                }
+            }
+            if ok return tr
+        }
+        return XmlInFind(ac, "Fallback/transition")
+    }
+
+    fn ParseTransition(self, n xmldoc.Node, t Transition) void {
+        const spd = cells.Or(XmlInAttr(n, "spd"), "fast")
+        t.SetDuration(1.0 if spd == "slow" else (0.75 if spd == "med" else 0.5))
+        const dur = XmlInAttrNs(n, "dur", "/powerpoint/2010/main")
+        if !dur.IsNone() {
+            var d = 0.0
+            if values.TryReal(cells.OrEmpty(dur), &d) {
+                t.SetDuration(d / 1000.0)
+            }
+        }
+        t.SetOnClick(PptxReaderBattr(n, "advClick", true))
+        const adv = XmlInAttr(n, "advTm")
+        if !adv.IsNone() {
+            var d = 0.0
+            if values.TryReal(cells.OrEmpty(adv), &d) {
+                t.SetAdvanceAfter(d / 1000.0)
+            }
+        }
+        t.SetKind(TransitionKind.None)
+        for k in XmlInElements(n, .None).Items() {
+            if k.Name() == "sndAc" {
+                const st = XmlInChild(k, "stSnd")
+                const snd = XmlInChild(st, "snd")
+                if !snd.IsNull() {
+                    t.SetSound(cells.Or(XmlInAttr(snd, "name"), "sound"))
+                    t.SetSoundLoop(PptxReaderBattr(st, "loop", false))
+                    var mime Option<String> = .None
+                    var result String = ""
+                    const outcome = self.Media(PptxReaderRid(snd, "embed"), &result)
+                    mime = .Some(strings.Copy(result))
+                    t.SetSoundData(outcome.Clone())
+                }
+                continue
+            }
+            if k.Name() == "extLst" continue
+            if TransitionCodecRead(k, t) break
+            t.SetKind(TransitionKind.Fade)
+        }
+    }
+
+    fn CollectEffects(self, n xmldoc.Node, list cells.List<xmldoc.Node>) void {
+        var c = n.Children()
+        while !c.IsNull() {
+            if c.Kind() != xmldoc.ElementNode() {
+                c = c.Next()
+                continue
+            }
+            if c.Name() == "cTn" && !XmlInAttr(c, "presetClass").IsNone() {
+                list.Add(c)
+                c = c.Next()
+                continue
+            }
+            if c.Name() == "seq" {
+                c = c.Next()
+                continue
+            }
+            self.CollectEffects(c, list)
+            c = c.Next()
+        }
+    }
+
+    fn Desc(self, n xmldoc.Node, name String) xmldoc.Node {
+        return PptxReaderFindDesc(n, name)
+    }
+
+    fn ParseTiming(self, timing xmldoc.Node, s Slide) void {
+        const rootCtn = XmlInFind(timing, "tnLst/par/cTn")
+        for c in XmlInElements(XmlInChild(rootCtn, "childTnLst"), .None).Items() {
+            if c.Name() == "seq" {
+                const ctn = XmlInChild(c, "cTn")
+                const nt = cells.Or(XmlInAttr(ctn, "nodeType"), "")
+                if nt == "interactiveSeq" {
+                    var trig = -1
+                    var bm = ""
+                    for cond in XmlInElements(XmlInChild(ctn, "stCondLst"), .Some("cond")).Items() {
+                        const evt = cells.Or(XmlInAttr(cond, "evt"), "")
+                        const sp = self.Desc(cond, "spTgt")
+                        if !sp.IsNull() {
+                            trig = XmlInIntAttr(sp, "spid", -1)
+                        }
+                        if evt == "onMediaBookmark" {
+                            bm = cells.Or(XmlInAttr(cond, "name"), "bookmark")
+                        }
+                    }
+                    self.WalkEffects(ctn, s, trig, bm)
+                } else {
+                    self.WalkEffects(ctn, s, -1, "")
+                }
+            } else {
+                if c.Name() == "video" || c.Name() == "audio" {
+                    const mn = XmlInChild(c, "cMediaNode")
+                    const sp = self.Desc(mn, "spTgt")
+                    const spid = XmlInIntAttr(sp, "spid", -1)
+                    if !self.MediaById().Has(spid) continue
+                    const m = values.ValueOr<MediaElement>(self.MediaById().Get(spid), NoMediaElement())
+                    m.SetVolume(XmlInDoubleAttr(mn, "vol", 100000.0) / 100000.0)
+                    m.SetMuted(PptxReaderBattr(mn, "mute", false))
+                    m.SetHideWhenStopped(!PptxReaderBattr(mn, "showWhenStopped", true))
+                    m.SetAcrossSlides(XmlInIntAttr(mn, "numSld", 1) > 1)
+                    const ctn = XmlInChild(mn, "cTn")
+                    m.SetLoop(cells.IsText(XmlInAttr(ctn, "repeatCount"), "indefinite"))
+                    m.SetFullScreen(PptxReaderBattr(c, "fullScrn", false))
+                }
+            }
+        }
+    }
+
+    fn WalkEffects(self, root xmldoc.Node, s Slide, trig i32, bookmark String) void {
+        const effects = cells.NewList<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value }, fn(left xmldoc.Node, right xmldoc.Node) bool { false })
+        self.CollectEffects(XmlInChild(root, "childTnLst"), effects)
+        var first = true
+        for ctn in effects.Items() {
+            const cls = cells.Or(XmlInAttr(ctn, "presetClass"), "")
+            var ac = AnimClass.Entrance
+            if cls == "entr" {
+                ac = AnimClass.Entrance
+            }
+            if cls == "exit" {
+                ac = AnimClass.Exit
+            }
+            if cls == "emph" {
+                ac = AnimClass.Emphasis
+            }
+            if cls == "path" {
+                ac = AnimClass.Path
+            }
+            if cls == "mediacall" {
+                ac = AnimClass.Media
+            }
+            if cls != "entr" && cls != "exit" && cls != "emph" && cls != "path" && cls != "mediacall" continue
+            var dur = 0.0
+            var spid = -1
+            PptxReaderBehaviourDuration(ctn, &dur, &spid)
+            if spid < 0 continue
+            const node = cells.Or(XmlInAttr(ctn, "nodeType"), "")
+            var trigger = AnimTrigger.OnClick if node == "clickEffect" else (AnimTrigger.AfterPrevious if node == "afterEffect" else AnimTrigger.WithPrevious)
+            if trig >= 0 && first {
+                trigger = AnimTrigger.OnClick
+            }
+            if ac == AnimClass.Media {
+                if self.MediaById().Has(spid) {
+                    const m = values.ValueOr<MediaElement>(self.MediaById().Get(spid), NoMediaElement())
+                    const cmd = self.Desc(ctn, "cmd")
+                    const cmds = cells.Or(XmlInAttr(cmd, "cmd"), "")
+                    if strings.StartsWith(cmds, "playFrom") {
+                        if trig >= 0 {
+                            m.SetStart(MediaStart.OnClick)
+                        } else {
+                            m.SetStart(MediaStart.InSequence if trigger == AnimTrigger.OnClick else MediaStart.Automatic)
+                        }
+                        if dur > 0.0 && m.Length() <= 0.0 {
+                            m.SetLength(dur / 1000.0)
+                        }
+                        continue
+                    }
+                    if trig >= 0 && trig == spid continue
+                }
+            }
+            const a = NewAnimation(spid)
+            a.SetAnimClass(ac)
+            const preset = XmlInIntAttr(ctn, "presetID", 10)
+            const subtype = XmlInIntAttr(ctn, "presetSubtype", 0)
+            a.SetEffect(EffectCatalogFromPreset(cls, preset))
+            if ac == AnimClass.Emphasis && !a.Effect().IsEmphasis() && a.Effect() != AnimEffect.Spin && a.Effect() != AnimEffect.Grow {
+                a.SetEffect(AnimEffect.Pulse)
+            }
+            if (ac == AnimClass.Entrance || ac == AnimClass.Exit) && !EffectCatalogEntranceOk(a.Effect()) {
+                a.SetEffect(AnimEffect.Fade)
+            }
+            a.SetSubtype(subtype)
+            if a.Effect() == AnimEffect.Float {
+                a.SetSubtype(1 if preset == 47 else (4 if subtype == 0 else subtype))
+            } else {
+                if a.Effect().HasDirection() && subtype == 0 {
+                    a.SetSubtype(EffectCatalogDefaultSubtype(a.Effect()))
+                }
+            }
+            a.SetTrigger(trigger)
+            a.SetTriggerShape(trig)
+            a.SetTriggerBookmark(strings.Copy(bookmark))
+            a.SetDelay(f64.From(PptxReaderCondDelay(ctn)) / 1000.0)
+            if dur > 0.0 {
+                a.SetDuration(dur / 1000.0)
+            }
+            const rc = XmlInAttr(ctn, "repeatCount")
+            if cells.IsText(rc, "indefinite") {
+                a.SetRepeat(-1.0)
+            } else {
+                if !rc.IsNone() {
+                    a.SetRepeat(values.ParseReal(cells.OrEmpty(rc)) / 1000.0)
+                }
+            }
+            a.SetAutoReverse(PptxReaderBattr(ctn, "autoRev", false))
+            if a.AutoReverse() && a.Duration() > 0.0 {
+                a.SetDuration(a.Duration() / 2.0)
+            }
+            if a.Repeat() > 1.0 && a.Duration() > 0.0 {
+                a.SetDuration(a.Duration() / a.Repeat())
+            }
+            a.SetAccel(XmlInDoubleAttr(ctn, "accel", 0.0) / 100000.0)
+            a.SetDecel(XmlInDoubleAttr(ctn, "decel", 0.0) / 100000.0)
+            a.SetRewind(cells.IsText(XmlInAttr(ctn, "fill"), "remove"))
+            const tgt = self.Desc(ctn, "spTgt")
+            const prg = self.Desc(tgt, "pRg")
+            if !prg.IsNull() {
+                a.SetParagraph(XmlInIntAttr(prg, "st", 0))
+                a.SetTextBuild(TextBuild.ByParagraph)
+            }
+            const motion = self.Desc(ctn, "animMotion")
+            if !motion.IsNull() {
+                a.SetPath(PptxReaderParseMotionPath(cells.Or(XmlInAttr(motion, "path"), "")))
+                a.SetPathRotate(!XmlInAttr(motion, "rAng").IsNone() && !cells.IsText(XmlInAttr(motion, "rAng"), "0"))
+                if ac == AnimClass.Path {
+                    a.SetEffect(AnimEffect.MotionPath)
+                    a.SetPathPreset(MotionPresetFromPreset(preset))
+                }
+            }
+            const rot = self.Desc(ctn, "animRot")
+            if !rot.IsNull() {
+                a.SetAmount(XmlInDoubleAttr(rot, "by", 21600000.0) / 60000.0)
+            }
+            if a.Effect() == AnimEffect.Grow {
+                const by = self.Desc(self.Desc(ctn, "animScale"), "by")
+                if !by.IsNull() {
+                    a.SetAmount(XmlInDoubleAttr(by, "x", 150000.0) / 100000.0)
+                }
+            }
+            if a.Effect() == AnimEffect.Transparency {
+                const sv = self.Desc(ctn, "to")
+                var chosen xmldoc.Node = xmldoc.NoNode()
+                if !sv.IsNull() {
+                    const found = XmlInChild(sv, "strVal")
+                    chosen = found if !found.IsNull() else XmlInChild(sv, "fltVal")
+                } else {
+                    chosen = xmldoc.NoNode()
+                }
+                const v = chosen
+                if !v.IsNull() {
+                    a.SetAmount(1.0 - values.ParseReal(cells.Or(XmlInAttr(v, "val"), "0.5")))
+                }
+            }
+            const clr = self.Desc(ctn, "animClr")
+            if !clr.IsNull() {
+                const c = self.ColorChild(XmlInChild(clr, "to"))
+                if c != "" {
+                    a.SetColor(strings.Copy(c))
+                }
+            }
+            if ac != AnimClass.Exit {
+                for set in XmlInElements(XmlInChild(ctn, "childTnLst"), .Some("set")).Items() {
+                    const v = self.Desc(set, "strVal")
+                    const sctn = self.Desc(set, "cTn")
+                    if cells.IsText(XmlInAttr(v, "val"), "hidden") && PptxReaderCondDelay(sctn) > 0 {
+                        a.SetAfter(AfterEffect.Hide)
+                    }
+                }
+            }
+            a.ApplyEffect(a.Effect())
+            if a.Effect().HasDirection() || EffectCatalogOptions(a.Effect()) != EffectOptions.None {
+                if subtype != 0 && a.Effect() != AnimEffect.Float {
+                    a.SetSubtype(subtype)
+                }
+            }
+            a.SetRaw(XmlInSerialize(ctn.Parent()))
+            a.SetRawSig(a.Signature())
+            s.Animations().Add(a.Clone())
+            first = false
+        }
+    }
+
+    fn FixIds(self) void {
+        var mx = self.Pres().MaxId()
+        const used = cells.IntSet()
+        for s in self.Pres().Slides().Items() {
+            const remap = cells.IntMap<i32>(fn(value i32) i32 { value })
+            const all = cells.Handles<Element>()
+            for e in s.Elements().Items() {
+                PptxReaderFlatten(e, all)
+            }
+            for e2 in all.Items() {
+                if e2.IdValue() <= 0 || used.Has(e2.IdValue()) {
+                    mx += 1
+                    const nid = mx
+                    if !remap.Has(e2.IdValue()) {
+                        remap.Set(e2.IdValue(), nid)
+                    }
+                    e2.SetIdValue(nid)
+                }
+                discard used.Add(e2.IdValue())
+            }
+            for a in s.Animations().Items() {
+                if remap.Has(a.Target()) {
+                    a.SetTarget(values.ValueOr<i32>(remap.Get(a.Target()), 0))
+                    a.SetRaw("")
+                }
+                if a.TriggerShape() >= 0 && remap.Has(a.TriggerShape()) {
+                    a.SetTriggerShape(values.ValueOr<i32>(remap.Get(a.TriggerShape()), 0))
+                    a.SetRaw("")
+                }
+            }
+            for i in range(s.Animations().Size() - 1, 0 - 1, -1) {
+                if s.Find(s.Animations().At(i).Target()).IsNull() {
+                    discard s.Animations().RemoveAt(i)
+                }
+            }
+        }
+    }
+
+    fn ColorOf(self, c xmldoc.Node) String {
+        const spec = NewColorSpec()
+        const subject = c.Name()
+        if subject == "srgbClr" {
+            spec.SetBaseName("#" + values.Down(cells.Or(XmlInAttr(c, "val"), "000000")))
+        }
+        if subject == "schemeClr" {
+            var v Option<String> = .Some(cells.Or(XmlInAttr(c, "val"), "tx1"))
+            if self.ClrMap().Has(cells.OrEmpty(v)) {
+                v = self.ClrMap().Get(cells.OrEmpty(v))
+            } else {
+                if cells.IsText(v, "phClr") {
+                    v = .Some(self.PhColor())
+                }
+            }
+            spec.SetBaseName(cells.OrEmpty(v))
+        }
+        if subject == "sysClr" {
+            const last = XmlInAttr(c, "lastClr")
+            if !last.IsNone() {
+                spec.SetBaseName("#" + values.Down(cells.OrEmpty(last)))
+            } else {
+                spec.SetBaseName("#ffffff" if cells.IsText(XmlInAttr(c, "val"), "window") else "#000000")
+            }
+        }
+        if subject == "prstClr" {
+            spec.SetBaseName(PptxReaderPrstColor(cells.Or(XmlInAttr(c, "val"), "black")))
+        }
+        if subject == "scrgbClr" {
+            const r = XmlInDoubleAttr(c, "r", 0.0) / 100000.0
+            const g = XmlInDoubleAttr(c, "g", 0.0) / 100000.0
+            const b = XmlInDoubleAttr(c, "b", 0.0) / 100000.0
+            spec.SetBaseName(NewRgba(numeric.Pow(r, 1.0 / 2.2), numeric.Pow(g, 1.0 / 2.2), numeric.Pow(b, 1.0 / 2.2), 1.0).ToHex())
+        }
+        if subject == "hslClr" {
+            spec.SetBaseName(RgbaFromHsl(XmlInDoubleAttr(c, "hue", 0.0) / 21600000.0, XmlInDoubleAttr(c, "sat", 0.0) / 100000.0, XmlInDoubleAttr(c, "lum", 0.0) / 100000.0, 1.0).ToHex())
+        }
+        if subject != "srgbClr" && subject != "schemeClr" && subject != "sysClr" && subject != "prstClr" && subject != "scrgbClr" && subject != "hslClr" {
+            return ""
+        }
+        for m in XmlInElements(c, .None).Items() {
+            const v = XmlInDoubleAttr(m, "val", 100000.0) / 100000.0
+            const subject2 = m.Name()
+            if subject2 == "lumMod" {
+                spec.SetLumMod(spec.LumMod() * v)
+            }
+            if subject2 == "lumOff" {
+                spec.SetLumOff(spec.LumOff() + v)
+            }
+            if subject2 == "alpha" {
+                spec.SetAlpha(v)
+            }
+            if subject2 == "shade" {
+                spec.SetLumMod(spec.LumMod() * v)
+            }
+            if subject2 == "tint" {
+                spec.SetLumMod(spec.LumMod() * v)
+                spec.SetLumOff(spec.LumOff() + (1.0 - v))
+            }
+        }
+        return spec.ToString()
+    }
+
+    fn ColorChild(self, parent xmldoc.Node) String {
+        for c in XmlInElements(parent, .None).Items() {
+            const s = self.ColorOf(c)
+            if s != "" return strings.Copy(s)
+        }
+        return ""
+    }
+
+    fn Media(self, id Option<String>, &mime String) values.Octets {
+        mime = "image/png"
+        const target = self.RelTarget(id)
+        if target.IsNone() || self.Rels().Has(cells.OrEmpty(id)) && values.ValueOr<PptxReaderRel>(self.Rels().Get(cells.OrEmpty(id)), NoPptxReaderRel()).External() return values.NoOctets()
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Zip().Read(cells.OrEmpty(target)) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const data = got.Clone()
+            if data.IsNull() return values.NoOctets()
+            const dot = values.LastIndexOf(cells.OrEmpty(target), ".", 0)
+            mime = OoxmlMimeForExt(cells.Substring(cells.OrEmpty(target), dot + 1, -1) if dot >= 0 else "png")
+            return data.Copy()
+        }
+        match failure {
+            Some(e): {
+                return values.NoOctets()
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+
+    fn ParseFill(self, parent xmldoc.Node) Fill {
+        for c in XmlInElements(parent, .None).Items() {
+            const subject = c.Name()
+            if subject == "noFill" return NewFillNone()
+            if subject == "solidFill" return NewFillSolid(self.ColorChild(c))
+            if subject == "gradFill" {
+                const f = NewFill()
+                f.SetKind(FillKind.Gradient)
+                for gs in XmlInElements(XmlInChild(c, "gsLst"), .Some("gs")).Items() {
+                    f.Stops().Add(NewGradientStop(XmlInDoubleAttr(gs, "pos", 0.0) / 100000.0, self.ColorChild(gs)))
+                }
+                f.Stops().Sort(fn(a GradientStop, b GradientStop) i32 {
+                    -1 if a.Pos() < b.Pos() else (1 if a.Pos() > b.Pos() else 0)
+                })
+                const lin = XmlInChild(c, "lin")
+                if !lin.IsNull() {
+                    f.SetAngle(XmlInDoubleAttr(lin, "ang", 0.0) / 60000.0)
+                } else {
+                    if !XmlInChild(c, "path").IsNull() {
+                        f.SetRadial(true)
+                    } else {
+                        f.SetAngle(90.0)
+                    }
+                }
+                if f.Stops().Size() > 0 {
+                    f.SetColor(f.Stops().At(0).Color())
+                }
+                if f.Stops().Size() == 1 return NewFillSolid(f.Stops().At(0).Color())
+                return f.Clone()
+            }
+            if subject == "blipFill" {
+                var mime Option<String> = .None
+                var result String = ""
+                const outcome = self.Media(PptxReaderRid(XmlInChild(c, "blip"), "embed"), &result)
+                mime = .Some(strings.Copy(result))
+                const data = outcome.Clone()
+                if data.IsNull() return NewFillNone()
+                const pf = NewFillPicture(data, cells.OrEmpty(mime))
+                pf.SetTile(!XmlInChild(c, "tile").IsNull())
+                return pf.Clone()
+            }
+            if subject == "pattFill" return NewFillSolid(self.ColorChild(XmlInChild(c, "fgClr")))
+            if subject == "grpFill" return NewFillNone()
+        }
+        return NoFill()
+    }
+
+    fn ParseBackground(self, bg xmldoc.Node) Fill {
+        if bg.IsNull() return NoFill()
+        const pr = XmlInChild(bg, "bgPr")
+        if !pr.IsNull() {
+            const found = self.ParseFill(pr)
+            return found.Clone() if !found.IsNull() else NewFillSolid("lt1")
+        }
+        const rf = XmlInChild(bg, "bgRef")
+        if !rf.IsNull() {
+            const c = self.ColorChild(rf)
+            return NewFillSolid(strings.Copy(c) if c != "" else "lt1")
+        }
+        return NoFill()
+    }
+
+    fn ParseLine(self, ln xmldoc.Node, &hasFill bool) Line {
+        const l = NewLine()
+        hasFill = false
+        l.SetWidth(OoxmlPt(PptxReaderLattr(ln, "w", 9525)))
+        for c in XmlInElements(ln, .None).Items() {
+            const subject = c.Name()
+            if subject == "noFill" {
+                hasFill = true
+                l.SetColor("")
+            }
+            if subject == "solidFill" {
+                hasFill = true
+                l.SetColor(self.ColorChild(c))
+            }
+            if subject == "gradFill" {
+                hasFill = true
+                l.SetColor(self.ColorChild(XmlInFind(c, "gsLst/gs")))
+            }
+            if subject == "prstDash" {
+                l.SetDash(DashKindFromOoxml(cells.Or(XmlInAttr(c, "val"), "solid")))
+            }
+            if subject == "headEnd" {
+                l.SetHead(ArrowKindFromOoxml(cells.Or(XmlInAttr(c, "type"), "none")))
+            }
+            if subject == "tailEnd" {
+                l.SetTail(ArrowKindFromOoxml(cells.Or(XmlInAttr(c, "type"), "none")))
+            }
+        }
+        return l
+    }
+
+    fn ParseShapeEffects(self, sppr xmldoc.Node, fx ShapeEffects) void {
+        const el = XmlInChild(sppr, "effectLst")
+        const glow = XmlInChild(el, "glow")
+        if !glow.IsNull() {
+            fx.SetGlowRadius(OoxmlPt(PptxReaderLattr(glow, "rad", 0)))
+            fx.SetGlowColor(self.ColorChild(glow))
+        }
+        const refl = XmlInChild(el, "reflection")
+        if !refl.IsNull() {
+            fx.SetReflection(true)
+            fx.SetReflectionAlpha(XmlInDoubleAttr(refl, "stA", 50000.0) / 100000.0)
+            fx.SetReflectionSize(XmlInDoubleAttr(refl, "endPos", 50000.0) / 100000.0)
+            fx.SetReflectionDistance(OoxmlPt(PptxReaderLattr(refl, "dist", 0)))
+        }
+        const soft = XmlInChild(el, "softEdge")
+        if !soft.IsNull() {
+            fx.SetSoftEdge(OoxmlPt(PptxReaderLattr(soft, "rad", 0)))
+        }
+        const rot = XmlInFind(sppr, "scene3d/camera/rot")
+        if !rot.IsNull() {
+            const lat = XmlInDoubleAttr(rot, "lat", 0.0) / 60000.0
+            const lon = XmlInDoubleAttr(rot, "lon", 0.0) / 60000.0
+            fx.SetRotX(lat - 360.0 if lat > 180.0 else lat)
+            fx.SetRotY(lon - 360.0 if lon > 180.0 else lon)
+        }
+        const bevel = XmlInFind(sppr, "sp3d/bevelT")
+        if !bevel.IsNull() {
+            fx.SetBevel(cells.Or(XmlInAttr(bevel, "prst"), "circle"))
+            fx.SetBevelWidth(OoxmlPt(PptxReaderLattr(bevel, "w", 76200)))
+            fx.SetBevelHeight(OoxmlPt(PptxReaderLattr(bevel, "h", 76200)))
+        }
+    }
+
+    fn ParseTextEffects(self, tx xmldoc.Node, fx ShapeEffects) void {
+        const warp = XmlInFind(tx, "bodyPr/prstTxWarp")
+        if !warp.IsNull() {
+            const w = cells.Or(XmlInAttr(warp, "prst"), "")
+            if w != "textNoShape" && w != "textPlain" {
+                fx.SetTextWarp(strings.Copy(w))
+            }
+        }
+        var rpr = xmldoc.NoNode()
+        for p in XmlInElements(tx, .Some("p")).Items() {
+            for r in XmlInElements(p, .Some("r")).Items() {
+                rpr = XmlInChild(r, "rPr")
+                break
+            }
+            if !rpr.IsNull() break
+        }
+        if rpr.IsNull() return
+        const ln = XmlInChild(rpr, "ln")
+        if !ln.IsNull() && XmlInChild(ln, "noFill").IsNull() {
+            const c = self.ColorChild(XmlInChild(ln, "solidFill"))
+            if c != "" {
+                fx.SetTextOutline(strings.Copy(c))
+                fx.SetTextOutlineWidth(OoxmlPt(PptxReaderLattr(ln, "w", 9525)))
+            }
+        }
+        const gf = XmlInChild(rpr, "gradFill")
+        if !gf.IsNull() {
+            const stops = XmlInElements(XmlInChild(gf, "gsLst"), .Some("gs"))
+            if stops.Size() >= 2 {
+                fx.SetTextFill(self.ColorChild(stops.At(0)) + ">" + self.ColorChild(stops.At(stops.Size() - 1)))
+            }
+        }
+        const el = XmlInChild(rpr, "effectLst")
+        if !el.IsNull() {
+            const g = XmlInChild(el, "glow")
+            if !g.IsNull() {
+                fx.SetTextGlow(ColorSpecWithAlpha(self.ColorChild(g), 1.0))
+                fx.SetTextGlowRadius(OoxmlPt(PptxReaderLattr(g, "rad", 0)))
+            }
+            fx.SetTextShadow(!XmlInChild(el, "outerShdw").IsNull())
+            fx.SetTextReflection(!XmlInChild(el, "reflection").IsNull())
+        }
+    }
+
+    fn ParseEffects(self, sppr xmldoc.Node, e Element) void {
+        const shp = e.AsShapeElement()
+        if !shp.IsNull() {
+            self.ParseShapeEffects(sppr, shp.Effects())
+        }
+        const sh = XmlInFind(sppr, "effectLst/outerShdw")
+        if sh.IsNull() return
+        e.Shadow().SetEnabled(true)
+        e.Shadow().SetBlur(OoxmlPt(PptxReaderLattr(sh, "blurRad", 0)))
+        e.Shadow().SetDistance(OoxmlPt(PptxReaderLattr(sh, "dist", 0)))
+        e.Shadow().SetAngle(XmlInDoubleAttr(sh, "dir", 0.0) / 60000.0)
+        const spec = ColorSpecParse(self.ColorChild(sh))
+        e.Shadow().SetOpacity(spec.Alpha())
+        spec.SetAlpha(1.0)
+        e.Shadow().SetColor(spec.ToString() if spec.ToString() != "" else "#000000")
+    }
+
+    fn ParseXfrm(self, x xmldoc.Node, e Element, xf Xform) bool {
+        if x.IsNull() return false
+        const off = XmlInChild(x, "off")
+        const ext = XmlInChild(x, "ext")
+        if off.IsNull() && ext.IsNull() return false
+        const ox = OoxmlPt(PptxReaderLattr(off, "x", 0))
+        const oy = OoxmlPt(PptxReaderLattr(off, "y", 0))
+        const w = OoxmlPt(PptxReaderLattr(ext, "cx", 0))
+        const h = OoxmlPt(PptxReaderLattr(ext, "cy", 0))
+        e.SetGeometry(xf.X(ox), xf.Y(oy), w * xf.Sx(), h * xf.Sy())
+        e.SetRotation(XmlInDoubleAttr(x, "rot", 0.0) / 60000.0)
+        e.SetFlipH(PptxReaderBattr(x, "flipH", false))
+        e.SetFlipV(PptxReaderBattr(x, "flipV", false))
+        return true
+    }
+
+    fn ParseNv(self, nv xmldoc.Node, e Element) void {
+        const c = XmlInChild(nv, "cNvPr")
+        e.SetIdValue(XmlInIntAttr(c, "id", 0))
+        e.SetName(cells.Or(XmlInAttr(c, "name"), ""))
+        e.SetDescription(cells.Or(XmlInAttr(c, "descr"), ""))
+        const linked = e.AsChartElement()
+        const linkTitle = cells.Or(XmlInAttr(c, "title"), "")
+        if !linked.IsNull() && strings.StartsWith(linkTitle, ChartElementLinkPrefix()) {
+            linked.SetLink(cells.Or(platform.UriUnescape(cells.Substring(linkTitle, cells.Length(ChartElementLinkPrefix()), -1), ""), ""))
+        }
+        e.SetClick(self.ReadAction(XmlInChild(c, "hlinkClick")))
+        e.SetHover(self.ReadAction(XmlInChild(c, "hlinkHover")))
+        const ph = XmlInFind(nv, "nvPr/ph")
+        if !ph.IsNull() {
+            e.SetPlaceholder(PlaceholderKindFromOoxml(XmlInAttr(ph, "type")))
+            e.SetPlaceholderIdx(XmlInIntAttr(ph, "idx", -1))
+        }
+        for k in XmlInElements(nv, .None).Items() {
+            for lk in XmlInElements(k, .None).Items() {
+                if strings.EndsWith(lk.Name(), "Locks") && PptxReaderBattr(lk, "noMove", false) {
+                    e.SetLocked(true)
+                }
+            }
+        }
+    }
+
+    fn Hidden(self, nv xmldoc.Node) bool {
+        return PptxReaderBattr(XmlInChild(nv, "cNvPr"), "hidden", false)
+    }
+
+    fn ParseTree(self, tree xmldoc.Node, list cells.List<Element>, xf Xform) void {
+        if tree.IsNull() return
+        for c in XmlInElements(tree, .None).Items() {
+            var e = NoElement()
+            const subject = c.Name()
+            if subject == "sp" || subject == "cxnSp" {
+                e = self.ParseShape(c, xf)
+            }
+            if subject == "pic" {
+                e = self.ParsePicture(c, xf)
+            }
+            if subject == "graphicFrame" {
+                e = self.ParseFrame(c, xf)
+            }
+            if subject == "grpSp" {
+                e = self.ParseGroup(c, xf)
+            }
+            if subject == "AlternateContent" {
+                e = self.ParseAlternate(c, xf)
+            }
+            if subject == "contentPart" {
+                e = self.ParseContentPart(c, xf, xmldoc.NoNode())
+            }
+            if subject == "nvGrpSpPr" || subject == "grpSpPr" || subject == "extLst" {
+            }
+            if subject != "sp" && subject != "cxnSp" && subject != "pic" && subject != "graphicFrame" && subject != "grpSp" && subject != "AlternateContent" && subject != "contentPart" && subject != "nvGrpSpPr" && subject != "grpSpPr" && subject != "extLst" {
+                e = self.MakeForeign(c, c.Name(), xf).base.Clone()
+            }
+            if !e.IsNull() {
+                list.Add(e.Clone())
+            }
+        }
+    }
+
+    fn ParseAlternate(self, ac xmldoc.Node, xf Xform) Element {
+        const fallback = XmlInChild(ac, "Fallback")
+        for ch in XmlInElements(ac, .Some("Choice")).Items() {
+            const req = cells.Or(XmlInAttr(ch, "Requires"), "")
+            var inner = xmldoc.NoNode()
+            for k in XmlInElements(ch, .None).Items() {
+                inner = k
+                break
+            }
+            if inner.IsNull() continue
+            if req == "pslz" || req == "psez" || req == "psuz" {
+                const z = self.ParseZoom(inner, fallback, xf)
+                if !z.IsNull() return z.Clone()
+            }
+            if inner.Name() == "contentPart" {
+                const ink = self.ParseContentPart(inner, xf, fallback)
+                if !ink.IsNull() return ink.Clone()
+            }
+            if inner.Name() == "graphicFrame" && cells.Or(XmlInAttr(XmlInFind(inner, "graphic/graphicData"), "uri"), "") == OoxmlUriChartex() {
+                const cx = self.ParseChartex(ac, inner, xf)
+                if !cx.IsNull() return cx.Clone()
+            }
+            if req == "am3d" || !PptxReaderFindDesc(inner, "model3d").IsNull() {
+                const model = self.ParseModel3d(ac, inner, fallback, xf)
+                if !model.IsNull() return model.Clone()
+            }
+            if inner.Name() == "sp" && (!PptxReaderFindDesc(inner, "oMathPara").IsNull() || !PptxReaderFindDesc(inner, "oMath").IsNull()) {
+                const eq = self.ParseEquation(ac, inner, fallback, xf)
+                if !eq.IsNull() return eq.Clone()
+            }
+        }
+        if !fallback.IsNull() {
+            const fl = cells.Handles<Element>()
+            for k in XmlInElements(fallback, .None).Items() {
+                self.ParseTreeOne(k, fl, xf)
+            }
+            if fl.Size() == 1 && fl.At(0).Kind() != ElementKind.Foreign && PptxReaderFindDesc(ac, "oleObj").IsNull() {
+                const el = fl.At(0)
+                el.SetAlternate(self.MakeForeign(ac, el.DisplayName(), xf))
+                self.SetForeignCount(self.ForeignCount() - 1)
+                el.SetAlternateSig(el.LightSignature())
+                return el
+            }
+        }
+        const f = self.MakeForeign(ac, i18n.TrIn("singularity-slides", "Embedded Object"), xf)
+        const ole = PptxReaderFindDesc(ac, "oleObj")
+        if !ole.IsNull() {
+            f.SetLabel(cells.Or(XmlInAttr(ole, "name"), cells.Or(XmlInAttr(ole, "progId"), i18n.TrIn("singularity-slides", "Embedded Object"))))
+        }
+        if !fallback.IsNull() {
+            const list = cells.Handles<Element>()
+            for k in XmlInElements(fallback, .None).Items() {
+                self.ParseTreeOne(k, list, xf)
+            }
+            if list.Size() == 1 {
+                f.SetPreview(list.At(0))
+            } else {
+                if list.Size() > 1 {
+                    const g = NewGroupElement()
+                    g.Children().AddAll(list)
+                    g.Fit()
+                    f.SetPreview(g.base.Clone())
+                }
+            }
+            if !f.Preview().IsNull() && f.base.W() <= 0.0 {
+                f.base.SetGeometry(f.Preview().X(), f.Preview().Y(), f.Preview().W(), f.Preview().H())
+                f.SetOrigX(f.base.X())
+                f.SetOrigY(f.base.Y())
+                f.SetOrigW(f.base.W())
+                f.SetOrigH(f.base.H())
+            }
+        }
+        return f.base.Clone()
+    }
+
+    fn ParseTreeOne(self, c xmldoc.Node, list cells.List<Element>, xf Xform) void {
+        var e = NoElement()
+        const subject = c.Name()
+        if subject == "sp" || subject == "cxnSp" {
+            e = self.ParseShape(c, xf)
+        }
+        if subject == "pic" {
+            e = self.ParsePicture(c, xf)
+        }
+        if subject == "graphicFrame" {
+            e = self.ParseFrame(c, xf)
+        }
+        if subject == "grpSp" {
+            e = self.ParseGroup(c, xf)
+        }
+        if subject == "AlternateContent" {
+            e = self.ParseAlternate(c, xf)
+        }
+        if !e.IsNull() {
+            list.Add(e.Clone())
+        }
+    }
+
+    fn ParseZoom(self, frame xmldoc.Node, fallback xmldoc.Node, xf Xform) Element {
+        const z = NewZoomElement()
+        self.ParseNv(XmlInChild(frame, "nvGraphicFramePr"), z.base)
+        if !self.ParseXfrm(XmlInChild(frame, "xfrm"), z.base, xf) return NoElement()
+        var obj = PptxReaderFindDesc(frame, "sldZmObj")
+        const sec = PptxReaderFindDesc(frame, "sectionZmObj")
+        if obj.IsNull() {
+            obj = PptxReaderFindDesc(frame, "summaryZmObj")
+        }
+        if obj.IsNull() && sec.IsNull() return NoElement()
+        if !obj.IsNull() {
+            z.SetZoom(ZoomKind.Slide)
+            const part = self.PartBySldid().Get(cells.Or(XmlInAttr(obj, "sldId"), ""))
+            if !part.IsNone() {
+                self.PendingZoom().Set(z.Clone(), cells.OrEmpty(part))
+            }
+        } else {
+            z.SetZoom(ZoomKind.Section)
+            z.SetSectionId(cells.Or(XmlInAttr(sec, "sectionId"), ""))
+        }
+        const zp = PptxReaderFindDesc(frame, "zmPr")
+        if !zp.IsNull() {
+            z.SetReturnToZoom(PptxReaderBattr(zp, "returnToParent", false))
+            z.SetTransitionDuration(XmlInDoubleAttr(zp, "transitionDur", 1000.0) / 1000.0)
+            z.SetUseBackground(PptxReaderBattr(zp, "useBgFill", false))
+            const blip = PptxReaderFindDesc(zp, "blip")
+            if !blip.IsNull() {
+                var mime Option<String> = .None
+                var result String = ""
+                const outcome = self.Media(PptxReaderRid(blip, "embed"), &result)
+                mime = .Some(strings.Copy(result))
+                const img = outcome.Clone()
+                if !img.IsNull() {
+                    z.SetImage(img.Clone())
+                    z.SetImageMime(cells.OrEmpty(mime))
+                }
+            }
+        }
+        return z.base.Clone()
+    }
+
+    fn ParseEquation(self, ac xmldoc.Node, sp xmldoc.Node, fallback xmldoc.Node, xf Xform) Element {
+        var ext = xmldoc.NoNode()
+        for e in XmlInElements(XmlInFind(sp, "nvSpPr/cNvPr/extLst"), .Some("ext")).Items() {
+            if cells.IsText(XmlInAttr(e, "uri"), OoxmlExtEquation()) {
+                ext = XmlInChild(e, "equation")
+            }
+        }
+        const f = self.MakeForeign(ac, i18n.TrIn("singularity-slides", "Equation"), xf)
+        var fpic = XmlInChild(fallback, "pic") if !fallback.IsNull() else xmldoc.NoNode()
+        if fpic.IsNull() && !fallback.IsNull() {
+            fpic = PptxReaderFindDesc(fallback, "pic")
+        }
+        const q = NewEquationElement()
+        q.base.SetGeometry(f.base.X(), f.base.Y(), f.base.W(), f.base.H())
+        q.base.SetIdValue(f.base.IdValue())
+        q.base.SetName(f.base.Name())
+        q.base.SetRotation(f.base.Rotation())
+        if !ext.IsNull() {
+            q.SetLatex(XmlInText(XmlInChild(ext, "latex")))
+            q.SetMathml(XmlInText(XmlInChild(ext, "mathml")))
+        }
+        const found = PptxReaderFindDesc(sp, "oMathPara")
+        q.SetOmml(XmlInSerialize(found if !found.IsNull() else PptxReaderFindDesc(sp, "oMath")))
+        if !fpic.IsNull() {
+            const img = self.ParsePicture(fpic, xf).AsImageElement()
+            if !img.IsNull() {
+                q.SetImage(img.Data())
+                q.SetImageMime(img.Mime())
+                if q.base.W() <= 0.0 {
+                    q.base.SetGeometry(img.base.X(), img.base.Y(), img.base.W(), img.base.H())
+                }
+            }
+        }
+        if q.Mathml() == "" && q.Omml() != "" {
+            q.SetMathml(EquationCodecMathmlFromOmml(q.Omml()))
+        }
+        self.SetForeignCount(self.ForeignCount() - 1)
+        q.SetOriginal(f.Clone())
+        q.SetOriginalSig(EquationCodecSignature(q))
+        return q.base.Clone()
+    }
+
+    fn ParseModel3d(self, ac xmldoc.Node, frame xmldoc.Node, fallback xmldoc.Node, xf Xform) Element {
+        const md = PptxReaderFindDesc(frame, "model3d")
+        if md.IsNull() return NoElement()
+        const target = self.RelTarget(PptxReaderRid(md, "embed"))
+        const f = self.MakeForeign(ac, i18n.TrIn("singularity-slides", "3D Model"), xf)
+        const m = NewModel3DElement()
+        m.base.SetGeometry(f.base.X(), f.base.Y(), f.base.W(), f.base.H())
+        m.base.SetIdValue(f.base.IdValue())
+        m.base.SetName(f.base.Name())
+        m.base.SetRotation(f.base.Rotation())
+        const cnv = PptxReaderFindDesc(frame, "cNvPr")
+        if !cnv.IsNull() {
+            m.base.SetDescription(cells.Or(XmlInAttr(cnv, "descr"), ""))
+        }
+        if !target.IsNone() {
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = self.Zip().Read(cells.OrEmpty(target)) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const d = got.Clone()
+                if !d.IsNull() {
+                    m.SetData(d.Copy())
+                    m.SetFormat(MeshLoaderFormatOf(m.Data(), cells.OrEmpty(target)))
+                }
+                break
+            }
+            match failure {
+                Some(e): {
+                    values.Warn("3d model: " + e.Message)
+                }
+                None: {}
+            }
+        }
+        const rot = PptxReaderFindDesc(md, "rot")
+        if !rot.IsNull() {
+            m.SetRotX(XmlInDoubleAttr(rot, "ax", 0.0) / 60000.0)
+            m.SetRotY(XmlInDoubleAttr(rot, "ay", 0.0) / 60000.0)
+            m.SetRotZ(XmlInDoubleAttr(rot, "az", 0.0) / 60000.0)
+        }
+        const pos = PptxReaderFindDesc(md, "pos")
+        const z = XmlInDoubleAttr(pos, "z", 68000000.0) if !pos.IsNull() else 68000000.0
+        if z > 0.0 {
+            m.SetZoom(numeric.Clamp(68000000.0 / z, 0.1, 10.0))
+        }
+        const fpic = PptxReaderFindDesc(fallback, "pic") if !fallback.IsNull() else xmldoc.NoNode()
+        if !fpic.IsNull() {
+            const img = self.ParsePicture(fpic, xf).AsImageElement()
+            if !img.IsNull() {
+                m.SetPreview(img.Data())
+                if m.base.W() <= 0.0 {
+                    m.base.SetGeometry(img.base.X(), img.base.Y(), img.base.W(), img.base.H())
+                }
+            }
+        }
+        self.SetForeignCount(self.ForeignCount() - 1)
+        m.SetOriginal(f.Clone())
+        m.SetOriginalSig(m.Signature())
+        return m.base.Clone()
+    }
+
+    fn ParseContentPart(self, cp xmldoc.Node, xf Xform, fallback xmldoc.Node) Element {
+        const target = self.RelTarget(PptxReaderRid(cp, "id"))
+        if target.IsNone() return NoElement()
+        var text Option<String> = .None
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Zip().ReadText(cells.OrEmpty(target)) else fault {
+                failure = .Some(fault)
+                break
+            }
+            text = cells.CopyOption(got)
+            break
+        }
+        match failure {
+            Some(e): {
+                text = .None
+            }
+            None: {}
+        }
+        const ink = NewInkElement()
+        const nv = XmlInChild(cp, "nvContentPartPr")
+        const c = XmlInChild(nv, "cNvPr")
+        ink.base.SetIdValue(XmlInIntAttr(c, "id", 0))
+        ink.base.SetName(cells.Or(XmlInAttr(c, "name"), ""))
+        const x = XmlInChild(cp, "xfrm")
+        if !self.ParseXfrm(x, ink.base, xf) && !fallback.IsNull() {
+            const fx = PptxReaderFindDesc(fallback, "xfrm")
+            discard self.ParseXfrm(fx, ink.base, xf)
+        }
+        if text.IsNone() || !InkCodecParse(cells.OrEmpty(text), ink) return NoElement()
+        return ink.base.Clone()
+    }
+
+    fn Geometry(self, sppr xmldoc.Node, s ShapeElement) void {
+        const prst = XmlInChild(sppr, "prstGeom")
+        if !prst.IsNull() {
+            const name = cells.Or(XmlInAttr(prst, "prst"), "rect")
+            if ShapeKindIsNative(name) {
+                s.SetShape(ShapeKindFromOoxml(name))
+            } else {
+                if PresetGeometryHas(name) {
+                    s.SetShape(ShapeKind.Preset)
+                    s.SetPreset(strings.Copy(name))
+                } else {
+                    s.SetShape(ShapeKindFromOoxml(name))
+                }
+            }
+            for g in XmlInElements(XmlInChild(prst, "avLst"), .Some("gd")).Items() {
+                const f = cells.Or(XmlInAttr(g, "fmla"), "")
+                const gn = XmlInAttr(g, "name")
+                if !gn.IsNone() && strings.StartsWith(f, "val ") {
+                    s.AdjustValues().Set(cells.OrEmpty(gn), values.ParseReal(cells.Substring(f, 4, -1)))
+                }
+            }
+            if s.Shape() == ShapeKind.RoundRect {
+                s.SetCorner(0.16667)
+                const gd = XmlInFind(prst, "avLst/gd")
+                if !gd.IsNull() {
+                    const f = cells.Or(XmlInAttr(gd, "fmla"), "")
+                    if strings.StartsWith(f, "val ") {
+                        s.SetCorner(values.ParseReal(cells.Substring(f, 4, -1)) / 100000.0)
+                    }
+                }
+            }
+            return
+        }
+        const cust = XmlInChild(sppr, "custGeom")
+        if cust.IsNull() return
+        s.SetShape(ShapeKind.Custom)
+        const xext = XmlInFind(sppr, "xfrm/ext")
+        for p in XmlInElements(XmlInChild(cust, "pathLst"), .Some("path")).Items() {
+            var pw = XmlInDoubleAttr(p, "w", 0.0)
+            var ph = XmlInDoubleAttr(p, "h", 0.0)
+            if pw <= 0.0 {
+                pw = XmlInDoubleAttr(xext, "cx", 1.0)
+            }
+            if ph <= 0.0 {
+                ph = XmlInDoubleAttr(xext, "cy", 1.0)
+            }
+            if pw <= 0.0 {
+                pw = 1.0
+            }
+            if ph <= 0.0 {
+                ph = 1.0
+            }
+            var cx = 0.0
+            var cy = 0.0
+            for cmd in XmlInElements(p, .None).Items() {
+                var pts = cells.Reals()
+                for pt in XmlInElements(cmd, .Some("pt")).Items() {
+                    pts.Add(XmlInDoubleAttr(pt, "x", 0.0) / pw)
+                    pts.Add(XmlInDoubleAttr(pt, "y", 0.0) / ph)
+                }
+                const subject = cmd.Name()
+                if subject == "moveTo" {
+                    if pts.Size() >= 2 {
+                        s.Path().Add(NewPathCommand(77, pts.Slice(0, 2)))
+                    }
+                }
+                if subject == "lnTo" {
+                    if pts.Size() >= 2 {
+                        s.Path().Add(NewPathCommand(76, pts.Slice(0, 2)))
+                    }
+                }
+                if subject == "cubicBezTo" {
+                    if pts.Size() >= 6 {
+                        s.Path().Add(NewPathCommand(67, pts.Slice(0, 6)))
+                    }
+                }
+                if subject == "quadBezTo" {
+                    if pts.Size() >= 4 {
+                        s.Path().Add(NewPathCommand(81, pts.Slice(0, 4)))
+                    }
+                }
+                if subject == "arcTo" {
+                    const wr = XmlInDoubleAttr(cmd, "wR", 0.0) / pw
+                    const hr = XmlInDoubleAttr(cmd, "hR", 0.0) / ph
+                    const st = XmlInDoubleAttr(cmd, "stAng", 0.0) / 60000.0 * numeric.Pi() / 180.0
+                    const sw = XmlInDoubleAttr(cmd, "swAng", 0.0) / 60000.0 * numeric.Pi() / 180.0
+                    const ocx = cx - wr * numeric.Cos(st)
+                    const ocy = cy - hr * numeric.Sin(st)
+                    const steps = numeric.MaxInt(2, values.IntOfF64(numeric.Abs(sw) / (numeric.Pi() / 8.0)))
+                    for i in range(1, steps + 1, 1) {
+                        const a = st + sw * f64.From(i) / f64.From(steps)
+                        s.Path().Add(NewPathCommand(76, cells.RealsOf([ocx + wr * numeric.Cos(a), ocy + hr * numeric.Sin(a)])))
+                    }
+                    pts = cells.RealsOf([ocx + wr * numeric.Cos(st + sw), ocy + hr * numeric.Sin(st + sw)])
+                }
+                if subject == "close" {
+                    s.Path().Add(NewPathCommand(90, cells.Reals()))
+                }
+                if pts.Size() >= 2 {
+                    cx = pts.At(pts.Size() - 2)
+                    cy = pts.At(pts.Size() - 1)
+                }
+            }
+        }
+    }
+
+    fn ApplyStyle(self, style xmldoc.Node, s ShapeElement, hasFill bool, lineFill bool, hasLnW bool) void {
+        if style.IsNull() return
+        const fr = XmlInChild(style, "fillRef")
+        if !hasFill && !fr.IsNull() && XmlInIntAttr(fr, "idx", 0) > 0 {
+            const c = self.ColorChild(fr)
+            if c != "" {
+                s.SetFill(NewFillSolid(c))
+            }
+        }
+        const lr = XmlInChild(style, "lnRef")
+        if !lineFill && !lr.IsNull() {
+            const idx = XmlInIntAttr(lr, "idx", 0)
+            const c = self.ColorChild(lr)
+            if idx > 0 && c != "" {
+                s.base.Line().SetColor(strings.Copy(c))
+                if !hasLnW {
+                    s.base.Line().SetWidth(self.LineWidths().At(idx - 1) if idx - 1 < self.LineWidths().Size() else 0.75)
+                }
+            }
+        }
+        const fo = XmlInChild(style, "fontRef")
+        if !fo.IsNull() && !s.Text().IsNull() {
+            const c = self.ColorChild(fo)
+            const font = "+mj-lt" if cells.IsText(XmlInAttr(fo, "idx"), "major") else ""
+            if c != "" || font != "" {
+                const c2 = strings.Copy(c)
+                const font2 = strings.Copy(font)
+                s.Text().ApplyToRuns(NewRunEdit(fn(r TextRun) void capture($c2, $font2) {
+                    if c2 != "" && r.Color() == "" {
+                        r.SetColor(strings.Copy(c2))
+                    }
+                    if font2 != "" && r.Font() == "" {
+                        r.SetFont(strings.Copy(font2))
+                    }
+                }))
+            }
+        }
+    }
+
+    fn ParseShape(self, n xmldoc.Node, xf Xform) Element {
+        const nv = XmlInChild(n, "nvCxnSpPr" if n.Name() == "cxnSp" else "nvSpPr")
+        if self.Hidden(nv) return NoElement()
+        const s = NewShapeElement(ShapeKind.Rect)
+        self.ParseNv(nv, s.base)
+        const cnv = XmlInChild(nv, "cNvSpPr")
+        s.SetTextBox(PptxReaderBattr(cnv, "txBox", false))
+        const sppr = XmlInChild(n, "spPr")
+        if !self.ParseXfrm(XmlInChild(sppr, "xfrm"), s.base, xf) {
+            if s.base.Placeholder() != PlaceholderKind.None {
+                s.base.SetInheritGeometry(true)
+            }
+        }
+        self.Geometry(sppr, s)
+        if n.Name() == "cxnSp" && s.Shape() != ShapeKind.Custom {
+            s.SetShape(ShapeKind.Line)
+        }
+        const f = self.ParseFill(sppr)
+        if !f.IsNull() {
+            s.SetFill(f.Clone())
+        }
+        var lineFill = false
+        var hasW = false
+        const ln = XmlInChild(sppr, "ln")
+        if !ln.IsNull() {
+            s.base.SetLine(self.ParseLine(ln, &lineFill))
+            hasW = !XmlInAttr(ln, "w").IsNone()
+            if !lineFill {
+                s.base.Line().SetColor("")
+            }
+        } else {
+            s.base.Line().SetColor("")
+        }
+        self.ParseEffects(sppr, s.base)
+        const tx = XmlInChild(n, "txBody")
+        if !tx.IsNull() {
+            var ls = NoTextStyle()
+            s.SetText(self.ParseBody(tx, &ls))
+            s.SetListStyle(ls.Clone())
+            self.ParseTextEffects(tx, s.Effects())
+        }
+        self.ApplyStyle(XmlInChild(n, "style"), s, !f.IsNull(), lineFill, hasW)
+        if !GeometryIsClosed(s) {
+            s.SetFill(NewFillNone())
+        }
+        return s.base.Clone()
+    }
+
+    fn ParseMedia(self, n xmldoc.Node, nv xmldoc.Node, xf Xform) Element {
+        const nvpr = XmlInChild(nv, "nvPr")
+        const vf = XmlInChild(nvpr, "videoFile")
+        const af = XmlInChild(nvpr, "audioFile")
+        if vf.IsNull() && af.IsNull() return NoElement()
+        const m = NewMediaElement()
+        m.SetIsVideo(!vf.IsNull())
+        var p14 = xmldoc.NoNode()
+        for e in XmlInElements(XmlInChild(nvpr, "extLst"), .Some("ext")).Items() {
+            const mm = XmlInChild(e, "media")
+            if !mm.IsNull() {
+                p14 = mm
+            }
+        }
+        const embed = PptxReaderRid(p14, "embed") if !p14.IsNull() else .None
+        const found = vf
+        const link = PptxReaderRid(found if !found.IsNull() else af, "link")
+        var target = self.RelTarget(embed) if !embed.IsNone() else .None
+        if target.IsNone() && !link.IsNone() && self.Rels().Has(cells.OrEmpty(link)) {
+            if values.ValueOr<PptxReaderRel>(self.Rels().Get(cells.OrEmpty(link)), NoPptxReaderRel()).External() {
+                m.SetLink(values.ValueOr<PptxReaderRel>(self.Rels().Get(cells.OrEmpty(link)), NoPptxReaderRel()).Target())
+            } else {
+                target = .Some(values.ValueOr<PptxReaderRel>(self.Rels().Get(cells.OrEmpty(link)), NoPptxReaderRel()).Target())
+            }
+        }
+        if !target.IsNone() {
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = self.Zip().Read(cells.OrEmpty(target)) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const raw = got.Clone()
+                if !raw.IsNull() {
+                    m.SetData(raw.Copy())
+                }
+                break
+            }
+            match failure {
+                Some(e2): {
+                    m.SetData(values.NoOctets())
+                }
+                None: {}
+            }
+            m.SetMime(MediaElementMimeFor(cells.OrEmpty(target)))
+            if m.Mime() == "application/octet-stream" {
+                m.SetMime(self.ContentType(cells.OrEmpty(target)))
+            }
+        } else {
+            if m.Link() != "" {
+                m.SetMime(MediaElementMimeFor(m.Link()))
+            }
+        }
+        if m.Data().IsNull() && m.Link() == "" return NoElement()
+        if !p14.IsNull() {
+            const tr = XmlInChild(p14, "trim")
+            if !tr.IsNull() {
+                m.SetTrimStart(XmlInDoubleAttr(tr, "st", 0.0) / 1000.0)
+                m.SetTrimEnd(XmlInDoubleAttr(tr, "end", 0.0) / 1000.0)
+            }
+            const fd = XmlInChild(p14, "fade")
+            if !fd.IsNull() {
+                m.SetFadeIn(XmlInDoubleAttr(fd, "in", 0.0) / 1000.0)
+                m.SetFadeOut(XmlInDoubleAttr(fd, "out", 0.0) / 1000.0)
+            }
+            for b in XmlInElements(XmlInChild(p14, "bmkLst"), .Some("bmk")).Items() {
+                m.Bookmarks().Add(NewMediaBookmark(cells.Or(XmlInAttr(b, "name"), ""), XmlInDoubleAttr(b, "time", 0.0) / 1000.0))
+            }
+        }
+        const blip = XmlInFind(n, "blipFill/blip")
+        if !blip.IsNull() {
+            var pm Option<String> = .None
+            var result String = ""
+            const outcome = self.Media(PptxReaderRid(blip, "embed"), &result)
+            pm = .Some(strings.Copy(result))
+            m.SetPoster(outcome.Clone())
+            m.SetPosterMime(cells.OrEmpty(pm))
+        }
+        self.ParseNv(nv, m.base)
+        m.base.SetClick(NoClickAction())
+        const sppr = XmlInChild(n, "spPr")
+        discard self.ParseXfrm(XmlInChild(sppr, "xfrm"), m.base, xf)
+        const ln = XmlInChild(sppr, "ln")
+        if !ln.IsNull() {
+            var has = false
+            m.base.SetLine(self.ParseLine(ln, &has))
+            if !has {
+                m.base.Line().SetColor("")
+            }
+        } else {
+            m.base.Line().SetColor("")
+        }
+        self.ParseEffects(sppr, m.base)
+        m.SetStart(MediaStart.OnClick)
+        if m.base.IdValue() > 0 {
+            self.MediaById().Set(m.base.IdValue(), m.Clone())
+        }
+        return m.base.Clone()
+    }
+
+    fn ParseDiagram(self, frame xmldoc.Node, data xmldoc.Node, xf Xform) Element {
+        const ids = XmlInChild(data, "relIds")
+        const dm = self.RelTarget(PptxReaderRid(ids, "dm"))
+        const lo = self.RelTarget(PptxReaderRid(ids, "lo"))
+        if dm.IsNone() return NoElement()
+        const d = NewDiagramElement()
+        d.SetOriginal(self.MakeForeign(frame, i18n.TrIn("singularity-slides", "SmartArt"), xf))
+        self.SetForeignCount(self.ForeignCount() - 1)
+        const table = self.Rels()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            if entry.Type() != OoxmlRelDiagramDrawing() continue
+            var has = false
+            for fr in d.Original().Rels().Items() {
+                if fr.IdValue() == key {
+                    has = true
+                }
+            }
+            if has continue
+            const dr = NewForeignRel(key, entry.Type(), entry.Target(), false)
+            dr.SetPart(self.LoadPart(entry.Target()))
+            if !dr.Part().IsNull() {
+                d.Original().Rels().Add(dr.Clone())
+            }
+        }
+        d.base.SetGeometry(d.Original().base.X(), d.Original().base.Y(), d.Original().base.W(), d.Original().base.H())
+        var layoutUid Option<String> = .None
+        var cat Option<String> = .None
+        if !lo.IsNone() {
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = self.Load(cells.OrEmpty(lo)) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const ld = got.Clone()
+                if !ld.IsNull() {
+                    layoutUid = XmlInAttr(ld.Root(), "uniqueId")
+                    cat = XmlInAttr(XmlInFind(ld.Root(), "catLst/cat"), "type")
+                }
+                break
+            }
+            match failure {
+                Some(e): {
+                    layoutUid = .None
+                }
+                None: {}
+            }
+        }
+        var drawingPath Option<String> = .None
+        const saved = self.Part()
+        const savedRels = self.Rels()
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Load(cells.OrEmpty(dm)) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const doc = got.Clone()
+            if !doc.IsNull() {
+                const root = doc.Root()
+                const pts = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+                const order = cells.Texts()
+                var docId = ""
+                for pt in XmlInElements(XmlInChild(root, "ptLst"), .Some("pt")).Items() {
+                    const id = cells.Or(XmlInAttr(pt, "modelId"), "")
+                    const typeValue = cells.Or(XmlInAttr(pt, "type"), "node")
+                    if typeValue == "doc" {
+                        docId = strings.Copy(id)
+                        const ps = XmlInChild(pt, "prSet")
+                        if layoutUid.IsNone() {
+                            layoutUid = XmlInAttr(ps, "loTypeId")
+                        }
+                        if cat.IsNone() {
+                            cat = XmlInAttr(ps, "loCatId")
+                        }
+                        const cs = cells.Or(XmlInAttr(ps, "csTypeId"), "")
+                        if strings.Contains(cs, "colorful") {
+                            d.SetColors(DiagramColors.Colorful)
+                        } else {
+                            if strings.Contains(cs, "accent1_4") || strings.Contains(cs, "accent1_5") {
+                                d.SetColors(DiagramColors.Gradient)
+                            } else {
+                                if strings.Contains(cs, "accent0") || strings.Contains(cs, "dark") {
+                                    d.SetColors(DiagramColors.Dark)
+                                } else {
+                                    if strings.Contains(cs, "accent1_1") {
+                                        d.SetColors(DiagramColors.Outline)
+                                    }
+                                }
+                            }
+                        }
+                        const qs = cells.Or(XmlInAttr(ps, "qsTypeId"), "")
+                        if strings.Contains(qs, "simple3") || strings.Contains(qs, "simple4") {
+                            d.SetStyle(DiagramStyle.Subtle)
+                        } else {
+                            if strings.Contains(qs, "simple5") || strings.Contains(qs, "3d") {
+                                d.SetStyle(DiagramStyle.Intense)
+                            }
+                        }
+                    }
+                    if typeValue == "node" || typeValue == "doc" || typeValue == "asst" {
+                        pts.Set(strings.Copy(id), pt)
+                        order.Add(strings.Copy(id))
+                    }
+                }
+                const children = cells.TextMap<cells.List<String>>(fn(value cells.List<String>) cells.List<String> { value.Clone() })
+                const ords = cells.TextMap<i32>(fn(value i32) i32 { value })
+                for cx in XmlInElements(XmlInChild(root, "cxnLst"), .Some("cxn")).Items() {
+                    const typeValue = cells.Or(XmlInAttr(cx, "type"), "parOf")
+                    if typeValue != "parOf" continue
+                    const src = cells.Or(XmlInAttr(cx, "srcId"), "")
+                    const dst = cells.Or(XmlInAttr(cx, "destId"), "")
+                    if !pts.Has(dst) continue
+                    if !children.Has(src) {
+                        children.Set(strings.Copy(src), cells.Texts())
+                    }
+                    values.ValueOr<cells.List<String>>(children.Get(src), cells.NullList<String>()).Add(strings.Copy(dst))
+                    ords.Set(strings.Copy(dst), XmlInIntAttr(cx, "srcOrd", 0))
+                }
+                for list in children.Values().Items() {
+                    list.Sort(fn(a String, b String) i32 capture(ords) {
+                        values.ValueOr<i32>(ords.Get(a), 0) - values.ValueOr<i32>(ords.Get(b), 0)
+                    })
+                }
+                const done = self.Enter(cells.OrEmpty(dm)) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                if children.Has(docId) {
+                    for cid in values.ValueOr<cells.List<String>>(children.Get(docId), cells.NullList<String>()).Items() {
+                        d.Nodes().Add(self.DiagramNode(cid, pts, children, 0))
+                    }
+                }
+                for r in self.Rels().Values().Items() {
+                    if r.Type() == OoxmlRelDiagramDrawing() {
+                        drawingPath = .Some(r.Target())
+                    }
+                }
+                const dext = PptxReaderFindDesc(root, "dataModelExt")
+                if !dext.IsNull() && drawingPath.IsNone() {
+                    const rid2 = XmlInAttr(dext, "relId")
+                    if !rid2.IsNone() {
+                        self.SetPart(strings.Copy(saved))
+                        self.SetRels(savedRels.Clone())
+                        drawingPath = self.RelTarget(rid2)
+                    }
+                }
+            }
+            break
+        }
+        match failure {
+            Some(e): {
+                self.SetPart(strings.Copy(saved))
+                self.SetRels(savedRels.Clone())
+                return NoElement()
+            }
+            None: {}
+        }
+        self.SetPart(strings.Copy(saved))
+        self.SetRels(savedRels.Clone())
+        if drawingPath.IsNone() {
+            for r in self.Rels().Values().Items() {
+                if r.Type() == OoxmlRelDiagramDrawing() {
+                    drawingPath = .Some(r.Target())
+                }
+            }
+        }
+        d.SetLayout(DiagramLayoutFromOoxml(layoutUid, cat))
+        d.SetLayoutId(cells.Or(layoutUid, ""))
+        if !drawingPath.IsNone() {
+            var failure2 Option<values.Fault> = .None
+            while true {
+                const got = self.Load(cells.OrEmpty(drawingPath)) else fault {
+                    failure2 = .Some(fault)
+                    break
+                }
+                const dd = got.Clone()
+                if !dd.IsNull() {
+                    const done = self.Enter(cells.OrEmpty(drawingPath)) else fault {
+                        failure2 = .Some(fault)
+                        break
+                    }
+                    discard done
+                    const g = NewGroupElement()
+                    const inner = NewXform()
+                    inner.SetSx(xf.Sx())
+                    inner.SetSy(xf.Sy())
+                    inner.SetTx(d.base.X())
+                    inner.SetTy(d.base.Y())
+                    self.ParseTree(XmlInChild(dd.Root(), "spTree"), g.Children(), inner)
+                    g.base.SetGeometry(d.base.X(), d.base.Y(), d.base.W(), d.base.H())
+                    if g.Children().Size() > 0 {
+                        d.SetDrawing(g.base.Clone())
+                    }
+                }
+                break
+            }
+            match failure2 {
+                Some(e): {
+                    d.SetDrawing(NoElement())
+                }
+                None: {}
+            }
+            self.SetPart(strings.Copy(saved))
+            self.SetRels(savedRels.Clone())
+        }
+        d.MarkPristine()
+        return d.base.Clone()
+    }
+
+    fn DiagramNode(self, id String, pts cells.Map<String, xmldoc.Node>, children cells.Map<String, cells.List<String>>, depth i32) DiagramNode {
+        const node = NewDiagramNode("")
+        const pt = values.ValueOr<xmldoc.Node>(pts.Get(id), xmldoc.NoNode())
+        const t = XmlInChild(pt, "t")
+        if !t.IsNull() {
+            var ls = NoTextStyle()
+            node.SetText(self.ParseBody(t, &ls))
+        }
+        const sf = XmlInFind(pt, "spPr/solidFill")
+        if !sf.IsNull() {
+            node.SetColor(self.ColorChild(sf))
+        }
+        const bf = XmlInFind(pt, "spPr/blipFill/blip")
+        if !bf.IsNull() {
+            var mime Option<String> = .None
+            var result String = ""
+            const outcome = self.Media(PptxReaderRid(bf, "embed"), &result)
+            mime = .Some(strings.Copy(result))
+            node.SetImage(outcome.Clone())
+            node.SetImageMime(cells.OrEmpty(mime))
+        }
+        if depth < 12 && children.Has(id) {
+            for c in values.ValueOr<cells.List<String>>(children.Get(id), cells.NullList<String>()).Items() {
+                node.Children().Add(self.DiagramNode(c, pts, children, depth + 1))
+            }
+        }
+        return node
+    }
+
+    fn ParsePicture(self, n xmldoc.Node, xf Xform) Element {
+        const nv = XmlInChild(n, "nvPicPr")
+        if self.Hidden(nv) return NoElement()
+        const mediaEl = self.ParseMedia(n, nv, xf)
+        if !mediaEl.IsNull() return mediaEl
+        var eqExt = xmldoc.NoNode()
+        for e in XmlInElements(XmlInFind(nv, "cNvPr/extLst"), .Some("ext")).Items() {
+            if cells.IsText(XmlInAttr(e, "uri"), OoxmlExtEquation()) {
+                eqExt = XmlInChild(e, "equation")
+            }
+        }
+        if !eqExt.IsNull() {
+            const q = NewEquationElement()
+            self.ParseNv(nv, q.base)
+            discard self.ParseXfrm(XmlInFind(n, "spPr/xfrm"), q.base, xf)
+            q.SetLatex(XmlInText(XmlInChild(eqExt, "latex")))
+            q.SetMathml(XmlInText(XmlInChild(eqExt, "mathml")))
+            q.SetColor(XmlInText(XmlInChild(eqExt, "color")))
+            var emime Option<String> = .None
+            var result String = ""
+            const outcome = self.Media(PptxReaderRid(XmlInFind(n, "blipFill/blip"), "embed"), &result)
+            emime = .Some(strings.Copy(result))
+            q.SetImage(outcome.Clone())
+            q.SetImageMime(cells.OrEmpty(emime))
+            if q.base.Description() == q.Latex() {
+                q.base.SetDescription("")
+            }
+            return q.base.Clone()
+        }
+        const bf = XmlInChild(n, "blipFill")
+        const blip = XmlInChild(bf, "blip")
+        var mime Option<String> = .None
+        var result String = ""
+        const outcome = self.Media(PptxReaderRid(blip, "embed"), &result)
+        mime = .Some(strings.Copy(result))
+        const data = outcome.Clone()
+        if data.IsNull() return NoElement()
+        const img = NewImageElement(data, cells.OrEmpty(mime))
+        self.ParseNv(nv, img.base)
+        const src = XmlInChild(bf, "srcRect")
+        if !src.IsNull() {
+            img.SetCropLeft(XmlInDoubleAttr(src, "l", 0.0) / 100000.0)
+            img.SetCropTop(XmlInDoubleAttr(src, "t", 0.0) / 100000.0)
+            img.SetCropRight(XmlInDoubleAttr(src, "r", 0.0) / 100000.0)
+            img.SetCropBottom(XmlInDoubleAttr(src, "b", 0.0) / 100000.0)
+        }
+        for c in XmlInElements(blip, .None).Items() {
+            const subject = c.Name()
+            if subject == "alphaModFix" {
+                img.SetOpacity(XmlInDoubleAttr(c, "amt", 100000.0) / 100000.0)
+            }
+            if subject == "grayscl" {
+                img.SetSaturation(0.0)
+            }
+            if subject == "lum" {
+                img.SetBrightness(XmlInDoubleAttr(c, "bright", 0.0) / 100000.0)
+                img.SetContrast(XmlInDoubleAttr(c, "contrast", 0.0) / 100000.0)
+            }
+        }
+        const ext = self.FindExt(blip)
+        if !ext.IsNull() {
+            const fl = XmlInChild(ext, "filters")
+            if !fl.IsNull() {
+                img.SetBrightness(XmlInDoubleAttr(fl, "brightness", img.Brightness()))
+                img.SetContrast(XmlInDoubleAttr(fl, "contrast", img.Contrast()))
+                img.SetSaturation(XmlInDoubleAttr(fl, "saturation", img.Saturation()))
+                img.SetSepia(PptxReaderBattr(fl, "sepia", false))
+                img.SetBlur(XmlInDoubleAttr(fl, "blur", 0.0))
+            }
+        }
+        const sppr = XmlInChild(n, "spPr")
+        if !self.ParseXfrm(XmlInChild(sppr, "xfrm"), img.base, xf) && img.base.Placeholder() != PlaceholderKind.None {
+            img.base.SetInheritGeometry(true)
+        }
+        const prst = XmlInChild(sppr, "prstGeom")
+        if !prst.IsNull() && cells.IsText(XmlInAttr(prst, "prst"), "roundRect") {
+            img.SetCorner(0.16667)
+            const gd = XmlInFind(prst, "avLst/gd")
+            const f = cells.Or(XmlInAttr(gd, "fmla"), "")
+            if strings.StartsWith(f, "val ") {
+                img.SetCorner(values.ParseReal(cells.Substring(f, 4, -1)) / 100000.0)
+            }
+        }
+        const ln = XmlInChild(sppr, "ln")
+        if !ln.IsNull() {
+            var has = false
+            img.base.SetLine(self.ParseLine(ln, &has))
+            if !has {
+                img.base.Line().SetColor("")
+            }
+        } else {
+            img.base.Line().SetColor("")
+        }
+        self.ParseEffects(sppr, img.base)
+        return img.base.Clone()
+    }
+
+    fn ParseFrame(self, n xmldoc.Node, xf Xform) Element {
+        const nv = XmlInChild(n, "nvGraphicFramePr")
+        if self.Hidden(nv) return NoElement()
+        const data = XmlInFind(n, "graphic/graphicData")
+        const uri = cells.Or(XmlInAttr(data, "uri"), "")
+        var e = NoElement()
+        if uri == OoxmlUriTable() {
+            const tbl = XmlInChild(data, "tbl")
+            if !tbl.IsNull() {
+                e = self.ParseTable(tbl, OoxmlPt(PptxReaderLattr(XmlInFind(n, "xfrm/ext"), "cy", 0))).base.Clone()
+            }
+        } else {
+            if uri == OoxmlUriChart() {
+                const target = self.RelTarget(PptxReaderRid(XmlInChild(data, "chart"), "id"))
+                if !target.IsNone() {
+                    e = self.ReadChart(cells.OrEmpty(target)).base.Clone()
+                }
+                if !e.IsNull() {
+                    const ch = e.AsChartElement()
+                    ch.SetOriginal(self.MakeForeign(n, i18n.TrIn("singularity-slides", "Chart"), xf))
+                    self.SetForeignCount(self.ForeignCount() - 1)
+                }
+            } else {
+                if uri == OoxmlUriDiagram() {
+                    e = self.ParseDiagram(n, data, xf)
+                }
+            }
+        }
+        if e.IsNull() {
+            const f = self.MakeForeign(n, i18n.TrIn("singularity-slides", "Embedded Object") if uri == OoxmlUriOle() else i18n.TrIn("singularity-slides", "Object"), xf)
+            const ole = PptxReaderFindDesc(n, "oleObj")
+            if !ole.IsNull() {
+                f.SetLabel(cells.Or(XmlInAttr(ole, "name"), cells.Or(XmlInAttr(ole, "progId"), i18n.TrIn("singularity-slides", "Embedded Object"))))
+                const pic = PptxReaderFindDesc(ole, "pic")
+                if !pic.IsNull() {
+                    const prev = self.ParsePicture(pic, xf)
+                    if !prev.IsNull() {
+                        prev.SetGeometry(f.base.X(), f.base.Y(), f.base.W(), f.base.H())
+                        f.SetPreview(prev.Clone())
+                    }
+                }
+            }
+            return f.base.Clone()
+        }
+        self.ParseNv(nv, e)
+        if !self.ParseXfrm(XmlInChild(n, "xfrm"), e, xf) && e.Placeholder() != PlaceholderKind.None {
+            e.SetInheritGeometry(true)
+        }
+        const chartEl = e.AsChartElement()
+        if !chartEl.IsNull() {
+            chartEl.MarkPristine()
+        }
+        const t = e.AsTableElement()
+        if !t.IsNull() {
+            const ox = t.base.X()
+            const oy = t.base.Y()
+            for i in range(0, t.ColWidths().Size(), 1) {
+                t.ColWidths().Set(i, t.ColWidths().At(i) * xf.Sx())
+            }
+            for i in range(0, t.RowHeights().Size(), 1) {
+                t.RowHeights().Set(i, t.RowHeights().At(i) * xf.Sy())
+            }
+            t.SyncSize()
+            t.base.SetX(ox)
+            t.base.SetY(oy)
+        }
+        return e
+    }
+
+    fn SgNode(self, n xmldoc.Node) DiagramNode {
+        const node = NewDiagramNode("")
+        var ls = NoTextStyle()
+        node.SetText(self.ParseBody(n, &ls))
+        node.SetColor(cells.Or(XmlInAttr(n, "color"), ""))
+        const emb = PptxReaderRid(n, "embed")
+        if !emb.IsNone() {
+            var mime Option<String> = .None
+            var result String = ""
+            const outcome = self.Media(emb, &result)
+            mime = .Some(strings.Copy(result))
+            node.SetImage(outcome.Clone())
+            node.SetImageMime(cells.OrEmpty(mime))
+        }
+        for c in XmlInElements(n, .Some("node")).Items() {
+            node.Children().Add(self.SgNode(c))
+        }
+        return node
+    }
+
+    fn ParseGroup(self, n xmldoc.Node, xf Xform) Element {
+        const nv = XmlInChild(n, "nvGrpSpPr")
+        if self.Hidden(nv) return NoElement()
+        for e in XmlInElements(XmlInFind(nv, "nvPr/extLst"), .Some("ext")).Items() {
+            const dg = XmlInChild(e, "diagram")
+            if !cells.IsText(XmlInAttr(e, "uri"), OoxmlExtUri()) || dg.IsNull() continue
+            const d = NewDiagramElement()
+            self.ParseNv(nv, d.base)
+            discard self.ParseXfrm(XmlInFind(n, "grpSpPr/xfrm"), d.base, xf)
+            d.SetLayout(DiagramLayoutFromOoxml(XmlInAttr(dg, "layout"), .None))
+            d.SetColors(DiagramColorsOf(numeric.ClampInt(XmlInIntAttr(dg, "colors", 0), 0, 4)))
+            d.SetStyle(DiagramStyleOf(numeric.ClampInt(XmlInIntAttr(dg, "style", 0), 0, 3)))
+            for c in XmlInElements(dg, .Some("node")).Items() {
+                d.Nodes().Add(self.SgNode(c))
+            }
+            return d.base.Clone()
+        }
+        const g = NewGroupElement()
+        self.ParseNv(nv, g.base)
+        const x = XmlInFind(n, "grpSpPr/xfrm")
+        const inner = NewXform()
+        inner.SetSx(xf.Sx())
+        inner.SetSy(xf.Sy())
+        inner.SetTx(xf.Tx())
+        inner.SetTy(xf.Ty())
+        if !x.IsNull() {
+            discard self.ParseXfrm(x, g.base, xf)
+            const ox = OoxmlPt(PptxReaderLattr(XmlInChild(x, "off"), "x", 0))
+            const oy = OoxmlPt(PptxReaderLattr(XmlInChild(x, "off"), "y", 0))
+            const ew = OoxmlPt(PptxReaderLattr(XmlInChild(x, "ext"), "cx", 0))
+            const eh = OoxmlPt(PptxReaderLattr(XmlInChild(x, "ext"), "cy", 0))
+            const cho = XmlInChild(x, "chOff")
+            const che = XmlInChild(x, "chExt")
+            const cx = OoxmlPt(PptxReaderLattr(cho, "x", 0)) if !cho.IsNull() else ox
+            const cy = OoxmlPt(PptxReaderLattr(cho, "y", 0)) if !cho.IsNull() else oy
+            const cw = OoxmlPt(PptxReaderLattr(che, "cx", 0)) if !che.IsNull() else ew
+            const chh = OoxmlPt(PptxReaderLattr(che, "cy", 0)) if !che.IsNull() else eh
+            const kx = ew / cw if cw > 0.0 else 1.0
+            const ky = eh / chh if chh > 0.0 else 1.0
+            inner.SetSx(kx * xf.Sx())
+            inner.SetSy(ky * xf.Sy())
+            inner.SetTx((ox - cx * kx) * xf.Sx() + xf.Tx())
+            inner.SetTy((oy - cy * ky) * xf.Sy() + xf.Ty())
+        }
+        self.ParseTree(n, g.Children(), inner)
+        if x.IsNull() {
+            g.Fit()
+        }
+        return g.base.Clone()
+    }
+
+    fn ParseTable(self, tbl xmldoc.Node, frameH f64) TableElement {
+        const t = NewTableElement(0, 0, 0.0, 0.0)
+        const pr = XmlInChild(tbl, "tblPr")
+        t.SetFirstRow(PptxReaderBattr(pr, "firstRow", false))
+        t.SetFirstCol(PptxReaderBattr(pr, "firstCol", false))
+        t.SetLastRow(PptxReaderBattr(pr, "lastRow", false))
+        t.SetBandedRows(PptxReaderBattr(pr, "bandRow", false))
+        t.SetBandedCols(PptxReaderBattr(pr, "bandCol", false))
+        const sid = cells.Strip(XmlInText(XmlInChild(pr, "tableStyleId")))
+        t.SetStyleColor(cells.Or(OoxmlColorForTableStyle(sid), "accent1"))
+        var borderKnown = false
+        const ext = self.FindExt(pr)
+        if !ext.IsNull() {
+            const st = XmlInChild(ext, "table")
+            if !st.IsNull() {
+                t.SetStyleColor(cells.Or(XmlInAttr(st, "style"), t.StyleColor()))
+                t.Border().SetColor(cells.Or(XmlInAttr(st, "border"), ""))
+                t.Border().SetWidth(XmlInDoubleAttr(st, "borderWidth", 1.0))
+                t.Border().SetDash(DashKindFromOoxml(cells.Or(XmlInAttr(st, "borderDash"), "solid")))
+                borderKnown = true
+            }
+        }
+        for gc in XmlInElements(XmlInChild(tbl, "tblGrid"), .Some("gridCol")).Items() {
+            t.ColWidths().Add(OoxmlPt(PptxReaderLattr(gc, "w", 0)))
+        }
+        const cols = t.ColWidths().Size()
+        for tr in XmlInElements(tbl, .Some("tr")).Items() {
+            t.RowHeights().Add(OoxmlPt(PptxReaderLattr(tr, "h", 0)))
+            const row = cells.Handles<TableCell>()
+            for tc in XmlInElements(tr, .Some("tc")).Items() {
+                const cell = NewTableCell()
+                cell.SetColSpan(numeric.MaxInt(1, XmlInIntAttr(tc, "gridSpan", 1)))
+                cell.SetRowSpan(numeric.MaxInt(1, XmlInIntAttr(tc, "rowSpan", 1)))
+                cell.SetCovered(PptxReaderBattr(tc, "hMerge", false) || PptxReaderBattr(tc, "vMerge", false))
+                if cell.Covered() {
+                    cell.SetColSpan(1)
+                    cell.SetRowSpan(1)
+                }
+                const body = XmlInChild(tc, "txBody")
+                if !body.IsNull() {
+                    var ls = NoTextStyle()
+                    cell.SetText(self.ParseBody(body, &ls))
+                }
+                const tcpr = XmlInChild(tc, "tcPr")
+                cell.Text().SetInsetLeft(OoxmlPt(PptxReaderLattr(tcpr, "marL", 91440)))
+                cell.Text().SetInsetRight(OoxmlPt(PptxReaderLattr(tcpr, "marR", 91440)))
+                cell.Text().SetInsetTop(OoxmlPt(PptxReaderLattr(tcpr, "marT", 45720)))
+                cell.Text().SetInsetBottom(OoxmlPt(PptxReaderLattr(tcpr, "marB", 45720)))
+                const anchor = cells.Or(XmlInAttr(tcpr, "anchor"), "t")
+                cell.SetAnchor(TextAnchor.Middle if anchor == "ctr" else (TextAnchor.Bottom if anchor == "b" else TextAnchor.Top))
+                const sf = XmlInChild(tcpr, "solidFill")
+                if !sf.IsNull() {
+                    cell.SetFill(self.ColorChild(sf))
+                }
+                if !borderKnown {
+                    const lnl = XmlInChild(tcpr, "lnL")
+                    if !lnl.IsNull() {
+                        var has = false
+                        const l = self.ParseLine(lnl, &has)
+                        if has {
+                            t.SetBorder(l.Clone())
+                            borderKnown = true
+                        }
+                    }
+                }
+                if cell.Text().Paragraphs().Size() == 0 {
+                    cell.Text().Paragraphs().Add(NewParagraph(""))
+                }
+                row.Add(cell.Clone())
+            }
+            while row.Size() < cols {
+                row.Add(NewTableCell())
+            }
+            while row.Size() > cols && cols > 0 {
+                discard row.RemoveAt(row.Size() - 1)
+            }
+            t.Cells().Add(row.Clone())
+        }
+        var known = 0.0
+        var unknown = 0
+        for r in range(0, t.RowHeights().Size(), 1) {
+            if t.RowHeights().At(r) > 0.0 {
+                known = known + t.RowHeights().At(r)
+            } else {
+                unknown += 1
+            }
+        }
+        var r = 0
+        while r < t.RowHeights().Size() && r < t.Cells().Size() {
+            if t.RowHeights().At(r) > 0.0 {
+                r += 1
+                continue
+            }
+            const share = (frameH - known) / f64.From(unknown) if frameH > known else 0.0
+            const least = PptxReaderRowMinimum(t.Cells().At(r))
+            if t.RowHeights().At(r) <= 0.0 {
+                t.RowHeights().Set(r, numeric.Max(share, least))
+            }
+            r += 1
+        }
+        var r2 = 0
+        while r2 < t.Rows() {
+            var c = 0
+            while c < t.Cols() {
+                const cl = t.Cells().At(r2).At(c)
+                if cl.Covered() {
+                    c += 1
+                    continue
+                }
+                cl.SetColSpan(numeric.MinInt(cl.ColSpan(), t.Cols() - c))
+                cl.SetRowSpan(numeric.MinInt(cl.RowSpan(), t.Rows() - r2))
+                c += 1
+            }
+            r2 += 1
+        }
+        t.SyncSize()
+        return t
+    }
+
+    fn ReadChart(self, path String) ChartElement {
+        var doc = xmldoc.NoDocument()
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Load(path) else fault {
+                failure = .Some(fault)
+                break
+            }
+            doc = got.Clone()
+            break
+        }
+        match failure {
+            Some(e): {
+                return NoChartElement()
+            }
+            None: {}
+        }
+        if doc.IsNull() return NoChartElement()
+        const space = doc.Root()
+        const chart = XmlInChild(space, "chart")
+        const plot = XmlInChild(chart, "plotArea")
+        if !XmlInChild(plot, "stockChart").IsNull() {
+            return self.ReadEngineChart(path)
+        }
+        var ch = NoChartElement()
+        const secIds = cells.TextSet()
+        const serOrder = cells.NewMap<ChartSeries, i32>(fn(value ChartSeries) ChartSeries { value.Clone() }, fn(left ChartSeries, right ChartSeries) bool { left.Same(right) }, fn(value ChartSeries) u64 { value.Id() }, fn(value i32) i32 { value })
+        const valAxes = cells.NewList<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value }, fn(left xmldoc.Node, right xmldoc.Node) bool { false })
+        for ax in XmlInElements(plot, .Some("valAx")).Items() {
+            valAxes.Add(ax)
+        }
+        for ax2 in valAxes.Items() {
+            if cells.IsText(XmlInAttr(XmlInChild(ax2, "axPos"), "val"), "r") && valAxes.Size() > 1 {
+                discard secIds.Add(cells.Or(XmlInAttr(XmlInChild(ax2, "axId"), "val"), ""))
+            }
+        }
+        for c in XmlInElements(plot, .None).Items() {
+            var kind = ChartKind.Column
+            var skind = SeriesKind.Auto
+            const subject = c.Name()
+            if subject == "barChart" || subject == "bar3DChart" {
+                kind = ChartKind.Bar if cells.IsText(XmlInAttr(XmlInChild(c, "barDir"), "val"), "bar") else ChartKind.Column
+                skind = SeriesKind.Column
+            }
+            if subject == "lineChart" || subject == "line3DChart" || subject == "stockChart" {
+                kind = ChartKind.Line
+                skind = SeriesKind.Line
+            }
+            if subject == "radarChart" {
+                kind = ChartKind.Radar
+            }
+            if subject == "pieChart" || subject == "pie3DChart" || subject == "ofPieChart" {
+                kind = ChartKind.Pie
+            }
+            if subject == "doughnutChart" {
+                kind = ChartKind.Doughnut
+            }
+            if subject == "areaChart" || subject == "area3DChart" {
+                kind = ChartKind.Area
+                skind = SeriesKind.Area
+            }
+            if subject == "scatterChart" {
+                kind = ChartKind.Scatter
+            }
+            if subject == "bubbleChart" {
+                kind = ChartKind.Bubble
+            }
+            if subject != "barChart" && subject != "bar3DChart" && subject != "lineChart" && subject != "line3DChart" && subject != "stockChart" && subject != "radarChart" && subject != "pieChart" && subject != "pie3DChart" && subject != "ofPieChart" && subject != "doughnutChart" && subject != "areaChart" && subject != "area3DChart" && subject != "scatterChart" && subject != "bubbleChart" {
+                continue
+            }
+            const first = ch.IsNull()
+            if first {
+                ch = NewChartElement(kind)
+                const grouping = cells.Or(XmlInAttr(XmlInChild(c, "grouping"), "val"), "")
+                ch.SetGrouping(ChartGrouping.Stacked if grouping == "stacked" else (ChartGrouping.Percent if grouping == "percentStacked" else ChartGrouping.Clustered))
+                if kind == ChartKind.Radar && cells.IsText(XmlInAttr(XmlInChild(c, "radarStyle"), "val"), "filled") {
+                    ch.SetGrouping(ChartGrouping.Stacked)
+                }
+                const style = cells.Or(XmlInAttr(XmlInChild(c, "scatterStyle"), "val"), "")
+                if strings.StartsWith(style, "smooth") {
+                    ch.SetSmooth(true)
+                }
+            }
+            var secondary = false
+            for id in XmlInElements(c, .Some("axId")).Items() {
+                if secIds.Has(cells.Or(XmlInAttr(id, "val"), "")) {
+                    secondary = true
+                }
+            }
+            const dl = XmlInChild(c, "dLbls")
+            if !dl.IsNull() && (PptxReaderBattr(XmlInChild(dl, "showVal"), "val", false) || PptxReaderBattr(XmlInChild(dl, "showPercent"), "val", false)) {
+                ch.SetDataLabels(true)
+            }
+            for ser in XmlInElements(c, .Some("ser")).Items() {
+                const names = PptxReaderCacheStrings(XmlInChild(ser, "tx"))
+                const s = NewChartSeries(names.At(0) if names.Size() > 0 else i18n.Fill1(i18n.TrIn("singularity-slides", "Series %d"), format.I32(ch.Series().Size() + 1)))
+                if !first && skind != SeriesKind.Auto {
+                    s.SetKind(skind)
+                }
+                serOrder.Set(s.Clone(), XmlInIntAttr(XmlInChild(ser, "order"), "val", ch.Series().Size()))
+                s.SetSecondary(secondary)
+                const sppr = XmlInChild(ser, "spPr")
+                var sf = XmlInChild(sppr, "solidFill")
+                if sf.IsNull() && (skind == SeriesKind.Line || kind == ChartKind.Scatter || kind == ChartKind.Radar) {
+                    sf = XmlInFind(sppr, "ln/solidFill")
+                }
+                if !sf.IsNull() {
+                    s.SetColor(self.ColorChild(sf))
+                }
+                const found = XmlInChild(ser, "cat")
+                const cat = found if !found.IsNull() else XmlInChild(ser, "xVal")
+                if ch.Categories().Size() == 0 && !cat.IsNull() {
+                    ch.Categories().AddAll(PptxReaderCacheStrings(cat))
+                }
+                const found2 = XmlInChild(ser, "val")
+                const val = found2 if !found2.IsNull() else XmlInChild(ser, "yVal")
+                self.ReadNumbers(val, s.Values())
+                const bsz = XmlInChild(ser, "bubbleSize")
+                if !bsz.IsNull() {
+                    self.ReadNumbers(bsz, s.Sizes())
+                }
+                const tl = XmlInChild(ser, "trendline")
+                if !tl.IsNull() {
+                    s.SetTrend(TrendKindFromOoxml(XmlInAttr(XmlInChild(tl, "trendlineType"), "val")))
+                    if s.Trend() == TrendKind.None {
+                        s.SetTrend(TrendKind.Linear)
+                    }
+                    s.SetTrendOrder(XmlInIntAttr(XmlInChild(tl, "order"), "val", 2))
+                    s.SetTrendPeriod(XmlInIntAttr(XmlInChild(tl, "period"), "val", 2))
+                    s.SetTrendEquation(PptxReaderBattr(XmlInChild(tl, "dispEq"), "val", false))
+                    s.SetTrendR2(PptxReaderBattr(XmlInChild(tl, "dispRSqr"), "val", false))
+                }
+                if PptxReaderBattr(XmlInChild(ser, "smooth"), "val", false) {
+                    ch.SetSmooth(true)
+                }
+                const sdl = XmlInChild(ser, "dLbls")
+                if !sdl.IsNull() && (PptxReaderBattr(XmlInChild(sdl, "showVal"), "val", false) || PptxReaderBattr(XmlInChild(sdl, "showPercent"), "val", false)) {
+                    ch.SetDataLabels(true)
+                }
+                ch.Series().Add(s.Clone())
+            }
+            if kind.IsRadial() break
+        }
+        if ch.IsNull() {
+            return NoChartElement()
+        }
+        if ch.Series().Size() > 1 {
+            ch.Series().Sort(fn(a ChartSeries, b ChartSeries) i32 capture(serOrder) {
+                values.ValueOr<i32>(serOrder.Get(a), 0) - values.ValueOr<i32>(serOrder.Get(b), 0)
+            })
+            const mainKind = ch.SeriesKind(NewChartSeries(""))
+            for se in ch.Series().Items() {
+                if se.Kind() == mainKind {
+                    se.SetKind(SeriesKind.Auto)
+                }
+            }
+        }
+        for ax3 in XmlInElements(plot, .None).Items() {
+            if ax3.Name() != "valAx" && ax3.Name() != "catAx" && ax3.Name() != "dateAx" continue
+            const id = cells.Or(XmlInAttr(XmlInChild(ax3, "axId"), "val"), "")
+            var target = NoChartAxis()
+            const xy = ch.Chart() == ChartKind.Scatter || ch.Chart() == ChartKind.Bubble
+            const pos = cells.Or(XmlInAttr(XmlInChild(ax3, "axPos"), "val"), "")
+            if ax3.Name() == "valAx" && secIds.Has(id) {
+                target = ch.SecAxis()
+            } else {
+                if ax3.Name() == "valAx" && !(xy && (pos == "b" || pos == "t")) {
+                    target = ch.ValAxis()
+                } else {
+                    if PptxReaderBattr(XmlInChild(ax3, "delete"), "val", false) && PptxReaderTargetIsSecondaryCat(ax3, secIds) {
+                        continue
+                    } else {
+                        target = ch.CatAxis()
+                    }
+                }
+            }
+            self.ReadAxis(ax3, target)
+        }
+        ch.SetGridlines(false)
+        for ax4 in XmlInElements(plot, .Some("valAx")).Items() {
+            if !XmlInChild(ax4, "majorGridlines").IsNull() {
+                ch.SetGridlines(true)
+            }
+        }
+        const title = XmlInChild(chart, "title")
+        if !title.IsNull() && !PptxReaderBattr(XmlInChild(chart, "autoTitleDeleted"), "val", false) {
+            const sb = cells.NewWriter()
+            for p in XmlInElements(XmlInFind(title, "tx/rich"), .Some("p")).Items() {
+                if sb.Len() > 0 {
+                    sb.Append(" ")
+                }
+                for r in XmlInElements(p, .None).Items() {
+                    if r.Name() == "r" || r.Name() == "fld" {
+                        sb.Append(XmlInText(XmlInChild(r, "t")))
+                    }
+                }
+            }
+            ch.SetTitle(sb.Text())
+        }
+        const legend = XmlInChild(chart, "legend")
+        if legend.IsNull() {
+            ch.SetLegend(LegendPosition.None)
+        } else {
+            const subject = cells.Or(XmlInAttr(XmlInChild(legend, "legendPos"), "val"), "r")
+            if subject == "b" {
+                ch.SetLegend(LegendPosition.Bottom)
+            }
+            if subject == "t" {
+                ch.SetLegend(LegendPosition.Top)
+            }
+            if subject == "l" {
+                ch.SetLegend(LegendPosition.Left)
+            }
+            if subject != "b" && subject != "t" && subject != "l" {
+                ch.SetLegend(LegendPosition.Right)
+            }
+        }
+        const defr = XmlInFind(space, "txPr/p/pPr/defRPr")
+        const tsf = XmlInChild(defr, "solidFill")
+        if !tsf.IsNull() {
+            ch.SetTextColor(self.ColorChild(tsf))
+        }
+        return ch
+    }
+
+    fn ReadEngineChart(self, path String) ChartElement {
+        var xml Option<String> = .None
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Zip().ReadText(path) else fault {
+                failure = .Some(fault)
+                break
+            }
+            xml = cells.CopyOption(got)
+            break
+        }
+        match failure {
+            Some(e): {
+                return NoChartElement()
+            }
+            None: {}
+        }
+        if xml.IsNone() return NoChartElement()
+        const spec = chartdoc.ReadDrawingMlChart(cells.OrEmpty(xml))
+        if spec.IsNull() return NoChartElement()
+        return ChartBridgeFromSpec(spec)
+    }
+
+    fn ParseChartex(self, ac xmldoc.Node, frame xmldoc.Node, xf Xform) Element {
+        const data = XmlInFind(frame, "graphic/graphicData")
+        const cref = XmlInChild(data, "chart")
+        const target = self.RelTarget(PptxReaderRid(cref, "id"))
+        if target.IsNone() return NoElement()
+        const ch = self.ReadEngineChart(cells.OrEmpty(target))
+        if ch.IsNull() return NoElement()
+        const nv = XmlInChild(frame, "nvGraphicFramePr")
+        self.ParseNv(nv, ch.base)
+        discard self.ParseXfrm(XmlInChild(frame, "xfrm"), ch.base, xf)
+        ch.SetOriginal(self.MakeForeign(ac, i18n.TrIn("singularity-slides", "Chart"), xf))
+        self.SetForeignCount(self.ForeignCount() - 1)
+        ch.MarkPristine()
+        return ch.base.Clone()
+    }
+
+    fn ReadNumbers(self, val xmldoc.Node, into cells.List<f64>) void {
+        var vcache = xmldoc.NoNode()
+        for vc in XmlInElements(val, .None).Items() {
+            if vc.Name() == "numRef" {
+                vcache = XmlInChild(vc, "numCache")
+            } else {
+                if vc.Name() == "numLit" {
+                    vcache = vc
+                }
+            }
+        }
+        if vcache.IsNull() return
+        var count = XmlInIntAttr(XmlInChild(vcache, "ptCount"), "val", 0)
+        for pt in XmlInElements(vcache, .Some("pt")).Items() {
+            count = numeric.MaxInt(count, XmlInIntAttr(pt, "idx", 0) + 1)
+        }
+        for i in range(0, count, 1) {
+            into.Add(0.0)
+        }
+        for pt2 in XmlInElements(vcache, .Some("pt")).Items() {
+            const idx = XmlInIntAttr(pt2, "idx", 0)
+            var v = 0.0
+            if idx >= 0 && idx < count && values.TryReal(cells.Strip(XmlInText(XmlInChild(pt2, "v"))), &v) {
+                into.Set(idx, v)
+            }
+        }
+    }
+
+    fn ReadAxis(self, ax xmldoc.Node, a ChartAxis) void {
+        const sc = XmlInChild(ax, "scaling")
+        var v = 0.0
+        const mx = XmlInAttr(XmlInChild(sc, "max"), "val")
+        const mn = XmlInAttr(XmlInChild(sc, "min"), "val")
+        if !mx.IsNone() && values.TryReal(cells.OrEmpty(mx), &v) {
+            a.SetMax(v)
+        }
+        if !mn.IsNone() && values.TryReal(cells.OrEmpty(mn), &v) {
+            a.SetMin(v)
+        }
+        const lb = XmlInAttr(XmlInChild(sc, "logBase"), "val")
+        if !lb.IsNone() && values.TryReal(cells.OrEmpty(lb), &v) {
+            a.SetLogBase(v)
+        }
+        a.SetReverse(cells.IsText(XmlInAttr(XmlInChild(sc, "orientation"), "val"), "maxMin"))
+        a.SetVisible(!PptxReaderBattr(XmlInChild(ax, "delete"), "val", false))
+        const mu = XmlInAttr(XmlInChild(ax, "majorUnit"), "val")
+        if !mu.IsNone() && values.TryReal(cells.OrEmpty(mu), &v) {
+            a.SetMajor(v)
+        }
+        const nf = XmlInChild(ax, "numFmt")
+        if !nf.IsNull() && !PptxReaderBattr(nf, "sourceLinked", false) {
+            const f = cells.Or(XmlInAttr(nf, "formatCode"), "")
+            if f != "General" {
+                a.SetFormat(strings.Copy(f))
+            }
+        }
+        const t = XmlInChild(ax, "title")
+        if !t.IsNull() {
+            const sb = cells.NewWriter()
+            for p in XmlInElements(XmlInFind(t, "tx/rich"), .Some("p")).Items() {
+                if sb.Len() > 0 {
+                    sb.Append(" ")
+                }
+                for r in XmlInElements(p, .None).Items() {
+                    if r.Name() == "r" || r.Name() == "fld" {
+                        sb.Append(XmlInText(XmlInChild(r, "t")))
+                    }
+                }
+            }
+            a.SetTitle(sb.Text())
+        }
+    }
+
+    fn ParseLevel(self, n xmldoc.Node) LevelStyle {
+        const l = NewLevelStyle()
+        if !XmlInAttr(n, "marL").IsNone() {
+            l.SetMargin(OoxmlPt(PptxReaderLattr(n, "marL", 0)))
+            l.SetIndent(OoxmlPt(PptxReaderLattr(n, "indent", 0)))
+        } else {
+            if !XmlInAttr(n, "indent").IsNone() {
+                l.SetMargin(0.0)
+                l.SetIndent(OoxmlPt(PptxReaderLattr(n, "indent", 0)))
+            }
+        }
+        l.SetAlign(PptxReaderAlignOf(XmlInAttr(n, "algn")))
+        for c in XmlInElements(n, .None).Items() {
+            const subject = c.Name()
+            if subject == "lnSpc" {
+                const pct = XmlInChild(c, "spcPct")
+                if !pct.IsNull() {
+                    l.SetLineSpacing(XmlInDoubleAttr(pct, "val", 100000.0) / 100000.0)
+                }
+            }
+            if subject == "spcBef" {
+                const pts = XmlInChild(c, "spcPts")
+                if !pts.IsNull() {
+                    l.SetSpaceBefore(XmlInDoubleAttr(pts, "val", 0.0) / 100.0)
+                }
+            }
+            if subject == "spcAft" {
+                const pa = XmlInChild(c, "spcPts")
+                if !pa.IsNull() {
+                    l.SetSpaceAfter(XmlInDoubleAttr(pa, "val", 0.0) / 100.0)
+                }
+            }
+            if subject == "buNone" {
+                l.SetBullet(BulletKind.None)
+            }
+            if subject == "buChar" {
+                l.SetBullet(BulletKind.Char)
+                l.SetBulletChar(cells.Or(XmlInAttr(c, "char"), "•"))
+            }
+            if subject == "buAutoNum" {
+                l.SetBullet(BulletKind.Number)
+            }
+            if subject == "defRPr" {
+                if !XmlInAttr(c, "sz").IsNone() {
+                    l.SetSize(XmlInDoubleAttr(c, "sz", 1800.0) / 100.0)
+                }
+                if !XmlInAttr(c, "b").IsNone() {
+                    l.SetBold(1 if PptxReaderBattr(c, "b", false) else 0)
+                }
+                if !XmlInAttr(c, "i").IsNone() {
+                    l.SetItalic(1 if PptxReaderBattr(c, "i", false) else 0)
+                }
+                l.SetCaps(cells.IsText(XmlInAttr(c, "cap"), "all"))
+                const sf = XmlInChild(c, "solidFill")
+                if !sf.IsNull() {
+                    l.SetColor(self.ColorChild(sf))
+                }
+                const tf = XmlInAttr(XmlInChild(c, "latin"), "typeface")
+                if !tf.IsNone() && !cells.IsText(tf, "") {
+                    l.SetFont(PptxReaderFontOf(cells.OrEmpty(tf)))
+                }
+            }
+        }
+        return l
+    }
+
+    fn ParseLst(self, n xmldoc.Node) TextStyle {
+        const ts = NewTextStyle()
+        for i in range(0, 9, 1) {
+            const lv = XmlInChild(n, "lvl" + format.I32(i + 1) + "pPr")
+            if !lv.IsNull() {
+                ts.Levels().Set(i, self.ParseLevel(lv))
+            }
+        }
+        return ts
+    }
+
+    fn ParseRpr(self, n xmldoc.Node, r TextRun) void {
+        if n.IsNull() return
+        if !XmlInAttr(n, "b").IsNone() {
+            r.SetBold(1 if PptxReaderBattr(n, "b", false) else 0)
+        }
+        if !XmlInAttr(n, "i").IsNone() {
+            r.SetItalic(1 if PptxReaderBattr(n, "i", false) else 0)
+        }
+        const u = XmlInAttr(n, "u")
+        if !u.IsNone() {
+            r.SetUnderline(0 if cells.IsText(u, "none") else 1)
+        }
+        const st = XmlInAttr(n, "strike")
+        if !st.IsNone() {
+            r.SetStrike(0 if cells.IsText(st, "noStrike") else 1)
+        }
+        if !XmlInAttr(n, "sz").IsNone() {
+            r.SetSize(XmlInDoubleAttr(n, "sz", 1800.0) / 100.0)
+        }
+        const bl = XmlInDoubleAttr(n, "baseline", 0.0)
+        r.SetBaseline(1 if bl > 0.0 else (-1 if bl < 0.0 else 0))
+        for c in XmlInElements(n, .None).Items() {
+            const subject = c.Name()
+            if subject == "solidFill" {
+                r.SetColor(self.ColorChild(c))
+            }
+            if subject == "gradFill" {
+                r.SetColor(self.ColorChild(XmlInFind(c, "gsLst/gs")))
+            }
+            if subject == "highlight" {
+                r.SetHighlight(self.ColorChild(c))
+            }
+            if subject == "latin" {
+                const tf = XmlInAttr(c, "typeface")
+                if !tf.IsNone() && !cells.IsText(tf, "") {
+                    r.SetFont(PptxReaderFontOf(cells.OrEmpty(tf)))
+                }
+            }
+            if subject == "hlinkClick" {
+                const act = cells.Or(XmlInAttr(c, "action"), "")
+                const t = self.RelTarget(PptxReaderRid(c, "id"))
+                if strings.StartsWith(act, "ppaction://hlinksldjump") && !t.IsNone() {
+                    r.SetLink("#part:" + cells.OrEmpty(t))
+                    self.PendingLinks().Add(r.Clone())
+                } else {
+                    if strings.StartsWith(act, "ppaction://hlinkshowjump") {
+                        const ca = ClickActionFromPpaction(.Some(strings.Copy(act)), .None)
+                        if !ca.IsNull() {
+                            r.SetLink(LinkTargetFromAction(ca))
+                        }
+                    } else {
+                        if !t.IsNone() {
+                            r.SetLink(cells.OrEmpty(t))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn ParseBody(self, tx xmldoc.Node, &listStyle TextStyle) TextBody {
+        const b = NewTextBody()
+        listStyle = NoTextStyle()
+        const pr = XmlInChild(tx, "bodyPr")
+        if !pr.IsNull() {
+            b.SetInsetLeft(OoxmlPt(PptxReaderLattr(pr, "lIns", 91440)))
+            b.SetInsetTop(OoxmlPt(PptxReaderLattr(pr, "tIns", 45720)))
+            b.SetInsetRight(OoxmlPt(PptxReaderLattr(pr, "rIns", 91440)))
+            b.SetInsetBottom(OoxmlPt(PptxReaderLattr(pr, "bIns", 45720)))
+            const anchor = XmlInAttr(pr, "anchor")
+            if !anchor.IsNone() {
+                b.SetAnchorSet(true)
+                b.SetAnchor(TextAnchor.Middle if cells.IsText(anchor, "ctr") else (TextAnchor.Bottom if cells.IsText(anchor, "b") else TextAnchor.Top))
+            }
+            b.SetWrap(!cells.IsText(XmlInAttr(pr, "wrap"), "none"))
+            b.SetColumns(numeric.MaxInt(1, XmlInIntAttr(pr, "numCol", 1)))
+            const vert = cells.Or(XmlInAttr(pr, "vert"), "horz")
+            b.SetVertical(vert != "horz")
+            if !XmlInChild(pr, "normAutofit").IsNull() {
+                const na = XmlInChild(pr, "normAutofit")
+                b.SetAutofit(AutoFit.Shrink)
+                b.SetFontScale(XmlInDoubleAttr(na, "fontScale", 100000.0) / 100000.0)
+                b.SetLineReduction(XmlInDoubleAttr(na, "lnSpcReduction", 0.0) / 100000.0)
+            } else {
+                if !XmlInChild(pr, "spAutoFit").IsNull() {
+                    b.SetAutofit(AutoFit.Resize)
+                }
+            }
+        }
+        const lst = XmlInChild(tx, "lstStyle")
+        if !lst.IsNull() {
+            const ts = self.ParseLst(lst)
+            if !ts.IsEmpty() {
+                listStyle = ts.Clone()
+            }
+        }
+        for pn in XmlInElements(tx, .Some("p")).Items() {
+            const p = NewParagraph("")
+            for c in XmlInElements(pn, .None).Items() {
+                const subject = c.Name()
+                if subject == "pPr" {
+                    self.ParsePpr(c, p)
+                }
+                if subject == "r" {
+                    const r = NewTextRun(XmlInText(XmlInChild(c, "t")))
+                    self.ParseRpr(XmlInChild(c, "rPr"), r)
+                    p.Runs().Add(r.Clone())
+                }
+                if subject == "fld" {
+                    const fr = NewTextRun(XmlInText(XmlInChild(c, "t")))
+                    self.ParseRpr(XmlInChild(c, "rPr"), fr)
+                    const typeValue = cells.Or(XmlInAttr(c, "type"), "")
+                    fr.SetField("slidenum" if typeValue == "slidenum" else (strings.Copy(typeValue) if strings.StartsWith(typeValue, "datetime") else ""))
+                    p.Runs().Add(fr.Clone())
+                }
+                if subject == "br" {
+                    const br = NewTextRun(cells.CharText(11))
+                    self.ParseRpr(XmlInChild(c, "rPr"), br)
+                    if p.Runs().Size() > 0 && p.Runs().At(p.Runs().Size() - 1).Field() == "" && p.Runs().At(p.Runs().Size() - 1).SameFormat(br) {
+                        const held = p.Runs().At(p.Runs().Size() - 1)
+                        held.SetText(held.Text() + cells.CharText(11))
+                    } else {
+                        p.Runs().Add(br.Clone())
+                    }
+                }
+                if subject == "endParaRPr" {
+                    self.ParseRpr(c, p.EndFormat())
+                }
+            }
+            for i in range(p.Runs().Size() - 1, 0, -1) {
+                const prev = p.Runs().At(i - 1)
+                const cur = p.Runs().At(i)
+                if prev.Field() == "" && cur.Field() == "" && strings.EndsWith(prev.Text(), cells.CharText(11)) && prev.SameFormat(cur) {
+                    prev.SetText(prev.Text() + cur.Text())
+                    discard p.Runs().RemoveAt(i)
+                }
+            }
+            b.Paragraphs().Add(p.Clone())
+        }
+        if b.Paragraphs().Size() == 0 {
+            b.Paragraphs().Add(NewParagraph(""))
+        }
+        return b
+    }
+
+    fn ParsePpr(self, n xmldoc.Node, p Paragraph) void {
+        p.SetLevel(numeric.ClampInt(XmlInIntAttr(n, "lvl", 0), 0, 8))
+        p.SetAlign(PptxReaderAlignOf(XmlInAttr(n, "algn")))
+        for c in XmlInElements(n, .None).Items() {
+            const subject = c.Name()
+            if subject == "lnSpc" {
+                const pct = XmlInChild(c, "spcPct")
+                if !pct.IsNull() {
+                    p.SetLineSpacing(XmlInDoubleAttr(pct, "val", 100000.0) / 100000.0)
+                }
+            }
+            if subject == "spcBef" {
+                const pts = XmlInChild(c, "spcPts")
+                if !pts.IsNull() {
+                    p.SetSpaceBefore(XmlInDoubleAttr(pts, "val", 0.0) / 100.0)
+                }
+            }
+            if subject == "spcAft" {
+                const pa = XmlInChild(c, "spcPts")
+                if !pa.IsNull() {
+                    p.SetSpaceAfter(XmlInDoubleAttr(pa, "val", 0.0) / 100.0)
+                }
+            }
+            if subject == "buClr" {
+                p.SetBulletColor(self.ColorChild(c))
+            }
+            if subject == "buNone" {
+                p.SetBullet(BulletKind.None)
+            }
+            if subject == "buChar" {
+                p.SetBullet(BulletKind.Char)
+                p.SetBulletChar(cells.Or(XmlInAttr(c, "char"), "•"))
+            }
+            if subject == "buAutoNum" {
+                p.SetBullet(BulletKind.Number)
+                p.SetNumberStyle(NumberStyleFromOoxml(cells.Or(XmlInAttr(c, "type"), "arabicPeriod")))
+                p.SetNumberStart(XmlInIntAttr(c, "startAt", 1))
+            }
+        }
+    }
+}
+
+fn NoPptxReader() PptxReader { PptxReader { cell = cells.NullCell<pptxReaderData>() } }
+
+fn pptxReaderFields() pptxReaderData {
+
+    pptxReaderData {
+        zip = NoZipReader()
+        pres = NoPresentation()
+        layoutByPart = cells.TextMap<Layout>(fn(value Layout) Layout { value.Clone() })
+        masterMaps = cells.NewMap<Master, cells.Map<String, String>>(fn(value Master) Master { value.Clone() }, fn(left Master, right Master) bool { left.Same(right) }, fn(value Master) u64 { value.Id() }, fn(value cells.Map<String, String>) cells.Map<String, String> { value.Clone() })
+        masterWidths = cells.NewMap<Master, cells.List<f64>>(fn(value Master) Master { value.Clone() }, fn(left Master, right Master) bool { left.Same(right) }, fn(value Master) u64 { value.Id() }, fn(value cells.List<f64>) cells.List<f64> { value.Clone() })
+        layoutIds = cells.TextSet()
+        part = ""
+        rels = cells.TextMap<PptxReaderRel>(fn(value PptxReaderRel) PptxReaderRel { value.Clone() })
+        clrMap = cells.TextTable()
+        lineWidths = cells.Reals()
+        phColor = "accent1"
+        layoutCounter = 0
+        ctDefaults = cells.TextTable()
+        ctOverrides = cells.TextTable()
+        foreignCache = cells.TextMap<ForeignPart>(fn(value ForeignPart) ForeignPart { value.Clone() })
+        uidByPart = cells.TextMap<i32>(fn(value i32) i32 { value })
+        partBySldid = cells.TextTable()
+        pendingActions = cells.Handles<ClickAction>()
+        pendingLinks = cells.Handles<TextRun>()
+        authorNames = cells.TextTable()
+        authorInitials = cells.TextTable()
+        customShowNames = cells.TextTable()
+        currentSlide = NoSlide()
+        mediaById = cells.IntMap<MediaElement>(fn(value MediaElement) MediaElement { value.Clone() })
+        foreignCount = 0
+        pendingZoom = cells.NewMap<ZoomElement, String>(fn(value ZoomElement) ZoomElement { value.Clone() }, fn(left ZoomElement, right ZoomElement) bool { left.Same(right) }, fn(value ZoomElement) u64 { value.Id() }, fn(value String) String { strings.Copy(value) })
+    }
+}
+
+fn freshPptxReader() PptxReader {
+
+    PptxReader { cell = cells.NewCell(pptxReaderFields()) }
+}
+
+fn NewPptxReader(zip ZipReader) PptxReader {
+    const made = freshPptxReader()
+    made.SetZip(zip.Clone())
+    made
+}
+
+fn PptxReaderRid(n xmldoc.Node, name String) Option<String> {
+    return XmlInAttrNs(n, name, "/relationships")
+}
+
+fn PptxReaderLattr(n xmldoc.Node, name String, fallback i64) i64 {
+    const v = XmlInAttr(n, name)
+    if v.IsNone() return fallback
+    var r i64 = 0
+    if values.TryLong(cells.Strip(cells.OrEmpty(v)), &r) return r
+    var d = 0.0
+    if values.TryReal(cells.Strip(cells.OrEmpty(v)), &d) return values.LongOfF64(d)
+    return fallback
+}
+
+fn PptxReaderBattr(n xmldoc.Node, name String, fallback bool) bool {
+    const v = XmlInAttr(n, name)
+    if v.IsNone() return fallback
+    return cells.IsText(v, "1") || cells.IsText(v, "true") || cells.IsText(v, "on")
+}
+
+fn PptxReaderStructural(typeValue String) bool {
+    for t in cells.TextsOf(["/slide", "/slideLayout", "/slideMaster", "/notesSlide", "/notesMaster", "/handoutMaster", "/theme", "/presProps", "/viewProps", "/tableStyles", "/officeDocument", "/commentAuthors"]).Items() {
+        if strings.EndsWith(typeValue, t) return true
+    }
+    return false
+}
+
+fn PptxReaderCollectRids(n xmldoc.Node, ids cells.Set<String>) void {
+    var a = n.Properties()
+    while !a.IsNull() {
+        if !a.Ns().IsNull() && !a.Ns().Href().IsNone() && cells.IsText(a.Ns().Href(), OoxmlNsR()) && !a.Children().IsNull() {
+            discard ids.Add(cells.OrEmpty(a.Children().Text()))
+        }
+        a = a.Next()
+    }
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() == xmldoc.ElementNode() {
+            PptxReaderCollectRids(c, ids)
+        }
+        c = c.Next()
+    }
+}
+
+fn PptxReaderFindDesc(n xmldoc.Node, name String) xmldoc.Node {
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() {
+            c = c.Next()
+            continue
+        }
+        if c.Name() == name return c
+        const r = PptxReaderFindDesc(c, name)
+        if !r.IsNull() return r
+        c = c.Next()
+    }
+    return xmldoc.NoNode()
+}
+
+fn PptxReaderRichText(body xmldoc.Node) String {
+    const lines = cells.Texts()
+    for p in XmlInElements(body, .Some("p")).Items() {
+        const sb = cells.NewWriter()
+        for r in XmlInElements(p, .None).Items() {
+            if r.Name() == "r" || r.Name() == "fld" {
+                sb.Append(XmlInText(XmlInChild(r, "t")))
+            } else {
+                if r.Name() == "br" {
+                    sb.Append("\n")
+                }
+            }
+        }
+        lines.Add(sb.Text())
+    }
+    return cells.Strip(cells.Join("\n", lines.Copy()))
+}
+
+fn PptxReaderCondDelay(ctn xmldoc.Node) i32 {
+    const c = XmlInFind(ctn, "stCondLst/cond")
+    const d = XmlInAttr(c, "delay")
+    if d.IsNone() || cells.IsText(d, "indefinite") return 0
+    var v i64 = 0
+    if values.TryLong(cells.OrEmpty(d), &v) return values.IntOfI64(v)
+    return 0
+}
+
+fn PptxReaderBehaviourDuration(n xmldoc.Node, &best f64, &spid i32) void {
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() {
+            c = c.Next()
+            continue
+        }
+        if c.Name() == "spTgt" && spid < 0 {
+            spid = XmlInIntAttr(c, "spid", -1)
+        }
+        if c.Name() == "cTn" && XmlInAttr(c, "presetClass").IsNone() {
+            const d = XmlInAttr(c, "dur")
+            var v = 0.0
+            if !d.IsNone() && !cells.IsText(d, "1") && !cells.IsText(d, "indefinite") && values.TryReal(cells.OrEmpty(d), &v) {
+                if PptxReaderBattr(c, "autoRev", false) {
+                    v = v * 2.0
+                }
+                const rc = XmlInAttr(c, "repeatCount")
+                var rep = 0.0
+                if !rc.IsNone() && !cells.IsText(rc, "indefinite") && values.TryReal(cells.OrEmpty(rc), &rep) && rep > 1000.0 {
+                    v *= rep / 1000.0
+                }
+                best = numeric.Max(best, v + f64.From(PptxReaderCondDelay(c)))
+            }
+        }
+        PptxReaderBehaviourDuration(c, &best, &spid)
+        c = c.Next()
+    }
+}
+
+fn PptxReaderParseMotionPath(path String) cells.List<PathCommand> {
+    const list = cells.Handles<PathCommand>()
+    const tokens = cells.Texts()
+    const sb = cells.NewWriter()
+    for i in range(0, cells.Length(path), 1) {
+        const ch = cells.ByteAt(path, i)
+        if cells.IsLetter(values.UintOfI8(values.SmallOfU8(ch))) && ch != 101 && ch != 69 {
+            if sb.Len() > 0 {
+                tokens.Add(sb.Text())
+            }
+            sb.Truncate(0)
+            tokens.Add(values.ByteText(ch))
+        } else {
+            if ch == 69 || ch == 101 && (i == 0 || !cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(path, i - 1))))) {
+                if sb.Len() > 0 {
+                    tokens.Add(sb.Text())
+                }
+                sb.Truncate(0)
+                tokens.Add("E")
+            } else {
+                if ch == 32 || ch == 44 {
+                    if sb.Len() > 0 {
+                        tokens.Add(sb.Text())
+                    }
+                    sb.Truncate(0)
+                } else {
+                    sb.Append(values.ByteText(ch))
+                }
+            }
+        }
+    }
+    if sb.Len() > 0 {
+        tokens.Add(sb.Text())
+    }
+    var op u8 = 77
+    var cx = 0.0
+    var cy = 0.0
+    var i = 0
+    while i < tokens.Size() {
+        const t = tokens.At(i)
+        if cells.Length(t) == 1 && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(t, 0)))) {
+            op = cells.ByteAt(t, 0)
+            i += 1
+            if op == 90 || op == 122 {
+                list.Add(NewPathCommand(90, cells.Reals()))
+                continue
+            }
+            if op == 69 break
+            continue
+        }
+        const need = 6 if op == 67 || op == 99 else (4 if op == 81 || op == 113 else 2)
+        if i + need > tokens.Size() break
+        const pts = values.RealsFilled(need, 0.0)
+        for k in range(0, need, 1) {
+            pts.Set(k, values.ParseReal(tokens.At(i + k)))
+        }
+        i += need
+        const rel = values.IsLower(values.UintOfI8(values.SmallOfU8(op)))
+        if rel {
+            for k in range(0, need, 2) {
+                pts.Set(k, pts.At(k) + cx)
+                pts.Set(k + 1, pts.At(k + 1) + cy)
+            }
+        }
+        const up = values.ByteOfU32(values.UpperChar(values.UintOfI8(values.SmallOfU8(op))))
+        list.Add(NewPathCommand(81 if up == 81 else (67 if up == 67 else (76 if up == 77 && list.Size() > 0 else up)), pts))
+        cx = pts.At(need - 2)
+        cy = pts.At(need - 1)
+        if up == 77 {
+            op = 108 if rel else 76
+        }
+    }
+    return list
+}
+
+fn PptxReaderFlatten(e Element, all cells.List<Element>) void {
+    all.Add(e.Clone())
+    const g = e.AsGroupElement()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            PptxReaderFlatten(c, all)
+        }
+    }
+}
+
+fn PptxReaderPrstColor(v String) String {
+    if v == "white" return "#ffffff"
+    if v == "red" return "#ff0000"
+    if v == "green" return "#008000"
+    if v == "blue" return "#0000ff"
+    if v == "yellow" return "#ffff00"
+    if v == "gray" || v == "grey" return "#808080"
+    if v == "orange" return "#ffa500"
+    return "#000000"
+}
+
+fn PptxReaderRowMinimum(row cells.List<TableCell>) f64 {
+    var best = 0.0
+    for cell in row.Items() {
+        var h = cell.Text().InsetTop() + cell.Text().InsetBottom()
+        for p in cell.Text().Paragraphs().Items() {
+            var size = 0.0
+            for r in p.Runs().Items() {
+                size = numeric.Max(size, r.Size())
+            }
+            h += (size if size > 0.0 else 18.0) * 1.2
+        }
+        best = numeric.Max(best, h)
+    }
+    return best
+}
+
+fn PptxReaderCacheStrings(n xmldoc.Node) cells.List<String> {
+    const list = cells.Texts()
+    if n.IsNull() return list
+    var cache = xmldoc.NoNode()
+    for c in XmlInElements(n, .None).Items() {
+        const subject = c.Name()
+        if subject == "strRef" {
+            cache = XmlInChild(c, "strCache")
+        }
+        if subject == "numRef" {
+            cache = XmlInChild(c, "numCache")
+        }
+        if subject == "strLit" || subject == "numLit" {
+            cache = c
+        }
+        if subject == "multiLvlStrRef" {
+            cache = XmlInFind(c, "multiLvlStrCache/lvl")
+        }
+        if subject == "v" {
+            list.Add(XmlInText(c))
+            return list.Clone()
+        }
+        if !cache.IsNull() break
+    }
+    if cache.IsNull() return list
+    var count = XmlInIntAttr(XmlInChild(cache, "ptCount"), "val", 0)
+    for pt in XmlInElements(cache, .Some("pt")).Items() {
+        count = numeric.MaxInt(count, XmlInIntAttr(pt, "idx", 0) + 1)
+    }
+    for i in range(0, count, 1) {
+        list.Add("")
+    }
+    for pt2 in XmlInElements(cache, .Some("pt")).Items() {
+        const idx = XmlInIntAttr(pt2, "idx", 0)
+        if idx >= 0 && idx < count {
+            list.Set(idx, XmlInText(XmlInChild(pt2, "v")))
+        }
+    }
+    return list
+}
+
+fn PptxReaderTargetIsSecondaryCat(ax xmldoc.Node, secIds cells.Set<String>) bool {
+    return secIds.Has(cells.Or(XmlInAttr(XmlInChild(ax, "crossAx"), "val"), ""))
+}
+
+fn PptxReaderAlignOf(a Option<String>) TextAlign {
+    if cells.IsText(a, "l") return TextAlign.Left
+    if cells.IsText(a, "ctr") return TextAlign.Center
+    if cells.IsText(a, "r") return TextAlign.Right
+    if cells.IsText(a, "just") || cells.IsText(a, "dist") || cells.IsText(a, "justLow") || cells.IsText(a, "thaiDist") {
+        return TextAlign.Justify
+    }
+    return TextAlign.Inherit
+}
+
+fn PptxReaderFontOf(tf String) String {
+    if strings.StartsWith(tf, "+mj") return "+mj-lt"
+    if strings.StartsWith(tf, "+mn") return "+mn-lt"
+    return strings.Copy(tf)
+}

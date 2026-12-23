@@ -1,0 +1,392 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.streams
+import sinty.values
+import sinty.xmldoc
+import std.format
+import std.text as strings
+
+struct odfCryptoData {
+    made bool
+}
+
+struct OdfCrypto implements cells.Handle<OdfCrypto> {
+    cell cells.Cell<odfCryptoData>
+
+    fn Clone(self) OdfCrypto { OdfCrypto { cell = self.cell.Clone() } }
+
+    fn Same(self, other OdfCrypto) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoOdfCrypto() OdfCrypto { OdfCrypto { cell = cells.NullCell<odfCryptoData>() } }
+
+fn odfCryptoFields() odfCryptoData {
+
+    odfCryptoData {
+        made = true
+    }
+}
+
+fn freshOdfCrypto() OdfCrypto {
+
+    OdfCrypto { cell = cells.NewCell(odfCryptoFields()) }
+}
+
+fn NewOdfCrypto() OdfCrypto {
+    const made = freshOdfCrypto()
+    made
+}
+
+fn OdfCryptoNs() String { "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" }
+
+fn OdfCryptoIterations() i32 { 100000 }
+
+fn OdfCryptoDigest(t platform.ChecksumType, d values.Octets) values.Octets {
+    const ck = platform.NewChecksum(t)
+    ck.Update(d, d.Size())
+    var len u64 = 64
+    const buf = values.NewOctets(64)
+    const digest = ck.GetDigest()
+    buf.Write(0, digest, 0, digest.Size())
+    len = values.UlongOfI32(digest.Size())
+    buf.Resize(values.IntOfU64(len))
+    return buf.Copy()
+}
+
+fn OdfCryptoHmacSha1(key values.Octets, data values.Octets) values.Octets {
+    const h = platform.NewHmac(platform.ChecksumType.Sha1, key)
+    h.Update(data, -1)
+    var len u64 = 20
+    const buf = values.NewOctets(20)
+    const digest = h.GetDigest()
+    buf.Write(0, digest, 0, digest.Size())
+    len = values.UlongOfI32(digest.Size())
+    return buf.Copy()
+}
+
+fn OdfCryptoPbkdf2Sha1(password values.Octets, salt values.Octets, iterations i32, length i32) values.Octets {
+    const outK = values.NewOctets(length)
+    const blocks = (length + 19) / 20
+    for b in range(1, blocks + 1, 1) {
+        const s = values.NewOctets(salt.Size() + 4)
+        s.Write(0, salt, 0, salt.Size())
+        s.Set(salt.Size(), values.ByteOfI32(b >> 24))
+        s.Set(salt.Size() + 1, values.ByteOfI32(b >> 16))
+        s.Set(salt.Size() + 2, values.ByteOfI32(b >> 8))
+        s.Set(salt.Size() + 3, values.ByteOfI32(b))
+        var u = OdfCryptoHmacSha1(password, s)
+        const t = values.NewOctets(20)
+        for k in range(0, 20, 1) {
+            t.Set(k, u.At(k))
+        }
+        for i in range(1, iterations, 1) {
+            u = OdfCryptoHmacSha1(password, u)
+            for k in range(0, 20, 1) {
+                t.Set(k, values.ByteOfI32(i32.From(t.At(k)) ^ i32.From(u.At(k))))
+            }
+        }
+        var k = 0
+        while k < 20 && (b - 1) * 20 + k < length {
+            outK.Set((b - 1) * 20 + k, t.At(k))
+            k += 1
+        }
+    }
+    return outK.Copy()
+}
+
+fn OdfCryptoRandomBytes(n i32) values.Octets {
+    const r = values.NewOctets(n)
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = streams.OpenFile(cells.OrEmpty(platform.FileForPath("/dev/urandom").GetPath())) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const s = got.Clone()
+        var got2 u64 = 0
+        var count i64 = 0
+        const got3 = s.ReadAll(r, &count, streams.NoCancellable()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        got2 = values.UlongOfI64(count)
+        const got4 = s.Close(streams.NoCancellable()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        if got2 == values.UlongOfI32(n) return r.Copy()
+        break
+    }
+    for i in range(0, n, 1) {
+        r.Set(i, values.ByteOfI32(values.RandomBetween(0, 256)))
+    }
+    return r.Copy()
+}
+
+fn OdfCryptoDeflate(data values.Octets) Result<values.Octets, values.Fault> {
+    const conv = streams.ZipSettings { Format = streams.ZipFormat.Raw Level = 6 }
+    const mem = streams.NewMemoryOutput()
+    const stream = streams.DeflateOutput(mem, conv.Format, conv.Level)
+    var written u64 = 0
+    var count i64 = 0
+    const got = stream.WriteAll(data, &count, streams.NoCancellable()) else fault { return .Err(fault) }
+    written = values.UlongOfI64(count)
+    const got2 = stream.Close(streams.NoCancellable()) else fault { return .Err(fault) }
+    const outD = mem.StealData()
+    outD.Resize(mem.DataSize())
+    return .Ok(outD.Copy())
+}
+
+fn OdfCryptoInflate(data values.Octets) Result<values.Octets, values.Fault> {
+    const conv = streams.ZipSettings { Format = streams.ZipFormat.Raw Level = -1 }
+    const mem = streams.NewMemoryOutput()
+    const stream = streams.DeflateOutput(mem, conv.Format, conv.Level)
+    var written u64 = 0
+    var count i64 = 0
+    const got = stream.WriteAll(data, &count, streams.NoCancellable()) else fault { return .Err(fault) }
+    written = values.UlongOfI64(count)
+    const got2 = stream.Close(streams.NoCancellable()) else fault { return .Err(fault) }
+    const outD = mem.StealData()
+    outD.Resize(mem.DataSize())
+    return .Ok(outD.Copy())
+}
+
+fn OdfCryptoShouldEncrypt(name String) bool {
+    return name != "mimetype" && name != "META-INF/manifest.xml" && !strings.EndsWith(name, "/") && !strings.StartsWith(name, "Thumbnails/")
+}
+
+fn OdfCryptoIsEncrypted(data values.Octets) bool {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = NewZipReader(data) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const zip = got.Clone()
+        const got2 = zip.ReadText("META-INF/manifest.xml") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const m = cells.CopyOption(got2)
+        return !m.IsNone() && strings.Contains(cells.OrEmpty(m), "encryption-data")
+    }
+    match failure {
+        Some(e): {
+            return false
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn OdfCryptoEncrypt(packageValue values.Octets, password String) Result<values.Octets, values.Fault> {
+    const got = NewZipReader(packageValue) else fault { return .Err(fault) }
+    const zip = got.Clone()
+    const got2 = zip.ReadText("META-INF/manifest.xml") else fault { return .Err(fault) }
+    const manifest = cells.Or(got2, "")
+    const startKey = OdfCryptoDigest(platform.ChecksumType.Sha256, values.OctetsOfText(password))
+    const outZip = NewZipWriter()
+    const got3 = zip.Read("mimetype") else fault { return .Err(fault) }
+    const mime = got3.Clone()
+    if !mime.IsNull() {
+        const done = outZip.Add("mimetype", mime, false) else fault { return .Err(fault) }
+        discard done
+    }
+    const entries = cells.TextTable()
+    const names = cells.Texts()
+    names.AddAll(zip.Names().Keys())
+    names.Sort(fn(a String, b String) i32 {
+        strings.Compare(strings.Copy(a), strings.Copy(b))
+    })
+    for name in names.Items() {
+        if name == "mimetype" || name == "META-INF/manifest.xml" continue
+        const got4 = zip.Read(name) else fault { return .Err(fault) }
+        const data = got4.Clone()
+        if data.IsNull() continue
+        if !OdfCryptoShouldEncrypt(name) {
+            const done = outZip.Add(name, data, true) else fault { return .Err(fault) }
+            discard done
+            continue
+        }
+        const got5 = OdfCryptoDeflate(data) else fault { return .Err(fault) }
+        const packed = got5.Clone()
+        const salt = OdfCryptoRandomBytes(16)
+        const iv = OdfCryptoRandomBytes(16)
+        const key = OdfCryptoPbkdf2Sha1(startKey, salt, OdfCryptoIterations(), 32)
+        const pad = 16 - packed.Size() % 16
+        const padded = values.NewOctets(packed.Size() + pad)
+        padded.Write(0, packed, 0, packed.Size())
+        for i in range(packed.Size(), padded.Size(), 1) {
+            padded.Set(i, values.ByteOfI32(pad))
+        }
+        const enc = NewAes(key).CbcEncrypt(iv, padded)
+        const ckLen = numeric.MinInt(1024, packed.Size())
+        const checksum = OdfCryptoDigest(platform.ChecksumType.Sha256, packed.Slice(0, ckLen))
+        const done = outZip.Add(name, enc, false) else fault { return .Err(fault) }
+        discard done
+        entries.Set(strings.Copy(name), "<manifest:encryption-data manifest:checksum-type=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha256-1k\" manifest:checksum=\"" + values.EncodeBase64(checksum) + "\"><manifest:algorithm manifest:algorithm-name=\"http://www.w3.org/2001/04/xmlenc#aes256-cbc\" manifest:initialisation-vector=\"" + values.EncodeBase64(iv) + "\"/><manifest:start-key-generation manifest:start-key-generation-name=\"http://www.w3.org/2000/09/xmldsig#sha256\" manifest:key-size=\"32\"/><manifest:key-derivation manifest:key-derivation-name=\"PBKDF2\" manifest:key-size=\"32\" manifest:iteration-count=\"" + format.I32(OdfCryptoIterations()) + "\" manifest:salt=\"" + values.EncodeBase64(salt) + "\"/></manifest:encryption-data>")
+        entries.Set(name + "|size", format.I32(data.Size()))
+    }
+    const sb = cells.NewWriter()
+    var pos = 0
+    while true {
+        const a = cells.IndexOf(manifest, "<manifest:file-entry", pos)
+        if a < 0 {
+            sb.Append(cells.Substring(manifest, pos, -1))
+            break
+        }
+        const e = cells.IndexOf(manifest, ">", a)
+        const selfClose = cells.ByteAt(manifest, e - 1) == 47
+        const tag = cells.Substring(manifest, a, e - a + 1)
+        sb.Append(cells.Substring(manifest, pos, a - pos))
+        const p1 = cells.IndexOf(tag, "manifest:full-path=\"", 0)
+        var path = ""
+        if p1 >= 0 {
+            const s1 = p1 + 20
+            path = cells.Substring(tag, s1, cells.IndexOf(tag, "\"", s1) - s1)
+        }
+        if entries.Has(path) && selfClose {
+            sb.Append(cells.Substring(tag, 0, cells.Length(tag) - 2))
+            sb.Append(" manifest:size=\"" + cells.OrEmpty(entries.Get(path + "|size")) + "\">")
+            sb.Append(cells.OrEmpty(entries.Get(path)))
+            sb.Append("</manifest:file-entry>")
+        } else {
+            sb.Append(tag)
+        }
+        pos = e + 1
+    }
+    var finalManifest = sb.Text()
+    for name2 in names.Items() {
+        if !entries.Has(name2) || strings.Contains(finalManifest, "full-path=\"" + name2 + "\"") continue
+        const add = "<manifest:file-entry manifest:full-path=\"" + name2 + "\" manifest:media-type=\"\" manifest:size=\"" + cells.OrEmpty(entries.Get(name2 + "|size")) + "\">" + cells.OrEmpty(entries.Get(name2)) + "</manifest:file-entry>"
+        finalManifest = values.Replaced(finalManifest, "</manifest:manifest>", add + "</manifest:manifest>")
+    }
+    const done = outZip.Add("META-INF/manifest.xml", values.OctetsOfText(finalManifest), true) else fault { return .Err(fault) }
+    discard done
+    return .Ok(outZip.Finish())
+}
+
+fn OdfCryptoDecrypt(packageValue values.Octets, password String) Result<values.Octets, values.Fault> {
+    const got = NewZipReader(packageValue) else fault { return .Err(fault) }
+    const zip = got.Clone()
+    const got2 = zip.ReadText("META-INF/manifest.xml") else fault { return .Err(fault) }
+    const manifest = cells.Or(got2, "")
+    const doc = xmldoc.Parse(manifest, xmldoc.NoNet())
+    if doc.IsNull() {
+        return .Err(values.NewFault("Singularity.Apps.Slides.CryptoError.UNSUPPORTED", i18n.TrIn("singularity-slides", "The file list of the presentation is damaged.")))
+    }
+    const sha256 = OdfCryptoDigest(platform.ChecksumType.Sha256, values.OctetsOfText(password))
+    const sha1 = OdfCryptoDigest(platform.ChecksumType.Sha1, values.OctetsOfText(password))
+    const plain = cells.TextMap<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() })
+    var checked = false
+    var n = doc.Root().Children()
+    while !n.IsNull() {
+        if n.Kind() != xmldoc.ElementNode() || n.Name() != "file-entry" {
+            n = n.Next()
+            continue
+        }
+        const path = cells.Or(n.NsProp("full-path", OdfCryptoNs()), "")
+        var ed = xmldoc.NoNode()
+        var c = n.Children()
+        while !c.IsNull() {
+            if c.Kind() == xmldoc.ElementNode() && c.Name() == "encryption-data" {
+                ed = c
+            }
+            c = c.Next()
+        }
+        if ed.IsNull() {
+            n = n.Next()
+            continue
+        }
+        var alg = ""
+        var iv64 = ""
+        var salt64 = ""
+        var start = ""
+        var ckType = ""
+        var ck64 = ""
+        var iter = 1024
+        var keySize = 16
+        ckType = cells.Or(ed.NsProp("checksum-type", OdfCryptoNs()), "")
+        ck64 = cells.Or(ed.NsProp("checksum", OdfCryptoNs()), "")
+        var c2 = ed.Children()
+        while !c2.IsNull() {
+            if c2.Kind() != xmldoc.ElementNode() {
+                c2 = c2.Next()
+                continue
+            }
+            const subject = c2.Name()
+            if subject == "algorithm" {
+                alg = cells.Or(c2.NsProp("algorithm-name", OdfCryptoNs()), "")
+                iv64 = cells.Or(c2.NsProp("initialisation-vector", OdfCryptoNs()), "")
+            }
+            if subject == "key-derivation" {
+                salt64 = cells.Or(c2.NsProp("salt", OdfCryptoNs()), "")
+                iter = numeric.ParseInt(cells.Or(c2.NsProp("iteration-count", OdfCryptoNs()), "1024"))
+                keySize = numeric.ParseInt(cells.Or(c2.NsProp("key-size", OdfCryptoNs()), "16"))
+            }
+            if subject == "start-key-generation" {
+                start = cells.Or(c2.NsProp("start-key-generation-name", OdfCryptoNs()), "")
+            }
+            c2 = c2.Next()
+        }
+        if !strings.EndsWith(alg, "aes256-cbc") {
+            return .Err(values.NewFault("Singularity.Apps.Slides.CryptoError.UNSUPPORTED", i18n.TrIn("singularity-slides", "This encryption method is not supported.")))
+        }
+        const got3 = zip.Read(path) else fault { return .Err(fault) }
+        const raw = got3.Clone()
+        if raw.IsNull() {
+            n = n.Next()
+            continue
+        }
+        const key = OdfCryptoPbkdf2Sha1(sha256.Clone() if strings.EndsWith(start, "sha256") else sha1.Clone(), values.DecodeBase64(salt64), iter, keySize)
+        const dec = NewAes(key).CbcDecrypt(values.DecodeBase64(iv64), raw)
+        if dec.Size() == 0 {
+            return .Err(values.NewFault("Singularity.Apps.Slides.CryptoError.WRONG_PASSWORD", i18n.TrIn("singularity-slides", "Wrong password.")))
+        }
+        const pad = i32.From(dec.At(dec.Size() - 1))
+        if pad < 1 || pad > 16 {
+            return .Err(values.NewFault("Singularity.Apps.Slides.CryptoError.WRONG_PASSWORD", i18n.TrIn("singularity-slides", "Wrong password.")))
+        }
+        const packed = dec.Slice(0, dec.Size() - pad)
+        if !checked && strings.EndsWith(ckType, "sha256-1k") {
+            const ck = OdfCryptoDigest(platform.ChecksumType.Sha256, packed.Slice(0, numeric.MinInt(1024, packed.Size())))
+            if values.EncodeBase64(ck) != ck64 {
+                return .Err(values.NewFault("Singularity.Apps.Slides.CryptoError.WRONG_PASSWORD", i18n.TrIn("singularity-slides", "Wrong password.")))
+            }
+            checked = true
+        }
+        const got4 = OdfCryptoInflate(packed) else fault { return .Err(fault) }
+        plain.Set(strings.Copy(path), got4.Copy())
+        n = n.Next()
+    }
+    const outZip = NewZipWriter()
+    const got3 = zip.Read("mimetype") else fault { return .Err(fault) }
+    const mime = got3.Clone()
+    if !mime.IsNull() {
+        const done = outZip.Add("mimetype", mime, false) else fault { return .Err(fault) }
+        discard done
+    }
+    for name in zip.Names().Keys().Items() {
+        if name == "mimetype" continue
+        if plain.Has(name) {
+            const done = outZip.Add(name, values.ValueOr<values.Octets>(plain.Get(name), values.NoOctets()), true) else fault { return .Err(fault) }
+            discard done
+            continue
+        }
+        const got4 = zip.Read(name) else fault { return .Err(fault) }
+        const d = got4.Clone()
+        if !d.IsNull() {
+            const done = outZip.Add(name, d, true) else fault { return .Err(fault) }
+            discard done
+        }
+    }
+    return .Ok(outZip.Finish())
+}

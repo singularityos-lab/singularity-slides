@@ -1,0 +1,1890 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+enum EffectOptions {
+    None
+    Dir4
+    Dir8
+    InOut
+    Split
+    Orient
+    Spokes
+    Strips
+    Shape
+    Spin
+    Scale
+    Alpha
+    Color
+    Path
+}
+
+methods EffectOptions {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Dir4: 1
+            Dir8: 2
+            InOut: 3
+            Split: 4
+            Orient: 5
+            Spokes: 6
+            Strips: 7
+            Shape: 8
+            Spin: 9
+            Scale: 10
+            Alpha: 11
+            Color: 12
+            Path: 13
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn EffectOptionsOf(value i32) EffectOptions {
+    if value == 1 return EffectOptions.Dir4
+    if value == 2 return EffectOptions.Dir8
+    if value == 3 return EffectOptions.InOut
+    if value == 4 return EffectOptions.Split
+    if value == 5 return EffectOptions.Orient
+    if value == 6 return EffectOptions.Spokes
+    if value == 7 return EffectOptions.Strips
+    if value == 8 return EffectOptions.Shape
+    if value == 9 return EffectOptions.Spin
+    if value == 10 return EffectOptions.Scale
+    if value == 11 return EffectOptions.Alpha
+    if value == 12 return EffectOptions.Color
+    if value == 13 return EffectOptions.Path
+    EffectOptions.None
+}
+
+enum AnimEffect {
+    Appear
+    Fade
+    Fly
+    Zoom
+    Wipe
+    Float
+    Spin
+    Pulse
+    Grow
+    Blinds
+    Box
+    Checkerboard
+    Circle
+    Crawl
+    Diamond
+    Dissolve
+    FlashOnce
+    Peek
+    Plus
+    RandomBars
+    Spiral
+    Split
+    Stretch
+    Strips
+    Swivel
+    Wedge
+    Wheel
+    BasicZoom
+    Boomerang
+    Bounce
+    Credits
+    EaseIn
+    GrowTurn
+    LightSpeed
+    Pinwheel
+    RiseUp
+    Swish
+    ThinLine
+    Unfold
+    Whip
+    CenterRevolve
+    FadeSwivel
+    Sling
+    Spinner
+    Compress
+    Zip
+    ArcUp
+    Glide
+    Expand
+    Flip
+    Fold
+    ColorPulse
+    Teeter
+    Transparency
+    FillColor
+    LineColor
+    FontColor
+    ObjectColor
+    Complementary
+    Contrasting
+    Darken
+    Lighten
+    Desaturate
+    BoldFlash
+    BoldReveal
+    Underline
+    Wave
+    Blink
+    Flicker
+    GrowColor
+    Shimmer
+    MotionPath
+    MediaPlay
+    MediaPause
+    MediaStop
+}
+
+methods AnimEffect {
+    fn Value(self) i32 {
+        match self {
+            Appear: 0
+            Fade: 1
+            Fly: 2
+            Zoom: 3
+            Wipe: 4
+            Float: 5
+            Spin: 6
+            Pulse: 7
+            Grow: 8
+            Blinds: 9
+            Box: 10
+            Checkerboard: 11
+            Circle: 12
+            Crawl: 13
+            Diamond: 14
+            Dissolve: 15
+            FlashOnce: 16
+            Peek: 17
+            Plus: 18
+            RandomBars: 19
+            Spiral: 20
+            Split: 21
+            Stretch: 22
+            Strips: 23
+            Swivel: 24
+            Wedge: 25
+            Wheel: 26
+            BasicZoom: 27
+            Boomerang: 28
+            Bounce: 29
+            Credits: 30
+            EaseIn: 31
+            GrowTurn: 32
+            LightSpeed: 33
+            Pinwheel: 34
+            RiseUp: 35
+            Swish: 36
+            ThinLine: 37
+            Unfold: 38
+            Whip: 39
+            CenterRevolve: 40
+            FadeSwivel: 41
+            Sling: 42
+            Spinner: 43
+            Compress: 44
+            Zip: 45
+            ArcUp: 46
+            Glide: 47
+            Expand: 48
+            Flip: 49
+            Fold: 50
+            ColorPulse: 51
+            Teeter: 52
+            Transparency: 53
+            FillColor: 54
+            LineColor: 55
+            FontColor: 56
+            ObjectColor: 57
+            Complementary: 58
+            Contrasting: 59
+            Darken: 60
+            Lighten: 61
+            Desaturate: 62
+            BoldFlash: 63
+            BoldReveal: 64
+            Underline: 65
+            Wave: 66
+            Blink: 67
+            Flicker: 68
+            GrowColor: 69
+            Shimmer: 70
+            MotionPath: 71
+            MediaPlay: 72
+            MediaPause: 73
+            MediaStop: 74
+        }
+    }
+
+    fn Label(self, cls AnimClass) String {
+        return EffectCatalogLabel(self, cls)
+    }
+
+    fn PresetId(self) i32 {
+        return EffectCatalogPresetId(self, AnimClass.Entrance)
+    }
+
+    fn HasDirection(self) bool {
+        const o = EffectCatalogOptions(self)
+        return o == EffectOptions.Dir4 || o == EffectOptions.Dir8
+    }
+
+    fn IsEmphasis(self) bool {
+        return EffectCatalogEmphasisOnly(self)
+    }
+
+    fn IsMedia(self) bool {
+        return self.Value() == AnimEffect.MediaPlay.Value() || self.Value() == AnimEffect.MediaPause.Value() || self.Value() == AnimEffect.MediaStop.Value()
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn AnimEffectOf(value i32) AnimEffect {
+    if value == 1 return AnimEffect.Fade
+    if value == 2 return AnimEffect.Fly
+    if value == 3 return AnimEffect.Zoom
+    if value == 4 return AnimEffect.Wipe
+    if value == 5 return AnimEffect.Float
+    if value == 6 return AnimEffect.Spin
+    if value == 7 return AnimEffect.Pulse
+    if value == 8 return AnimEffect.Grow
+    if value == 9 return AnimEffect.Blinds
+    if value == 10 return AnimEffect.Box
+    if value == 11 return AnimEffect.Checkerboard
+    if value == 12 return AnimEffect.Circle
+    if value == 13 return AnimEffect.Crawl
+    if value == 14 return AnimEffect.Diamond
+    if value == 15 return AnimEffect.Dissolve
+    if value == 16 return AnimEffect.FlashOnce
+    if value == 17 return AnimEffect.Peek
+    if value == 18 return AnimEffect.Plus
+    if value == 19 return AnimEffect.RandomBars
+    if value == 20 return AnimEffect.Spiral
+    if value == 21 return AnimEffect.Split
+    if value == 22 return AnimEffect.Stretch
+    if value == 23 return AnimEffect.Strips
+    if value == 24 return AnimEffect.Swivel
+    if value == 25 return AnimEffect.Wedge
+    if value == 26 return AnimEffect.Wheel
+    if value == 27 return AnimEffect.BasicZoom
+    if value == 28 return AnimEffect.Boomerang
+    if value == 29 return AnimEffect.Bounce
+    if value == 30 return AnimEffect.Credits
+    if value == 31 return AnimEffect.EaseIn
+    if value == 32 return AnimEffect.GrowTurn
+    if value == 33 return AnimEffect.LightSpeed
+    if value == 34 return AnimEffect.Pinwheel
+    if value == 35 return AnimEffect.RiseUp
+    if value == 36 return AnimEffect.Swish
+    if value == 37 return AnimEffect.ThinLine
+    if value == 38 return AnimEffect.Unfold
+    if value == 39 return AnimEffect.Whip
+    if value == 40 return AnimEffect.CenterRevolve
+    if value == 41 return AnimEffect.FadeSwivel
+    if value == 42 return AnimEffect.Sling
+    if value == 43 return AnimEffect.Spinner
+    if value == 44 return AnimEffect.Compress
+    if value == 45 return AnimEffect.Zip
+    if value == 46 return AnimEffect.ArcUp
+    if value == 47 return AnimEffect.Glide
+    if value == 48 return AnimEffect.Expand
+    if value == 49 return AnimEffect.Flip
+    if value == 50 return AnimEffect.Fold
+    if value == 51 return AnimEffect.ColorPulse
+    if value == 52 return AnimEffect.Teeter
+    if value == 53 return AnimEffect.Transparency
+    if value == 54 return AnimEffect.FillColor
+    if value == 55 return AnimEffect.LineColor
+    if value == 56 return AnimEffect.FontColor
+    if value == 57 return AnimEffect.ObjectColor
+    if value == 58 return AnimEffect.Complementary
+    if value == 59 return AnimEffect.Contrasting
+    if value == 60 return AnimEffect.Darken
+    if value == 61 return AnimEffect.Lighten
+    if value == 62 return AnimEffect.Desaturate
+    if value == 63 return AnimEffect.BoldFlash
+    if value == 64 return AnimEffect.BoldReveal
+    if value == 65 return AnimEffect.Underline
+    if value == 66 return AnimEffect.Wave
+    if value == 67 return AnimEffect.Blink
+    if value == 68 return AnimEffect.Flicker
+    if value == 69 return AnimEffect.GrowColor
+    if value == 70 return AnimEffect.Shimmer
+    if value == 71 return AnimEffect.MotionPath
+    if value == 72 return AnimEffect.MediaPlay
+    if value == 73 return AnimEffect.MediaPause
+    if value == 74 return AnimEffect.MediaStop
+    AnimEffect.Appear
+}
+
+fn AnimEffectFromPreset(cls String, id i32) AnimEffect {
+    return EffectCatalogFromPreset(cls, id)
+}
+
+fn animEffectEntranceMade() cells.List<AnimEffect> {
+    const items = cells.NewList<AnimEffect>(fn(value AnimEffect) AnimEffect { value }, fn(left AnimEffect, right AnimEffect) bool { left == right })
+    items.Add(AnimEffect.Appear)
+    items.Add(AnimEffect.Fade)
+    items.Add(AnimEffect.Fly)
+    items.Add(AnimEffect.Float)
+    items.Add(AnimEffect.Split)
+    items.Add(AnimEffect.Wipe)
+    items.Add(AnimEffect.Circle)
+    items.Add(AnimEffect.Wheel)
+    items.Add(AnimEffect.RandomBars)
+    items.Add(AnimEffect.GrowTurn)
+    items.Add(AnimEffect.Zoom)
+    items.Add(AnimEffect.Swivel)
+    items.Add(AnimEffect.Bounce)
+    items.Add(AnimEffect.Blinds)
+    items.Add(AnimEffect.Box)
+    items.Add(AnimEffect.Checkerboard)
+    items.Add(AnimEffect.Crawl)
+    items.Add(AnimEffect.Diamond)
+    items.Add(AnimEffect.Dissolve)
+    items.Add(AnimEffect.FlashOnce)
+    items.Add(AnimEffect.Peek)
+    items.Add(AnimEffect.Plus)
+    items.Add(AnimEffect.Strips)
+    items.Add(AnimEffect.Wedge)
+    items.Add(AnimEffect.BasicZoom)
+    items.Add(AnimEffect.Expand)
+    items.Add(AnimEffect.FadeSwivel)
+    items.Add(AnimEffect.Compress)
+    items.Add(AnimEffect.CenterRevolve)
+    items.Add(AnimEffect.RiseUp)
+    items.Add(AnimEffect.Stretch)
+    items.Add(AnimEffect.Spinner)
+    items.Add(AnimEffect.Unfold)
+    items.Add(AnimEffect.Boomerang)
+    items.Add(AnimEffect.Credits)
+    items.Add(AnimEffect.EaseIn)
+    items.Add(AnimEffect.Flip)
+    items.Add(AnimEffect.Fold)
+    items.Add(AnimEffect.Glide)
+    items.Add(AnimEffect.LightSpeed)
+    items.Add(AnimEffect.Pinwheel)
+    items.Add(AnimEffect.Sling)
+    items.Add(AnimEffect.Spiral)
+    items.Add(AnimEffect.Swish)
+    items.Add(AnimEffect.ThinLine)
+    items.Add(AnimEffect.Whip)
+    items.Add(AnimEffect.Zip)
+    items.Add(AnimEffect.ArcUp)
+    items.Clone()
+}
+
+@threadlocal
+var animEffectEntranceKept cells.List<AnimEffect> = animEffectEntranceMade()
+
+fn AnimEffectEntrance() cells.List<AnimEffect> { animEffectEntranceKept.With(fn(value cells.List<AnimEffect>) cells.List<AnimEffect> { value.Clone() }) }
+
+fn animEffectEmphasisMade() cells.List<AnimEffect> {
+    const items = cells.NewList<AnimEffect>(fn(value AnimEffect) AnimEffect { value }, fn(left AnimEffect, right AnimEffect) bool { left == right })
+    items.Add(AnimEffect.Pulse)
+    items.Add(AnimEffect.ColorPulse)
+    items.Add(AnimEffect.Teeter)
+    items.Add(AnimEffect.Spin)
+    items.Add(AnimEffect.Grow)
+    items.Add(AnimEffect.Desaturate)
+    items.Add(AnimEffect.Darken)
+    items.Add(AnimEffect.Lighten)
+    items.Add(AnimEffect.Transparency)
+    items.Add(AnimEffect.ObjectColor)
+    items.Add(AnimEffect.Complementary)
+    items.Add(AnimEffect.LineColor)
+    items.Add(AnimEffect.FillColor)
+    items.Add(AnimEffect.FontColor)
+    items.Add(AnimEffect.Underline)
+    items.Add(AnimEffect.BoldFlash)
+    items.Add(AnimEffect.BoldReveal)
+    items.Add(AnimEffect.Wave)
+    items.Add(AnimEffect.Contrasting)
+    items.Add(AnimEffect.Blink)
+    items.Add(AnimEffect.Flicker)
+    items.Add(AnimEffect.GrowColor)
+    items.Add(AnimEffect.Shimmer)
+    items.Clone()
+}
+
+@threadlocal
+var animEffectEmphasisKept cells.List<AnimEffect> = animEffectEmphasisMade()
+
+fn AnimEffectEmphasis() cells.List<AnimEffect> { animEffectEmphasisKept.With(fn(value cells.List<AnimEffect>) cells.List<AnimEffect> { value.Clone() }) }
+
+enum AfterEffect {
+    None
+    Hide
+    HideOnClick
+    Dim
+}
+
+methods AfterEffect {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Hide: 1
+            HideOnClick: 2
+            Dim: 3
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Hide: {
+                return i18n.TrIn("singularity-slides", "Hide After Animation")
+            }
+            HideOnClick: {
+                return i18n.TrIn("singularity-slides", "Hide on Next Click")
+            }
+            Dim: {
+                return i18n.TrIn("singularity-slides", "Dim to Color")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "Don't Dim")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn AfterEffectOf(value i32) AfterEffect {
+    if value == 1 return AfterEffect.Hide
+    if value == 2 return AfterEffect.HideOnClick
+    if value == 3 return AfterEffect.Dim
+    AfterEffect.None
+}
+
+enum TextBuild {
+    AsOne
+    AllAtOnce
+    ByParagraph
+}
+
+methods TextBuild {
+    fn Value(self) i32 {
+        match self {
+            AsOne: 0
+            AllAtOnce: 1
+            ByParagraph: 2
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            AllAtOnce: {
+                return i18n.TrIn("singularity-slides", "All at Once")
+            }
+            ByParagraph: {
+                return i18n.TrIn("singularity-slides", "By Paragraph")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "As One Object")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn TextBuildOf(value i32) TextBuild {
+    if value == 1 return TextBuild.AllAtOnce
+    if value == 2 return TextBuild.ByParagraph
+    TextBuild.AsOne
+}
+
+enum TextUnit {
+    All
+    Word
+    Letter
+}
+
+methods TextUnit {
+    fn Value(self) i32 {
+        match self {
+            All: 0
+            Word: 1
+            Letter: 2
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Word: {
+                return i18n.TrIn("singularity-slides", "By Word")
+            }
+            Letter: {
+                return i18n.TrIn("singularity-slides", "By Letter")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "All at Once")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn TextUnitOf(value i32) TextUnit {
+    if value == 1 return TextUnit.Word
+    if value == 2 return TextUnit.Letter
+    TextUnit.All
+}
+
+enum MotionPreset {
+    Custom
+    LineDown
+    LineUp
+    LineLeft
+    LineRight
+    DiagonalDownRight
+    DiagonalUpRight
+    ArcDown
+    ArcUp
+    ArcLeft
+    ArcRight
+    TurnDown
+    TurnUp
+    TurnDownRight
+    TurnUpRight
+    Circle
+    Square
+    Triangle
+    Diamond
+    Hexagon
+    Octagon
+    Pentagon
+    Star5
+    Heart
+    Teardrop
+    Loop
+    SCurve
+    SineWave
+    Zigzag
+    Spiral
+    Bounce
+    Stairs
+    Figure8
+}
+
+methods MotionPreset {
+    fn Value(self) i32 {
+        match self {
+            Custom: 0
+            LineDown: 1
+            LineUp: 2
+            LineLeft: 3
+            LineRight: 4
+            DiagonalDownRight: 5
+            DiagonalUpRight: 6
+            ArcDown: 7
+            ArcUp: 8
+            ArcLeft: 9
+            ArcRight: 10
+            TurnDown: 11
+            TurnUp: 12
+            TurnDownRight: 13
+            TurnUpRight: 14
+            Circle: 15
+            Square: 16
+            Triangle: 17
+            Diamond: 18
+            Hexagon: 19
+            Octagon: 20
+            Pentagon: 21
+            Star5: 22
+            Heart: 23
+            Teardrop: 24
+            Loop: 25
+            SCurve: 26
+            SineWave: 27
+            Zigzag: 28
+            Spiral: 29
+            Bounce: 30
+            Stairs: 31
+            Figure8: 32
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            LineDown: {
+                return i18n.TrIn("singularity-slides", "Down")
+            }
+            LineUp: {
+                return i18n.TrIn("singularity-slides", "Up")
+            }
+            LineLeft: {
+                return i18n.TrIn("singularity-slides", "Left")
+            }
+            LineRight: {
+                return i18n.TrIn("singularity-slides", "Right")
+            }
+            DiagonalDownRight: {
+                return i18n.TrIn("singularity-slides", "Diagonal Down Right")
+            }
+            DiagonalUpRight: {
+                return i18n.TrIn("singularity-slides", "Diagonal Up Right")
+            }
+            ArcDown: {
+                return i18n.TrIn("singularity-slides", "Arc Down")
+            }
+            ArcUp: {
+                return i18n.TrIn("singularity-slides", "Arc Up")
+            }
+            ArcLeft: {
+                return i18n.TrIn("singularity-slides", "Arc Left")
+            }
+            ArcRight: {
+                return i18n.TrIn("singularity-slides", "Arc Right")
+            }
+            TurnDown: {
+                return i18n.TrIn("singularity-slides", "Turn Down")
+            }
+            TurnUp: {
+                return i18n.TrIn("singularity-slides", "Turn Up")
+            }
+            TurnDownRight: {
+                return i18n.TrIn("singularity-slides", "Turn Down Right")
+            }
+            TurnUpRight: {
+                return i18n.TrIn("singularity-slides", "Turn Up Right")
+            }
+            Circle: {
+                return i18n.TrIn("singularity-slides", "Circle")
+            }
+            Square: {
+                return i18n.TrIn("singularity-slides", "Square")
+            }
+            Triangle: {
+                return i18n.TrIn("singularity-slides", "Triangle")
+            }
+            Diamond: {
+                return i18n.TrIn("singularity-slides", "Diamond")
+            }
+            Hexagon: {
+                return i18n.TrIn("singularity-slides", "Hexagon")
+            }
+            Octagon: {
+                return i18n.TrIn("singularity-slides", "Octagon")
+            }
+            Pentagon: {
+                return i18n.TrIn("singularity-slides", "Pentagon")
+            }
+            Star5: {
+                return i18n.TrIn("singularity-slides", "5-Point Star")
+            }
+            Heart: {
+                return i18n.TrIn("singularity-slides", "Heart")
+            }
+            Teardrop: {
+                return i18n.TrIn("singularity-slides", "Teardrop")
+            }
+            Loop: {
+                return i18n.TrIn("singularity-slides", "Loop de Loop")
+            }
+            SCurve: {
+                return i18n.TrIn("singularity-slides", "S Curve")
+            }
+            SineWave: {
+                return i18n.TrIn("singularity-slides", "Sine Wave")
+            }
+            Zigzag: {
+                return i18n.TrIn("singularity-slides", "Zigzag")
+            }
+            Spiral: {
+                return i18n.TrIn("singularity-slides", "Spiral")
+            }
+            Bounce: {
+                return i18n.TrIn("singularity-slides", "Bounce")
+            }
+            Stairs: {
+                return i18n.TrIn("singularity-slides", "Stairs Down")
+            }
+            Figure8: {
+                return i18n.TrIn("singularity-slides", "Figure 8")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "Custom Path")
+            }
+        }
+    }
+
+    fn PresetId(self) i32 {
+        match self {
+            LineDown: {
+                return 42
+            }
+            LineUp: {
+                return 64
+            }
+            LineLeft: {
+                return 35
+            }
+            LineRight: {
+                return 63
+            }
+            DiagonalDownRight: {
+                return 17
+            }
+            DiagonalUpRight: {
+                return 18
+            }
+            ArcDown: {
+                return 37
+            }
+            ArcUp: {
+                return 47
+            }
+            ArcLeft: {
+                return 51
+            }
+            ArcRight: {
+                return 58
+            }
+            TurnDown: {
+                return 44
+            }
+            TurnUp: {
+                return 50
+            }
+            TurnDownRight: {
+                return 45
+            }
+            TurnUpRight: {
+                return 57
+            }
+            Circle: {
+                return 1
+            }
+            Square: {
+                return 2
+            }
+            Triangle: {
+                return 3
+            }
+            Diamond: {
+                return 4
+            }
+            Hexagon: {
+                return 5
+            }
+            Octagon: {
+                return 6
+            }
+            Pentagon: {
+                return 7
+            }
+            Star5: {
+                return 16
+            }
+            Heart: {
+                return 9
+            }
+            Teardrop: {
+                return 10
+            }
+            Loop: {
+                return 26
+            }
+            SCurve: {
+                return 28
+            }
+            SineWave: {
+                return 30
+            }
+            Zigzag: {
+                return 33
+            }
+            Spiral: {
+                return 29
+            }
+            Bounce: {
+                return 41
+            }
+            Stairs: {
+                return 61
+            }
+            Figure8: {
+                return 25
+            }
+            _: {
+                return 0
+            }
+        }
+    }
+
+    fn Build(self, aspect f64) cells.List<PathCommand> {
+        const p = cells.Handles<PathCommand>()
+        const sx = 1.0
+        const sy = aspect
+        p.Add(NewPathCommand(77, cells.RealsOf([0.0, 0.0])))
+        if self == MotionPreset.LineDown {
+            p.Add(NewPathCommand(76, cells.RealsOf([0.0, 0.25])))
+        }
+        if self == MotionPreset.LineUp {
+            p.Add(NewPathCommand(76, cells.RealsOf([0.0, -0.25])))
+        }
+        if self == MotionPreset.LineLeft {
+            p.Add(NewPathCommand(76, cells.RealsOf([-0.25, 0.0])))
+        }
+        if self == MotionPreset.LineRight {
+            p.Add(NewPathCommand(76, cells.RealsOf([0.25, 0.0])))
+        }
+        if self == MotionPreset.DiagonalDownRight {
+            p.Add(NewPathCommand(76, cells.RealsOf([0.2, 0.2 * sy])))
+        }
+        if self == MotionPreset.DiagonalUpRight {
+            p.Add(NewPathCommand(76, cells.RealsOf([0.2, -0.2 * sy])))
+        }
+        if self == MotionPreset.ArcDown {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.04, 0.14 * sy, 0.2, 0.14 * sy, 0.24, 0.0])))
+        }
+        if self == MotionPreset.ArcUp {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.04, -0.14 * sy, 0.2, -0.14 * sy, 0.24, 0.0])))
+        }
+        if self == MotionPreset.ArcLeft {
+            p.Add(NewPathCommand(67, cells.RealsOf([-0.14, 0.04 * sy, -0.14, 0.2 * sy, 0.0, 0.24 * sy])))
+        }
+        if self == MotionPreset.ArcRight {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.14, 0.04 * sy, 0.14, 0.2 * sy, 0.0, 0.24 * sy])))
+        }
+        if self == MotionPreset.TurnDown {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.12, 0.0, 0.18, 0.04 * sy, 0.18, 0.2 * sy])))
+        }
+        if self == MotionPreset.TurnUp {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.12, 0.0, 0.18, -0.04 * sy, 0.18, -0.2 * sy])))
+        }
+        if self == MotionPreset.TurnDownRight {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.0, 0.12 * sy, 0.04, 0.18 * sy, 0.2, 0.18 * sy])))
+        }
+        if self == MotionPreset.TurnUpRight {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.0, -0.12 * sy, 0.04, -0.18 * sy, 0.2, -0.18 * sy])))
+        }
+        if self == MotionPreset.Circle {
+            const k = 0.5523
+            const r = 0.1
+            p.Add(NewPathCommand(67, cells.RealsOf([r * k, 0.0, r, (r - r * k) * sy, r, r * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([r, (r + r * k) * sy, r * k, 2.0 * r * sy, 0.0, 2.0 * r * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([-r * k, 2.0 * r * sy, -r, (r + r * k) * sy, -r, r * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([-r, (r - r * k) * sy, -r * k, 0.0, 0.0, 0.0])))
+        }
+        if self == MotionPreset.Square {
+            p.Add(NewPathCommand(76, cells.RealsOf([0.1, 0.0])))
+            p.Add(NewPathCommand(76, cells.RealsOf([0.1, 0.2 * sy])))
+            p.Add(NewPathCommand(76, cells.RealsOf([-0.1, 0.2 * sy])))
+            p.Add(NewPathCommand(76, cells.RealsOf([-0.1, 0.0])))
+            p.Add(NewPathCommand(76, cells.RealsOf([0.0, 0.0])))
+        }
+        if self == MotionPreset.Triangle {
+            MotionPresetPolygon(p, sx, sy, 3, 0.11, 0.0)
+        }
+        if self == MotionPreset.Diamond {
+            MotionPresetPolygon(p, sx, sy, 4, 0.11, 0.0)
+        }
+        if self == MotionPreset.Hexagon {
+            MotionPresetPolygon(p, sx, sy, 6, 0.11, 0.0)
+        }
+        if self == MotionPreset.Octagon {
+            MotionPresetPolygon(p, sx, sy, 8, 0.11, 0.0)
+        }
+        if self == MotionPreset.Pentagon {
+            MotionPresetPolygon(p, sx, sy, 5, 0.11, 0.0)
+        }
+        if self == MotionPreset.Star5 {
+            for i in range(1, 10 + 1, 1) {
+                const a = -numeric.Pi() / 2.0 + f64.From(i) * numeric.Pi() / 5.0
+                const rr = 0.11 if i % 2 == 0 else 0.045
+                p.Add(NewPathCommand(76, cells.RealsOf([rr * numeric.Cos(a), (rr * numeric.Sin(a) + 0.11) * sy])))
+            }
+        }
+        if self == MotionPreset.Heart {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.02, -0.06 * sy, 0.12, -0.04 * sy, 0.1, 0.04 * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([0.08, 0.1 * sy, 0.02, 0.14 * sy, 0.0, 0.18 * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([-0.02, 0.14 * sy, -0.08, 0.1 * sy, -0.1, 0.04 * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([-0.12, -0.04 * sy, -0.02, -0.06 * sy, 0.0, 0.0])))
+        }
+        if self == MotionPreset.Teardrop {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.08, 0.06 * sy, 0.1, 0.2 * sy, 0.0, 0.2 * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([-0.1, 0.2 * sy, -0.08, 0.06 * sy, 0.0, 0.0])))
+        }
+        if self == MotionPreset.Loop {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.1, 0.0, 0.14, -0.1 * sy, 0.08, -0.12 * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([0.02, -0.14 * sy, 0.02, 0.0, 0.12, 0.0])))
+            p.Add(NewPathCommand(76, cells.RealsOf([0.24, 0.0])))
+        }
+        if self == MotionPreset.SCurve {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.08, 0.0, 0.08, 0.1 * sy, 0.0, 0.1 * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([-0.08, 0.1 * sy, -0.08, 0.2 * sy, 0.0, 0.2 * sy])))
+        }
+        if self == MotionPreset.SineWave {
+            for i in range(0, 4, 1) {
+                const x0 = f64.From(i) * 0.06
+                const dir = -1.0 if i % 2 == 0 else 1.0
+                p.Add(NewPathCommand(67, cells.RealsOf([x0 + 0.02, dir * 0.06 * sy, x0 + 0.04, dir * 0.06 * sy, x0 + 0.06, 0.0])))
+            }
+        }
+        if self == MotionPreset.Zigzag {
+            for i in range(1, 6 + 1, 1) {
+                p.Add(NewPathCommand(76, cells.RealsOf([f64.From(i) * 0.04, (-0.04 if i % 2 == 1 else 0.0) * sy])))
+            }
+        }
+        if self == MotionPreset.Spiral {
+            for i in range(1, 48 + 1, 1) {
+                const a = f64.From(i) * numeric.Pi() / 8.0
+                const rr = 0.004 * f64.From(i)
+                p.Add(NewPathCommand(76, cells.RealsOf([rr * numeric.Sin(a), (rr * -numeric.Cos(a) + 0.004 * f64.From(i) * 0.2) * sy])))
+            }
+        }
+        if self == MotionPreset.Bounce {
+            for i in range(0, 3, 1) {
+                const x0 = f64.From(i) * 0.08
+                const hgt = 0.16 / f64.From(i + 1)
+                p.Add(NewPathCommand(67, cells.RealsOf([x0 + 0.02, -hgt * sy, x0 + 0.06, -hgt * sy, x0 + 0.08, 0.0])))
+            }
+        }
+        if self == MotionPreset.Stairs {
+            for i in range(1, 4 + 1, 1) {
+                p.Add(NewPathCommand(76, cells.RealsOf([f64.From(i) * 0.05, f64.From(i - 1) * 0.05 * sy])))
+                p.Add(NewPathCommand(76, cells.RealsOf([f64.From(i) * 0.05, f64.From(i) * 0.05 * sy])))
+            }
+        }
+        if self == MotionPreset.Figure8 {
+            p.Add(NewPathCommand(67, cells.RealsOf([0.08, 0.0, 0.08, 0.1 * sy, 0.0, 0.1 * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([-0.08, 0.1 * sy, -0.08, 0.2 * sy, 0.0, 0.2 * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([0.08, 0.2 * sy, 0.08, 0.1 * sy, 0.0, 0.1 * sy])))
+            p.Add(NewPathCommand(67, cells.RealsOf([-0.08, 0.1 * sy, -0.08, 0.0, 0.0, 0.0])))
+        }
+        if self != MotionPreset.LineDown && self != MotionPreset.LineUp && self != MotionPreset.LineLeft && self != MotionPreset.LineRight && self != MotionPreset.DiagonalDownRight && self != MotionPreset.DiagonalUpRight && self != MotionPreset.ArcDown && self != MotionPreset.ArcUp && self != MotionPreset.ArcLeft && self != MotionPreset.ArcRight && self != MotionPreset.TurnDown && self != MotionPreset.TurnUp && self != MotionPreset.TurnDownRight && self != MotionPreset.TurnUpRight && self != MotionPreset.Circle && self != MotionPreset.Square && self != MotionPreset.Triangle && self != MotionPreset.Diamond && self != MotionPreset.Hexagon && self != MotionPreset.Octagon && self != MotionPreset.Pentagon && self != MotionPreset.Star5 && self != MotionPreset.Heart && self != MotionPreset.Teardrop && self != MotionPreset.Loop && self != MotionPreset.SCurve && self != MotionPreset.SineWave && self != MotionPreset.Zigzag && self != MotionPreset.Spiral && self != MotionPreset.Bounce && self != MotionPreset.Stairs && self != MotionPreset.Figure8 {
+            p.Add(NewPathCommand(76, cells.RealsOf([0.2, 0.0])))
+        }
+        return p
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn MotionPresetOf(value i32) MotionPreset {
+    if value == 1 return MotionPreset.LineDown
+    if value == 2 return MotionPreset.LineUp
+    if value == 3 return MotionPreset.LineLeft
+    if value == 4 return MotionPreset.LineRight
+    if value == 5 return MotionPreset.DiagonalDownRight
+    if value == 6 return MotionPreset.DiagonalUpRight
+    if value == 7 return MotionPreset.ArcDown
+    if value == 8 return MotionPreset.ArcUp
+    if value == 9 return MotionPreset.ArcLeft
+    if value == 10 return MotionPreset.ArcRight
+    if value == 11 return MotionPreset.TurnDown
+    if value == 12 return MotionPreset.TurnUp
+    if value == 13 return MotionPreset.TurnDownRight
+    if value == 14 return MotionPreset.TurnUpRight
+    if value == 15 return MotionPreset.Circle
+    if value == 16 return MotionPreset.Square
+    if value == 17 return MotionPreset.Triangle
+    if value == 18 return MotionPreset.Diamond
+    if value == 19 return MotionPreset.Hexagon
+    if value == 20 return MotionPreset.Octagon
+    if value == 21 return MotionPreset.Pentagon
+    if value == 22 return MotionPreset.Star5
+    if value == 23 return MotionPreset.Heart
+    if value == 24 return MotionPreset.Teardrop
+    if value == 25 return MotionPreset.Loop
+    if value == 26 return MotionPreset.SCurve
+    if value == 27 return MotionPreset.SineWave
+    if value == 28 return MotionPreset.Zigzag
+    if value == 29 return MotionPreset.Spiral
+    if value == 30 return MotionPreset.Bounce
+    if value == 31 return MotionPreset.Stairs
+    if value == 32 return MotionPreset.Figure8
+    MotionPreset.Custom
+}
+
+fn MotionPresetFromPreset(id i32) MotionPreset {
+    for m in MotionPresetAll().Items() {
+        if m.PresetId() == id && m != MotionPreset.Custom return m
+    }
+    return MotionPreset.Custom
+}
+
+fn MotionPresetPolygon(p cells.List<PathCommand>, sx f64, sy f64, n i32, r f64, rot f64) void {
+    const cx = 0.0
+    const cy = -r
+    const a0 = -numeric.Pi() / 2.0 + rot
+    const fx = cx + r * numeric.Cos(a0)
+    const fy = cy + r * numeric.Sin(a0) + r
+    for i in range(1, n + 1, 1) {
+        const a = a0 + 2.0 * numeric.Pi() * f64.From(i) / f64.From(n)
+        p.Add(NewPathCommand(76, cells.RealsOf([(cx + r * numeric.Cos(a) - fx) * sx, (cy + r * numeric.Sin(a) + r - fy) * sy])))
+    }
+}
+
+fn motionPresetAllMade() cells.List<MotionPreset> {
+    const items = cells.NewList<MotionPreset>(fn(value MotionPreset) MotionPreset { value }, fn(left MotionPreset, right MotionPreset) bool { left == right })
+    items.Add(MotionPreset.LineDown)
+    items.Add(MotionPreset.LineUp)
+    items.Add(MotionPreset.LineLeft)
+    items.Add(MotionPreset.LineRight)
+    items.Add(MotionPreset.DiagonalDownRight)
+    items.Add(MotionPreset.DiagonalUpRight)
+    items.Add(MotionPreset.ArcDown)
+    items.Add(MotionPreset.ArcUp)
+    items.Add(MotionPreset.ArcLeft)
+    items.Add(MotionPreset.ArcRight)
+    items.Add(MotionPreset.TurnDown)
+    items.Add(MotionPreset.TurnUp)
+    items.Add(MotionPreset.TurnDownRight)
+    items.Add(MotionPreset.TurnUpRight)
+    items.Add(MotionPreset.Circle)
+    items.Add(MotionPreset.Square)
+    items.Add(MotionPreset.Triangle)
+    items.Add(MotionPreset.Diamond)
+    items.Add(MotionPreset.Hexagon)
+    items.Add(MotionPreset.Octagon)
+    items.Add(MotionPreset.Pentagon)
+    items.Add(MotionPreset.Star5)
+    items.Add(MotionPreset.Heart)
+    items.Add(MotionPreset.Teardrop)
+    items.Add(MotionPreset.Loop)
+    items.Add(MotionPreset.SCurve)
+    items.Add(MotionPreset.SineWave)
+    items.Add(MotionPreset.Zigzag)
+    items.Add(MotionPreset.Spiral)
+    items.Add(MotionPreset.Bounce)
+    items.Add(MotionPreset.Stairs)
+    items.Add(MotionPreset.Figure8)
+    items.Add(MotionPreset.Custom)
+    items.Clone()
+}
+
+@threadlocal
+var motionPresetAllKept cells.List<MotionPreset> = motionPresetAllMade()
+
+fn MotionPresetAll() cells.List<MotionPreset> { motionPresetAllKept.With(fn(value cells.List<MotionPreset>) cells.List<MotionPreset> { value.Clone() }) }
+
+enum TransitionGroup {
+    Subtle
+    Exciting
+    Dynamic
+}
+
+methods TransitionGroup {
+    fn Value(self) i32 {
+        match self {
+            Subtle: 0
+            Exciting: 1
+            Dynamic: 2
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn TransitionGroupOf(value i32) TransitionGroup {
+    if value == 1 return TransitionGroup.Exciting
+    if value == 2 return TransitionGroup.Dynamic
+    TransitionGroup.Subtle
+}
+
+enum TransitionOptions {
+    None
+    Dir4
+    Dir8
+    Lr
+    InOut
+    Split
+    Orient
+    Shape
+    Spokes
+    Morph
+    Fade
+    Strips
+    Curl
+}
+
+methods TransitionOptions {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Dir4: 1
+            Dir8: 2
+            Lr: 3
+            InOut: 4
+            Split: 5
+            Orient: 6
+            Shape: 7
+            Spokes: 8
+            Morph: 9
+            Fade: 10
+            Strips: 11
+            Curl: 12
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn TransitionOptionsOf(value i32) TransitionOptions {
+    if value == 1 return TransitionOptions.Dir4
+    if value == 2 return TransitionOptions.Dir8
+    if value == 3 return TransitionOptions.Lr
+    if value == 4 return TransitionOptions.InOut
+    if value == 5 return TransitionOptions.Split
+    if value == 6 return TransitionOptions.Orient
+    if value == 7 return TransitionOptions.Shape
+    if value == 8 return TransitionOptions.Spokes
+    if value == 9 return TransitionOptions.Morph
+    if value == 10 return TransitionOptions.Fade
+    if value == 11 return TransitionOptions.Strips
+    if value == 12 return TransitionOptions.Curl
+    TransitionOptions.None
+}
+
+struct infoData {
+    effect AnimEffect
+    entr i32
+    emph i32
+    options EffectOptions
+    defaultSub i32
+    odp String
+}
+
+struct Info implements cells.Handle<Info> {
+    cell cells.Cell<infoData>
+
+    fn Clone(self) Info { Info { cell = self.cell.Clone() } }
+
+    fn Same(self, other Info) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Effect(self) AnimEffect { cells.Read(self.cell, fn(data infoData) AnimEffect { data.effect }) }
+
+    fn SetEffect(self, value AnimEffect) void { self.cell.Edit(fn(&data infoData) void capture(value) { data.effect = value }) }
+
+    fn Entr(self) i32 { cells.Read(self.cell, fn(data infoData) i32 { data.entr }) }
+
+    fn SetEntr(self, value i32) void { self.cell.Edit(fn(&data infoData) void capture(value) { data.entr = value }) }
+
+    fn Emph(self) i32 { cells.Read(self.cell, fn(data infoData) i32 { data.emph }) }
+
+    fn SetEmph(self, value i32) void { self.cell.Edit(fn(&data infoData) void capture(value) { data.emph = value }) }
+
+    fn Options(self) EffectOptions { cells.Read(self.cell, fn(data infoData) EffectOptions { data.options }) }
+
+    fn SetOptions(self, value EffectOptions) void { self.cell.Edit(fn(&data infoData) void capture(value) { data.options = value }) }
+
+    fn DefaultSub(self) i32 { cells.Read(self.cell, fn(data infoData) i32 { data.defaultSub }) }
+
+    fn SetDefaultSub(self, value i32) void { self.cell.Edit(fn(&data infoData) void capture(value) { data.defaultSub = value }) }
+
+    fn Odp(self) String { cells.Read(self.cell, fn(data infoData) String { strings.Copy(data.odp) }) }
+
+    fn SetOdp(self, value String) void { self.cell.Edit(fn(&data infoData) void capture(value) { data.odp = strings.Copy(value) }) }
+}
+
+fn NoInfo() Info { Info { cell = cells.NullCell<infoData>() } }
+
+fn infoFields() infoData {
+
+    infoData {
+        effect = AnimEffect.Appear
+        entr = 0
+        emph = 0
+        options = EffectOptions.None
+        defaultSub = 0
+        odp = ""
+    }
+}
+
+fn freshInfo() Info {
+
+    Info { cell = cells.NewCell(infoFields()) }
+}
+
+fn NewInfo(effect AnimEffect, entr i32, emph i32, options EffectOptions, defaultSub i32, odp String) Info {
+    const made = freshInfo()
+    made.SetEffect(effect)
+    made.SetEntr(entr)
+    made.SetEmph(emph)
+    made.SetOptions(options)
+    made.SetDefaultSub(defaultSub)
+    made.SetOdp(strings.Copy(odp))
+    made
+}
+
+struct effectCatalogData {
+    made bool
+}
+
+struct EffectCatalog implements cells.Handle<EffectCatalog> {
+    cell cells.Cell<effectCatalogData>
+
+    fn Clone(self) EffectCatalog { EffectCatalog { cell = self.cell.Clone() } }
+
+    fn Same(self, other EffectCatalog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoEffectCatalog() EffectCatalog { EffectCatalog { cell = cells.NullCell<effectCatalogData>() } }
+
+fn effectCatalogFields() effectCatalogData {
+
+    effectCatalogData {
+        made = true
+    }
+}
+
+fn freshEffectCatalog() EffectCatalog {
+
+    EffectCatalog { cell = cells.NewCell(effectCatalogFields()) }
+}
+
+fn NewEffectCatalog() EffectCatalog {
+    const made = freshEffectCatalog()
+    made
+}
+
+@threadlocal
+var effectCatalogTableKept cells.Map<i32, Info> = cells.NullMap<i32, Info>()
+
+fn EffectCatalogTable() cells.Map<i32, Info> { effectCatalogTableKept.With(fn(value cells.Map<i32, Info>) cells.Map<i32, Info> { value.Clone() }) }
+
+fn SetEffectCatalogTable(fresh cells.Map<i32, Info>) void {
+    effectCatalogTableKept.Edit(fn(&value cells.Map<i32, Info>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn EffectCatalogAdd(e AnimEffect, entr i32, emph i32, o EffectOptions, sub i32, odp String) void {
+    EffectCatalogTable().Set(e.Value(), NewInfo(e, entr, emph, o, sub, odp))
+}
+
+fn EffectCatalogAll() cells.Map<i32, Info> {
+    if !EffectCatalogTable().IsNull() return EffectCatalogTable()
+    SetEffectCatalogTable(cells.IntMap<Info>(fn(value Info) Info { value.Clone() }))
+    EffectCatalogAdd(AnimEffect.Appear, 1, -1, EffectOptions.None, 0, "appear")
+    EffectCatalogAdd(AnimEffect.Fly, 2, -1, EffectOptions.Dir8, 4, "fly-in")
+    EffectCatalogAdd(AnimEffect.Blinds, 3, -1, EffectOptions.Orient, 10, "venetian-blinds")
+    EffectCatalogAdd(AnimEffect.Box, 4, -1, EffectOptions.InOut, 16, "box")
+    EffectCatalogAdd(AnimEffect.Checkerboard, 5, -1, EffectOptions.Orient, 10, "checkerboard")
+    EffectCatalogAdd(AnimEffect.Circle, 6, -1, EffectOptions.InOut, 16, "circle")
+    EffectCatalogAdd(AnimEffect.Crawl, 7, -1, EffectOptions.Dir4, 4, "fly-in-slow")
+    EffectCatalogAdd(AnimEffect.Diamond, 8, -1, EffectOptions.InOut, 16, "diamond")
+    EffectCatalogAdd(AnimEffect.Dissolve, 9, -1, EffectOptions.None, 0, "dissolve-in")
+    EffectCatalogAdd(AnimEffect.Fade, 10, -1, EffectOptions.None, 0, "fade-in")
+    EffectCatalogAdd(AnimEffect.FlashOnce, 11, -1, EffectOptions.None, 0, "flash-once")
+    EffectCatalogAdd(AnimEffect.Peek, 12, -1, EffectOptions.Dir4, 4, "peek-in")
+    EffectCatalogAdd(AnimEffect.Plus, 13, -1, EffectOptions.InOut, 16, "plus")
+    EffectCatalogAdd(AnimEffect.RandomBars, 14, -1, EffectOptions.Orient, 10, "random-bars")
+    EffectCatalogAdd(AnimEffect.Spiral, 15, -1, EffectOptions.None, 0, "spiral-in")
+    EffectCatalogAdd(AnimEffect.Split, 16, -1, EffectOptions.Split, 21, "split")
+    EffectCatalogAdd(AnimEffect.Stretch, 17, -1, EffectOptions.None, 10, "stretchy")
+    EffectCatalogAdd(AnimEffect.Strips, 18, -1, EffectOptions.Strips, 12, "diagonal-squares")
+    EffectCatalogAdd(AnimEffect.Swivel, 19, -1, EffectOptions.Orient, 10, "swivel")
+    EffectCatalogAdd(AnimEffect.Wedge, 20, -1, EffectOptions.None, 0, "wedge")
+    EffectCatalogAdd(AnimEffect.Wheel, 21, -1, EffectOptions.Spokes, 1, "wheel")
+    EffectCatalogAdd(AnimEffect.Wipe, 22, -1, EffectOptions.Dir4, 4, "wipe")
+    EffectCatalogAdd(AnimEffect.BasicZoom, 23, -1, EffectOptions.InOut, 16, "zoom")
+    EffectCatalogAdd(AnimEffect.Boomerang, 25, -1, EffectOptions.None, 0, "boomerang")
+    EffectCatalogAdd(AnimEffect.Bounce, 26, -1, EffectOptions.None, 0, "bounce")
+    EffectCatalogAdd(AnimEffect.Credits, 28, -1, EffectOptions.None, 0, "movie-credits")
+    EffectCatalogAdd(AnimEffect.EaseIn, 29, -1, EffectOptions.None, 0, "ease-in")
+    EffectCatalogAdd(AnimEffect.GrowTurn, 31, -1, EffectOptions.None, 0, "turn-and-grow")
+    EffectCatalogAdd(AnimEffect.LightSpeed, 34, -1, EffectOptions.None, 0, "breaks")
+    EffectCatalogAdd(AnimEffect.Pinwheel, 35, -1, EffectOptions.None, 0, "pinwheel")
+    EffectCatalogAdd(AnimEffect.RiseUp, 37, -1, EffectOptions.None, 0, "rise-up")
+    EffectCatalogAdd(AnimEffect.Swish, 38, -1, EffectOptions.None, 0, "falling-in")
+    EffectCatalogAdd(AnimEffect.ThinLine, 39, -1, EffectOptions.None, 0, "thread")
+    EffectCatalogAdd(AnimEffect.Unfold, 40, -1, EffectOptions.None, 0, "unfold")
+    EffectCatalogAdd(AnimEffect.Whip, 41, -1, EffectOptions.None, 0, "whip")
+    EffectCatalogAdd(AnimEffect.Float, 42, -1, EffectOptions.Dir4, 4, "ascend")
+    EffectCatalogAdd(AnimEffect.CenterRevolve, 43, -1, EffectOptions.None, 0, "center-revolve")
+    EffectCatalogAdd(AnimEffect.FadeSwivel, 45, -1, EffectOptions.None, 0, "fade-in-and-swivel")
+    EffectCatalogAdd(AnimEffect.Sling, 48, -1, EffectOptions.None, 0, "sling")
+    EffectCatalogAdd(AnimEffect.Spinner, 49, -1, EffectOptions.None, 0, "spin-in")
+    EffectCatalogAdd(AnimEffect.Compress, 50, -1, EffectOptions.None, 0, "compress")
+    EffectCatalogAdd(AnimEffect.Zip, 51, -1, EffectOptions.None, 0, "magnify")
+    EffectCatalogAdd(AnimEffect.ArcUp, 52, -1, EffectOptions.None, 0, "curve-up")
+    EffectCatalogAdd(AnimEffect.Zoom, 53, -1, EffectOptions.None, 16, "fade-in-and-zoom")
+    EffectCatalogAdd(AnimEffect.Glide, 54, -1, EffectOptions.None, 0, "glide")
+    EffectCatalogAdd(AnimEffect.Expand, 55, -1, EffectOptions.None, 0, "expand")
+    EffectCatalogAdd(AnimEffect.Flip, 56, -1, EffectOptions.None, 0, "flip")
+    EffectCatalogAdd(AnimEffect.Fold, 58, -1, EffectOptions.None, 0, "fold")
+    EffectCatalogAdd(AnimEffect.FillColor, -1, 1, EffectOptions.Color, 0, "fill-color")
+    EffectCatalogAdd(AnimEffect.FontColor, -1, 3, EffectOptions.Color, 0, "font-color")
+    EffectCatalogAdd(AnimEffect.Grow, -1, 6, EffectOptions.Scale, 0, "grow-and-shrink")
+    EffectCatalogAdd(AnimEffect.LineColor, -1, 7, EffectOptions.Color, 0, "line-color")
+    EffectCatalogAdd(AnimEffect.Spin, -1, 8, EffectOptions.Spin, 0, "spin")
+    EffectCatalogAdd(AnimEffect.Transparency, -1, 9, EffectOptions.Alpha, 0, "transparency")
+    EffectCatalogAdd(AnimEffect.BoldFlash, -1, 10, EffectOptions.None, 0, "bold-flash")
+    EffectCatalogAdd(AnimEffect.BoldReveal, -1, 15, EffectOptions.None, 0, "bold-reveal")
+    EffectCatalogAdd(AnimEffect.Underline, -1, 18, EffectOptions.None, 0, "reveal-underline")
+    EffectCatalogAdd(AnimEffect.ObjectColor, -1, 19, EffectOptions.Color, 0, "color-blend")
+    EffectCatalogAdd(AnimEffect.Complementary, -1, 21, EffectOptions.None, 0, "complementary-color")
+    EffectCatalogAdd(AnimEffect.Contrasting, -1, 23, EffectOptions.None, 0, "contrasting-color")
+    EffectCatalogAdd(AnimEffect.Darken, -1, 24, EffectOptions.None, 0, "darken")
+    EffectCatalogAdd(AnimEffect.Desaturate, -1, 25, EffectOptions.None, 0, "desaturate")
+    EffectCatalogAdd(AnimEffect.Pulse, -1, 26, EffectOptions.None, 0, "flash-bulb")
+    EffectCatalogAdd(AnimEffect.ColorPulse, -1, 27, EffectOptions.Color, 0, "flicker")
+    EffectCatalogAdd(AnimEffect.GrowColor, -1, 28, EffectOptions.Color, 0, "grow-with-color")
+    EffectCatalogAdd(AnimEffect.Lighten, -1, 30, EffectOptions.None, 0, "lighten")
+    EffectCatalogAdd(AnimEffect.Teeter, -1, 32, EffectOptions.None, 0, "teeter")
+    EffectCatalogAdd(AnimEffect.Wave, -1, 34, EffectOptions.None, 0, "wave")
+    EffectCatalogAdd(AnimEffect.Blink, -1, 35, EffectOptions.None, 0, "blink")
+    EffectCatalogAdd(AnimEffect.Shimmer, -1, 36, EffectOptions.None, 0, "shimmer")
+    EffectCatalogAdd(AnimEffect.Flicker, -1, 29, EffectOptions.None, 0, "style-emphasis")
+    EffectCatalogAdd(AnimEffect.MotionPath, -1, -1, EffectOptions.Path, 0, "motionpath")
+    EffectCatalogAdd(AnimEffect.MediaPlay, -1, -1, EffectOptions.None, 0, "media-start")
+    EffectCatalogAdd(AnimEffect.MediaPause, -1, -1, EffectOptions.None, 0, "media-toggle-pause")
+    EffectCatalogAdd(AnimEffect.MediaStop, -1, -1, EffectOptions.None, 0, "media-stop")
+    return EffectCatalogTable()
+}
+
+fn EffectCatalogInfo(e AnimEffect) Info {
+    return values.ValueOr<Info>(EffectCatalogAll().Get(e.Value()), NoInfo())
+}
+
+fn EffectCatalogOptions(e AnimEffect) EffectOptions {
+    const i = EffectCatalogInfo(e)
+    return i.Options() if !i.IsNull() else EffectOptions.None
+}
+
+fn EffectCatalogDefaultSubtype(e AnimEffect) i32 {
+    const i = EffectCatalogInfo(e)
+    return i.DefaultSub() if !i.IsNull() else 0
+}
+
+fn EffectCatalogEmphasisOnly(e AnimEffect) bool {
+    const i = EffectCatalogInfo(e)
+    return !i.IsNull() && i.Emph() >= 0 && i.Entr() < 0
+}
+
+fn EffectCatalogEntranceOk(e AnimEffect) bool {
+    const i = EffectCatalogInfo(e)
+    return !i.IsNull() && i.Entr() >= 0
+}
+
+fn EffectCatalogPresetId(e AnimEffect, cls AnimClass) i32 {
+    const i = EffectCatalogInfo(e)
+    if i.IsNull() return 10
+    if cls == AnimClass.Emphasis {
+        return i.Emph() if i.Emph() >= 0 else 26
+    }
+    if cls == AnimClass.Path return 0
+    if cls == AnimClass.Media {
+        match e {
+            MediaPause: {
+                return 2
+            }
+            MediaStop: {
+                return 3
+            }
+            _: {
+                return 1
+            }
+        }
+    }
+    return i.Entr() if i.Entr() >= 0 else 10
+}
+
+fn EffectCatalogFromPreset(cls String, id i32) AnimEffect {
+    if cls == "path" return AnimEffect.MotionPath
+    if cls == "mediacall" {
+        if id == 2 return AnimEffect.MediaPause
+        if id == 3 return AnimEffect.MediaStop
+        return AnimEffect.MediaPlay
+    }
+    const emph = cls == "emph"
+    for i in EffectCatalogAll().Values().Items() {
+        if emph && i.Emph() == id return i.Effect()
+        if !emph && i.Entr() == id return i.Effect()
+    }
+    if id == 24 || id == 27 || id == 30 {
+        return AnimEffect.Pulse if emph else AnimEffect.Fade
+    }
+    if id == 47 return AnimEffect.Float
+    return AnimEffect.Pulse if emph else AnimEffect.Fade
+}
+
+fn EffectCatalogOdpName(e AnimEffect, cls AnimClass) String {
+    const i = EffectCatalogInfo(e)
+    const n = i.Odp() if !i.IsNull() else "fade-in"
+    match cls {
+        Emphasis: {
+            return "ooo-emphasis-" + n
+        }
+        Path: {
+            return "ooo-motionpath-" + n
+        }
+        Media: {
+            return "ooo-media-" + n
+        }
+        Exit: {
+            if e == AnimEffect.Appear return "ooo-exit-disappear"
+            if e == AnimEffect.Fade return "ooo-exit-fade-out"
+            if e == AnimEffect.Fly return "ooo-exit-fly-out"
+            if e == AnimEffect.Float return "ooo-exit-descend"
+            if e == AnimEffect.Dissolve return "ooo-exit-dissolve"
+            if e == AnimEffect.Crawl return "ooo-exit-crawl-out"
+            if e == AnimEffect.Peek return "ooo-exit-peek-out"
+            return "ooo-exit-" + values.Replaced(values.Replaced(n, "-in-", "-out-"), "fade-in", "fade-out")
+        }
+        _: {
+            return "ooo-entrance-" + n
+        }
+    }
+}
+
+fn EffectCatalogFromOdp(name Option<String>, cls AnimClass) AnimEffect {
+    if name.IsNone() {
+        return AnimEffect.Pulse if cls == AnimClass.Emphasis else AnimEffect.Fade
+    }
+    if strings.StartsWith(cells.OrEmpty(name), "ooo-motionpath") return AnimEffect.MotionPath
+    var n = cells.CopyOption(name)
+    for pre in cells.TextsOf(["ooo-entrance-", "ooo-exit-", "ooo-emphasis-"]).Items() {
+        if strings.StartsWith(cells.OrEmpty(n), pre) {
+            n = .Some(cells.Substring(cells.OrEmpty(n), cells.Length(pre), -1))
+        }
+    }
+    if cells.IsText(n, "disappear") return AnimEffect.Appear
+    if cells.IsText(n, "fade-out") return AnimEffect.Fade
+    if cells.IsText(n, "fly-out") return AnimEffect.Fly
+    if cells.IsText(n, "descend") return AnimEffect.Float
+    if cells.IsText(n, "crawl-out") return AnimEffect.Crawl
+    if cells.IsText(n, "peek-out") return AnimEffect.Peek
+    if cells.IsText(n, "dissolve") return AnimEffect.Dissolve
+    const alt = values.Replaced(cells.OrEmpty(n), "-out-", "-in-")
+    for i in EffectCatalogAll().Values().Items() {
+        if cells.IsText(n, i.Odp()) || i.Odp() == alt {
+            if cls == AnimClass.Emphasis && i.Emph() < 0 continue
+            if cls != AnimClass.Emphasis && i.Entr() < 0 continue
+            return i.Effect()
+        }
+    }
+    if cls == AnimClass.Emphasis {
+        return AnimEffect.Spin if strings.Contains(cells.OrEmpty(n), "spin") else AnimEffect.Pulse
+    }
+    if strings.Contains(cells.OrEmpty(n), "fly") || strings.Contains(cells.OrEmpty(n), "crawl") return AnimEffect.Fly
+    if strings.Contains(cells.OrEmpty(n), "zoom") || strings.Contains(cells.OrEmpty(n), "stretch") return AnimEffect.Zoom
+    if strings.Contains(cells.OrEmpty(n), "wipe") return AnimEffect.Wipe
+    if strings.Contains(cells.OrEmpty(n), "ascend") || strings.Contains(cells.OrEmpty(n), "float") || strings.Contains(cells.OrEmpty(n), "rise") return AnimEffect.Float
+    return AnimEffect.Fade
+}
+
+fn EffectCatalogLabel(e AnimEffect, cls AnimClass) String {
+    const exit = cls == AnimClass.Exit
+    match e {
+        Appear: {
+            return i18n.TrIn("singularity-slides", "Disappear") if exit else i18n.TrIn("singularity-slides", "Appear")
+        }
+        Fade: {
+            return i18n.TrIn("singularity-slides", "Fade Out") if exit else i18n.TrIn("singularity-slides", "Fade")
+        }
+        Fly: {
+            return i18n.TrIn("singularity-slides", "Fly Out") if exit else i18n.TrIn("singularity-slides", "Fly In")
+        }
+        Zoom: {
+            return i18n.TrIn("singularity-slides", "Zoom")
+        }
+        Wipe: {
+            return i18n.TrIn("singularity-slides", "Wipe")
+        }
+        Float: {
+            return i18n.TrIn("singularity-slides", "Float Out") if exit else i18n.TrIn("singularity-slides", "Float In")
+        }
+        Spin: {
+            return i18n.TrIn("singularity-slides", "Spin")
+        }
+        Pulse: {
+            return i18n.TrIn("singularity-slides", "Pulse")
+        }
+        Grow: {
+            return i18n.TrIn("singularity-slides", "Grow and Shrink")
+        }
+        Blinds: {
+            return i18n.TrIn("singularity-slides", "Blinds")
+        }
+        Box: {
+            return i18n.TrIn("singularity-slides", "Box")
+        }
+        Checkerboard: {
+            return i18n.TrIn("singularity-slides", "Checkerboard")
+        }
+        Circle: {
+            return i18n.TrIn("singularity-slides", "Shape")
+        }
+        Crawl: {
+            return i18n.TrIn("singularity-slides", "Crawl Out") if exit else i18n.TrIn("singularity-slides", "Crawl In")
+        }
+        Diamond: {
+            return i18n.TrIn("singularity-slides", "Diamond")
+        }
+        Dissolve: {
+            return i18n.TrIn("singularity-slides", "Dissolve Out") if exit else i18n.TrIn("singularity-slides", "Dissolve In")
+        }
+        FlashOnce: {
+            return i18n.TrIn("singularity-slides", "Flash Once")
+        }
+        Peek: {
+            return i18n.TrIn("singularity-slides", "Peek Out") if exit else i18n.TrIn("singularity-slides", "Peek In")
+        }
+        Plus: {
+            return i18n.TrIn("singularity-slides", "Plus")
+        }
+        RandomBars: {
+            return i18n.TrIn("singularity-slides", "Random Bars")
+        }
+        Spiral: {
+            return i18n.TrIn("singularity-slides", "Spiral Out") if exit else i18n.TrIn("singularity-slides", "Spiral In")
+        }
+        Split: {
+            return i18n.TrIn("singularity-slides", "Split")
+        }
+        Stretch: {
+            return i18n.TrIn("singularity-slides", "Collapse") if exit else i18n.TrIn("singularity-slides", "Stretch")
+        }
+        Strips: {
+            return i18n.TrIn("singularity-slides", "Strips")
+        }
+        Swivel: {
+            return i18n.TrIn("singularity-slides", "Swivel")
+        }
+        Wedge: {
+            return i18n.TrIn("singularity-slides", "Wedge")
+        }
+        Wheel: {
+            return i18n.TrIn("singularity-slides", "Wheel")
+        }
+        BasicZoom: {
+            return i18n.TrIn("singularity-slides", "Basic Zoom")
+        }
+        Boomerang: {
+            return i18n.TrIn("singularity-slides", "Boomerang")
+        }
+        Bounce: {
+            return i18n.TrIn("singularity-slides", "Bounce")
+        }
+        Credits: {
+            return i18n.TrIn("singularity-slides", "Credits")
+        }
+        EaseIn: {
+            return i18n.TrIn("singularity-slides", "Ease Out") if exit else i18n.TrIn("singularity-slides", "Ease In")
+        }
+        GrowTurn: {
+            return i18n.TrIn("singularity-slides", "Shrink and Turn") if exit else i18n.TrIn("singularity-slides", "Grow and Turn")
+        }
+        LightSpeed: {
+            return i18n.TrIn("singularity-slides", "Light Speed")
+        }
+        Pinwheel: {
+            return i18n.TrIn("singularity-slides", "Pinwheel")
+        }
+        RiseUp: {
+            return i18n.TrIn("singularity-slides", "Sink Down") if exit else i18n.TrIn("singularity-slides", "Rise Up")
+        }
+        Swish: {
+            return i18n.TrIn("singularity-slides", "Swish")
+        }
+        ThinLine: {
+            return i18n.TrIn("singularity-slides", "Thin Line")
+        }
+        Unfold: {
+            return i18n.TrIn("singularity-slides", "Fold Up") if exit else i18n.TrIn("singularity-slides", "Unfold")
+        }
+        Whip: {
+            return i18n.TrIn("singularity-slides", "Whip")
+        }
+        CenterRevolve: {
+            return i18n.TrIn("singularity-slides", "Center Revolve")
+        }
+        FadeSwivel: {
+            return i18n.TrIn("singularity-slides", "Faded Swivel")
+        }
+        Sling: {
+            return i18n.TrIn("singularity-slides", "Sling")
+        }
+        Spinner: {
+            return i18n.TrIn("singularity-slides", "Spinner")
+        }
+        Compress: {
+            return i18n.TrIn("singularity-slides", "Stretchy") if exit else i18n.TrIn("singularity-slides", "Compress")
+        }
+        Zip: {
+            return i18n.TrIn("singularity-slides", "Zip")
+        }
+        ArcUp: {
+            return i18n.TrIn("singularity-slides", "Arc Down") if exit else i18n.TrIn("singularity-slides", "Arc Up")
+        }
+        Glide: {
+            return i18n.TrIn("singularity-slides", "Glide")
+        }
+        Expand: {
+            return i18n.TrIn("singularity-slides", "Contract") if exit else i18n.TrIn("singularity-slides", "Expand")
+        }
+        Flip: {
+            return i18n.TrIn("singularity-slides", "Flip")
+        }
+        Fold: {
+            return i18n.TrIn("singularity-slides", "Fold")
+        }
+        ColorPulse: {
+            return i18n.TrIn("singularity-slides", "Color Pulse")
+        }
+        Teeter: {
+            return i18n.TrIn("singularity-slides", "Teeter")
+        }
+        Transparency: {
+            return i18n.TrIn("singularity-slides", "Transparency")
+        }
+        FillColor: {
+            return i18n.TrIn("singularity-slides", "Fill Color")
+        }
+        LineColor: {
+            return i18n.TrIn("singularity-slides", "Line Color")
+        }
+        FontColor: {
+            return i18n.TrIn("singularity-slides", "Font Color")
+        }
+        ObjectColor: {
+            return i18n.TrIn("singularity-slides", "Object Color")
+        }
+        Complementary: {
+            return i18n.TrIn("singularity-slides", "Complementary Color")
+        }
+        Contrasting: {
+            return i18n.TrIn("singularity-slides", "Contrasting Color")
+        }
+        Darken: {
+            return i18n.TrIn("singularity-slides", "Darken")
+        }
+        Lighten: {
+            return i18n.TrIn("singularity-slides", "Lighten")
+        }
+        Desaturate: {
+            return i18n.TrIn("singularity-slides", "Desaturate")
+        }
+        BoldFlash: {
+            return i18n.TrIn("singularity-slides", "Bold Flash")
+        }
+        BoldReveal: {
+            return i18n.TrIn("singularity-slides", "Bold Reveal")
+        }
+        Underline: {
+            return i18n.TrIn("singularity-slides", "Underline")
+        }
+        Wave: {
+            return i18n.TrIn("singularity-slides", "Wave")
+        }
+        Blink: {
+            return i18n.TrIn("singularity-slides", "Blink")
+        }
+        Flicker: {
+            return i18n.TrIn("singularity-slides", "Flicker")
+        }
+        GrowColor: {
+            return i18n.TrIn("singularity-slides", "Grow with Color")
+        }
+        Shimmer: {
+            return i18n.TrIn("singularity-slides", "Shimmer")
+        }
+        MotionPath: {
+            return i18n.TrIn("singularity-slides", "Motion Path")
+        }
+        MediaPlay: {
+            return i18n.TrIn("singularity-slides", "Play")
+        }
+        MediaPause: {
+            return i18n.TrIn("singularity-slides", "Pause")
+        }
+        _: {
+            return i18n.TrIn("singularity-slides", "Stop")
+        }
+    }
+}
+
+fn EffectCatalogOptionLabels(o EffectOptions) cells.List<String> {
+    match o {
+        Dir4: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "From Bottom"), i18n.TrIn("singularity-slides", "From Left"), i18n.TrIn("singularity-slides", "From Right"), i18n.TrIn("singularity-slides", "From Top")])
+        }
+        Dir8: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "From Bottom"), i18n.TrIn("singularity-slides", "From Bottom Left"), i18n.TrIn("singularity-slides", "From Left"), i18n.TrIn("singularity-slides", "From Top Left"), i18n.TrIn("singularity-slides", "From Top"), i18n.TrIn("singularity-slides", "From Top Right"), i18n.TrIn("singularity-slides", "From Right"), i18n.TrIn("singularity-slides", "From Bottom Right")])
+        }
+        InOut: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "In"), i18n.TrIn("singularity-slides", "Out")])
+        }
+        Split: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "Vertical In"), i18n.TrIn("singularity-slides", "Vertical Out"), i18n.TrIn("singularity-slides", "Horizontal In"), i18n.TrIn("singularity-slides", "Horizontal Out")])
+        }
+        Orient: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "Horizontal"), i18n.TrIn("singularity-slides", "Vertical")])
+        }
+        Spokes: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "1 Spoke"), i18n.TrIn("singularity-slides", "2 Spokes"), i18n.TrIn("singularity-slides", "3 Spokes"), i18n.TrIn("singularity-slides", "4 Spokes"), i18n.TrIn("singularity-slides", "8 Spokes")])
+        }
+        Strips: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "Left Down"), i18n.TrIn("singularity-slides", "Left Up"), i18n.TrIn("singularity-slides", "Right Down"), i18n.TrIn("singularity-slides", "Right Up")])
+        }
+        _: {
+            return cells.Texts()
+        }
+    }
+}
+
+fn EffectCatalogOptionValues(o EffectOptions) cells.List<i32> {
+    match o {
+        Dir4: {
+            return cells.IntsOf([4, 8, 2, 1])
+        }
+        Dir8: {
+            return cells.IntsOf([4, 12, 8, 9, 1, 3, 2, 6])
+        }
+        InOut: {
+            return cells.IntsOf([16, 32])
+        }
+        Split: {
+            return cells.IntsOf([21, 37, 26, 42])
+        }
+        Orient: {
+            return cells.IntsOf([10, 5])
+        }
+        Spokes: {
+            return cells.IntsOf([1, 2, 3, 4, 8])
+        }
+        Strips: {
+            return cells.IntsOf([12, 9, 6, 3])
+        }
+        _: {
+            return cells.Ints()
+        }
+    }
+}
+
+fn EffectCatalogVector(subtype i32, &dx f64, &dy f64) void {
+    dx = 0.0
+    dy = 0.0
+    if (subtype & 1) != 0 {
+        dy = -1.0
+    }
+    if (subtype & 4) != 0 {
+        dy = 1.0
+    }
+    if (subtype & 8) != 0 {
+        dx = -1.0
+    }
+    if (subtype & 2) != 0 {
+        dx = 1.0
+    }
+    if dx == 0.0 && dy == 0.0 {
+        dy = 1.0
+    }
+}
+
+struct transitionCatalogData {
+    made bool
+}
+
+struct TransitionCatalog implements cells.Handle<TransitionCatalog> {
+    cell cells.Cell<transitionCatalogData>
+
+    fn Clone(self) TransitionCatalog { TransitionCatalog { cell = self.cell.Clone() } }
+
+    fn Same(self, other TransitionCatalog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoTransitionCatalog() TransitionCatalog { TransitionCatalog { cell = cells.NullCell<transitionCatalogData>() } }
+
+fn transitionCatalogFields() transitionCatalogData {
+
+    transitionCatalogData {
+        made = true
+    }
+}
+
+fn freshTransitionCatalog() TransitionCatalog {
+
+    TransitionCatalog { cell = cells.NewCell(transitionCatalogFields()) }
+}
+
+fn NewTransitionCatalog() TransitionCatalog {
+    const made = freshTransitionCatalog()
+    made
+}
+
+fn TransitionCatalogGroup(k TransitionKind) TransitionGroup {
+    if k == TransitionKind.Morph || k == TransitionKind.Fade || k == TransitionKind.FadeBlack || k == TransitionKind.Push || k == TransitionKind.Wipe || k == TransitionKind.Split || k == TransitionKind.Reveal || k == TransitionKind.Cut || k == TransitionKind.RandomBars || k == TransitionKind.Circle || k == TransitionKind.Uncover || k == TransitionKind.Cover || k == TransitionKind.Flash || k == TransitionKind.None {
+        return TransitionGroup.Subtle
+    }
+    if k == TransitionKind.Pan || k == TransitionKind.FerrisWheel || k == TransitionKind.Conveyor || k == TransitionKind.Rotate || k == TransitionKind.Window || k == TransitionKind.Orbit || k == TransitionKind.FlyThrough {
+        return TransitionGroup.Dynamic
+    }
+    return TransitionGroup.Exciting
+}
+
+fn TransitionCatalogOptions(k TransitionKind) TransitionOptions {
+    if k == TransitionKind.Push || k == TransitionKind.Wipe || k == TransitionKind.Pan || k == TransitionKind.Window {
+        return TransitionOptions.Dir4
+    }
+    if k == TransitionKind.Cover || k == TransitionKind.Uncover return TransitionOptions.Dir8
+    if k == TransitionKind.Reveal || k == TransitionKind.FallOver || k == TransitionKind.Drape || k == TransitionKind.Wind || k == TransitionKind.Airplane || k == TransitionKind.Origami || k == TransitionKind.Vortex || k == TransitionKind.Switch || k == TransitionKind.Flip || k == TransitionKind.Gallery || k == TransitionKind.Cube || k == TransitionKind.Doors || k == TransitionKind.Box || k == TransitionKind.FerrisWheel || k == TransitionKind.Conveyor || k == TransitionKind.Rotate || k == TransitionKind.Orbit || k == TransitionKind.Ripple || k == TransitionKind.Shred || k == TransitionKind.PeelOff {
+        return TransitionOptions.Lr
+    }
+    if k == TransitionKind.Zoom || k == TransitionKind.FlyThrough return TransitionOptions.InOut
+    if k == TransitionKind.Split return TransitionOptions.Split
+    if k == TransitionKind.RandomBars || k == TransitionKind.Blinds || k == TransitionKind.Checkerboard || k == TransitionKind.Comb {
+        return TransitionOptions.Orient
+    }
+    if k == TransitionKind.Circle return TransitionOptions.Shape
+    if k == TransitionKind.Clock return TransitionOptions.Spokes
+    if k == TransitionKind.Morph return TransitionOptions.Morph
+    if k == TransitionKind.Fade || k == TransitionKind.Cut return TransitionOptions.Fade
+    if k == TransitionKind.Strips return TransitionOptions.Strips
+    if k == TransitionKind.PageCurl return TransitionOptions.Curl
+    return TransitionOptions.None
+}
+
+fn TransitionCatalogVariantLabels(o TransitionOptions) cells.List<String> {
+    match o {
+        Lr: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "From Right"), i18n.TrIn("singularity-slides", "From Left")])
+        }
+        InOut: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "In"), i18n.TrIn("singularity-slides", "Out")])
+        }
+        Split: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "Vertical Out"), i18n.TrIn("singularity-slides", "Vertical In"), i18n.TrIn("singularity-slides", "Horizontal Out"), i18n.TrIn("singularity-slides", "Horizontal In")])
+        }
+        Orient: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "Vertical"), i18n.TrIn("singularity-slides", "Horizontal")])
+        }
+        Shape: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "Circle"), i18n.TrIn("singularity-slides", "Diamond"), i18n.TrIn("singularity-slides", "Plus"), i18n.TrIn("singularity-slides", "In"), i18n.TrIn("singularity-slides", "Out")])
+        }
+        Spokes: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "Clockwise"), i18n.TrIn("singularity-slides", "Counterclockwise"), i18n.TrIn("singularity-slides", "Wedge")])
+        }
+        Morph: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "Objects"), i18n.TrIn("singularity-slides", "Words"), i18n.TrIn("singularity-slides", "Characters")])
+        }
+        Fade: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "Smoothly"), i18n.TrIn("singularity-slides", "Through Black")])
+        }
+        Strips: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "Left Down"), i18n.TrIn("singularity-slides", "Left Up"), i18n.TrIn("singularity-slides", "Right Down"), i18n.TrIn("singularity-slides", "Right Up")])
+        }
+        Curl: {
+            return cells.TextsOf([i18n.TrIn("singularity-slides", "Double Left"), i18n.TrIn("singularity-slides", "Double Right"), i18n.TrIn("singularity-slides", "Single Left"), i18n.TrIn("singularity-slides", "Single Right")])
+        }
+        _: {
+            return cells.Texts()
+        }
+    }
+}

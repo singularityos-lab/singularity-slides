@@ -1,0 +1,1146 @@
+package slides
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+enum MergeMode {
+    Union
+    Combine
+    Fragment
+    Intersect
+    Subtract
+}
+
+methods MergeMode {
+    fn Value(self) i32 {
+        match self {
+            Union: 0
+            Combine: 1
+            Fragment: 2
+            Intersect: 3
+            Subtract: 4
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn MergeModeOf(value i32) MergeMode {
+    if value == 1 return MergeMode.Combine
+    if value == 2 return MergeMode.Fragment
+    if value == 3 return MergeMode.Intersect
+    if value == 4 return MergeMode.Subtract
+    MergeMode.Union
+}
+
+struct pathOpData {
+    op u8
+    pts cells.List<f64>
+}
+
+struct PathOp implements cells.Handle<PathOp> {
+    cell cells.Cell<pathOpData>
+
+    fn Clone(self) PathOp { PathOp { cell = self.cell.Clone() } }
+
+    fn Same(self, other PathOp) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Op(self) u8 { cells.Read(self.cell, fn(data pathOpData) u8 { data.op }) }
+
+    fn SetOp(self, value u8) void { self.cell.Edit(fn(&data pathOpData) void capture(value) { data.op = value }) }
+
+    fn Pts(self) cells.List<f64> { cells.Read(self.cell, fn(data pathOpData) cells.List<f64> { data.pts.Clone() }) }
+
+    fn SetPts(self, value cells.List<f64>) void { self.cell.Edit(fn(&data pathOpData) void capture(value) { data.pts = value.Clone() }) }
+}
+
+fn NoPathOp() PathOp { PathOp { cell = cells.NullCell<pathOpData>() } }
+
+fn pathOpFields() pathOpData {
+
+    pathOpData {
+        op = 0
+        pts = cells.NullList<f64>()
+    }
+}
+
+fn freshPathOp() PathOp {
+
+    PathOp { cell = cells.NewCell(pathOpFields()) }
+}
+
+fn NewPathOp(op u8, pts cells.List<f64>) PathOp {
+    const made = freshPathOp()
+    made.SetOp(op)
+    made.SetPts(pts.Copy())
+    made
+}
+
+struct contourData {
+    pts cells.List<f64>
+}
+
+struct Contour implements cells.Handle<Contour> {
+    cell cells.Cell<contourData>
+
+    fn Clone(self) Contour { Contour { cell = self.cell.Clone() } }
+
+    fn Same(self, other Contour) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pts(self) cells.List<f64> { cells.Read(self.cell, fn(data contourData) cells.List<f64> { data.pts.Clone() }) }
+
+    fn SetPts(self, value cells.List<f64>) void { self.cell.Edit(fn(&data contourData) void capture(value) { data.pts = value.Clone() }) }
+
+    fn Size(self) i32 {
+        return self.Pts().Size() / 2
+    }
+
+    fn Px(self, i i32) f64 {
+        return self.Pts().At(2 * i)
+    }
+
+    fn Py(self, i i32) f64 {
+        return self.Pts().At(2 * i + 1)
+    }
+
+    fn AddPoint(self, x f64, y f64) void {
+        self.Pts().Add(x)
+        self.Pts().Add(y)
+    }
+
+    fn Area(self) f64 {
+        var a = 0.0
+        const n = self.Size()
+        for i in range(0, n, 1) {
+            const j = (i + 1) % n
+            a += self.Px(i) * self.Py(j) - self.Px(j) * self.Py(i)
+        }
+        return a / 2.0
+    }
+
+    fn Reversed(self) Contour {
+        const c = NewContour()
+        for i in range(self.Size() - 1, 0 - 1, -1) {
+            c.AddPoint(self.Px(i), self.Py(i))
+        }
+        return c
+    }
+
+    fn Duplicate(self) Contour {
+        const c = NewContour()
+        c.Pts().AddAll(self.Pts())
+        return c
+    }
+}
+
+fn NoContour() Contour { Contour { cell = cells.NullCell<contourData>() } }
+
+fn contourFields() contourData {
+
+    contourData {
+        pts = cells.Reals()
+    }
+}
+
+fn freshContour() Contour {
+
+    Contour { cell = cells.NewCell(contourFields()) }
+}
+
+fn NewContour() Contour {
+    const made = freshContour()
+    made
+}
+
+struct outlineData {
+    contours cells.List<Contour>
+}
+
+struct Outline implements cells.Handle<Outline> {
+    cell cells.Cell<outlineData>
+
+    fn Clone(self) Outline { Outline { cell = self.cell.Clone() } }
+
+    fn Same(self, other Outline) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Contours(self) cells.List<Contour> { cells.Read(self.cell, fn(data outlineData) cells.List<Contour> { data.contours.Clone() }) }
+
+    fn SetContours(self, value cells.List<Contour>) void { self.cell.Edit(fn(&data outlineData) void capture(value) { data.contours = value.Clone() }) }
+
+    fn Area(self) f64 {
+        var a = 0.0
+        for c in self.Contours().Items() {
+            a += c.Area()
+        }
+        return a
+    }
+
+    fn IsEmpty(self) bool {
+        return self.Contours().Size() == 0
+    }
+
+    fn Duplicate(self) Outline {
+        const o = NewOutline()
+        for c in self.Contours().Items() {
+            o.Contours().Add(c.Duplicate())
+        }
+        return o
+    }
+}
+
+fn NoOutline() Outline { Outline { cell = cells.NullCell<outlineData>() } }
+
+fn outlineFields() outlineData {
+
+    outlineData {
+        contours = cells.Handles<Contour>()
+    }
+}
+
+fn freshOutline() Outline {
+
+    Outline { cell = cells.NewCell(outlineFields()) }
+}
+
+fn NewOutline() Outline {
+    const made = freshOutline()
+    made
+}
+
+fn NewOutlineFromCommands(ops cells.List<PathOp>, tolerance f64) Outline {
+    const made = freshOutline()
+    made.Contours().AddAll(PathOpsFlatten(ops, tolerance).Contours())
+    made
+}
+
+struct pathOpsData {
+    made bool
+}
+
+struct PathOps implements cells.Handle<PathOps> {
+    cell cells.Cell<pathOpsData>
+
+    fn Clone(self) PathOps { PathOps { cell = self.cell.Clone() } }
+
+    fn Same(self, other PathOps) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoPathOps() PathOps { PathOps { cell = cells.NullCell<pathOpsData>() } }
+
+fn pathOpsFields() pathOpsData {
+
+    pathOpsData {
+        made = true
+    }
+}
+
+fn freshPathOps() PathOps {
+
+    PathOps { cell = cells.NewCell(pathOpsFields()) }
+}
+
+fn NewPathOps() PathOps {
+    const made = freshPathOps()
+    made
+}
+
+fn PathOpsFlatten(ops cells.List<PathOp>, tolerance f64) Outline {
+    const o = NewOutline()
+    const tol = tolerance if tolerance > 0.0 else 0.25
+    var cur = NoContour()
+    var cx = 0.0
+    var cy = 0.0
+    var sx = 0.0
+    var sy = 0.0
+    for op in ops.Items() {
+        const p = op.Pts().Copy()
+        const subject = op.Op()
+        if subject == 77 {
+            while true {
+                if p.Size() < 2 break
+                PathOpsFinish(o, cur)
+                cur = NewContour()
+                sx = p.At(0)
+                cx = sx
+                sy = p.At(1)
+                cy = sy
+                cur.AddPoint(cx, cy)
+                break
+            }
+        }
+        if subject == 76 {
+            while true {
+                if p.Size() < 2 break
+                cur = PathOpsBegin(cur, cx, cy, &sx, &sy)
+                PathOpsPush(cur, p.At(0), p.At(1))
+                cx = p.At(0)
+                cy = p.At(1)
+                break
+            }
+        }
+        if subject == 67 {
+            while true {
+                if p.Size() < 6 break
+                cur = PathOpsBegin(cur, cx, cy, &sx, &sy)
+                PathOpsCubic(cur, cx, cy, p.At(0), p.At(1), p.At(2), p.At(3), p.At(4), p.At(5), tol, 0)
+                cx = p.At(4)
+                cy = p.At(5)
+                break
+            }
+        }
+        if subject == 81 {
+            while true {
+                if p.Size() < 4 break
+                cur = PathOpsBegin(cur, cx, cy, &sx, &sy)
+                const q1x = cx + 2.0 / 3.0 * (p.At(0) - cx)
+                const q1y = cy + 2.0 / 3.0 * (p.At(1) - cy)
+                const q2x = p.At(2) + 2.0 / 3.0 * (p.At(0) - p.At(2))
+                const q2y = p.At(3) + 2.0 / 3.0 * (p.At(1) - p.At(3))
+                PathOpsCubic(cur, cx, cy, q1x, q1y, q2x, q2y, p.At(2), p.At(3), tol, 0)
+                cx = p.At(2)
+                cy = p.At(3)
+                break
+            }
+        }
+        if subject == 90 {
+            PathOpsFinish(o, cur)
+            cur = NoContour()
+            cx = sx
+            cy = sy
+        }
+    }
+    PathOpsFinish(o, cur)
+    return o
+}
+
+fn PathOpsMerge(shapes cells.List<Outline>, mode MergeMode) cells.List<Outline> {
+    if shapes.Size() == 0 return cells.Handles<Outline>()
+    return NewPathOpsArrangement(shapes).Merge(mode)
+}
+
+fn PathOpsToOps(o Outline) cells.List<PathOp> {
+    const ops = cells.Handles<PathOp>()
+    for c in o.Contours().Items() {
+        const s = PathOpsSimplify(c, PathOpsExtentOf(c) * 1e-6)
+        if s.Size() < 3 continue
+        ops.Add(NewPathOp(77, cells.RealsOf([s.Px(0), s.Py(0)])))
+        for i in range(1, s.Size(), 1) {
+            ops.Add(NewPathOp(76, cells.RealsOf([s.Px(i), s.Py(i)])))
+        }
+        ops.Add(NewPathOp(90, cells.Reals()))
+    }
+    return ops
+}
+
+fn PathOpsWinding(c Contour, x f64, y f64) i32 {
+    var w = 0
+    const n = c.Size()
+    for i in range(0, n, 1) {
+        const j = (i + 1) % n
+        w += PathOpsCrossing(c.Px(i), c.Py(i), c.Px(j), c.Py(j), x, y)
+    }
+    return w
+}
+
+fn PathOpsContains(o Outline, x f64, y f64) bool {
+    var w = 0
+    for c in o.Contours().Items() {
+        w += PathOpsWinding(c, x, y)
+    }
+    return w != 0
+}
+
+fn PathOpsCrossing(ax f64, ay f64, bx f64, by f64, x f64, y f64) i32 {
+    if ay <= y {
+        if by > y && (bx - ax) * (y - ay) - (x - ax) * (by - ay) > 0.0 return 1
+    } else {
+        if by <= y && (bx - ax) * (y - ay) - (x - ax) * (by - ay) < 0.0 return -1
+    }
+    return 0
+}
+
+fn PathOpsExtentOf(c Contour) f64 {
+    if c.Size() == 0 return 1.0
+    var x0 = c.Px(0)
+    var x1 = x0
+    var y0 = c.Py(0)
+    var y1 = y0
+    for i in range(1, c.Size(), 1) {
+        x0 = numeric.Min(x0, c.Px(i))
+        x1 = numeric.Max(x1, c.Px(i))
+        y0 = numeric.Min(y0, c.Py(i))
+        y1 = numeric.Max(y1, c.Py(i))
+    }
+    return numeric.Max(numeric.Max(x1 - x0, y1 - y0), 1.0)
+}
+
+fn PathOpsSimplify(c Contour, tol f64) Contour {
+    var xs = cells.Reals()
+    var ys = cells.Reals()
+    for i in range(0, c.Size(), 1) {
+        const x = c.Px(i)
+        const y = c.Py(i)
+        while xs.Size() >= 2 && PathOpsCollinear(xs.At(xs.Size() - 2), ys.At(ys.Size() - 2), xs.At(xs.Size() - 1), ys.At(ys.Size() - 1), x, y, tol) {
+            xs.Resize(xs.Size() - 1, 0.0)
+            ys.Resize(ys.Size() - 1, 0.0)
+        }
+        xs.Add(x)
+        ys.Add(y)
+    }
+    var first = 0
+    var last = xs.Size() - 1
+    var changed = true
+    while changed && last - first >= 2 {
+        changed = false
+        if PathOpsCollinear(xs.At(last - 1), ys.At(last - 1), xs.At(last), ys.At(last), xs.At(first), ys.At(first), tol) {
+            last -= 1
+            changed = true
+        } else {
+            if PathOpsCollinear(xs.At(last), ys.At(last), xs.At(first), ys.At(first), xs.At(first + 1), ys.At(first + 1), tol) {
+                first += 1
+                changed = true
+            }
+        }
+    }
+    const r = NewContour()
+    if last - first < 2 return r
+    for i in range(first, last + 1, 1) {
+        r.AddPoint(xs.At(i), ys.At(i))
+    }
+    return r
+}
+
+fn PathOpsCollinear(ax f64, ay f64, bx f64, by f64, cx f64, cy f64, tol f64) bool {
+    const dx = cx - ax
+    const dy = cy - ay
+    const l = numeric.Sqrt(dx * dx + dy * dy)
+    if l <= tol return true
+    return numeric.Abs(dx * (by - ay) - dy * (bx - ax)) / l <= tol
+}
+
+fn PathOpsBegin(cur Contour, cx f64, cy f64, &sx f64, &sy f64) Contour {
+    if !cur.IsNull() return cur.Clone()
+    const c = NewContour()
+    c.AddPoint(cx, cy)
+    sx = cx
+    sy = cy
+    return c
+}
+
+fn PathOpsPush(c Contour, x f64, y f64) void {
+    const n = c.Size()
+    if n > 0 && c.Px(n - 1) == x && c.Py(n - 1) == y return
+    c.AddPoint(x, y)
+}
+
+fn PathOpsFinish(o Outline, c Contour) void {
+    if c.IsNull() return
+    var n = c.Size()
+    while n > 1 && c.Px(n - 1) == c.Px(0) && c.Py(n - 1) == c.Py(0) {
+        discard c.Pts().RemoveAt(c.Pts().Size() - 1)
+        discard c.Pts().RemoveAt(c.Pts().Size() - 1)
+        n -= 1
+    }
+    if n >= 3 {
+        o.Contours().Add(c.Clone())
+    }
+}
+
+fn PathOpsCubic(c Contour, x0 f64, y0 f64, x1 f64, y1 f64, x2 f64, y2 f64, x3 f64, y3 f64, tol f64, depth i32) void {
+    const dx = x3 - x0
+    const dy = y3 - y0
+    const l2 = dx * dx + dy * dy
+    var flat = false
+    if l2 < 1e-18 {
+        const e1 = (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)
+        const e2 = (x2 - x0) * (x2 - x0) + (y2 - y0) * (y2 - y0)
+        flat = numeric.Max(e1, e2) <= tol * tol
+    } else {
+        const d1 = numeric.Abs((x1 - x3) * dy - (y1 - y3) * dx)
+        const d2 = numeric.Abs((x2 - x3) * dy - (y2 - y3) * dx)
+        flat = (d1 + d2) * (d1 + d2) <= tol * tol * l2
+    }
+    if flat || depth >= 16 {
+        PathOpsPush(c, x3, y3)
+        return
+    }
+    const ax = (x0 + x1) / 2.0
+    const ay = (y0 + y1) / 2.0
+    const bx = (x1 + x2) / 2.0
+    const by = (y1 + y2) / 2.0
+    const cx = (x2 + x3) / 2.0
+    const cy = (y2 + y3) / 2.0
+    const abx = (ax + bx) / 2.0
+    const aby = (ay + by) / 2.0
+    const bcx = (bx + cx) / 2.0
+    const bcy = (by + cy) / 2.0
+    const mx = (abx + bcx) / 2.0
+    const my = (aby + bcy) / 2.0
+    PathOpsCubic(c, x0, y0, ax, ay, abx, aby, mx, my, tol, depth + 1)
+    PathOpsCubic(c, mx, my, bcx, bcy, cx, cy, x3, y3, tol, depth + 1)
+}
+
+struct pathOpsSplitData {
+    t f64
+    x f64
+    y f64
+}
+
+struct PathOpsSplit implements cells.Handle<PathOpsSplit> {
+    cell cells.Cell<pathOpsSplitData>
+
+    fn Clone(self) PathOpsSplit { PathOpsSplit { cell = self.cell.Clone() } }
+
+    fn Same(self, other PathOpsSplit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn T(self) f64 { cells.Read(self.cell, fn(data pathOpsSplitData) f64 { data.t }) }
+
+    fn SetT(self, value f64) void { self.cell.Edit(fn(&data pathOpsSplitData) void capture(value) { data.t = value }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data pathOpsSplitData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data pathOpsSplitData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data pathOpsSplitData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data pathOpsSplitData) void capture(value) { data.y = value }) }
+}
+
+fn NoPathOpsSplit() PathOpsSplit { PathOpsSplit { cell = cells.NullCell<pathOpsSplitData>() } }
+
+fn pathOpsSplitFields() pathOpsSplitData {
+
+    pathOpsSplitData {
+        t = 0.0
+        x = 0.0
+        y = 0.0
+    }
+}
+
+fn freshPathOpsSplit() PathOpsSplit {
+
+    PathOpsSplit { cell = cells.NewCell(pathOpsSplitFields()) }
+}
+
+fn NewPathOpsSplit(t f64, x f64, y f64) PathOpsSplit {
+    const made = freshPathOpsSplit()
+    made.SetT(t)
+    made.SetX(x)
+    made.SetY(y)
+    made
+}
+
+struct pathOpsLoopsData {
+    from cells.List<i32>
+    to cells.List<i32>
+}
+
+struct PathOpsLoops implements cells.Handle<PathOpsLoops> {
+    cell cells.Cell<pathOpsLoopsData>
+
+    fn Clone(self) PathOpsLoops { PathOpsLoops { cell = self.cell.Clone() } }
+
+    fn Same(self, other PathOpsLoops) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn From(self) cells.List<i32> { cells.Read(self.cell, fn(data pathOpsLoopsData) cells.List<i32> { data.from.Clone() }) }
+
+    fn SetFrom(self, value cells.List<i32>) void { self.cell.Edit(fn(&data pathOpsLoopsData) void capture(value) { data.from = value.Clone() }) }
+
+    fn To(self) cells.List<i32> { cells.Read(self.cell, fn(data pathOpsLoopsData) cells.List<i32> { data.to.Clone() }) }
+
+    fn SetTo(self, value cells.List<i32>) void { self.cell.Edit(fn(&data pathOpsLoopsData) void capture(value) { data.to = value.Clone() }) }
+
+    fn Add(self, a i32, b i32) void {
+        self.From().Add(a)
+        self.To().Add(b)
+    }
+}
+
+fn NoPathOpsLoops() PathOpsLoops { PathOpsLoops { cell = cells.NullCell<pathOpsLoopsData>() } }
+
+fn pathOpsLoopsFields() pathOpsLoopsData {
+
+    pathOpsLoopsData {
+        from = cells.Ints()
+        to = cells.Ints()
+    }
+}
+
+fn freshPathOpsLoops() PathOpsLoops {
+
+    PathOpsLoops { cell = cells.NewCell(pathOpsLoopsFields()) }
+}
+
+fn NewPathOpsLoops() PathOpsLoops {
+    const made = freshPathOpsLoops()
+    made
+}
+
+struct pathOpsArrangementData {
+    shapeCount i32
+    eps f64
+    sx0 cells.List<f64>
+    sy0 cells.List<f64>
+    sx1 cells.List<f64>
+    sy1 cells.List<f64>
+    sshape cells.List<i32>
+    vx cells.List<f64>
+    vy cells.List<f64>
+    ea cells.List<i32>
+    eb cells.List<i32>
+    ewind cells.List<i32>
+    cells cells.Map<String, cells.List<i32>>
+    edgeIndex cells.Map<String, i32>
+}
+
+struct PathOpsArrangement implements cells.Handle<PathOpsArrangement> {
+    cell cells.Cell<pathOpsArrangementData>
+
+    fn Clone(self) PathOpsArrangement { PathOpsArrangement { cell = self.cell.Clone() } }
+
+    fn Same(self, other PathOpsArrangement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn ShapeCount(self) i32 { cells.Read(self.cell, fn(data pathOpsArrangementData) i32 { data.shapeCount }) }
+
+    fn SetShapeCount(self, value i32) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.shapeCount = value }) }
+
+    fn Eps(self) f64 { cells.Read(self.cell, fn(data pathOpsArrangementData) f64 { data.eps }) }
+
+    fn SetEps(self, value f64) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.eps = value }) }
+
+    fn Sx0(self) cells.List<f64> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.List<f64> { data.sx0.Clone() }) }
+
+    fn SetSx0(self, value cells.List<f64>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.sx0 = value.Clone() }) }
+
+    fn Sy0(self) cells.List<f64> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.List<f64> { data.sy0.Clone() }) }
+
+    fn SetSy0(self, value cells.List<f64>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.sy0 = value.Clone() }) }
+
+    fn Sx1(self) cells.List<f64> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.List<f64> { data.sx1.Clone() }) }
+
+    fn SetSx1(self, value cells.List<f64>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.sx1 = value.Clone() }) }
+
+    fn Sy1(self) cells.List<f64> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.List<f64> { data.sy1.Clone() }) }
+
+    fn SetSy1(self, value cells.List<f64>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.sy1 = value.Clone() }) }
+
+    fn Sshape(self) cells.List<i32> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.List<i32> { data.sshape.Clone() }) }
+
+    fn SetSshape(self, value cells.List<i32>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.sshape = value.Clone() }) }
+
+    fn Vx(self) cells.List<f64> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.List<f64> { data.vx.Clone() }) }
+
+    fn SetVx(self, value cells.List<f64>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.vx = value.Clone() }) }
+
+    fn Vy(self) cells.List<f64> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.List<f64> { data.vy.Clone() }) }
+
+    fn SetVy(self, value cells.List<f64>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.vy = value.Clone() }) }
+
+    fn Ea(self) cells.List<i32> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.List<i32> { data.ea.Clone() }) }
+
+    fn SetEa(self, value cells.List<i32>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.ea = value.Clone() }) }
+
+    fn Eb(self) cells.List<i32> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.List<i32> { data.eb.Clone() }) }
+
+    fn SetEb(self, value cells.List<i32>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.eb = value.Clone() }) }
+
+    fn Ewind(self) cells.List<i32> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.List<i32> { data.ewind.Clone() }) }
+
+    fn SetEwind(self, value cells.List<i32>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.ewind = value.Clone() }) }
+
+    fn Cells(self) cells.Map<String, cells.List<i32>> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.Map<String, cells.List<i32>> { data.cells.Clone() }) }
+
+    fn SetCells(self, value cells.Map<String, cells.List<i32>>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.cells = value.Clone() }) }
+
+    fn EdgeIndex(self) cells.Map<String, i32> { cells.Read(self.cell, fn(data pathOpsArrangementData) cells.Map<String, i32> { data.edgeIndex.Clone() }) }
+
+    fn SetEdgeIndex(self, value cells.Map<String, i32>) void { self.cell.Edit(fn(&data pathOpsArrangementData) void capture(value) { data.edgeIndex = value.Clone() }) }
+
+    fn Intersect(self, i i32, j i32, splits cells.List<cells.List<PathOpsSplit>>) void {
+        const rx = self.Sx1().At(i) - self.Sx0().At(i)
+        const ry = self.Sy1().At(i) - self.Sy0().At(i)
+        const qx = self.Sx1().At(j) - self.Sx0().At(j)
+        const qy = self.Sy1().At(j) - self.Sy0().At(j)
+        const rl = numeric.Sqrt(rx * rx + ry * ry)
+        const ql = numeric.Sqrt(qx * qx + qy * qy)
+        const den = rx * qy - ry * qx
+        if numeric.Abs(den) > 1e-12 * rl * ql {
+            const wx = self.Sx0().At(j) - self.Sx0().At(i)
+            const wy = self.Sy0().At(j) - self.Sy0().At(i)
+            const t = (wx * qy - wy * qx) / den
+            const u = (wx * ry - wy * rx) / den
+            const tt = self.Eps() / rl
+            const tu = self.Eps() / ql
+            if t > -tt && t < 1.0 + tt && u > -tu && u < 1.0 + tu {
+                const px = self.Sx0().At(i) + t * rx
+                const py = self.Sy0().At(i) + t * ry
+                splits.At(i).Add(NewPathOpsSplit(numeric.Clamp(t, 0.0, 1.0), px, py))
+                splits.At(j).Add(NewPathOpsSplit(numeric.Clamp(u, 0.0, 1.0), px, py))
+            }
+        }
+        self.OnSegment(i, self.Sx0().At(j), self.Sy0().At(j), splits)
+        self.OnSegment(i, self.Sx1().At(j), self.Sy1().At(j), splits)
+        self.OnSegment(j, self.Sx0().At(i), self.Sy0().At(i), splits)
+        self.OnSegment(j, self.Sx1().At(i), self.Sy1().At(i), splits)
+    }
+
+    fn OnSegment(self, i i32, x f64, y f64, splits cells.List<cells.List<PathOpsSplit>>) void {
+        const rx = self.Sx1().At(i) - self.Sx0().At(i)
+        const ry = self.Sy1().At(i) - self.Sy0().At(i)
+        const l2 = rx * rx + ry * ry
+        if l2 <= 0.0 return
+        const t = ((x - self.Sx0().At(i)) * rx + (y - self.Sy0().At(i)) * ry) / l2
+        if t <= 0.0 || t >= 1.0 return
+        const d = numeric.Abs(rx * (y - self.Sy0().At(i)) - ry * (x - self.Sx0().At(i))) / numeric.Sqrt(l2)
+        if d <= self.Eps() {
+            splits.At(i).Add(NewPathOpsSplit(t, x, y))
+        }
+    }
+
+    fn Vertex(self, x f64, y f64) i32 {
+        const cx = values.LongOfF64(numeric.Floor(x / self.Eps()))
+        const cy = values.LongOfF64(numeric.Floor(y / self.Eps()))
+        var best = -1
+        var bd = self.Eps() * self.Eps()
+        var dx i64 = -1
+        while dx <= 1 {
+            var dy i64 = -1
+            while dy <= 1 {
+                const list = values.ValueOr<cells.List<i32>>(self.Cells().Get(format.I64(cx + dx) + ":" + format.I64(cy + dy)), cells.NullList<i32>())
+                if list.IsNull() {
+                    dy = dy + 1
+                    continue
+                }
+                for v in list.Items() {
+                    const d = (self.Vx().At(v) - x) * (self.Vx().At(v) - x) + (self.Vy().At(v) - y) * (self.Vy().At(v) - y)
+                    if d <= bd {
+                        bd = d
+                        best = v
+                    }
+                }
+                dy = dy + 1
+            }
+            dx = dx + 1
+        }
+        if best >= 0 return best
+        const id = self.Vx().Size()
+        self.Vx().Add(x)
+        self.Vy().Add(y)
+        const key = format.I64(cx) + ":" + format.I64(cy)
+        var cell = values.ValueOr<cells.List<i32>>(self.Cells().Get(key), cells.NullList<i32>())
+        if cell.IsNull() {
+            cell = cells.Ints()
+            self.Cells().Set(strings.Copy(key), cell.Clone())
+        }
+        cell.Add(id)
+        return id
+    }
+
+    fn AddEdge(self, a i32, b i32, shape i32) void {
+        const lo = numeric.MinInt(a, b)
+        const hi = numeric.MaxInt(a, b)
+        const key = format.I32(lo) + ":" + format.I32(hi)
+        var e = 0
+        if self.EdgeIndex().Has(key) {
+            e = values.ValueOr<i32>(self.EdgeIndex().Get(key), 0)
+        } else {
+            e = self.Ea().Size()
+            self.Ea().Add(lo)
+            self.Eb().Add(hi)
+            var s = 0
+            while s < self.ShapeCount() {
+                self.Ewind().Add(0)
+                s += 1
+            }
+            self.EdgeIndex().Set(strings.Copy(key), e)
+        }
+        self.Ewind().Set(e * self.ShapeCount() + shape, self.Ewind().At(e * self.ShapeCount() + shape) + (1 if a == lo else -1))
+    }
+
+    fn WindingAt(self, x f64, y f64) cells.List<i32> {
+        const w = values.IntsFilled(self.ShapeCount(), 0)
+        var e = 0
+        while e < self.Ea().Size() {
+            const c = PathOpsCrossing(self.Vx().At(self.Ea().At(e)), self.Vy().At(self.Ea().At(e)), self.Vx().At(self.Eb().At(e)), self.Vy().At(self.Eb().At(e)), x, y)
+            if c == 0 {
+                e += 1
+                continue
+            }
+            const row = e * self.ShapeCount()
+            var s = 0
+            while s < self.ShapeCount() {
+                w.Set(s, w.At(s) + c * self.Ewind().At(row + s))
+                s += 1
+            }
+            e += 1
+        }
+        return w.Copy()
+    }
+
+    fn Accepts(self, mode MergeMode, w cells.List<i32>) bool {
+        var count = 0
+        var s = 0
+        while s < self.ShapeCount() {
+            if w.At(s) != 0 {
+                count += 1
+            }
+            s += 1
+        }
+        match mode {
+            Union: {
+                return count > 0
+            }
+            Intersect: {
+                return count == self.ShapeCount()
+            }
+            Subtract: {
+                return w.At(0) != 0 && count == 1
+            }
+            Combine: {
+                return count % 2 == 1
+            }
+            _: {
+                return false
+            }
+        }
+    }
+
+    fn Membership(self, w cells.List<i32>) String {
+        const sb = cells.NewWriter()
+        var any = false
+        var s = 0
+        while s < self.ShapeCount() {
+            sb.Append(values.ByteText(49 if w.At(s) != 0 else 48))
+            if w.At(s) != 0 {
+                any = true
+            }
+            s += 1
+        }
+        return sb.Text() if any else ""
+    }
+
+    fn Merge(self, mode MergeMode) cells.List<Outline> {
+        const result = cells.Handles<Outline>()
+        const mainValue = NewPathOpsLoops()
+        const sets = cells.TextMap<PathOpsLoops>(fn(value PathOpsLoops) PathOpsLoops { value.Clone() })
+        const order = cells.Texts()
+        const off = self.Eps() * 0.1
+        var e = 0
+        while e < self.Ea().Size() {
+            const a = self.Ea().At(e)
+            const b = self.Eb().At(e)
+            const dx = self.Vx().At(b) - self.Vx().At(a)
+            const dy = self.Vy().At(b) - self.Vy().At(a)
+            const l = numeric.Sqrt(dx * dx + dy * dy)
+            if l <= 0.0 {
+                e += 1
+                continue
+            }
+            const mx = (self.Vx().At(a) + self.Vx().At(b)) / 2.0
+            const my = (self.Vy().At(a) + self.Vy().At(b)) / 2.0
+            const wl = self.WindingAt(mx - dy / l * off, my + dx / l * off)
+            const wr = values.IntsFilled(self.ShapeCount(), 0)
+            var s = 0
+            while s < self.ShapeCount() {
+                wr.Set(s, wl.At(s) - self.Ewind().At(e * self.ShapeCount() + s))
+                s += 1
+            }
+            if mode == MergeMode.Fragment {
+                const kl = self.Membership(wl)
+                const kr = self.Membership(wr)
+                if kl == kr {
+                    e += 1
+                    continue
+                }
+                if kl != "" {
+                    self.LoopsFor(kl, sets, order).Add(a, b)
+                }
+                if kr != "" {
+                    self.LoopsFor(kr, sets, order).Add(b, a)
+                }
+            } else {
+                const pl = self.Accepts(mode, wl)
+                const pr = self.Accepts(mode, wr)
+                if pl == pr {
+                    e += 1
+                    continue
+                }
+                if pl {
+                    mainValue.Add(a, b)
+                } else {
+                    mainValue.Add(b, a)
+                }
+            }
+            e += 1
+        }
+        if mode == MergeMode.Fragment {
+            for key in order.Items() {
+                self.Regions(self.Chain(values.ValueOr<PathOpsLoops>(sets.Get(key), NoPathOpsLoops())), result)
+            }
+        } else {
+            const o = NewOutline()
+            o.Contours().AddAll(self.Chain(mainValue))
+            if !o.IsEmpty() {
+                result.Add(o.Clone())
+            }
+        }
+        return result
+    }
+
+    fn LoopsFor(self, key String, sets cells.Map<String, PathOpsLoops>, order cells.List<String>) PathOpsLoops {
+        var l = values.ValueOr<PathOpsLoops>(sets.Get(key), NoPathOpsLoops())
+        if l.IsNull() {
+            l = NewPathOpsLoops()
+            sets.Set(strings.Copy(key), l.Clone())
+            order.Add(strings.Copy(key))
+        }
+        return l
+    }
+
+    fn Chain(self, loops PathOpsLoops) cells.List<Contour> {
+        const res = cells.Handles<Contour>()
+        const m = loops.From().Size()
+        const outs = cells.IntMap<cells.List<i32>>(fn(value cells.List<i32>) cells.List<i32> { value.Clone() })
+        for i in range(0, m, 1) {
+            var l = values.ValueOr<cells.List<i32>>(outs.Get(loops.From().At(i)), cells.NullList<i32>())
+            if l.IsNull() {
+                l = cells.Ints()
+                outs.Set(loops.From().At(i), l.Clone())
+            }
+            l.Add(i)
+        }
+        const used = values.FlagsFilled(m, false)
+        for s in range(0, m, 1) {
+            if used.At(s) continue
+            const c = NewContour()
+            var e = s
+            var guard = 0
+            while true {
+                const before = guard
+                guard += 1
+                if !(before <= m) break
+                used.Set(e, true)
+                c.AddPoint(self.Vx().At(loops.From().At(e)), self.Vy().At(loops.From().At(e)))
+                const cands = values.ValueOr<cells.List<i32>>(outs.Get(loops.To().At(e)), cells.NullList<i32>())
+                var next = self.Pick(e, cands, used, loops, false)
+                if next == s break
+                if next < 0 || used.At(next) {
+                    next = self.Pick(e, cands, used, loops, true)
+                }
+                if next < 0 break
+                e = next
+            }
+            const sc = PathOpsSimplify(c, self.Eps())
+            if sc.Size() >= 3 && numeric.Abs(sc.Area()) > self.Eps() * self.Eps() {
+                res.Add(sc.Clone())
+            }
+        }
+        return res
+    }
+
+    fn Pick(self, e i32, cands cells.List<i32>, used cells.List<bool>, loops PathOpsLoops, unusedOnly bool) i32 {
+        if cands.IsNull() return -1
+        const u = loops.From().At(e)
+        const v = loops.To().At(e)
+        const back = numeric.Atan2(self.Vy().At(u) - self.Vy().At(v), self.Vx().At(u) - self.Vx().At(v))
+        var best = -1
+        var bt = 0.0
+        for c in cands.Items() {
+            if unusedOnly && used.At(c) continue
+            const w = loops.To().At(c)
+            var cw = back - numeric.Atan2(self.Vy().At(w) - self.Vy().At(v), self.Vx().At(w) - self.Vx().At(v))
+            while cw <= 1e-12 {
+                cw += 2.0 * numeric.Pi()
+            }
+            while cw > 2.0 * numeric.Pi() + 1e-12 {
+                cw -= 2.0 * numeric.Pi()
+            }
+            if best < 0 || cw < bt {
+                best = c
+                bt = cw
+            }
+        }
+        return best
+    }
+
+    fn Regions(self, cs cells.List<Contour>, result cells.List<Outline>) void {
+        const outers = cells.Handles<Contour>()
+        const holes = cells.Handles<Contour>()
+        for c in cs.Items() {
+            if c.Area() > 0.0 {
+                outers.Add(c.Clone())
+            } else {
+                holes.Add(c.Clone())
+            }
+        }
+        const outs = cells.Handles<Outline>()
+        for c2 in outers.Items() {
+            const o = NewOutline()
+            o.Contours().Add(c2.Clone())
+            outs.Add(o.Clone())
+        }
+        for h in holes.Items() {
+            const n = h.Size()
+            var bi = 0
+            var bl = -1.0
+            for i in range(0, n, 1) {
+                const j = (i + 1) % n
+                const dx = h.Px(j) - h.Px(i)
+                const dy = h.Py(j) - h.Py(i)
+                const l = dx * dx + dy * dy
+                if l > bl {
+                    bl = l
+                    bi = i
+                }
+            }
+            const bj = (bi + 1) % n
+            const dx = h.Px(bj) - h.Px(bi)
+            const dy = h.Py(bj) - h.Py(bi)
+            const l = numeric.Sqrt(bl)
+            const x = (h.Px(bi) + h.Px(bj)) / 2.0 - dy / l * self.Eps() * 0.1
+            const y = (h.Py(bi) + h.Py(bj)) / 2.0 + dx / l * self.Eps() * 0.1
+            var best = -1
+            var ba = 0.0
+            for k in range(0, outers.Size(), 1) {
+                if PathOpsWinding(outers.At(k), x, y) == 0 continue
+                const a = outers.At(k).Area()
+                if best < 0 || a < ba {
+                    best = k
+                    ba = a
+                }
+            }
+            if best < 0 && outs.Size() > 0 {
+                best = 0
+            }
+            if best >= 0 {
+                outs.At(best).Contours().Add(h.Clone())
+            }
+        }
+        result.AddAll(outs)
+    }
+}
+
+fn NoPathOpsArrangement() PathOpsArrangement { PathOpsArrangement { cell = cells.NullCell<pathOpsArrangementData>() } }
+
+fn pathOpsArrangementFields() pathOpsArrangementData {
+
+    pathOpsArrangementData {
+        shapeCount = 0
+        eps = 1e-9
+        sx0 = cells.Reals()
+        sy0 = cells.Reals()
+        sx1 = cells.Reals()
+        sy1 = cells.Reals()
+        sshape = cells.Ints()
+        vx = cells.Reals()
+        vy = cells.Reals()
+        ea = cells.Ints()
+        eb = cells.Ints()
+        ewind = cells.Ints()
+        cells = cells.TextMap<cells.List<i32>>(fn(value cells.List<i32>) cells.List<i32> { value.Clone() })
+        edgeIndex = cells.TextMap<i32>(fn(value i32) i32 { value })
+    }
+}
+
+fn freshPathOpsArrangement() PathOpsArrangement {
+
+    PathOpsArrangement { cell = cells.NewCell(pathOpsArrangementFields()) }
+}
+
+fn NewPathOpsArrangement(shapes cells.List<Outline>) PathOpsArrangement {
+    const made = freshPathOpsArrangement()
+    made.SetShapeCount(shapes.Size())
+    var minx = numeric.MaxReal()
+    var miny = numeric.MaxReal()
+    var maxx = -numeric.MaxReal()
+    var maxy = -numeric.MaxReal()
+    for s in range(0, shapes.Size(), 1) {
+        for c in shapes.At(s).Contours().Items() {
+            const n = c.Size()
+            if n < 3 continue
+            for i in range(0, n, 1) {
+                const j = (i + 1) % n
+                const x0 = c.Px(i)
+                const y0 = c.Py(i)
+                const x1 = c.Px(j)
+                const y1 = c.Py(j)
+                if x0 == x1 && y0 == y1 continue
+                made.Sx0().Add(x0)
+                made.Sy0().Add(y0)
+                made.Sx1().Add(x1)
+                made.Sy1().Add(y1)
+                made.Sshape().Add(s)
+                minx = numeric.Min(minx, numeric.Min(x0, x1))
+                maxx = numeric.Max(maxx, numeric.Max(x0, x1))
+                miny = numeric.Min(miny, numeric.Min(y0, y1))
+                maxy = numeric.Max(maxy, numeric.Max(y0, y1))
+            }
+        }
+    }
+    const ns = made.Sx0().Size()
+    if ns == 0 return made
+    made.SetEps(numeric.Max(numeric.Max(maxx - minx, maxy - miny), 1.0) * 1e-7)
+    const splits = cells.Handles<cells.List<PathOpsSplit>>()
+    for i in range(0, ns, 1) {
+        const l = cells.Handles<PathOpsSplit>()
+        l.Add(NewPathOpsSplit(0.0, made.Sx0().At(i), made.Sy0().At(i)))
+        l.Add(NewPathOpsSplit(1.0, made.Sx1().At(i), made.Sy1().At(i)))
+        splits.Add(l.Clone())
+    }
+    for i in range(0, ns, 1) {
+        const ix0 = numeric.Min(made.Sx0().At(i), made.Sx1().At(i)) - made.Eps()
+        const ix1 = numeric.Max(made.Sx0().At(i), made.Sx1().At(i)) + made.Eps()
+        const iy0 = numeric.Min(made.Sy0().At(i), made.Sy1().At(i)) - made.Eps()
+        const iy1 = numeric.Max(made.Sy0().At(i), made.Sy1().At(i)) + made.Eps()
+        for j in range(i + 1, ns, 1) {
+            if numeric.Max(made.Sx0().At(j), made.Sx1().At(j)) < ix0 || numeric.Min(made.Sx0().At(j), made.Sx1().At(j)) > ix1 continue
+            if numeric.Max(made.Sy0().At(j), made.Sy1().At(j)) < iy0 || numeric.Min(made.Sy0().At(j), made.Sy1().At(j)) > iy1 continue
+            made.Intersect(i, j, splits)
+        }
+    }
+    for i in range(0, ns, 1) {
+        const l = splits.At(i)
+        l.Sort(fn(a PathOpsSplit, b PathOpsSplit) i32 {
+            -1 if a.T() < b.T() else (1 if a.T() > b.T() else 0)
+        })
+        var prev = -1
+        for p in l.Items() {
+            const v = made.Vertex(p.X(), p.Y())
+            if prev >= 0 && v != prev {
+                made.AddEdge(prev, v, made.Sshape().At(i))
+            }
+            prev = v
+        }
+    }
+    made
+}

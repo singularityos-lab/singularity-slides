@@ -1,0 +1,82 @@
+package slides
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import std.format
+
+struct equationCodecData {
+    made bool
+}
+
+struct EquationCodec implements cells.Handle<EquationCodec> {
+    cell cells.Cell<equationCodecData>
+
+    fn Clone(self) EquationCodec { EquationCodec { cell = self.cell.Clone() } }
+
+    fn Same(self, other EquationCodec) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoEquationCodec() EquationCodec { EquationCodec { cell = cells.NullCell<equationCodecData>() } }
+
+fn equationCodecFields() equationCodecData {
+
+    equationCodecData {
+        made = true
+    }
+}
+
+fn freshEquationCodec() EquationCodec {
+
+    EquationCodec { cell = cells.NewCell(equationCodecFields()) }
+}
+
+fn NewEquationCodec() EquationCodec {
+    const made = freshEquationCodec()
+    made
+}
+
+fn EquationCodecSignature(q EquationElement) String {
+    return q.Latex() + "|" + q.Mathml() + "|" + q.Color() + "|" + values.Fixed(q.base.X(), 2) + "|" + values.Fixed(q.base.Y(), 2) + "|" + values.Fixed(q.base.W(), 2) + "|" + values.Fixed(q.base.H(), 2) + "|" + values.Fixed(q.base.Rotation(), 2) + "|" + format.U32(q.Image().Hash() if !q.Image().IsNull() else 0)
+}
+
+fn EquationCodecOmmlFor(q EquationElement) String {
+    if q.Mathml() != "" {
+        const eq = mathobjects.NewEquationFromMathml(q.Mathml())
+        return eq.ToOmml()
+    }
+    return q.Omml()
+}
+
+fn EquationCodecMathmlFromOmml(omml String) String {
+    const eq = mathobjects.EquationFromOmml(omml)
+    return eq.Mathml() if !eq.IsNull() else ""
+}
+
+fn EquationCodecPngFor(q EquationElement) values.Octets {
+    if q.ImageMime() == "image/png" return q.Image()
+    const pb = ImageCacheDecode(q.Image())
+    const w = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(q.base.W() * 3.0)))
+    const h = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(q.base.H() * 3.0)))
+    const surf = drawing.NewPicture(w, h)
+    if !pb.IsNull() {
+        const cr = surf.Canvas()
+        const src = ImageCacheToSurface(pb)
+        cr.Scale(f64.From(w) / f64.From(pb.Width()), f64.From(h) / f64.From(pb.Height()))
+        cr.SetSourceSurface(src.Surface(), 0.0, 0.0)
+        cr.Paint()
+    }
+    const bytes = values.NewOctets(0)
+    const bytes2 = bytes.Clone()
+    const write = fn(data values.Octets) i32 capture($bytes2) {
+        bytes2.AddAll(data)
+        return 0
+    }
+    discard write(surf.Png())
+    return bytes.Copy()
+}

@@ -1,0 +1,1158 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+enum MediaStart {
+    InSequence
+    Automatic
+    OnClick
+}
+
+methods MediaStart {
+    fn Value(self) i32 {
+        match self {
+            InSequence: 0
+            Automatic: 1
+            OnClick: 2
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Automatic: {
+                return i18n.TrIn("singularity-slides", "Automatically")
+            }
+            OnClick: {
+                return i18n.TrIn("singularity-slides", "When Clicked On")
+            }
+            _: {
+                return i18n.TrIn("singularity-slides", "In Click Sequence")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn MediaStartOf(value i32) MediaStart {
+    if value == 1 return MediaStart.Automatic
+    if value == 2 return MediaStart.OnClick
+    MediaStart.InSequence
+}
+
+enum ZoomKind {
+    Slide
+    Section
+    Summary
+}
+
+methods ZoomKind {
+    fn Value(self) i32 {
+        match self {
+            Slide: 0
+            Section: 1
+            Summary: 2
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ZoomKindOf(value i32) ZoomKind {
+    if value == 1 return ZoomKind.Section
+    if value == 2 return ZoomKind.Summary
+    ZoomKind.Slide
+}
+
+struct foreignPartData {
+    path String
+    data values.Octets
+    contentType String
+    rels cells.List<ForeignRel>
+}
+
+struct ForeignPart implements cells.Handle<ForeignPart> {
+    cell cells.Cell<foreignPartData>
+
+    fn Clone(self) ForeignPart { ForeignPart { cell = self.cell.Clone() } }
+
+    fn Same(self, other ForeignPart) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Path(self) String { cells.Read(self.cell, fn(data foreignPartData) String { strings.Copy(data.path) }) }
+
+    fn SetPath(self, value String) void { self.cell.Edit(fn(&data foreignPartData) void capture(value) { data.path = strings.Copy(value) }) }
+
+    fn Data(self) values.Octets { cells.Read(self.cell, fn(data foreignPartData) values.Octets { data.data.Clone() }) }
+
+    fn SetData(self, value values.Octets) void { self.cell.Edit(fn(&data foreignPartData) void capture(value) { data.data = value.Clone() }) }
+
+    fn ContentType(self) String { cells.Read(self.cell, fn(data foreignPartData) String { strings.Copy(data.contentType) }) }
+
+    fn SetContentType(self, value String) void { self.cell.Edit(fn(&data foreignPartData) void capture(value) { data.contentType = strings.Copy(value) }) }
+
+    fn Rels(self) cells.List<ForeignRel> { cells.Read(self.cell, fn(data foreignPartData) cells.List<ForeignRel> { data.rels.Clone() }) }
+
+    fn SetRels(self, value cells.List<ForeignRel>) void { self.cell.Edit(fn(&data foreignPartData) void capture(value) { data.rels = value.Clone() }) }
+
+    fn Text(self) String {
+        return ForeignPartBytesText(self.Data())
+    }
+}
+
+fn NoForeignPart() ForeignPart { ForeignPart { cell = cells.NullCell<foreignPartData>() } }
+
+fn foreignPartFields() foreignPartData {
+
+    foreignPartData {
+        path = ""
+        data = values.NoOctets()
+        contentType = ""
+        rels = cells.Handles<ForeignRel>()
+    }
+}
+
+fn freshForeignPart() ForeignPart {
+
+    ForeignPart { cell = cells.NewCell(foreignPartFields()) }
+}
+
+fn NewForeignPart(path String, data values.Octets, contentType String) ForeignPart {
+    const made = freshForeignPart()
+    made.SetPath(strings.Copy(path))
+    made.SetData(data.Clone())
+    made.SetContentType(strings.Copy(contentType))
+    made
+}
+
+fn ForeignPartBytesText(data values.Octets) String {
+    const n = values.UlongOfI32(data.Size())
+    const buf = values.NewOctets(values.IntOfU64(values.AddU64(n, 1)))
+    if n > 0 {
+        buf.Write(0, data, 0, values.IntOfU64(n))
+    }
+    buf.Set(values.IntOfU64(n), 0)
+    return strings.Copy(buf.Text())
+}
+
+struct foreignRelData {
+    id String
+    typeValue String
+    target String
+    external bool
+    part ForeignPart
+}
+
+struct ForeignRel implements cells.Handle<ForeignRel> {
+    cell cells.Cell<foreignRelData>
+
+    fn Clone(self) ForeignRel { ForeignRel { cell = self.cell.Clone() } }
+
+    fn Same(self, other ForeignRel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data foreignRelData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data foreignRelData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Type(self) String { cells.Read(self.cell, fn(data foreignRelData) String { strings.Copy(data.typeValue) }) }
+
+    fn SetType(self, value String) void { self.cell.Edit(fn(&data foreignRelData) void capture(value) { data.typeValue = strings.Copy(value) }) }
+
+    fn Target(self) String { cells.Read(self.cell, fn(data foreignRelData) String { strings.Copy(data.target) }) }
+
+    fn SetTarget(self, value String) void { self.cell.Edit(fn(&data foreignRelData) void capture(value) { data.target = strings.Copy(value) }) }
+
+    fn External(self) bool { cells.Read(self.cell, fn(data foreignRelData) bool { data.external }) }
+
+    fn SetExternal(self, value bool) void { self.cell.Edit(fn(&data foreignRelData) void capture(value) { data.external = value }) }
+
+    fn Part(self) ForeignPart { cells.Read(self.cell, fn(data foreignRelData) ForeignPart { data.part.Clone() }) }
+
+    fn SetPart(self, value ForeignPart) void { self.cell.Edit(fn(&data foreignRelData) void capture(value) { data.part = value.Clone() }) }
+}
+
+fn NoForeignRel() ForeignRel { ForeignRel { cell = cells.NullCell<foreignRelData>() } }
+
+fn foreignRelFields() foreignRelData {
+
+    foreignRelData {
+        id = ""
+        typeValue = ""
+        target = ""
+        external = false
+        part = NoForeignPart()
+    }
+}
+
+fn freshForeignRel() ForeignRel {
+
+    ForeignRel { cell = cells.NewCell(foreignRelFields()) }
+}
+
+fn NewForeignRel(id String, typeValue String, target String, external bool) ForeignRel {
+    const made = freshForeignRel()
+    made.SetIdValue(strings.Copy(id))
+    made.SetType(strings.Copy(typeValue))
+    made.SetTarget(strings.Copy(target))
+    made.SetExternal(external)
+    made
+}
+
+struct foreignElementData {
+    xml String
+    label String
+    rels cells.List<ForeignRel>
+    preview Element
+    origX f64
+    origY f64
+    origW f64
+    origH f64
+    origRot f64
+}
+
+struct ForeignElement implements cells.Handle<ForeignElement> {
+    base Element
+    cell cells.Cell<foreignElementData>
+
+    fn Clone(self) ForeignElement { ForeignElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other ForeignElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Xml(self) String { cells.Read(self.cell, fn(data foreignElementData) String { strings.Copy(data.xml) }) }
+
+    fn SetXml(self, value String) void { self.cell.Edit(fn(&data foreignElementData) void capture(value) { data.xml = strings.Copy(value) }) }
+
+    fn Label(self) String { cells.Read(self.cell, fn(data foreignElementData) String { strings.Copy(data.label) }) }
+
+    fn SetLabel(self, value String) void { self.cell.Edit(fn(&data foreignElementData) void capture(value) { data.label = strings.Copy(value) }) }
+
+    fn Rels(self) cells.List<ForeignRel> { cells.Read(self.cell, fn(data foreignElementData) cells.List<ForeignRel> { data.rels.Clone() }) }
+
+    fn SetRels(self, value cells.List<ForeignRel>) void { self.cell.Edit(fn(&data foreignElementData) void capture(value) { data.rels = value.Clone() }) }
+
+    fn Preview(self) Element { cells.Read(self.cell, fn(data foreignElementData) Element { data.preview.Clone() }) }
+
+    fn SetPreview(self, value Element) void { self.cell.Edit(fn(&data foreignElementData) void capture(value) { data.preview = value.Clone() }) }
+
+    fn OrigX(self) f64 { cells.Read(self.cell, fn(data foreignElementData) f64 { data.origX }) }
+
+    fn SetOrigX(self, value f64) void { self.cell.Edit(fn(&data foreignElementData) void capture(value) { data.origX = value }) }
+
+    fn OrigY(self) f64 { cells.Read(self.cell, fn(data foreignElementData) f64 { data.origY }) }
+
+    fn SetOrigY(self, value f64) void { self.cell.Edit(fn(&data foreignElementData) void capture(value) { data.origY = value }) }
+
+    fn OrigW(self) f64 { cells.Read(self.cell, fn(data foreignElementData) f64 { data.origW }) }
+
+    fn SetOrigW(self, value f64) void { self.cell.Edit(fn(&data foreignElementData) void capture(value) { data.origW = value }) }
+
+    fn OrigH(self) f64 { cells.Read(self.cell, fn(data foreignElementData) f64 { data.origH }) }
+
+    fn SetOrigH(self, value f64) void { self.cell.Edit(fn(&data foreignElementData) void capture(value) { data.origH = value }) }
+
+    fn OrigRot(self) f64 { cells.Read(self.cell, fn(data foreignElementData) f64 { data.origRot }) }
+
+    fn SetOrigRot(self, value f64) void { self.cell.Edit(fn(&data foreignElementData) void capture(value) { data.origRot = value }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Foreign
+    }
+
+    fn Duplicate(self) Element {
+        const f = NewForeignElement()
+        self.base.CopyBase(f.base)
+        f.SetXml(self.Xml())
+        f.SetLabel(self.Label())
+        f.Rels().AddAll(self.Rels())
+        f.SetPreview(self.Preview().Duplicate() if !self.Preview().IsNull() else NoElement())
+        f.SetOrigX(self.OrigX())
+        f.SetOrigY(self.OrigY())
+        f.SetOrigW(self.OrigW())
+        f.SetOrigH(self.OrigH())
+        f.SetOrigRot(self.OrigRot())
+        return f.base.Clone()
+    }
+
+    fn Moved(self) bool {
+        return numeric.Abs(self.base.X() - self.OrigX()) > 0.01 || numeric.Abs(self.base.Y() - self.OrigY()) > 0.01 || numeric.Abs(self.base.W() - self.OrigW()) > 0.01 || numeric.Abs(self.base.H() - self.OrigH()) > 0.01 || numeric.Abs(self.base.Rotation() - self.OrigRot()) > 0.01
+    }
+
+    fn MoveBy(self, dx f64, dy f64) void {
+        self.base.ownMoveBy(dx, dy)
+        if !self.Preview().IsNull() {
+            self.Preview().MoveBy(dx, dy)
+        }
+    }
+
+    fn ScaleInto(self, nx f64, ny f64, nw f64, nh f64) void {
+        if !self.Preview().IsNull() {
+            const sx = nw / self.base.W() if self.base.W() > 0.0 else 1.0
+            const sy = nh / self.base.H() if self.base.H() > 0.0 else 1.0
+            self.Preview().ScaleInto(nx + (self.Preview().X() - self.base.X()) * sx, ny + (self.Preview().Y() - self.base.Y()) * sy, self.Preview().W() * sx, self.Preview().H() * sy)
+        }
+        self.base.SetGeometry(nx, ny, nw, nh)
+    }
+
+    fn DisplayName(self) String {
+        return self.base.Name() if self.base.Name() != "" else (self.Label() if self.Label() != "" else i18n.TrIn("singularity-slides", "Embedded Object"))
+    }
+}
+
+fn NoForeignElement() ForeignElement { ForeignElement { base = NoElement() cell = cells.NullCell<foreignElementData>() } }
+
+fn foreignElementFields() foreignElementData {
+
+    foreignElementData {
+        xml = ""
+        label = ""
+        rels = cells.Handles<ForeignRel>()
+        preview = NoElement()
+        origX = 0.0
+        origY = 0.0
+        origW = 0.0
+        origH = 0.0
+        origRot = 0.0
+    }
+}
+
+fn freshForeignElement() ForeignElement {
+    const cell0 = cells.NewCell(foreignElementFields())
+    ForeignElement { base = Element { cell = cells.NewCell(elementFields()) sort = .ForeignElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewForeignElement() ForeignElement {
+    const made = freshForeignElement()
+    made
+}
+
+struct mediaBookmarkData {
+    name String
+    time f64
+}
+
+struct MediaBookmark implements cells.Handle<MediaBookmark> {
+    cell cells.Cell<mediaBookmarkData>
+
+    fn Clone(self) MediaBookmark { MediaBookmark { cell = self.cell.Clone() } }
+
+    fn Same(self, other MediaBookmark) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data mediaBookmarkData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data mediaBookmarkData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Time(self) f64 { cells.Read(self.cell, fn(data mediaBookmarkData) f64 { data.time }) }
+
+    fn SetTime(self, value f64) void { self.cell.Edit(fn(&data mediaBookmarkData) void capture(value) { data.time = value }) }
+}
+
+fn NoMediaBookmark() MediaBookmark { MediaBookmark { cell = cells.NullCell<mediaBookmarkData>() } }
+
+fn mediaBookmarkFields() mediaBookmarkData {
+
+    mediaBookmarkData {
+        name = ""
+        time = 0.0
+    }
+}
+
+fn freshMediaBookmark() MediaBookmark {
+
+    MediaBookmark { cell = cells.NewCell(mediaBookmarkFields()) }
+}
+
+fn NewMediaBookmark(name String, time f64) MediaBookmark {
+    const made = freshMediaBookmark()
+    made.SetName(strings.Copy(name))
+    made.SetTime(time)
+    made
+}
+
+struct mediaElementData {
+    data values.Octets
+    mime String
+    link String
+    isVideo bool
+    poster values.Octets
+    posterMime String
+    length f64
+    trimStart f64
+    trimEnd f64
+    fadeIn f64
+    fadeOut f64
+    volume f64
+    muted bool
+    start MediaStart
+    loop bool
+    rewind bool
+    hideWhenStopped bool
+    fullScreen bool
+    acrossSlides bool
+    bookmarks cells.List<MediaBookmark>
+}
+
+struct MediaElement implements cells.Handle<MediaElement> {
+    base Element
+    cell cells.Cell<mediaElementData>
+
+    fn Clone(self) MediaElement { MediaElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other MediaElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Data(self) values.Octets { cells.Read(self.cell, fn(data mediaElementData) values.Octets { data.data.Clone() }) }
+
+    fn SetData(self, value values.Octets) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.data = value.Clone() }) }
+
+    fn Mime(self) String { cells.Read(self.cell, fn(data mediaElementData) String { strings.Copy(data.mime) }) }
+
+    fn SetMime(self, value String) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.mime = strings.Copy(value) }) }
+
+    fn Link(self) String { cells.Read(self.cell, fn(data mediaElementData) String { strings.Copy(data.link) }) }
+
+    fn SetLink(self, value String) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.link = strings.Copy(value) }) }
+
+    fn IsVideo(self) bool { cells.Read(self.cell, fn(data mediaElementData) bool { data.isVideo }) }
+
+    fn SetIsVideo(self, value bool) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.isVideo = value }) }
+
+    fn Poster(self) values.Octets { cells.Read(self.cell, fn(data mediaElementData) values.Octets { data.poster.Clone() }) }
+
+    fn SetPoster(self, value values.Octets) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.poster = value.Clone() }) }
+
+    fn PosterMime(self) String { cells.Read(self.cell, fn(data mediaElementData) String { strings.Copy(data.posterMime) }) }
+
+    fn SetPosterMime(self, value String) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.posterMime = strings.Copy(value) }) }
+
+    fn Length(self) f64 { cells.Read(self.cell, fn(data mediaElementData) f64 { data.length }) }
+
+    fn SetLength(self, value f64) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.length = value }) }
+
+    fn TrimStart(self) f64 { cells.Read(self.cell, fn(data mediaElementData) f64 { data.trimStart }) }
+
+    fn SetTrimStart(self, value f64) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.trimStart = value }) }
+
+    fn TrimEnd(self) f64 { cells.Read(self.cell, fn(data mediaElementData) f64 { data.trimEnd }) }
+
+    fn SetTrimEnd(self, value f64) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.trimEnd = value }) }
+
+    fn FadeIn(self) f64 { cells.Read(self.cell, fn(data mediaElementData) f64 { data.fadeIn }) }
+
+    fn SetFadeIn(self, value f64) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.fadeIn = value }) }
+
+    fn FadeOut(self) f64 { cells.Read(self.cell, fn(data mediaElementData) f64 { data.fadeOut }) }
+
+    fn SetFadeOut(self, value f64) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.fadeOut = value }) }
+
+    fn Volume(self) f64 { cells.Read(self.cell, fn(data mediaElementData) f64 { data.volume }) }
+
+    fn SetVolume(self, value f64) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.volume = value }) }
+
+    fn Muted(self) bool { cells.Read(self.cell, fn(data mediaElementData) bool { data.muted }) }
+
+    fn SetMuted(self, value bool) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.muted = value }) }
+
+    fn Start(self) MediaStart { cells.Read(self.cell, fn(data mediaElementData) MediaStart { data.start }) }
+
+    fn SetStart(self, value MediaStart) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.start = value }) }
+
+    fn Loop(self) bool { cells.Read(self.cell, fn(data mediaElementData) bool { data.loop }) }
+
+    fn SetLoop(self, value bool) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.loop = value }) }
+
+    fn Rewind(self) bool { cells.Read(self.cell, fn(data mediaElementData) bool { data.rewind }) }
+
+    fn SetRewind(self, value bool) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.rewind = value }) }
+
+    fn HideWhenStopped(self) bool { cells.Read(self.cell, fn(data mediaElementData) bool { data.hideWhenStopped }) }
+
+    fn SetHideWhenStopped(self, value bool) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.hideWhenStopped = value }) }
+
+    fn FullScreen(self) bool { cells.Read(self.cell, fn(data mediaElementData) bool { data.fullScreen }) }
+
+    fn SetFullScreen(self, value bool) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.fullScreen = value }) }
+
+    fn AcrossSlides(self) bool { cells.Read(self.cell, fn(data mediaElementData) bool { data.acrossSlides }) }
+
+    fn SetAcrossSlides(self, value bool) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.acrossSlides = value }) }
+
+    fn Bookmarks(self) cells.List<MediaBookmark> { cells.Read(self.cell, fn(data mediaElementData) cells.List<MediaBookmark> { data.bookmarks.Clone() }) }
+
+    fn SetBookmarks(self, value cells.List<MediaBookmark>) void { self.cell.Edit(fn(&data mediaElementData) void capture(value) { data.bookmarks = value.Clone() }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Media
+    }
+
+    fn Duplicate(self) Element {
+        const m = NewMediaElement()
+        self.base.CopyBase(m.base)
+        m.SetData(self.Data())
+        m.SetMime(self.Mime())
+        m.SetLink(self.Link())
+        m.SetIsVideo(self.IsVideo())
+        m.SetPoster(self.Poster())
+        m.SetPosterMime(self.PosterMime())
+        m.SetLength(self.Length())
+        m.SetTrimStart(self.TrimStart())
+        m.SetTrimEnd(self.TrimEnd())
+        m.SetFadeIn(self.FadeIn())
+        m.SetFadeOut(self.FadeOut())
+        m.SetVolume(self.Volume())
+        m.SetMuted(self.Muted())
+        m.SetStart(self.Start())
+        m.SetLoop(self.Loop())
+        m.SetRewind(self.Rewind())
+        m.SetHideWhenStopped(self.HideWhenStopped())
+        m.SetFullScreen(self.FullScreen())
+        m.SetAcrossSlides(self.AcrossSlides())
+        for b in self.Bookmarks().Items() {
+            m.Bookmarks().Add(NewMediaBookmark(b.Name(), b.Time()))
+        }
+        return m.base.Clone()
+    }
+
+    fn PlayLength(self) f64 {
+        return numeric.Max(self.Length() - self.TrimStart() - self.TrimEnd(), 0.0)
+    }
+
+    fn Extension(self) String {
+        const subject = self.Mime()
+        if subject == "video/mp4" return "mp4"
+        if subject == "video/webm" return "webm"
+        if subject == "video/ogg" return "ogv"
+        if subject == "video/quicktime" return "mov"
+        if subject == "video/x-msvideo" return "avi"
+        if subject == "video/x-matroska" return "mkv"
+        if subject == "video/x-ms-wmv" return "wmv"
+        if subject == "audio/mpeg" return "mp3"
+        if subject == "audio/mp4" return "m4a"
+        if subject == "audio/ogg" return "ogg"
+        if subject == "audio/wav" || subject == "audio/x-wav" return "wav"
+        if subject == "audio/flac" return "flac"
+        if subject == "audio/webm" return "weba"
+        if subject == "audio/x-ms-wma" return "wma"
+        return "mp4" if self.IsVideo() else "mp3"
+    }
+
+    fn DisplayName(self) String {
+        return self.base.Name() if self.base.Name() != "" else (i18n.TrIn("singularity-slides", "Video") if self.IsVideo() else i18n.TrIn("singularity-slides", "Audio"))
+    }
+}
+
+fn NoMediaElement() MediaElement { MediaElement { base = NoElement() cell = cells.NullCell<mediaElementData>() } }
+
+fn mediaElementFields() mediaElementData {
+
+    mediaElementData {
+        data = values.NoOctets()
+        mime = "video/mp4"
+        link = ""
+        isVideo = true
+        poster = values.NoOctets()
+        posterMime = "image/png"
+        length = 0.0
+        trimStart = 0.0
+        trimEnd = 0.0
+        fadeIn = 0.0
+        fadeOut = 0.0
+        volume = 1.0
+        muted = false
+        start = MediaStart.InSequence
+        loop = false
+        rewind = false
+        hideWhenStopped = false
+        fullScreen = false
+        acrossSlides = false
+        bookmarks = cells.Handles<MediaBookmark>()
+    }
+}
+
+fn freshMediaElement() MediaElement {
+    const cell0 = cells.NewCell(mediaElementFields())
+    MediaElement { base = Element { cell = cells.NewCell(elementFields()) sort = .MediaElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewMediaElement() MediaElement {
+    const made = freshMediaElement()
+    made
+}
+
+fn MediaElementMimeFor(name String) String {
+    const n = values.Down(name)
+    const dot = values.LastIndexOf(n, ".", 0)
+    const ext = cells.Substring(n, dot + 1, -1) if dot >= 0 else strings.Copy(n)
+    if ext == "mp4" || ext == "m4v" return "video/mp4"
+    if ext == "webm" return "video/webm"
+    if ext == "ogv" return "video/ogg"
+    if ext == "mov" return "video/quicktime"
+    if ext == "avi" return "video/x-msvideo"
+    if ext == "mkv" return "video/x-matroska"
+    if ext == "wmv" return "video/x-ms-wmv"
+    if ext == "mp3" return "audio/mpeg"
+    if ext == "m4a" || ext == "aac" return "audio/mp4"
+    if ext == "ogg" || ext == "oga" || ext == "opus" return "audio/ogg"
+    if ext == "wav" return "audio/wav"
+    if ext == "flac" return "audio/flac"
+    if ext == "weba" return "audio/webm"
+    if ext == "wma" return "audio/x-ms-wma"
+    return "application/octet-stream"
+}
+
+fn MediaElementSniffExtension(data values.Octets) String {
+    const d = data.Clone()
+    if d.Size() >= 12 && i32.From(d.At(0)) == 82 && i32.From(d.At(1)) == 73 && i32.From(d.At(2)) == 70 && i32.From(d.At(3)) == 70 return "wav"
+    if d.Size() >= 4 && i32.From(d.At(0)) == 79 && i32.From(d.At(1)) == 103 && i32.From(d.At(2)) == 103 && i32.From(d.At(3)) == 83 return "ogg"
+    if d.Size() >= 4 && i32.From(d.At(0)) == 102 && i32.From(d.At(1)) == 76 && i32.From(d.At(2)) == 97 && i32.From(d.At(3)) == 67 return "flac"
+    if d.Size() >= 8 && i32.From(d.At(4)) == 102 && i32.From(d.At(5)) == 116 && i32.From(d.At(6)) == 121 && i32.From(d.At(7)) == 112 return "m4a"
+    if d.Size() >= 4 && i32.From(d.At(0)) == 0x1a && i32.From(d.At(1)) == 0x45 && i32.From(d.At(2)) == 0xdf && i32.From(d.At(3)) == 0xa3 return "webm"
+    return "mp3"
+}
+
+fn MediaElementIsMediaName(name String) bool {
+    return MediaElementMimeFor(name) != "application/octet-stream"
+}
+
+struct inkStrokeData {
+    pts cells.List<f64>
+    color String
+    width f64
+    opacity f64
+    highlighter bool
+}
+
+struct InkStroke implements cells.Handle<InkStroke> {
+    cell cells.Cell<inkStrokeData>
+
+    fn Clone(self) InkStroke { InkStroke { cell = self.cell.Clone() } }
+
+    fn Same(self, other InkStroke) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pts(self) cells.List<f64> { cells.Read(self.cell, fn(data inkStrokeData) cells.List<f64> { data.pts.Clone() }) }
+
+    fn SetPts(self, value cells.List<f64>) void { self.cell.Edit(fn(&data inkStrokeData) void capture(value) { data.pts = value.Clone() }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data inkStrokeData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data inkStrokeData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data inkStrokeData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data inkStrokeData) void capture(value) { data.width = value }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data inkStrokeData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data inkStrokeData) void capture(value) { data.opacity = value }) }
+
+    fn Highlighter(self) bool { cells.Read(self.cell, fn(data inkStrokeData) bool { data.highlighter }) }
+
+    fn SetHighlighter(self, value bool) void { self.cell.Edit(fn(&data inkStrokeData) void capture(value) { data.highlighter = value }) }
+
+    fn Duplicate(self) InkStroke {
+        const s = NewInkStroke()
+        s.Pts().AddAll(self.Pts())
+        s.SetColor(self.Color())
+        s.SetWidth(self.Width())
+        s.SetOpacity(self.Opacity())
+        s.SetHighlighter(self.Highlighter())
+        return s
+    }
+}
+
+fn NoInkStroke() InkStroke { InkStroke { cell = cells.NullCell<inkStrokeData>() } }
+
+fn inkStrokeFields() inkStrokeData {
+
+    inkStrokeData {
+        pts = cells.Reals()
+        color = "#000000"
+        width = 2.0
+        opacity = 1.0
+        highlighter = false
+    }
+}
+
+fn freshInkStroke() InkStroke {
+
+    InkStroke { cell = cells.NewCell(inkStrokeFields()) }
+}
+
+fn NewInkStroke() InkStroke {
+    const made = freshInkStroke()
+    made
+}
+
+struct inkElementData {
+    strokes cells.List<InkStroke>
+}
+
+struct InkElement implements cells.Handle<InkElement> {
+    base Element
+    cell cells.Cell<inkElementData>
+
+    fn Clone(self) InkElement { InkElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other InkElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Strokes(self) cells.List<InkStroke> { cells.Read(self.cell, fn(data inkElementData) cells.List<InkStroke> { data.strokes.Clone() }) }
+
+    fn SetStrokes(self, value cells.List<InkStroke>) void { self.cell.Edit(fn(&data inkElementData) void capture(value) { data.strokes = value.Clone() }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Ink
+    }
+
+    fn Duplicate(self) Element {
+        const i = NewInkElement()
+        self.base.CopyBase(i.base)
+        for s in self.Strokes().Items() {
+            i.Strokes().Add(s.Duplicate())
+        }
+        return i.base.Clone()
+    }
+
+    fn Fit(self) void {
+        var x1 = numeric.MaxReal()
+        var y1 = numeric.MaxReal()
+        var x2 = -numeric.MaxReal()
+        var y2 = -numeric.MaxReal()
+        for s in self.Strokes().Items() {
+            var i = 0
+            while i + 1 < s.Pts().Size() {
+                x1 = numeric.Min(x1, s.Pts().At(i) - s.Width() / 2.0)
+                y1 = numeric.Min(y1, s.Pts().At(i + 1) - s.Width() / 2.0)
+                x2 = numeric.Max(x2, s.Pts().At(i) + s.Width() / 2.0)
+                y2 = numeric.Max(y2, s.Pts().At(i + 1) + s.Width() / 2.0)
+                i += 2
+            }
+        }
+        if x1 > x2 return
+        self.base.SetGeometry(x1, y1, numeric.Max(x2 - x1, 1.0), numeric.Max(y2 - y1, 1.0))
+    }
+
+    fn MoveBy(self, dx f64, dy f64) void {
+        self.base.ownMoveBy(dx, dy)
+        for s in self.Strokes().Items() {
+            var i = 0
+            while i + 1 < s.Pts().Size() {
+                s.Pts().Set(i, s.Pts().At(i) + dx)
+                s.Pts().Set(i + 1, s.Pts().At(i + 1) + dy)
+                i += 2
+            }
+        }
+    }
+
+    fn ScaleInto(self, nx f64, ny f64, nw f64, nh f64) void {
+        const sx = nw / self.base.W() if self.base.W() > 0.0 else 1.0
+        const sy = nh / self.base.H() if self.base.H() > 0.0 else 1.0
+        for s in self.Strokes().Items() {
+            var i = 0
+            while i + 1 < s.Pts().Size() {
+                s.Pts().Set(i, nx + (s.Pts().At(i) - self.base.X()) * sx)
+                s.Pts().Set(i + 1, ny + (s.Pts().At(i + 1) - self.base.Y()) * sy)
+                i += 2
+            }
+        }
+        self.base.SetGeometry(nx, ny, nw, nh)
+    }
+
+    fn DisplayName(self) String {
+        return self.base.Name() if self.base.Name() != "" else i18n.TrIn("singularity-slides", "Ink")
+    }
+}
+
+fn NoInkElement() InkElement { InkElement { base = NoElement() cell = cells.NullCell<inkElementData>() } }
+
+fn inkElementFields() inkElementData {
+
+    inkElementData {
+        strokes = cells.Handles<InkStroke>()
+    }
+}
+
+fn freshInkElement() InkElement {
+    const cell0 = cells.NewCell(inkElementFields())
+    InkElement { base = Element { cell = cells.NewCell(elementFields()) sort = .InkElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewInkElement() InkElement {
+    const made = freshInkElement()
+    made
+}
+
+struct zoomElementData {
+    zoom ZoomKind
+    targetUid i32
+    sectionId String
+    returnToZoom bool
+    zoomTransition bool
+    transitionDuration f64
+    image values.Octets
+    imageMime String
+    useBackground bool
+}
+
+struct ZoomElement implements cells.Handle<ZoomElement> {
+    base Element
+    cell cells.Cell<zoomElementData>
+
+    fn Clone(self) ZoomElement { ZoomElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other ZoomElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Zoom(self) ZoomKind { cells.Read(self.cell, fn(data zoomElementData) ZoomKind { data.zoom }) }
+
+    fn SetZoom(self, value ZoomKind) void { self.cell.Edit(fn(&data zoomElementData) void capture(value) { data.zoom = value }) }
+
+    fn TargetUid(self) i32 { cells.Read(self.cell, fn(data zoomElementData) i32 { data.targetUid }) }
+
+    fn SetTargetUid(self, value i32) void { self.cell.Edit(fn(&data zoomElementData) void capture(value) { data.targetUid = value }) }
+
+    fn SectionId(self) String { cells.Read(self.cell, fn(data zoomElementData) String { strings.Copy(data.sectionId) }) }
+
+    fn SetSectionId(self, value String) void { self.cell.Edit(fn(&data zoomElementData) void capture(value) { data.sectionId = strings.Copy(value) }) }
+
+    fn ReturnToZoom(self) bool { cells.Read(self.cell, fn(data zoomElementData) bool { data.returnToZoom }) }
+
+    fn SetReturnToZoom(self, value bool) void { self.cell.Edit(fn(&data zoomElementData) void capture(value) { data.returnToZoom = value }) }
+
+    fn ZoomTransition(self) bool { cells.Read(self.cell, fn(data zoomElementData) bool { data.zoomTransition }) }
+
+    fn SetZoomTransition(self, value bool) void { self.cell.Edit(fn(&data zoomElementData) void capture(value) { data.zoomTransition = value }) }
+
+    fn TransitionDuration(self) f64 { cells.Read(self.cell, fn(data zoomElementData) f64 { data.transitionDuration }) }
+
+    fn SetTransitionDuration(self, value f64) void { self.cell.Edit(fn(&data zoomElementData) void capture(value) { data.transitionDuration = value }) }
+
+    fn Image(self) values.Octets { cells.Read(self.cell, fn(data zoomElementData) values.Octets { data.image.Clone() }) }
+
+    fn SetImage(self, value values.Octets) void { self.cell.Edit(fn(&data zoomElementData) void capture(value) { data.image = value.Clone() }) }
+
+    fn ImageMime(self) String { cells.Read(self.cell, fn(data zoomElementData) String { strings.Copy(data.imageMime) }) }
+
+    fn SetImageMime(self, value String) void { self.cell.Edit(fn(&data zoomElementData) void capture(value) { data.imageMime = strings.Copy(value) }) }
+
+    fn UseBackground(self) bool { cells.Read(self.cell, fn(data zoomElementData) bool { data.useBackground }) }
+
+    fn SetUseBackground(self, value bool) void { self.cell.Edit(fn(&data zoomElementData) void capture(value) { data.useBackground = value }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Zoom
+    }
+
+    fn Duplicate(self) Element {
+        const z = NewZoomElement()
+        self.base.CopyBase(z.base)
+        z.SetZoom(self.Zoom())
+        z.SetTargetUid(self.TargetUid())
+        z.SetSectionId(self.SectionId())
+        z.SetReturnToZoom(self.ReturnToZoom())
+        z.SetZoomTransition(self.ZoomTransition())
+        z.SetTransitionDuration(self.TransitionDuration())
+        z.SetImage(self.Image())
+        z.SetImageMime(self.ImageMime())
+        z.SetUseBackground(self.UseBackground())
+        return z.base.Clone()
+    }
+
+    fn Target(self, p Presentation) Slide {
+        if self.Zoom() == ZoomKind.Slide {
+            for s in p.Slides().Items() {
+                if s.Uid() == self.TargetUid() return s.Clone()
+            }
+            return NoSlide()
+        }
+        for s in p.Slides().Items() {
+            if !s.Section().IsNull() && s.Section().IdValue() == self.SectionId() return s.Clone()
+        }
+        return NoSlide()
+    }
+
+    fn DisplayName(self) String {
+        if self.base.Name() != "" return self.base.Name()
+        return i18n.TrIn("singularity-slides", "Slide Zoom") if self.Zoom() == ZoomKind.Slide else i18n.TrIn("singularity-slides", "Section Zoom")
+    }
+}
+
+fn NoZoomElement() ZoomElement { ZoomElement { base = NoElement() cell = cells.NullCell<zoomElementData>() } }
+
+fn zoomElementFields() zoomElementData {
+
+    zoomElementData {
+        zoom = ZoomKind.Slide
+        targetUid = 0
+        sectionId = ""
+        returnToZoom = false
+        zoomTransition = true
+        transitionDuration = 1.0
+        image = values.NoOctets()
+        imageMime = "image/png"
+        useBackground = false
+    }
+}
+
+fn freshZoomElement() ZoomElement {
+    const cell0 = cells.NewCell(zoomElementFields())
+    ZoomElement { base = Element { cell = cells.NewCell(elementFields()) sort = .ZoomElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewZoomElement() ZoomElement {
+    const made = freshZoomElement()
+    made
+}
+
+struct equationElementData {
+    latex String
+    mathml String
+    omml String
+    original ForeignElement
+    originalSig String
+    image values.Octets
+    imageMime String
+    color String
+}
+
+struct EquationElement implements cells.Handle<EquationElement> {
+    base Element
+    cell cells.Cell<equationElementData>
+
+    fn Clone(self) EquationElement { EquationElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other EquationElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Latex(self) String { cells.Read(self.cell, fn(data equationElementData) String { strings.Copy(data.latex) }) }
+
+    fn SetLatex(self, value String) void { self.cell.Edit(fn(&data equationElementData) void capture(value) { data.latex = strings.Copy(value) }) }
+
+    fn Mathml(self) String { cells.Read(self.cell, fn(data equationElementData) String { strings.Copy(data.mathml) }) }
+
+    fn SetMathml(self, value String) void { self.cell.Edit(fn(&data equationElementData) void capture(value) { data.mathml = strings.Copy(value) }) }
+
+    fn Omml(self) String { cells.Read(self.cell, fn(data equationElementData) String { strings.Copy(data.omml) }) }
+
+    fn SetOmml(self, value String) void { self.cell.Edit(fn(&data equationElementData) void capture(value) { data.omml = strings.Copy(value) }) }
+
+    fn Original(self) ForeignElement { cells.Read(self.cell, fn(data equationElementData) ForeignElement { data.original.Clone() }) }
+
+    fn SetOriginal(self, value ForeignElement) void { self.cell.Edit(fn(&data equationElementData) void capture(value) { data.original = value.Clone() }) }
+
+    fn OriginalSig(self) String { cells.Read(self.cell, fn(data equationElementData) String { strings.Copy(data.originalSig) }) }
+
+    fn SetOriginalSig(self, value String) void { self.cell.Edit(fn(&data equationElementData) void capture(value) { data.originalSig = strings.Copy(value) }) }
+
+    fn Image(self) values.Octets { cells.Read(self.cell, fn(data equationElementData) values.Octets { data.image.Clone() }) }
+
+    fn SetImage(self, value values.Octets) void { self.cell.Edit(fn(&data equationElementData) void capture(value) { data.image = value.Clone() }) }
+
+    fn ImageMime(self) String { cells.Read(self.cell, fn(data equationElementData) String { strings.Copy(data.imageMime) }) }
+
+    fn SetImageMime(self, value String) void { self.cell.Edit(fn(&data equationElementData) void capture(value) { data.imageMime = strings.Copy(value) }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data equationElementData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data equationElementData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Equation
+    }
+
+    fn Duplicate(self) Element {
+        const q = NewEquationElement()
+        self.base.CopyBase(q.base)
+        q.SetLatex(self.Latex())
+        q.SetMathml(self.Mathml())
+        q.SetImage(self.Image())
+        q.SetImageMime(self.ImageMime())
+        q.SetColor(self.Color())
+        q.SetOmml(self.Omml())
+        q.SetOriginal(self.Original().Duplicate().AsForeignElement() if !self.Original().IsNull() else NoForeignElement())
+        q.SetOriginalSig(self.OriginalSig())
+        return q.base.Clone()
+    }
+
+    fn DisplayName(self) String {
+        return self.base.Name() if self.base.Name() != "" else i18n.TrIn("singularity-slides", "Equation")
+    }
+}
+
+fn NoEquationElement() EquationElement { EquationElement { base = NoElement() cell = cells.NullCell<equationElementData>() } }
+
+fn equationElementFields() equationElementData {
+
+    equationElementData {
+        latex = ""
+        mathml = ""
+        omml = ""
+        original = NoForeignElement()
+        originalSig = ""
+        image = values.NoOctets()
+        imageMime = "image/svg+xml"
+        color = ""
+    }
+}
+
+fn freshEquationElement() EquationElement {
+    const cell0 = cells.NewCell(equationElementFields())
+    EquationElement { base = Element { cell = cells.NewCell(elementFields()) sort = .EquationElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewEquationElement() EquationElement {
+    const made = freshEquationElement()
+    made
+}
+
+struct model3DElementData {
+    data values.Octets
+    format String
+    rotX f64
+    rotY f64
+    rotZ f64
+    zoom f64
+    preview values.Octets
+    original ForeignElement
+    originalSig String
+}
+
+struct Model3DElement implements cells.Handle<Model3DElement> {
+    base Element
+    cell cells.Cell<model3DElementData>
+
+    fn Clone(self) Model3DElement { Model3DElement { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Model3DElement) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Data(self) values.Octets { cells.Read(self.cell, fn(data model3DElementData) values.Octets { data.data.Clone() }) }
+
+    fn SetData(self, value values.Octets) void { self.cell.Edit(fn(&data model3DElementData) void capture(value) { data.data = value.Clone() }) }
+
+    fn Format(self) String { cells.Read(self.cell, fn(data model3DElementData) String { strings.Copy(data.format) }) }
+
+    fn SetFormat(self, value String) void { self.cell.Edit(fn(&data model3DElementData) void capture(value) { data.format = strings.Copy(value) }) }
+
+    fn RotX(self) f64 { cells.Read(self.cell, fn(data model3DElementData) f64 { data.rotX }) }
+
+    fn SetRotX(self, value f64) void { self.cell.Edit(fn(&data model3DElementData) void capture(value) { data.rotX = value }) }
+
+    fn RotY(self) f64 { cells.Read(self.cell, fn(data model3DElementData) f64 { data.rotY }) }
+
+    fn SetRotY(self, value f64) void { self.cell.Edit(fn(&data model3DElementData) void capture(value) { data.rotY = value }) }
+
+    fn RotZ(self) f64 { cells.Read(self.cell, fn(data model3DElementData) f64 { data.rotZ }) }
+
+    fn SetRotZ(self, value f64) void { self.cell.Edit(fn(&data model3DElementData) void capture(value) { data.rotZ = value }) }
+
+    fn Zoom(self) f64 { cells.Read(self.cell, fn(data model3DElementData) f64 { data.zoom }) }
+
+    fn SetZoom(self, value f64) void { self.cell.Edit(fn(&data model3DElementData) void capture(value) { data.zoom = value }) }
+
+    fn Preview(self) values.Octets { cells.Read(self.cell, fn(data model3DElementData) values.Octets { data.preview.Clone() }) }
+
+    fn SetPreview(self, value values.Octets) void { self.cell.Edit(fn(&data model3DElementData) void capture(value) { data.preview = value.Clone() }) }
+
+    fn Original(self) ForeignElement { cells.Read(self.cell, fn(data model3DElementData) ForeignElement { data.original.Clone() }) }
+
+    fn SetOriginal(self, value ForeignElement) void { self.cell.Edit(fn(&data model3DElementData) void capture(value) { data.original = value.Clone() }) }
+
+    fn OriginalSig(self) String { cells.Read(self.cell, fn(data model3DElementData) String { strings.Copy(data.originalSig) }) }
+
+    fn SetOriginalSig(self, value String) void { self.cell.Edit(fn(&data model3DElementData) void capture(value) { data.originalSig = strings.Copy(value) }) }
+
+    fn Kind(self) ElementKind {
+        return ElementKind.Model3d
+    }
+
+    fn Signature(self) String {
+        return values.General(self.RotX(), 6) + "|" + values.General(self.RotY(), 6) + "|" + values.General(self.RotZ(), 6) + "|" + values.General(self.Zoom(), 6) + "|" + self.Format() + "|" + format.U32(self.Data().Hash() if !self.Data().IsNull() else 0)
+    }
+
+    fn Pristine(self) bool {
+        return !self.Original().IsNull() && self.OriginalSig() != "" && self.OriginalSig() == self.Signature()
+    }
+
+    fn Duplicate(self) Element {
+        const m = NewModel3DElement()
+        self.base.CopyBase(m.base)
+        m.SetData(self.Data())
+        m.SetFormat(self.Format())
+        m.SetRotX(self.RotX())
+        m.SetRotY(self.RotY())
+        m.SetRotZ(self.RotZ())
+        m.SetZoom(self.Zoom())
+        m.SetPreview(self.Preview())
+        m.SetOriginal(self.Original().Duplicate().AsForeignElement() if !self.Original().IsNull() else NoForeignElement())
+        m.SetOriginalSig(self.OriginalSig())
+        return m.base.Clone()
+    }
+
+    fn DisplayName(self) String {
+        return self.base.Name() if self.base.Name() != "" else i18n.TrIn("singularity-slides", "3D Model")
+    }
+}
+
+fn NoModel3DElement() Model3DElement { Model3DElement { base = NoElement() cell = cells.NullCell<model3DElementData>() } }
+
+fn model3DElementFields() model3DElementData {
+
+    model3DElementData {
+        data = values.NoOctets()
+        format = "glb"
+        rotX = 0.0
+        rotY = 0.0
+        rotZ = 0.0
+        zoom = 1.0
+        preview = values.NoOctets()
+        original = NoForeignElement()
+        originalSig = ""
+    }
+}
+
+fn freshModel3DElement() Model3DElement {
+    const cell0 = cells.NewCell(model3DElementFields())
+    Model3DElement { base = Element { cell = cells.NewCell(elementFields()) sort = .Model3DElement(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewModel3DElement() Model3DElement {
+    const made = freshModel3DElement()
+    made
+}

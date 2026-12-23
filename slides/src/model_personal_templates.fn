@@ -1,0 +1,114 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import sit.gio
+import std.text as strings
+
+struct personalTemplatesData {
+    made bool
+}
+
+struct PersonalTemplates implements cells.Handle<PersonalTemplates> {
+    cell cells.Cell<personalTemplatesData>
+
+    fn Clone(self) PersonalTemplates { PersonalTemplates { cell = self.cell.Clone() } }
+
+    fn Same(self, other PersonalTemplates) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoPersonalTemplates() PersonalTemplates { PersonalTemplates { cell = cells.NullCell<personalTemplatesData>() } }
+
+fn personalTemplatesFields() personalTemplatesData {
+
+    personalTemplatesData {
+        made = true
+    }
+}
+
+fn freshPersonalTemplates() PersonalTemplates {
+
+    PersonalTemplates { cell = cells.NewCell(personalTemplatesFields()) }
+}
+
+fn NewPersonalTemplates() PersonalTemplates {
+    const made = freshPersonalTemplates()
+    made
+}
+
+@threadlocal
+var personalTemplatesOverrideDirKept Option<String> = .None
+
+fn PersonalTemplatesOverrideDir() Option<String> { personalTemplatesOverrideDirKept.With(fn(value Option<String>) Option<String> { cells.CopyOption(value) }) }
+
+fn SetPersonalTemplatesOverrideDir(fresh Option<String>) void {
+    personalTemplatesOverrideDirKept.Edit(fn(&value Option<String>) void capture(fresh) { value = cells.CopyOption(fresh) })
+}
+
+fn PersonalTemplatesFolder() String {
+    if !PersonalTemplatesOverrideDir().IsNone() return cells.OrEmpty(PersonalTemplatesOverrideDir())
+    return values.JoinPath([values.UserDataDirectory(), "singularity-slides", "templates"])
+}
+
+fn PersonalTemplatesList() cells.List<String> {
+    const result = cells.Texts()
+    const dirs = cells.Texts()
+    dirs.Add(PersonalTemplatesFolder())
+    if PersonalTemplatesOverrideDir().IsNone() {
+        const t = gio.GetUserSpecialDir(gio.UserDirectory.Templates)
+        if !t.IsNone() && !cells.IsText(t, values.HomeDirectory()) {
+            dirs.Add(cells.OrEmpty(t))
+        }
+    }
+    for dir in dirs.Items() {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = values.OpenFolder(dir) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const d = got.Clone()
+            var n Option<String> = .None
+            while true {
+                n = d.ReadName()
+                if !(!n.IsNone()) break
+                const low = values.Down(cells.OrEmpty(n))
+                if strings.EndsWith(low, ".potx") || strings.EndsWith(low, ".otp") {
+                    result.Add(values.JoinPath([strings.Copy(dir), cells.OrEmpty(n)]))
+                }
+            }
+            break
+        }
+        match failure {
+            Some(raised): {
+                if raised.Matches("GLib.FileError") {
+                } else {
+                }
+            }
+            None: {}
+        }
+    }
+    result.Sort(fn(a String, b String) i32 {
+        strings.Compare(values.Down(values.BaseName(a)), values.Down(values.BaseName(b)))
+    })
+    return result
+}
+
+fn PersonalTemplatesSave(p Presentation, name String) Result<String, values.Fault> {
+    const dir = PersonalTemplatesFolder()
+    discard values.MakeDirectories(dir)
+    var safe = values.Replaced(cells.Strip(name), "/", "-")
+    if safe == "" {
+        safe = i18n.TrIn("singularity-slides", "Template")
+    }
+    const path = values.JoinPath([strings.Copy(dir), safe + ".potx"])
+    const got = DocumentSerializeAs(p, "potx") else fault { return .Err(fault) }
+    const done = values.WriteFile(path, got) else fault { return .Err(fault) }
+    discard done
+    return .Ok(path)
+}

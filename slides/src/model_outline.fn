@@ -1,0 +1,329 @@
+package slides
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+struct outlineItemData {
+    slide i32
+    level i32
+    text String
+    element Element
+    paragraph i32
+}
+
+struct OutlineItem implements cells.Handle<OutlineItem> {
+    cell cells.Cell<outlineItemData>
+
+    fn Clone(self) OutlineItem { OutlineItem { cell = self.cell.Clone() } }
+
+    fn Same(self, other OutlineItem) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Slide(self) i32 { cells.Read(self.cell, fn(data outlineItemData) i32 { data.slide }) }
+
+    fn SetSlide(self, value i32) void { self.cell.Edit(fn(&data outlineItemData) void capture(value) { data.slide = value }) }
+
+    fn Level(self) i32 { cells.Read(self.cell, fn(data outlineItemData) i32 { data.level }) }
+
+    fn SetLevel(self, value i32) void { self.cell.Edit(fn(&data outlineItemData) void capture(value) { data.level = value }) }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data outlineItemData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data outlineItemData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn Element(self) Element { cells.Read(self.cell, fn(data outlineItemData) Element { data.element.Clone() }) }
+
+    fn SetElement(self, value Element) void { self.cell.Edit(fn(&data outlineItemData) void capture(value) { data.element = value.Clone() }) }
+
+    fn Paragraph(self) i32 { cells.Read(self.cell, fn(data outlineItemData) i32 { data.paragraph }) }
+
+    fn SetParagraph(self, value i32) void { self.cell.Edit(fn(&data outlineItemData) void capture(value) { data.paragraph = value }) }
+}
+
+fn NoOutlineItem() OutlineItem { OutlineItem { cell = cells.NullCell<outlineItemData>() } }
+
+fn outlineItemFields() outlineItemData {
+
+    outlineItemData {
+        slide = 0
+        level = 0
+        text = ""
+        element = NoElement()
+        paragraph = 0
+    }
+}
+
+fn freshOutlineItem() OutlineItem {
+
+    OutlineItem { cell = cells.NewCell(outlineItemFields()) }
+}
+
+fn NewOutlineItem(slide i32, level i32, text String, element Element, paragraph i32) OutlineItem {
+    const made = freshOutlineItem()
+    made.SetSlide(slide)
+    made.SetLevel(level)
+    made.SetText(strings.Copy(text))
+    made.SetElement(element.Clone())
+    made.SetParagraph(paragraph)
+    made
+}
+
+struct deckOutlineData {
+    made bool
+}
+
+struct DeckOutline implements cells.Handle<DeckOutline> {
+    cell cells.Cell<deckOutlineData>
+
+    fn Clone(self) DeckOutline { DeckOutline { cell = self.cell.Clone() } }
+
+    fn Same(self, other DeckOutline) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDeckOutline() DeckOutline { DeckOutline { cell = cells.NullCell<deckOutlineData>() } }
+
+fn deckOutlineFields() deckOutlineData {
+
+    deckOutlineData {
+        made = true
+    }
+}
+
+fn freshDeckOutline() DeckOutline {
+
+    DeckOutline { cell = cells.NewCell(deckOutlineFields()) }
+}
+
+fn NewDeckOutline() DeckOutline {
+    const made = freshDeckOutline()
+    made
+}
+
+fn DeckOutlineBodyOf(s Slide) Element {
+    for e in s.Elements().Items() {
+        if e.Placeholder() == PlaceholderKind.Body || e.Placeholder() == PlaceholderKind.Object || e.Placeholder() == PlaceholderKind.Subtitle return e.Clone()
+    }
+    return NoElement()
+}
+
+fn DeckOutlineItems(p Presentation) cells.List<OutlineItem> {
+    const list = cells.Handles<OutlineItem>()
+    var i = 0
+    while i < p.Slides().Size() {
+        const s = p.Slides().At(i)
+        const t = s.Placeholder(PlaceholderKind.Title)
+        list.Add(NewOutlineItem(i, 0, s.Title(), t, 0))
+        const b = DeckOutlineBodyOf(s)
+        if b.IsNull() || b.TextBody().IsNull() {
+            i += 1
+            continue
+        }
+        const body = b.TextBody()
+        var k = 0
+        while k < body.Paragraphs().Size() {
+            const text = cells.Strip(values.Replaced(body.Paragraphs().At(k).Text(), cells.CharText(11), " "))
+            if text == "" && body.Paragraphs().Size() == 1 {
+                k += 1
+                continue
+            }
+            list.Add(NewOutlineItem(i, body.Paragraphs().At(k).Level() + 1, text, b, k))
+            k += 1
+        }
+        i += 1
+    }
+    return list
+}
+
+fn DeckOutlineToText(p Presentation) String {
+    const sb = cells.NewWriter()
+    for it in DeckOutlineItems(p).Items() {
+        var i = 0
+        while i < it.Level() {
+            sb.Append("\t")
+            i += 1
+        }
+        sb.Append(it.Text())
+        sb.Append("\n")
+    }
+    return sb.Text()
+}
+
+fn DeckOutlineRtfEscape(s String) String {
+    const sb = cells.NewWriter()
+    var c u32 = 0
+    var i = 0
+    while cells.NextChar(s, &i, &c) {
+        if c == 92 || c == 123 || c == 125 {
+            sb.AppendChar(92)
+            sb.AppendChar(c)
+        } else {
+            if c < 128 {
+                sb.AppendChar(c)
+            } else {
+                if c < 0x10000 {
+                    var v = values.IntOfU32(c)
+                    if v > 32767 {
+                        v -= 65536
+                    }
+                    sb.Append("\\u" + format.I32(v) + "?")
+                } else {
+                    const u = values.IntOfU32(c) - 0x10000
+                    const hi = 0xD800 + (u >> 10)
+                    const lo = 0xDC00 + (u & 0x3FF)
+                    sb.Append("\\u" + format.I32(hi - 65536) + "?\\u" + format.I32(lo - 65536) + "?")
+                }
+            }
+        }
+    }
+    return sb.Text()
+}
+
+fn DeckOutlineToRtf(p Presentation) String {
+    const sb = cells.NewWriter()
+    sb.Append("{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss ")
+    sb.Append(DeckOutlineRtfEscape(p.Theme().MinorFont()))
+    sb.Append(";}}\n")
+    for it in DeckOutlineItems(p).Items() {
+        if it.Level() == 0 {
+            sb.Append("\\pard\\sb240\\sa60\\b\\fs32 ")
+            sb.Append(DeckOutlineRtfEscape(it.Text() if it.Text() != "" else i18n.Fill1(i18n.TrIn("singularity-slides", "Slide %d"), format.I32(it.Slide() + 1))))
+            sb.Append("\\b0\\par\n")
+        } else {
+            sb.Append("\\pard\\li" + format.I32(360 * it.Level()) + "\\fi-240\\sa40\\fs24 \\bullet\\tab ")
+            sb.Append(DeckOutlineRtfEscape(it.Text()))
+            sb.Append("\\par\n")
+        }
+    }
+    sb.Append("}\n")
+    return sb.Text()
+}
+
+fn DeckOutlineApply(p Presentation, text String) void {
+    const titles = cells.Texts()
+    const bodies = cells.Handles<cells.List<OutlineItem>>()
+    const lines = cells.Split(values.Replaced(text, "\r", ""), "\n", 0)
+    var count = lines.Size()
+    if count > 0 && lines.At(count - 1) == "" {
+        count -= 1
+    }
+    for li in range(0, count, 1) {
+        const line = lines.At(li)
+        if cells.Strip(line) == "" && strings.StartsWith(line, "\t") continue
+        var level = 0
+        while level < cells.Length(line) && cells.ByteAt(line, level) == 9 {
+            level += 1
+        }
+        const content = cells.Strip(cells.Substring(line, level, -1))
+        if level == 0 || titles.Size() == 0 {
+            titles.Add(strings.Copy(content))
+            bodies.Add(cells.Handles<OutlineItem>())
+            continue
+        }
+        bodies.At(bodies.Size() - 1).Add(NewOutlineItem(titles.Size() - 1, level, content, NoElement(), 0))
+    }
+    const master = p.Master()
+    const found = master.LayoutOfKind(LayoutKind.TitleContent)
+    const layout = found.Clone() if !found.IsNull() else master.Layouts().At(0) if master.Layouts().Size() > 0 else NoLayout()
+    for i in range(0, titles.Size(), 1) {
+        const s = p.Slides().At(i) if i < p.Slides().Size() else FactoryAddSlide(p, layout, i)
+        const t = s.Placeholder(PlaceholderKind.Title)
+        if !t.IsNull() && !t.TextBody().IsNull() && s.Title() != titles.At(i) {
+            t.TextBody().SetPlain(titles.At(i))
+        }
+        const b = DeckOutlineBodyOf(s)
+        if b.IsNull() || b.TextBody().IsNull() continue
+        const body = b.TextBody()
+        const cur = cells.NewWriter()
+        for para in body.Paragraphs().Items() {
+            const pt = cells.Strip(values.Replaced(para.Text(), cells.CharText(11), " "))
+            if pt == "" && body.Paragraphs().Size() == 1 continue
+            cur.Append(format.I32(para.Level() + 1) + ":" + pt + "\n")
+        }
+        const want = cells.NewWriter()
+        for it in bodies.At(i).Items() {
+            want.Append(format.I32(it.Level()) + ":" + it.Text() + "\n")
+        }
+        if cur.Text() == want.Text() continue
+        const old = cells.Handles<Paragraph>()
+        old.AddAll(body.Paragraphs())
+        body.Paragraphs().Clear()
+        var k = 0
+        while k < bodies.At(i).Size() {
+            const it2 = bodies.At(i).At(k)
+            var para2 = NoParagraph()
+            if k < old.Size() && cells.Strip(values.Replaced(old.At(k).Text(), cells.CharText(11), " ")) == it2.Text() {
+                para2 = old.At(k)
+            } else {
+                para2 = NewParagraph(it2.Text())
+                if k < old.Size() {
+                    para2.CopyFormat(old.At(k))
+                    if old.At(k).Runs().Size() > 0 {
+                        const r = old.At(k).Runs().At(0).Duplicate()
+                        r.SetText(it2.Text())
+                        para2.Runs().Clear()
+                        para2.Runs().Add(r.Clone())
+                    }
+                }
+            }
+            para2.SetLevel(numeric.ClampInt(it2.Level() - 1, 0, 8))
+            body.Paragraphs().Add(para2.Clone())
+            k += 1
+        }
+        if body.Paragraphs().Size() == 0 {
+            body.Paragraphs().Add(NewParagraph(""))
+        }
+    }
+    while p.Slides().Size() > titles.Size() && p.Slides().Size() > 1 {
+        discard p.Slides().RemoveAt(p.Slides().Size() - 1)
+    }
+}
+
+fn DeckOutlineFromText(text String, template Presentation) Presentation {
+    const p = template.Duplicate()
+    p.Slides().Clear()
+    const master = p.Master()
+    const found = master.LayoutOfKind(LayoutKind.TitleContent)
+    const titleLayout = found.Clone() if !found.IsNull() else master.Layouts().At(0) if master.Layouts().Size() > 0 else NoLayout()
+    var cur = NoSlide()
+    for raw in cells.Split(text, "\n", 0).Items() {
+        const line = values.Replaced(raw, "\r", "")
+        if cells.Strip(line) == "" continue
+        var level = 0
+        while level < cells.Length(line) && cells.ByteAt(line, level) == 9 {
+            level += 1
+        }
+        const content = cells.Strip(cells.Substring(line, level, -1))
+        if level == 0 || cur.IsNull() {
+            cur = FactoryAddSlide(p, titleLayout, p.Slides().Size())
+            const t = cur.Placeholder(PlaceholderKind.Title)
+            if !t.IsNull() && !t.TextBody().IsNull() {
+                t.TextBody().SetPlain(content)
+            }
+            continue
+        }
+        const b = DeckOutlineBodyOf(cur)
+        if b.IsNull() || b.TextBody().IsNull() continue
+        const body = b.TextBody()
+        if body.IsEmpty() {
+            body.Paragraphs().Clear()
+        }
+        const para = NewParagraph(content)
+        para.SetLevel(numeric.ClampInt(level - 1, 0, 8))
+        body.Paragraphs().Add(para.Clone())
+    }
+    if p.Slides().Size() == 0 {
+        discard FactoryAddSlide(p, titleLayout, 0)
+    }
+    return p
+}

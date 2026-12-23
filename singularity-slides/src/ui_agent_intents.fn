@@ -244,12 +244,8 @@ fn SlidesIntentsOutline(w SlidesWindow) jsondoc.Node {
 }
 
 fn SlidesIntentsAddImage(w SlidesWindow, path String) Result<bool, values.Fault> {
-    var data = values.NoOctets()
-    const got = values.ReadFile(path) else fault { return .Err(fault) }
-    data = got.Clone()
-    var uncertain = false
-    const found = gio.ContentTypeGetMimeType(platform.GuessContentType(path, data))
-    const mime = strings.Copy(found) if !false else "image/png"
+    const data = values.ReadFile(path) else fault { return .Err(fault) }
+    const mime = gio.ContentTypeGetMimeType(platform.GuessContentType(path, data))
     if !strings.StartsWith(mime, "image/") {
         return .Err(values.NewFault("GLib.IOError.INVALID_DATA", path + " is not an image"))
     }

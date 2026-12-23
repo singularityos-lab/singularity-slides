@@ -237,120 +237,135 @@ fn DesignIdeasSuggest(p Presentation, src Slide) cells.List<DesignIdea> {
             ideas.Add(NewDesignIdea(i18n.TrIn("singularity-slides", "Picture Gallery"), s))
         }
     }
-    if true {
-        const s = src.DuplicateExact()
-        DesignIdeasClearBands(s)
-        const found2 = s.Placeholder(PlaceholderKind.Title)
-        const t = found2.Clone() if !found2.IsNull() else s.Placeholder(PlaceholderKind.CenterTitle)
-        const b = DeckOutlineBodyOf(s)
-        s.Elements().Insert(0, DesignIdeasBand(p, 0.0, 0.0, w, h * 0.26, "accent1", 1.0).Base.Clone())
-        if !t.IsNull() {
-            DesignIdeasPlace(t, m, h * 0.04, w - 2.0 * m, h * 0.18)
-            DesignIdeasSetTextColor(t, "lt1")
-        }
-        if !visual.IsNull() && !b.IsNull() && hasBody {
-            DesignIdeasPlace(b, m, h * 0.32, w * 0.46 - m, h * 0.6)
-            const vis = s.Find(visual.IdValue())
-            if vis.IsImageElement() {
-                DesignIdeasCover(vis.AsImageElement(), w * 0.52, h * 0.32, w * 0.48 - m, h * 0.6)
-            } else {
-                if !vis.IsNull() {
-                    DesignIdeasPlace(vis, w * 0.52, h * 0.32, w * 0.48 - m, h * 0.6)
-                }
-            }
-        } else {
-            if !visual.IsNull() {
-                const vis = s.Find(visual.IdValue())
-                if vis.IsImageElement() {
-                    DesignIdeasCover(vis.AsImageElement(), m, h * 0.3, w - 2.0 * m, h * 0.64)
-                } else {
-                    if !vis.IsNull() {
-                        DesignIdeasPlace(vis, m, h * 0.3, w - 2.0 * m, h * 0.64)
-                    }
-                }
-            } else {
-                if !b.IsNull() {
-                    DesignIdeasPlace(b, m, h * 0.32, w - 2.0 * m, h * 0.6)
-                }
-            }
-        }
-        ideas.Add(NewDesignIdea(i18n.TrIn("singularity-slides", "Accent Title Band"), s))
-    }
-    if true {
-        const s = src.DuplicateExact()
-        DesignIdeasClearBands(s)
-        const found2 = s.Placeholder(PlaceholderKind.Title)
-        const t = found2.Clone() if !found2.IsNull() else s.Placeholder(PlaceholderKind.CenterTitle)
-        const b = DeckOutlineBodyOf(s)
-        s.Elements().Insert(0, DesignIdeasBand(p, 0.0, 0.0, w * 0.36, h, "accent1", 1.0).Base.Clone())
-        if !t.IsNull() {
-            DesignIdeasPlace(t, m * 0.8, h * 0.1, w * 0.36 - 1.6 * m, h * 0.8)
-            DesignIdeasSetTextColor(t, "lt1")
-            if !t.TextBody().IsNull() {
-                t.TextBody().SetAnchor(TextAnchor.Middle)
-            }
-        }
-        if !b.IsNull() {
-            DesignIdeasPlace(b, w * 0.36 + m, h * 0.12, w * 0.64 - 2.0 * m, h * 0.76)
-        }
-        if !visual.IsNull() && !b.IsNull() && hasBody {
-            DesignIdeasPlace(b, w * 0.36 + m, h * 0.08, w * 0.64 - 2.0 * m, h * 0.4)
-            const vis = s.Find(visual.IdValue())
-            if vis.IsImageElement() {
-                DesignIdeasCover(vis.AsImageElement(), w * 0.36 + m, h * 0.5, w * 0.64 - 2.0 * m, h * 0.42)
-            } else {
-                if !vis.IsNull() {
-                    DesignIdeasPlace(vis, w * 0.36 + m, h * 0.5, w * 0.64 - 2.0 * m, h * 0.42)
-                }
-            }
-        } else {
-            if !visual.IsNull() {
-                const vis = s.Find(visual.IdValue())
-                if vis.IsImageElement() {
-                    DesignIdeasCover(vis.AsImageElement(), w * 0.36 + m, h * 0.1, w * 0.64 - 2.0 * m, h * 0.8)
-                } else {
-                    if !vis.IsNull() {
-                        DesignIdeasPlace(vis, w * 0.36 + m, h * 0.1, w * 0.64 - 2.0 * m, h * 0.8)
-                    }
-                }
-            }
-        }
-        ideas.Add(NewDesignIdea(i18n.TrIn("singularity-slides", "Side Panel"), s))
-    }
-    if true {
-        const s = src.DuplicateExact()
-        DesignIdeasClearBands(s)
-        const found2 = s.Placeholder(PlaceholderKind.Title)
-        const t = found2.Clone() if !found2.IsNull() else s.Placeholder(PlaceholderKind.CenterTitle)
-        const b = DeckOutlineBodyOf(s)
-        s.Elements().Insert(0, DesignIdeasBand(p, m, h * 0.3, w * 0.012, h * 0.4, "accent2", 1.0).Base.Clone())
-        if !t.IsNull() {
-            DesignIdeasPlace(t, m * 1.8, h * 0.24, w - 3.6 * m, h * 0.3)
-        }
-        if !b.IsNull() {
-            DesignIdeasPlace(b, m * 1.8, h * 0.56, w - 3.6 * m, h * 0.36)
-        }
-        if !visual.IsNull() {
-            const vis = s.Find(visual.IdValue())
-            if !t.IsNull() {
-                DesignIdeasPlace(t, m * 1.8, h * 0.24, w * 0.5 - 2.4 * m, h * 0.3)
-            }
-            if !b.IsNull() {
-                DesignIdeasPlace(b, m * 1.8, h * 0.56, w * 0.5 - 2.4 * m, h * 0.36)
-            }
-            if vis.IsImageElement() {
-                DesignIdeasCover(vis.AsImageElement(), w * 0.55, h * 0.12, w * 0.45 - m, h * 0.76)
-            } else {
-                if !vis.IsNull() {
-                    DesignIdeasPlace(vis, w * 0.55, h * 0.12, w * 0.45 - m, h * 0.76)
-                }
-            }
-        }
-        ideas.Add(NewDesignIdea(i18n.TrIn("singularity-slides", "Quiet Accent"), s))
-    }
+    ideas.Add(designIdeasTitleBand(p, src, visual, hasBody))
+    ideas.Add(designIdeasSidePanel(p, src, visual, hasBody))
+    ideas.Add(designIdeasQuietAccent(p, src, visual))
     return ideas
 }
 
 fn DesignIdeasVisIsImage(e Element) bool {
     return e.IsImageElement()
+}
+
+fn designIdeasTitleBand(p Presentation, src Slide, visual Element, hasBody bool) DesignIdea {
+    const w = p.Width()
+    const h = p.Height()
+    const m = w * 0.05
+    const s = src.DuplicateExact()
+    DesignIdeasClearBands(s)
+    const found2 = s.Placeholder(PlaceholderKind.Title)
+    const t = found2.Clone() if !found2.IsNull() else s.Placeholder(PlaceholderKind.CenterTitle)
+    const b = DeckOutlineBodyOf(s)
+    s.Elements().Insert(0, DesignIdeasBand(p, 0.0, 0.0, w, h * 0.26, "accent1", 1.0).Base.Clone())
+    if !t.IsNull() {
+        DesignIdeasPlace(t, m, h * 0.04, w - 2.0 * m, h * 0.18)
+        DesignIdeasSetTextColor(t, "lt1")
+    }
+    if !visual.IsNull() && !b.IsNull() && hasBody {
+        DesignIdeasPlace(b, m, h * 0.32, w * 0.46 - m, h * 0.6)
+        const vis = s.Find(visual.IdValue())
+        if vis.IsImageElement() {
+            DesignIdeasCover(vis.AsImageElement(), w * 0.52, h * 0.32, w * 0.48 - m, h * 0.6)
+        } else {
+            if !vis.IsNull() {
+                DesignIdeasPlace(vis, w * 0.52, h * 0.32, w * 0.48 - m, h * 0.6)
+            }
+        }
+    } else {
+        if !visual.IsNull() {
+            const vis = s.Find(visual.IdValue())
+            if vis.IsImageElement() {
+                DesignIdeasCover(vis.AsImageElement(), m, h * 0.3, w - 2.0 * m, h * 0.64)
+            } else {
+                if !vis.IsNull() {
+                    DesignIdeasPlace(vis, m, h * 0.3, w - 2.0 * m, h * 0.64)
+                }
+            }
+        } else {
+            if !b.IsNull() {
+                DesignIdeasPlace(b, m, h * 0.32, w - 2.0 * m, h * 0.6)
+            }
+        }
+    }
+    NewDesignIdea(i18n.TrIn("singularity-slides", "Accent Title Band"), s)
+}
+
+fn designIdeasSidePanel(p Presentation, src Slide, visual Element, hasBody bool) DesignIdea {
+    const w = p.Width()
+    const h = p.Height()
+    const m = w * 0.05
+    const s = src.DuplicateExact()
+    DesignIdeasClearBands(s)
+    const found2 = s.Placeholder(PlaceholderKind.Title)
+    const t = found2.Clone() if !found2.IsNull() else s.Placeholder(PlaceholderKind.CenterTitle)
+    const b = DeckOutlineBodyOf(s)
+    s.Elements().Insert(0, DesignIdeasBand(p, 0.0, 0.0, w * 0.36, h, "accent1", 1.0).Base.Clone())
+    if !t.IsNull() {
+        DesignIdeasPlace(t, m * 0.8, h * 0.1, w * 0.36 - 1.6 * m, h * 0.8)
+        DesignIdeasSetTextColor(t, "lt1")
+        if !t.TextBody().IsNull() {
+            t.TextBody().SetAnchor(TextAnchor.Middle)
+        }
+    }
+    if !b.IsNull() {
+        DesignIdeasPlace(b, w * 0.36 + m, h * 0.12, w * 0.64 - 2.0 * m, h * 0.76)
+    }
+    if !visual.IsNull() && !b.IsNull() && hasBody {
+        DesignIdeasPlace(b, w * 0.36 + m, h * 0.08, w * 0.64 - 2.0 * m, h * 0.4)
+        const vis = s.Find(visual.IdValue())
+        if vis.IsImageElement() {
+            DesignIdeasCover(vis.AsImageElement(), w * 0.36 + m, h * 0.5, w * 0.64 - 2.0 * m, h * 0.42)
+        } else {
+            if !vis.IsNull() {
+                DesignIdeasPlace(vis, w * 0.36 + m, h * 0.5, w * 0.64 - 2.0 * m, h * 0.42)
+            }
+        }
+    } else {
+        if !visual.IsNull() {
+            const vis = s.Find(visual.IdValue())
+            if vis.IsImageElement() {
+                DesignIdeasCover(vis.AsImageElement(), w * 0.36 + m, h * 0.1, w * 0.64 - 2.0 * m, h * 0.8)
+            } else {
+                if !vis.IsNull() {
+                    DesignIdeasPlace(vis, w * 0.36 + m, h * 0.1, w * 0.64 - 2.0 * m, h * 0.8)
+                }
+            }
+        }
+    }
+    NewDesignIdea(i18n.TrIn("singularity-slides", "Side Panel"), s)
+}
+
+fn designIdeasQuietAccent(p Presentation, src Slide, visual Element) DesignIdea {
+    const w = p.Width()
+    const h = p.Height()
+    const m = w * 0.05
+    const s = src.DuplicateExact()
+    DesignIdeasClearBands(s)
+    const found2 = s.Placeholder(PlaceholderKind.Title)
+    const t = found2.Clone() if !found2.IsNull() else s.Placeholder(PlaceholderKind.CenterTitle)
+    const b = DeckOutlineBodyOf(s)
+    s.Elements().Insert(0, DesignIdeasBand(p, m, h * 0.3, w * 0.012, h * 0.4, "accent2", 1.0).Base.Clone())
+    if !t.IsNull() {
+        DesignIdeasPlace(t, m * 1.8, h * 0.24, w - 3.6 * m, h * 0.3)
+    }
+    if !b.IsNull() {
+        DesignIdeasPlace(b, m * 1.8, h * 0.56, w - 3.6 * m, h * 0.36)
+    }
+    if !visual.IsNull() {
+        const vis = s.Find(visual.IdValue())
+        if !t.IsNull() {
+            DesignIdeasPlace(t, m * 1.8, h * 0.24, w * 0.5 - 2.4 * m, h * 0.3)
+        }
+        if !b.IsNull() {
+            DesignIdeasPlace(b, m * 1.8, h * 0.56, w * 0.5 - 2.4 * m, h * 0.36)
+        }
+        if vis.IsImageElement() {
+            DesignIdeasCover(vis.AsImageElement(), w * 0.55, h * 0.12, w * 0.45 - m, h * 0.76)
+        } else {
+            if !vis.IsNull() {
+                DesignIdeasPlace(vis, w * 0.55, h * 0.12, w * 0.45 - m, h * 0.76)
+            }
+        }
+    }
+    NewDesignIdea(i18n.TrIn("singularity-slides", "Quiet Accent"), s)
 }

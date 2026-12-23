@@ -111,7 +111,9 @@ fn LanguageToolsThesaurus(win SlidesWindow) void {
         while true {
             c = results.GetFirstChild()
             if !(!c.IsNone()) break
-            results.Remove(values.Must(c))
+            const gone = values.Must(c)
+            results.Remove(gone)
+            sit.ReleaseWidget(gone)
         }
         const w = cells.Strip(entry.Entry.GetText())
         if w == "" return

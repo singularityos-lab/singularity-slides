@@ -2281,7 +2281,9 @@ struct PresenterWindow implements cells.Handle<PresenterWindow> {
         while true {
             child = self.Grid().GetFirstChild()
             if !(!child.IsNone()) break
-            self.Grid().Remove(values.Must(child))
+            const gone = values.Must(child)
+            self.Grid().Remove(gone)
+            sit.ReleaseWidget(gone)
         }
         const pres = self.Slideshow().Pres()
         var i = 0

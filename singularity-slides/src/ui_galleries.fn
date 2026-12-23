@@ -449,7 +449,9 @@ fn GalleriesIcons(win SlidesWindow, chosen IconChosen) void {
         while true {
             child = flow.GetFirstChild()
             if !(!child.IsNone()) break
-            flow.Remove(values.Must(child))
+            const gone = values.Must(child)
+            flow.Remove(gone)
+            sit.ReleaseWidget(gone)
         }
         const q = cells.Strip(values.Down(search.GetText()))
         shown2.Set(0)
@@ -591,7 +593,9 @@ fn GalleriesStock(win SlidesWindow, chosen ImageChosen) void {
         while true {
             child = flow.GetFirstChild()
             if !(!child.IsNone()) break
-            flow.Remove(values.Must(child))
+            const gone = values.Must(child)
+            flow.Remove(gone)
+            sit.ReleaseWidget(gone)
         }
         const q = cells.Strip(values.Down(search.GetText()))
         var shown = 0

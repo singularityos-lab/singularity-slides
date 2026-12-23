@@ -523,7 +523,9 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
         while true {
             child = self.RecentList().GetFirstChild()
             if !(!child.IsNone()) break
-            self.RecentList().Remove(values.Must(child))
+            const gone = values.Must(child)
+            self.RecentList().Remove(gone)
+            sit.ReleaseWidget(gone)
         }
         const items = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value.Copy() }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { left.Uri == right.Uri })
         if sinty.FileHistoryEnabled() {
@@ -794,6 +796,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
         discard pop.OnClosed(fn() void capture(pop) {
             discard sit.AddIdle(200, fn() bool capture(pop) {
                 pop.Unparent()
+                sit.ReleaseWidget(pop)
                 return false
             })
         })
@@ -1754,9 +1757,8 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             return
         }
         const source = NewSlidesPrintSource(self.Doc().Pres(), SlidesWindowBaseName(self.Doc(), i18n.TrIn("singularity-slides", "Presentation")), self.Doc().CurrentSlide())
-        const found = self.App().base().Native.GetApplicationId()
-        const found2 = printing.PresetStoreGetDefault().LastUsed(strings.Copy(found) if !false else "dev.sinty.slides")
-        const options = found2.Clone() if !found2.IsNull() else printing.NewJobOptions()
+        const last = printing.PresetStoreGetDefault().LastUsed(self.App().base().Native.GetApplicationId())
+        const options = last.Clone() if !last.IsNull() else printing.NewJobOptions()
         options.SetLandscape(self.Doc().Pres().Width() >= self.Doc().Pres().Height())
         const owner = self.Clone()
         const source2 = source.Clone()
@@ -6202,8 +6204,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
             }
             None: {}
         }
-        const found = self.base().Window.GetTitle()
-        const t = values.NewTextVar(strings.Copy(found) if !false else "")
+        const t = values.NewTextVar(self.base().Window.GetTitle())
         if t.Get() == "" {
             t.Set(i18n.TrIn("singularity-slides", "Presentation"))
         }
@@ -6476,6 +6477,7 @@ fn SlidesWindowPopupMenu(menu sinty.ContextMenu) void {
     discard menu.Popover.OnClosed(fn() void capture(menu) {
         discard sit.AddIdle(200, fn() bool capture(menu) {
             menu.Popover.Unparent()
+            sit.ReleaseWidget(menu.Popover)
             return false
         })
     })

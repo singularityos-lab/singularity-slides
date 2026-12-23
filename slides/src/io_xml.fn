@@ -195,9 +195,7 @@ fn XmlInRequiresPrefixes(n xmldoc.Node, outSet cells.Set<String>) void {
 
 fn XmlInText(n xmldoc.Node) String {
     if n.IsNull() return ""
-    const c = n.Content()
-    const found = strings.Copy(c)
-    return strings.Copy(found) if !false else ""
+    n.Content()
 }
 
 struct xmlOutData {

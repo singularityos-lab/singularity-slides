@@ -66,7 +66,9 @@ struct CommentsPanel implements cells.Handle<CommentsPanel> {
         while true {
             child = self.Content().GetFirstChild()
             if !(!child.IsNone()) break
-            self.Content().Remove(values.Must(child))
+            const gone = values.Must(child)
+            self.Content().Remove(gone)
+            sit.ReleaseWidget(gone)
         }
         const slide = self.Win().Canvas().Slide()
         if self.Win().Doc().IsNull() || slide.IsNull() return

@@ -124,10 +124,10 @@ struct TextEditor implements cells.Handle<TextEditor> {
         self.SetTyping(engine.NoTextRun())
         self.base().SetWrapMode(sit.WrapMode.WordChar if body.Wrap() else sit.WrapMode.None)
         self.base().GetBuffer().SetEnableUndo(false)
-        const dead = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
+        const dead = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
         const dead2 = dead.Clone()
         self.base().GetBuffer().GetTagTable().Foreach(fn(t sit.TextTag) void capture($dead2) {
-            if !false && (strings.StartsWith(t.GetName(), "para|") || TextEditorIsRunTag(.Some(t.GetName()))) {
+            if strings.StartsWith(t.GetName(), "para|") || TextEditorIsRunTag(.Some(t.GetName())) {
                 dead2.Add(t)
             }
         })
@@ -153,10 +153,10 @@ struct TextEditor implements cells.Handle<TextEditor> {
         const original = self.Source()
         self.SetScale(newScale)
         const keepTyping = self.Typing()
-        const dead = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
+        const dead = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
         const dead2 = dead.Clone()
         self.base().GetBuffer().GetTagTable().Foreach(fn(t sit.TextTag) void capture($dead2) {
-            if !false && (strings.StartsWith(t.GetName(), "para|") || TextEditorIsRunTag(.Some(t.GetName()))) {
+            if strings.StartsWith(t.GetName(), "para|") || TextEditorIsRunTag(.Some(t.GetName())) {
                 dead2.Add(t)
             }
         })
@@ -350,7 +350,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
     fn ParaAt(self, lineStart sit.TextIter) engine.Paragraph {
         const each = values.Shared<sit.TextTag>(sit.TextIterTags(lineStart), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
         for t in each.Items() {
-            if !false && strings.StartsWith(t.GetName(), "para|") return TextEditorParsePara(t.GetName())
+            if strings.StartsWith(t.GetName(), "para|") return TextEditorParsePara(t.GetName())
         }
         if sit.TextIterIsEnd(lineStart) return self.LastFormat().Duplicate()
         var prev = lineStart
@@ -359,7 +359,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
         if step.Done {
             const each2 = values.Shared<sit.TextTag>(sit.TextIterTags(prev), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
             for t2 in each2.Items() {
-                if !false && strings.StartsWith(t2.GetName(), "para|") return TextEditorParsePara(t2.GetName())
+                if strings.StartsWith(t2.GetName(), "para|") return TextEditorParsePara(t2.GetName())
             }
         }
         return self.LastFormat().Duplicate()
@@ -458,7 +458,6 @@ struct TextEditor implements cells.Handle<TextEditor> {
         }
         const each = values.Shared<sit.TextTag>(sit.TextIterTags(probe), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
         for t in each.Items() {
-            if false continue
             if strings.StartsWith(t.GetName(), "para|") || TextEditorIsRunTag(.Some(t.GetName())) && !strings.StartsWith(t.GetName(), "field:") && !strings.StartsWith(t.GetName(), "link:") {
                 self.Pending().Add(t)
             }
@@ -491,7 +490,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
         start = step.At
         const each = values.Shared<sit.TextTag>(sit.TextIterTags(start), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
         for t in each.Items() {
-            if !false && (TextEditorIsRunTag(.Some(t.GetName())) || strings.StartsWith(t.GetName(), "para|")) {
+            if TextEditorIsRunTag(.Some(t.GetName())) || strings.StartsWith(t.GetName(), "para|") {
                 sit.TextBufferRemoveTag(self.base().GetBuffer(), t, start, pos)
             }
         }
@@ -595,7 +594,7 @@ struct TextEditor implements cells.Handle<TextEditor> {
             var e = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
             s = sit.TextBufferIterAtOffset(self.base().GetBuffer(), offsets.At(i))
             e = sit.TextBufferIterAtOffset(self.base().GetBuffer(), offsets.At(i + 1))
-            const remove = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
+            const remove = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
             var probe = s
             while sit.TextIterCompare(probe, e) < 0 {
                 const each = values.Shared<sit.TextTag>(sit.TextIterTags(probe), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
@@ -653,12 +652,12 @@ struct TextEditor implements cells.Handle<TextEditor> {
             if sit.TextIterCompare(e, s) == 0 || ln == self.base().GetBuffer().GetLineCount() - 1 {
                 e = sit.TextBufferIterAtOffset(self.base().GetBuffer(), -1)
             }
-            const remove = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
+            const remove = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
             var probe = s
             while sit.TextIterCompare(probe, e) < 0 {
                 const each = values.Shared<sit.TextTag>(sit.TextIterTags(probe), fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
                 for t in each.Items() {
-                    if !false && strings.StartsWith(t.GetName(), "para|") && !remove.Contains(t) {
+                    if strings.StartsWith(t.GetName(), "para|") && !remove.Contains(t) {
                         remove.Add(t)
                     }
                 }
@@ -800,7 +799,7 @@ fn textEditorFields() textEditorData {
         scale = 0.0
         fontScale = 0.0
         typing = engine.NoTextRun()
-        pending = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
+        pending = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.Identity() == right.Identity() })
         loading = false
         lastFormat = engine.NewParagraph("")
         boldDefault = false

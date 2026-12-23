@@ -359,7 +359,9 @@ struct ChartDataEditor implements cells.Handle<ChartDataEditor> {
         while true {
             child = self.Grid().GetFirstChild()
             if !(!child.IsNone()) break
-            self.Grid().Remove(values.Must(child))
+            const gone = values.Must(child)
+            self.Grid().Remove(gone)
+            sit.ReleaseWidget(gone)
         }
         self.SetCells(values.NewGrid<Option<sit.Entry>>(entryCells(), self.Cats().Size() + 1, self.Series().Size() + 1, .None))
         const corner = sit.NewLabel(i18n.TrIn("singularity-slides", "Category"))
@@ -1230,7 +1232,9 @@ fn DialogsSpelling(win SlidesWindow) void {
         while true {
             child = list.GetFirstChild()
             if !(!child.IsNone()) break
-            list.Remove(values.Must(child))
+            const gone = values.Must(child)
+            list.Remove(gone)
+            sit.ReleaseWidget(gone)
         }
         if current3.Get().IsNull() {
             word.SetLabel(i18n.TrIn("singularity-slides", "Spelling Check Complete"))

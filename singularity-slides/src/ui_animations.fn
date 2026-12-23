@@ -187,7 +187,9 @@ struct AnimationPanel implements cells.Handle<AnimationPanel> {
         while true {
             child = self.Content().GetFirstChild()
             if !(!child.IsNone()) break
-            self.Content().Remove(values.Must(child))
+            const gone = values.Must(child)
+            self.Content().Remove(gone)
+            sit.ReleaseWidget(gone)
         }
         self.SetTimeline(.None)
         const doc = self.Win().Doc()
@@ -1477,6 +1479,7 @@ fn AnimationPanelGallery(anchor sit.WidgetRef, sections cells.List<String>, labe
     discard pop.OnClosed(fn() void capture(pop) {
         discard sit.AddIdle(200, fn() bool capture(pop) {
             pop.Unparent()
+            sit.ReleaseWidget(pop)
             return false
         })
     })

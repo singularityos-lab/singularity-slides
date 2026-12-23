@@ -423,7 +423,9 @@ struct SlidesSidebar implements cells.Handle<SlidesSidebar> {
         while true {
             child = self.List().GetFirstChild()
             if !(!child.IsNone()) break
-            self.List().Remove(values.Must(child))
+            const gone = values.Must(child)
+            self.List().Remove(gone)
+            sit.ReleaseWidget(gone)
         }
         self.Rows().Clear()
     }
@@ -824,7 +826,9 @@ struct SorterView implements cells.Handle<SorterView> {
         while true {
             child = self.Flow().GetFirstChild()
             if !(!child.IsNone()) break
-            self.Flow().Remove(values.Must(child))
+            const gone = values.Must(child)
+            self.Flow().Remove(gone)
+            sit.ReleaseWidget(gone)
         }
         var i = 0
         while i < p.Slides().Size() {

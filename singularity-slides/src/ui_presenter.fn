@@ -2290,7 +2290,8 @@ struct PresenterWindow implements cells.Handle<PresenterWindow> {
         while i < pres.Slides().Size() {
             const s = pres.Slides().At(i)
             const surf = self.Renderer().Thumbnail(pres, s, 220)
-            const pic = sit.NewPictureForPaintable(ThumbCacheTextureOf(surf))
+            const pic = sit.NewPicture()
+            ShowTexture(pic, ThumbCacheTextureOf(surf))
             pic.SetCanShrink(true)
             pic.SetSizeRequest(200, values.IntOfF64(200.0 * pres.Height() / pres.Width()))
             const btn = sit.NewButton()
@@ -2374,7 +2375,7 @@ struct PresenterWindow implements cells.Handle<PresenterWindow> {
             self.Renderer().SetStates(fp.FinalStates())
             self.Renderer().DrawSlide(cr, self.Slideshow().Pres(), next)
             self.Renderer().SetStates(cells.NullMap<i32, engine.ElementState>())
-            self.NextPic().SetPaintable(ThumbCacheTextureOf(surf))
+            ShowTexture(self.NextPic(), ThumbCacheTextureOf(surf))
             const title = next.Title()
             self.NextLabel().SetLabel(strings.Copy(title) if title != "" else i18n.Fill1(i18n.TrIn("singularity-slides", "Slide %d"), format.I32(self.Slideshow().Pres().Slides().IndexOf(next) + 1)))
         } else {

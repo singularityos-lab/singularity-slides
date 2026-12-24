@@ -723,7 +723,7 @@ struct Inspector implements cells.Handle<Inspector> {
             b.SetTooltipText(preset.Name())
             const vb = sit.NewBox(sit.Orientation.Vertical, 4)
             const pic = sit.NewPicture()
-            pic.SetPaintable(self.ThemePreview(preset))
+            ShowTexture(pic, self.ThemePreview(preset))
             pic.SetCanShrink(true)
             pic.SetSizeRequest(120, 68)
             vb.Append(pic)

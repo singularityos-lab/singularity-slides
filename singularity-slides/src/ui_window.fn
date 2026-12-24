@@ -6571,7 +6571,10 @@ fn slidesWindows() cells.List<SlidesWindow> { openSlidesWindows.With(fn(kept cel
 fn rememberSlidesWindow(window SlidesWindow) void {
     slidesWindows().Add(window.Clone())
     const kept = window.Clone()
-    discard window.base().Window.OnDestroy(fn() void capture($kept) { discard slidesWindows().Remove(kept) })
+    discard window.base().Window.OnDestroy(fn() void capture($kept) {
+        discard slidesWindows().Remove(kept)
+        if !kept.Sidebar().IsNull() { kept.Sidebar().Thumbs().Clear() }
+    })
 }
 
 /// The presentation window behind a native window, or nothing.

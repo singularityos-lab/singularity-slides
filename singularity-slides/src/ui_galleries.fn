@@ -378,7 +378,8 @@ fn GalleriesSmartart(win SlidesWindow, chosen LayoutChosen) void {
             const b = sit.NewButton()
             b.AddCssClass("flat")
             const v = sit.NewBox(sit.Orientation.Vertical, 4)
-            const pic = sit.NewPictureForPaintable(ThumbCacheTextureOf(GalleriesDiagramPreview(win.Doc().Pres(), l, 150, 100)))
+            const pic = sit.NewPicture()
+            ShowTexture(pic, ThumbCacheTextureOf(GalleriesDiagramPreview(win.Doc().Pres(), l, 150, 100)))
             pic.SetSizeRequest(150, 100)
             pic.SetCanShrink(false)
             v.Append(pic)
@@ -618,7 +619,7 @@ fn GalleriesStock(win SlidesWindow, chosen ImageChosen) void {
                     break
                 }
                 const pb = got.Clone()
-                pic.SetPaintable(pb.Surface().Texture())
+                ShowTexture(pic, pb.Surface().Texture())
                 break
             }
             match failure {

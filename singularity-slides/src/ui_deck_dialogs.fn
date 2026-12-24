@@ -990,7 +990,7 @@ fn DeckDialogsVersions(win SlidesWindow) void {
             thumb.SetCanShrink(true)
             thumb.SetSizeRequest(96, 54)
             const surf = engine.NewRenderer().Thumbnail(pres, pres.Slides().At(0), 192)
-            thumb.SetPaintable(ThumbCacheTextureOf(surf))
+            ShowTexture(thumb, ThumbCacheTextureOf(surf))
             row.AddPrefix(thumb)
         }
         const open = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Open"))
@@ -1132,7 +1132,7 @@ fn DeckDialogsDesigner(win SlidesWindow) void {
         const pic = sit.NewPicture()
         pic.SetCanShrink(true)
         pic.SetSizeRequest(240, 135)
-        pic.SetPaintable(ThumbCacheTextureOf(engine.NewRenderer().Thumbnail(win.Doc().Pres(), idea.Slide(), 480)))
+        ShowTexture(pic, ThumbCacheTextureOf(engine.NewRenderer().Thumbnail(win.Doc().Pres(), idea.Slide(), 480)))
         pic.AddCssClass("slides-thumb")
         v.Append(pic)
         const l = sit.NewLabel(idea.Name())

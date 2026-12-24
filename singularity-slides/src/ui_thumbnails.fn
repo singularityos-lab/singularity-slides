@@ -98,12 +98,16 @@ struct ThumbCache implements cells.Handle<ThumbCache> {
             }
         }
         for k2 in dead.Items() {
+            const gone = self.Cache().Get(k2)
             discard self.Cache().Unset(k2)
+            cells.Look<sit.Texture>(gone, fn(texture sit.Texture) void { sit.ReleasePaintable(texture) })
         }
     }
 
     fn Clear(self) void {
+        const gone = self.Cache().Values()
         self.Cache().Clear()
+        for texture in gone.Items() { sit.ReleasePaintable(texture) }
     }
 }
 
@@ -129,6 +133,12 @@ fn NewThumbCache() ThumbCache {
 
 fn ThumbCacheKey(id u64, width i32) String {
     return format.U64(id) + ":" + format.I32(width)
+}
+
+/// Shows a texture that nobody else keeps. It ends with the last widget that shows it.
+fn ShowTexture(picture sit.Picture, texture sit.Texture) void {
+    picture.SetPaintable(texture)
+    sit.ReleasePaintable(texture)
 }
 
 fn ThumbCacheTextureOf(surf drawing.Picture) sit.Texture {

@@ -165,7 +165,7 @@ test "change the charts of a deck from the panel" {
     const application = sinty.NewApplication("dev.sinty.slides.test", runtime.Emitter(), false, 1, 2)
     var arguments = texts.NewList()
     arguments.Append("singularity-slides")
-    discard sinty.RunApplication($application, arguments, fn(running sinty.Application) i32 {
+    discard sinty.ServeApplication($application, arguments, fn(running sinty.Application) i32 {
         checkWindow(sinty.AppHost { Application = sinty.ApplicationHandle(running) })
         0
     })

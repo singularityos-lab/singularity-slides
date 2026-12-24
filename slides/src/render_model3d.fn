@@ -730,8 +730,13 @@ fn NewMeshPainter() MeshPainter {
     made
 }
 
+fn meshPainterCacheMade() cells.Map<String, drawing.Picture> {
+    openSurfaces()
+    cells.NullMap<String, drawing.Picture>()
+}
+
 @threadlocal
-var meshPainterCacheKept cells.Map<String, drawing.Picture> = cells.NullMap<String, drawing.Picture>()
+var meshPainterCacheKept cells.Map<String, drawing.Picture> = meshPainterCacheMade()
 
 fn MeshPainterCache() cells.Map<String, drawing.Picture> { meshPainterCacheKept.With(fn(value cells.Map<String, drawing.Picture>) cells.Map<String, drawing.Picture> { value.Clone() }) }
 

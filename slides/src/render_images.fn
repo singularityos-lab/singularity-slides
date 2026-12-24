@@ -114,8 +114,16 @@ fn NewImageCache() ImageCache {
 
 fn ImageCacheLimit() i32 { 48 }
 
+/// Opens the store of the surfaces, so that it ends after the caches that keep pictures.
+fn openSurfaces() void { discard drawing.NewPicture(1, 1) }
+
+fn imageCacheEntriesMade() cells.Map<String, ImageCacheEntry> {
+    openSurfaces()
+    cells.NullMap<String, ImageCacheEntry>()
+}
+
 @threadlocal
-var imageCacheEntriesKept cells.Map<String, ImageCacheEntry> = cells.NullMap<String, ImageCacheEntry>()
+var imageCacheEntriesKept cells.Map<String, ImageCacheEntry> = imageCacheEntriesMade()
 
 fn ImageCacheEntries() cells.Map<String, ImageCacheEntry> { imageCacheEntriesKept.With(fn(value cells.Map<String, ImageCacheEntry>) cells.Map<String, ImageCacheEntry> { value.Clone() }) }
 
@@ -378,8 +386,13 @@ fn NewEffects() Effects {
     made
 }
 
+fn effectsShadowsMade() cells.List<ShadowEntry> {
+    openSurfaces()
+    cells.NullList<ShadowEntry>()
+}
+
 @threadlocal
-var effectsShadowsKept cells.List<ShadowEntry> = cells.NullList<ShadowEntry>()
+var effectsShadowsKept cells.List<ShadowEntry> = effectsShadowsMade()
 
 fn EffectsShadows() cells.List<ShadowEntry> { effectsShadowsKept.With(fn(value cells.List<ShadowEntry>) cells.List<ShadowEntry> { value.Clone() }) }
 

@@ -99,27 +99,27 @@ fn cycleKinds(win SlidesWindow) void {
     var ch = selectChart(win)
     for round in range(0, 2, 1) {
         for k in kinds.Items() {
-            choose(win, i18n.Tr("Type"), k.Label())
+            choose(win, i18n.TrIn("singularity-slides", "Type"), k.Label())
             values.Assert(ch.Chart() == k)
             if round == 1 {
                 win.Canvas().EmitSelectionChanged()
                 pump()
             }
             if round == 1 && !k.IsRadial() && k != engine.ChartKind.Scatter {
-                choose(win, i18n.Tr("Grouping"), i18n.Tr("Stacked"))
+                choose(win, i18n.TrIn("singularity-slides", "Grouping"), i18n.TrIn("singularity-slides", "Stacked"))
                 values.Assert(ch.Grouping() == engine.ChartGrouping.Stacked)
-                choose(win, i18n.Tr("Grouping"), i18n.Tr("Clustered"))
+                choose(win, i18n.TrIn("singularity-slides", "Grouping"), i18n.TrIn("singularity-slides", "Clustered"))
             }
             win.Canvas().EmitSelectionChanged()
             pump()
         }
     }
-    choose(win, i18n.Tr("Legend"), i18n.Tr("Top"))
+    choose(win, i18n.TrIn("singularity-slides", "Legend"), i18n.TrIn("singularity-slides", "Top"))
     values.Assert(ch.Legend() == engine.LegendPosition.Top)
     win.Run("undo")
     pump()
     ch = selectChart(win)
-    choose(win, i18n.Tr("Type"), engine.ChartKind.Pie.Label())
+    choose(win, i18n.TrIn("singularity-slides", "Type"), engine.ChartKind.Pie.Label())
     values.Assert(ch.Chart() == engine.ChartKind.Pie)
     win.Run("undo")
     pump()
@@ -128,7 +128,7 @@ fn cycleKinds(win SlidesWindow) void {
     ch = selectChart(win)
     values.Assert(ch.Chart() == engine.ChartKind.Pie)
     for k in kinds.Items() {
-        choose(win, i18n.Tr("Type"), k.Label())
+        choose(win, i18n.TrIn("singularity-slides", "Type"), k.Label())
         values.Assert(ch.Chart() == k)
     }
 }

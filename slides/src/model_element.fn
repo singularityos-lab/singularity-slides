@@ -1196,6 +1196,24 @@ enum elementSort {
 }
 
 methods elementSort {
+    fn kind(self) ElementKind {
+        match self {
+            DiagramElement(_): ElementKind.Diagram
+            ShapeElement(_): ElementKind.Shape
+            ImageElement(_): ElementKind.Image
+            TableElement(_): ElementKind.Table
+            ChartElement(_): ElementKind.Chart
+            GroupElement(_): ElementKind.Group
+            ForeignElement(_): ElementKind.Foreign
+            MediaElement(_): ElementKind.Media
+            InkElement(_): ElementKind.Ink
+            ZoomElement(_): ElementKind.Zoom
+            EquationElement(_): ElementKind.Equation
+            Model3DElement(_): ElementKind.Model3d
+            Plain: panic("abstract")
+        }
+    }
+
     fn Clone(self) elementSort {
         match self {
             Plain: .Plain
@@ -1475,21 +1493,7 @@ struct Element implements cells.Handle<Element> {
 
     fn SetAlternateSig(self, value String) void { self.cell.Edit(fn(&data elementData) void capture(value) { data.alternateSig = strings.Copy(value) }) }
 
-    fn Kind(self) ElementKind {
-        if self.IsModel3DElement() return self.AsModel3DElement().Kind()
-        if self.IsEquationElement() return self.AsEquationElement().Kind()
-        if self.IsZoomElement() return self.AsZoomElement().Kind()
-        if self.IsInkElement() return self.AsInkElement().Kind()
-        if self.IsMediaElement() return self.AsMediaElement().Kind()
-        if self.IsForeignElement() return self.AsForeignElement().Kind()
-        if self.IsGroupElement() return self.AsGroupElement().Kind()
-        if self.IsChartElement() return self.AsChartElement().Kind()
-        if self.IsTableElement() return self.AsTableElement().Kind()
-        if self.IsImageElement() return self.AsImageElement().Kind()
-        if self.IsShapeElement() return self.AsShapeElement().Kind()
-        if self.IsDiagramElement() return self.AsDiagramElement().Kind()
-        panic("abstract")
-    }
+    fn Kind(self) ElementKind { self.sort.kind() }
 
     fn LightSignature(self) String {
         const t = self.TextBody()

@@ -156,13 +156,9 @@ fn renderTestPdfPngExport() Result<bool, values.Fault> {
     const text = data.Text()
     var pos = 0
     while true {
-        pos = cells.IndexOf(text, "/Type /Page\n", pos)
-        var holds = pos >= 0
-        if !holds {
-            pos = cells.IndexOf(text, "/Type /Page ", pos)
-            holds = pos >= 0
-        }
-        if !holds break
+        const alone = cells.IndexOf(text, "/Type /Page\n", pos)
+        pos = alone if alone >= 0 else cells.IndexOf(text, "/Type /Page ", pos)
+        if pos < 0 break
         pages += 1
         pos += 1
     }

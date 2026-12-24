@@ -4,6 +4,7 @@ import sinty.cells
 import sinty.drawing
 import sinty.fibers
 import sinty.numeric
+import sinty.platform
 import sinty.values
 import sit
 import std.format
@@ -825,7 +826,7 @@ fn fidelityTestProtection() Result<bool, values.Fault> {
         sb.Append(values.Hex(u64.From(b), 2))
     }
     fidelityCheck(sb.Text() == "ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957", "pbkdf2 matches RFC 6070")
-    const root = values.JoinPath([values.TemporaryDirectory(), "slides-versions-" + values.NewUuid()])
+    const root = platform.MakeTemporaryFolder("slides-versions-XXXXXX") else fault { return .Err(fault) }
     SetVersionStoreRootOverride(.Some(strings.Copy(root)))
     const file = values.JoinPath([strings.Copy(root), "deck.pptx"])
     const d = NewDocument(p)

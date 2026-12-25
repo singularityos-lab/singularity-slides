@@ -193,6 +193,7 @@ elif foundation_binary == ''
     check: true).stdout().strip()
   build_env = environment()
   build_env.prepend('CPATH', headers.replace('-I', '').replace(' ', ':'))
+  run_command('foundation', 'package', 'prepare', meson.current_source_dir() / 'singularity-slides', check: true)
   custom_target('singularity-slides',
     output: 'singularity-slides',
     command: [foundationc, 'build', meson.current_source_dir() / 'singularity-slides',

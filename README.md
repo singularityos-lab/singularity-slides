@@ -9,8 +9,7 @@ Slides for the [Singularity Desktop Environment](https://github.com/singularityo
 ## Requirements
 
 - [Meson](https://mesonbuild.com/) ≥ 1.0
-- [Foundation SDK](https://github.com/mirkobrombin/foundation-lang)
-- [sit](https://github.com/singularityos-lab/sit) and [libsinty](https://github.com/singularityos-lab/libsinty), checked out as `../libsinty-own/sit` and `../libsinty-own/repo`
+- The [Foundation SDK](https://github.com/mirkobrombin/foundation), which downloads sit and libsinty from the Foundation registry
 - libxml-2.0, librsvg-2.0, gstreamer-1.0, gstreamer-app-1.0, gstreamer-video-1.0
 
 The former Vala sources are kept in `legacy/` for comparison and build with `-Dlegacy_vala=true`.

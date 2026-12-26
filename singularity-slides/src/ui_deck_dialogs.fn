@@ -11,10 +11,11 @@ import sinty.values
 import sit
 import slides as engine
 import std.format
+import std.shared
 import std.text as strings
 
 struct textApplyData {
-    run fn(String) void
+    run shared.Shared<fn(String) void>
 }
 
 struct TextApply implements cells.Handle<TextApply> {
@@ -28,17 +29,18 @@ struct TextApply implements cells.Handle<TextApply> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, valueValue String) void { self.cell.With(fn(data textApplyData) void capture(valueValue) { runTextApply(data.run, valueValue) }) }
+    fn Call(self, valueValue String) void {
+        const held = cells.Read(self.cell, fn(data textApplyData) shared.Shared<fn(String) void> { data.run.Clone() })
+        held.With(fn(run fn(String) void) void capture(valueValue) { run(valueValue) })
+    }
 }
 
 fn NoTextApply() TextApply { TextApply { cell = cells.NullCell<textApplyData>() } }
 
-fn NewTextApply($run fn(String) void) TextApply { TextApply { cell = cells.NewCell<textApplyData>(textApplyData { run = run }) } }
-
-fn runTextApply(call fn(String) void, valueValue String) void { call(valueValue) }
+fn NewTextApply($run fn(String) void) TextApply { TextApply { cell = cells.NewCell<textApplyData>(textApplyData { run = shared.New<fn(String) void>($run) }) } }
 
 struct slidesApplyData {
-    run fn(cells.List<engine.Slide>) void
+    run shared.Shared<fn(cells.List<engine.Slide>) void>
 }
 
 struct SlidesApply implements cells.Handle<SlidesApply> {
@@ -52,14 +54,15 @@ struct SlidesApply implements cells.Handle<SlidesApply> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, slides cells.List<engine.Slide>) void { self.cell.With(fn(data slidesApplyData) void capture(slides) { runSlidesApply(data.run, slides) }) }
+    fn Call(self, slides cells.List<engine.Slide>) void {
+        const held = cells.Read(self.cell, fn(data slidesApplyData) shared.Shared<fn(cells.List<engine.Slide>) void> { data.run.Clone() })
+        held.With(fn(run fn(cells.List<engine.Slide>) void) void capture(slides) { run(slides) })
+    }
 }
 
 fn NoSlidesApply() SlidesApply { SlidesApply { cell = cells.NullCell<slidesApplyData>() } }
 
-fn NewSlidesApply($run fn(cells.List<engine.Slide>) void) SlidesApply { SlidesApply { cell = cells.NewCell<slidesApplyData>(slidesApplyData { run = run }) } }
-
-fn runSlidesApply(call fn(cells.List<engine.Slide>) void, slides cells.List<engine.Slide>) void { call(slides) }
+fn NewSlidesApply($run fn(cells.List<engine.Slide>) void) SlidesApply { SlidesApply { cell = cells.NewCell<slidesApplyData>(slidesApplyData { run = shared.New<fn(cells.List<engine.Slide>) void>($run) }) } }
 
 struct deckDialogsData {
     made bool

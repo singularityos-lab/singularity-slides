@@ -2,6 +2,7 @@ package slides
 
 import sinty.cells
 import sinty.numeric
+import std.shared
 
 struct textSpotData {
     slide i32
@@ -87,7 +88,7 @@ fn NewTextSpot(slide i32, element i32) TextSpot {
 }
 
 struct visitData {
-    run fn(TextSpot, String) void
+    run shared.Shared<fn(TextSpot, String) void>
 }
 
 struct Visit implements cells.Handle<Visit> {
@@ -101,14 +102,15 @@ struct Visit implements cells.Handle<Visit> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, spot TextSpot, text String) void { self.cell.With(fn(data visitData) void capture(spot, text) { runVisit(data.run, spot, text) }) }
+    fn Call(self, spot TextSpot, text String) void {
+        const held = cells.Read(self.cell, fn(data visitData) shared.Shared<fn(TextSpot, String) void> { data.run.Clone() })
+        held.With(fn(run fn(TextSpot, String) void) void capture(spot, text) { run(spot, text) })
+    }
 }
 
 fn NoVisit() Visit { Visit { cell = cells.NullCell<visitData>() } }
 
-fn NewVisit($run fn(TextSpot, String) void) Visit { Visit { cell = cells.NewCell<visitData>(visitData { run = run }) } }
-
-fn runVisit(call fn(TextSpot, String) void, spot TextSpot, text String) void { call(spot, text) }
+fn NewVisit($run fn(TextSpot, String) void) Visit { Visit { cell = cells.NewCell<visitData>(visitData { run = shared.New<fn(TextSpot, String) void>($run) }) } }
 
 struct textWalkerData {
     made bool

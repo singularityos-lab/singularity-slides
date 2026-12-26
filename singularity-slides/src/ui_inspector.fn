@@ -9,6 +9,7 @@ import sinty.values
 import sit
 import slides as engine
 import std.format
+import std.shared
 import std.text as strings
 
 struct colorButtonData {
@@ -249,7 +250,7 @@ fn NewColorButton(theme engine.Theme, spec String, allowNone bool) ColorButton {
 }
 
 struct spinApplyData {
-    run fn(f64) void
+    run shared.Shared<fn(f64) void>
 }
 
 struct SpinApply implements cells.Handle<SpinApply> {
@@ -263,17 +264,18 @@ struct SpinApply implements cells.Handle<SpinApply> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, v f64) void { self.cell.With(fn(data spinApplyData) void capture(v) { runSpinApply(data.run, v) }) }
+    fn Call(self, v f64) void {
+        const held = cells.Read(self.cell, fn(data spinApplyData) shared.Shared<fn(f64) void> { data.run.Clone() })
+        held.With(fn(run fn(f64) void) void capture(v) { run(v) })
+    }
 }
 
 fn NoSpinApply() SpinApply { SpinApply { cell = cells.NullCell<spinApplyData>() } }
 
-fn NewSpinApply($run fn(f64) void) SpinApply { SpinApply { cell = cells.NewCell<spinApplyData>(spinApplyData { run = run }) } }
-
-fn runSpinApply(call fn(f64) void, v f64) void { call(v) }
+fn NewSpinApply($run fn(f64) void) SpinApply { SpinApply { cell = cells.NewCell<spinApplyData>(spinApplyData { run = shared.New<fn(f64) void>($run) }) } }
 
 struct boolApplyData {
-    run fn(bool) void
+    run shared.Shared<fn(bool) void>
 }
 
 struct BoolApply implements cells.Handle<BoolApply> {
@@ -287,17 +289,18 @@ struct BoolApply implements cells.Handle<BoolApply> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, v bool) void { self.cell.With(fn(data boolApplyData) void capture(v) { runBoolApply(data.run, v) }) }
+    fn Call(self, v bool) void {
+        const held = cells.Read(self.cell, fn(data boolApplyData) shared.Shared<fn(bool) void> { data.run.Clone() })
+        held.With(fn(run fn(bool) void) void capture(v) { run(v) })
+    }
 }
 
 fn NoBoolApply() BoolApply { BoolApply { cell = cells.NullCell<boolApplyData>() } }
 
-fn NewBoolApply($run fn(bool) void) BoolApply { BoolApply { cell = cells.NewCell<boolApplyData>(boolApplyData { run = run }) } }
-
-fn runBoolApply(call fn(bool) void, v bool) void { call(v) }
+fn NewBoolApply($run fn(bool) void) BoolApply { BoolApply { cell = cells.NewCell<boolApplyData>(boolApplyData { run = shared.New<fn(bool) void>($run) }) } }
 
 struct stringApplyData {
-    run fn(String) void
+    run shared.Shared<fn(String) void>
 }
 
 struct StringApply implements cells.Handle<StringApply> {
@@ -311,17 +314,18 @@ struct StringApply implements cells.Handle<StringApply> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, v String) void { self.cell.With(fn(data stringApplyData) void capture(v) { runStringApply(data.run, v) }) }
+    fn Call(self, v String) void {
+        const held = cells.Read(self.cell, fn(data stringApplyData) shared.Shared<fn(String) void> { data.run.Clone() })
+        held.With(fn(run fn(String) void) void capture(v) { run(v) })
+    }
 }
 
 fn NoStringApply() StringApply { StringApply { cell = cells.NullCell<stringApplyData>() } }
 
-fn NewStringApply($run fn(String) void) StringApply { StringApply { cell = cells.NewCell<stringApplyData>(stringApplyData { run = run }) } }
-
-fn runStringApply(call fn(String) void, v String) void { call(v) }
+fn NewStringApply($run fn(String) void) StringApply { StringApply { cell = cells.NewCell<stringApplyData>(stringApplyData { run = shared.New<fn(String) void>($run) }) } }
 
 struct fillApplyData {
-    run fn(engine.Fill) void
+    run shared.Shared<fn(engine.Fill) void>
 }
 
 struct FillApply implements cells.Handle<FillApply> {
@@ -335,17 +339,18 @@ struct FillApply implements cells.Handle<FillApply> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, f engine.Fill) void { self.cell.With(fn(data fillApplyData) void capture(f) { runFillApply(data.run, f) }) }
+    fn Call(self, f engine.Fill) void {
+        const held = cells.Read(self.cell, fn(data fillApplyData) shared.Shared<fn(engine.Fill) void> { data.run.Clone() })
+        held.With(fn(run fn(engine.Fill) void) void capture(f) { run(f) })
+    }
 }
 
 fn NoFillApply() FillApply { FillApply { cell = cells.NullCell<fillApplyData>() } }
 
-fn NewFillApply($run fn(engine.Fill) void) FillApply { FillApply { cell = cells.NewCell<fillApplyData>(fillApplyData { run = run }) } }
-
-fn runFillApply(call fn(engine.Fill) void, f engine.Fill) void { call(f) }
+fn NewFillApply($run fn(engine.Fill) void) FillApply { FillApply { cell = cells.NewCell<fillApplyData>(fillApplyData { run = shared.New<fn(engine.Fill) void>($run) }) } }
 
 struct actionApplyData {
-    run fn(engine.ClickAction) void
+    run shared.Shared<fn(engine.ClickAction) void>
 }
 
 struct ActionApply implements cells.Handle<ActionApply> {
@@ -359,14 +364,15 @@ struct ActionApply implements cells.Handle<ActionApply> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, a engine.ClickAction) void { self.cell.With(fn(data actionApplyData) void capture(a) { runActionApply(data.run, a) }) }
+    fn Call(self, a engine.ClickAction) void {
+        const held = cells.Read(self.cell, fn(data actionApplyData) shared.Shared<fn(engine.ClickAction) void> { data.run.Clone() })
+        held.With(fn(run fn(engine.ClickAction) void) void capture(a) { run(a) })
+    }
 }
 
 fn NoActionApply() ActionApply { ActionApply { cell = cells.NullCell<actionApplyData>() } }
 
-fn NewActionApply($run fn(engine.ClickAction) void) ActionApply { ActionApply { cell = cells.NewCell<actionApplyData>(actionApplyData { run = run }) } }
-
-fn runActionApply(call fn(engine.ClickAction) void, a engine.ClickAction) void { call(a) }
+fn NewActionApply($run fn(engine.ClickAction) void) ActionApply { ActionApply { cell = cells.NewCell<actionApplyData>(actionApplyData { run = shared.New<fn(engine.ClickAction) void>($run) }) } }
 
 struct inspectorData {
     win SlidesWindow

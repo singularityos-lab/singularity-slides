@@ -7,6 +7,7 @@ import sinty.i18n
 import sinty.values
 import sit
 import slides as engine
+import std.shared
 import std.text as strings
 
 struct shapeCatalogData {
@@ -118,7 +119,7 @@ fn ShapeCatalogDrawIcon(cr sit.Canvas, preset String, w f64, h f64, fg sit.Rgba)
 }
 
 struct presetChosenData {
-    run fn(String) void
+    run shared.Shared<fn(String) void>
 }
 
 struct PresetChosen implements cells.Handle<PresetChosen> {
@@ -132,17 +133,18 @@ struct PresetChosen implements cells.Handle<PresetChosen> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, preset String) void { self.cell.With(fn(data presetChosenData) void capture(preset) { runPresetChosen(data.run, preset) }) }
+    fn Call(self, preset String) void {
+        const held = cells.Read(self.cell, fn(data presetChosenData) shared.Shared<fn(String) void> { data.run.Clone() })
+        held.With(fn(run fn(String) void) void capture(preset) { run(preset) })
+    }
 }
 
 fn NoPresetChosen() PresetChosen { PresetChosen { cell = cells.NullCell<presetChosenData>() } }
 
-fn NewPresetChosen($run fn(String) void) PresetChosen { PresetChosen { cell = cells.NewCell<presetChosenData>(presetChosenData { run = run }) } }
-
-fn runPresetChosen(call fn(String) void, preset String) void { call(preset) }
+fn NewPresetChosen($run fn(String) void) PresetChosen { PresetChosen { cell = cells.NewCell<presetChosenData>(presetChosenData { run = shared.New<fn(String) void>($run) }) } }
 
 struct layoutChosenData {
-    run fn(engine.DiagramLayout) void
+    run shared.Shared<fn(engine.DiagramLayout) void>
 }
 
 struct LayoutChosen implements cells.Handle<LayoutChosen> {
@@ -156,17 +158,18 @@ struct LayoutChosen implements cells.Handle<LayoutChosen> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, layout engine.DiagramLayout) void { self.cell.With(fn(data layoutChosenData) void capture(layout) { runLayoutChosen(data.run, layout) }) }
+    fn Call(self, layout engine.DiagramLayout) void {
+        const held = cells.Read(self.cell, fn(data layoutChosenData) shared.Shared<fn(engine.DiagramLayout) void> { data.run.Clone() })
+        held.With(fn(run fn(engine.DiagramLayout) void) void capture(layout) { run(layout) })
+    }
 }
 
 fn NoLayoutChosen() LayoutChosen { LayoutChosen { cell = cells.NullCell<layoutChosenData>() } }
 
-fn NewLayoutChosen($run fn(engine.DiagramLayout) void) LayoutChosen { LayoutChosen { cell = cells.NewCell<layoutChosenData>(layoutChosenData { run = run }) } }
-
-fn runLayoutChosen(call fn(engine.DiagramLayout) void, layout engine.DiagramLayout) void { call(layout) }
+fn NewLayoutChosen($run fn(engine.DiagramLayout) void) LayoutChosen { LayoutChosen { cell = cells.NewCell<layoutChosenData>(layoutChosenData { run = shared.New<fn(engine.DiagramLayout) void>($run) }) } }
 
 struct iconChosenData {
-    run fn(values.Octets, String) void
+    run shared.Shared<fn(values.Octets, String) void>
 }
 
 struct IconChosen implements cells.Handle<IconChosen> {
@@ -180,17 +183,18 @@ struct IconChosen implements cells.Handle<IconChosen> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, svg values.Octets, name String) void { self.cell.With(fn(data iconChosenData) void capture(svg, name) { runIconChosen(data.run, svg, name) }) }
+    fn Call(self, svg values.Octets, name String) void {
+        const held = cells.Read(self.cell, fn(data iconChosenData) shared.Shared<fn(values.Octets, String) void> { data.run.Clone() })
+        held.With(fn(run fn(values.Octets, String) void) void capture(svg, name) { run(svg, name) })
+    }
 }
 
 fn NoIconChosen() IconChosen { IconChosen { cell = cells.NullCell<iconChosenData>() } }
 
-fn NewIconChosen($run fn(values.Octets, String) void) IconChosen { IconChosen { cell = cells.NewCell<iconChosenData>(iconChosenData { run = run }) } }
-
-fn runIconChosen(call fn(values.Octets, String) void, svg values.Octets, name String) void { call(svg, name) }
+fn NewIconChosen($run fn(values.Octets, String) void) IconChosen { IconChosen { cell = cells.NewCell<iconChosenData>(iconChosenData { run = shared.New<fn(values.Octets, String) void>($run) }) } }
 
 struct chooseAnyData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct ChooseAny implements cells.Handle<ChooseAny> {
@@ -204,14 +208,15 @@ struct ChooseAny implements cells.Handle<ChooseAny> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data chooseAnyData) void { runChooseAny(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data chooseAnyData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoChooseAny() ChooseAny { ChooseAny { cell = cells.NullCell<chooseAnyData>() } }
 
-fn NewChooseAny($run fn() void) ChooseAny { ChooseAny { cell = cells.NewCell<chooseAnyData>(chooseAnyData { run = run }) } }
-
-fn runChooseAny(call fn() void) void { call() }
+fn NewChooseAny($run fn() void) ChooseAny { ChooseAny { cell = cells.NewCell<chooseAnyData>(chooseAnyData { run = shared.New<fn() void>($run) }) } }
 
 struct imageChosenData {
     run fn(values.Octets, String, String) void

@@ -11,6 +11,7 @@ import sinty.values
 import sit
 import slides as engine
 import std.format
+import std.shared
 import std.text as strings
 
 struct findPopoverData {
@@ -516,7 +517,7 @@ fn NewChartDataEditor(ch engine.ChartElement) ChartDataEditor {
 }
 
 struct applyData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct Apply implements cells.Handle<Apply> {
@@ -530,17 +531,18 @@ struct Apply implements cells.Handle<Apply> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data applyData) void { runApply(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data applyData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoApply() Apply { Apply { cell = cells.NullCell<applyData>() } }
 
-fn NewApply($run fn() void) Apply { Apply { cell = cells.NewCell<applyData>(applyData { run = run }) } }
-
-fn runApply(call fn() void) void { call() }
+fn NewApply($run fn() void) Apply { Apply { cell = cells.NewCell<applyData>(applyData { run = shared.New<fn() void>($run) }) } }
 
 struct spotApplyData {
-    run fn(String) void
+    run shared.Shared<fn(String) void>
 }
 
 struct SpotApply implements cells.Handle<SpotApply> {
@@ -554,14 +556,15 @@ struct SpotApply implements cells.Handle<SpotApply> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, valueValue String) void { self.cell.With(fn(data spotApplyData) void capture(valueValue) { runSpotApply(data.run, valueValue) }) }
+    fn Call(self, valueValue String) void {
+        const held = cells.Read(self.cell, fn(data spotApplyData) shared.Shared<fn(String) void> { data.run.Clone() })
+        held.With(fn(run fn(String) void) void capture(valueValue) { run(valueValue) })
+    }
 }
 
 fn NoSpotApply() SpotApply { SpotApply { cell = cells.NullCell<spotApplyData>() } }
 
-fn NewSpotApply($run fn(String) void) SpotApply { SpotApply { cell = cells.NewCell<spotApplyData>(spotApplyData { run = run }) } }
-
-fn runSpotApply(call fn(String) void, valueValue String) void { call(valueValue) }
+fn NewSpotApply($run fn(String) void) SpotApply { SpotApply { cell = cells.NewCell<spotApplyData>(spotApplyData { run = shared.New<fn(String) void>($run) }) } }
 
 struct dialogsData {
     made bool

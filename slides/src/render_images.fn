@@ -6,6 +6,7 @@ import sinty.numeric
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct imageCacheEntryData {
@@ -271,7 +272,7 @@ fn ImageCacheClear() void {
 }
 
 struct pathFuncData {
-    run fn(sit.Canvas) void
+    run shared.Shared<fn(sit.Canvas) void>
 }
 
 struct PathFunc implements cells.Handle<PathFunc> {
@@ -285,14 +286,15 @@ struct PathFunc implements cells.Handle<PathFunc> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, cr sit.Canvas) void { self.cell.With(fn(data pathFuncData) void capture(cr) { runPathFunc(data.run, cr) }) }
+    fn Call(self, cr sit.Canvas) void {
+        const held = cells.Read(self.cell, fn(data pathFuncData) shared.Shared<fn(sit.Canvas) void> { data.run.Clone() })
+        held.With(fn(run fn(sit.Canvas) void) void capture(cr) { run(cr) })
+    }
 }
 
 fn NoPathFunc() PathFunc { PathFunc { cell = cells.NullCell<pathFuncData>() } }
 
-fn NewPathFunc($run fn(sit.Canvas) void) PathFunc { PathFunc { cell = cells.NewCell<pathFuncData>(pathFuncData { run = run }) } }
-
-fn runPathFunc(call fn(sit.Canvas) void, cr sit.Canvas) void { call(cr) }
+fn NewPathFunc($run fn(sit.Canvas) void) PathFunc { PathFunc { cell = cells.NewCell<pathFuncData>(pathFuncData { run = shared.New<fn(sit.Canvas) void>($run) }) } }
 
 struct shadowEntryData {
     key String

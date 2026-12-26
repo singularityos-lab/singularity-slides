@@ -3,6 +3,7 @@ package slides
 import sinty.cells
 import sinty.drawing
 import sinty.numeric
+import sinty.streams
 import sinty.values
 import std.format
 import std.text as strings
@@ -335,4 +336,36 @@ test "render chart kind changes" {
 
 test "render damaged models" {
     renderTestDamagedModels()
+}
+
+fn renderTestGifKeepsRows() void {
+    const width = 48
+    const height = 40
+    const frame = drawing.NewPicture(width, height)
+    for y in range(0, height, 1) {
+        for x in range(0, width, 1) {
+            const red = u32.From(x * 5) else { panic("negative column") }
+            const green = u32.From(y * 6) else { panic("negative row") }
+            frame.Set(x, y, 0xff000000 | (red << 16) | (green << 8) | 64)
+        }
+    }
+    const path = renderTmpPath("rows.gif")
+    const out = streams.ReplaceFile(path) else fault { panic(fault.Message) }
+    const encoder = NewGifEncoder(out, width, height, 0)
+    const added = encoder.AddFrame(frame, 10) else fault { panic(fault.Message) }
+    const ended = encoder.Finish() else fault { panic(fault.Message) }
+    values.Assert(added && ended)
+    const back = drawing.LoadPicture(path)
+    values.Assert(back.Width() == width && back.Height() == height)
+    for y in range(0, height, 5) {
+        for x in range(0, width, 5) {
+            const seen = renderPixel(back, x, y)
+            const wanted = renderPixel(frame, x, y)
+            values.Assert(numeric.Abs(seen.R - wanted.R) < 0.1 && numeric.Abs(seen.G - wanted.G) < 0.1)
+        }
+    }
+}
+
+test "render gif keeps rows" {
+    renderTestGifKeepsRows()
 }

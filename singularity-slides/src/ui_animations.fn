@@ -11,10 +11,11 @@ import sinty.values
 import sit
 import slides as engine
 import std.format
+import std.shared
 import std.text as strings
 
 struct pickedData {
-    run fn(i32, i32) void
+    run shared.Shared<fn(i32, i32) void>
 }
 
 struct Picked implements cells.Handle<Picked> {
@@ -28,14 +29,15 @@ struct Picked implements cells.Handle<Picked> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, section i32, index i32) void { self.cell.With(fn(data pickedData) void capture(section, index) { runPicked(data.run, section, index) }) }
+    fn Call(self, section i32, index i32) void {
+        const held = cells.Read(self.cell, fn(data pickedData) shared.Shared<fn(i32, i32) void> { data.run.Clone() })
+        held.With(fn(run fn(i32, i32) void) void capture(section, index) { run(section, index) })
+    }
 }
 
 fn NoPicked() Picked { Picked { cell = cells.NullCell<pickedData>() } }
 
-fn NewPicked($run fn(i32, i32) void) Picked { Picked { cell = cells.NewCell<pickedData>(pickedData { run = run }) } }
-
-fn runPicked(call fn(i32, i32) void, section i32, index i32) void { call(section, index) }
+fn NewPicked($run fn(i32, i32) void) Picked { Picked { cell = cells.NewCell<pickedData>(pickedData { run = shared.New<fn(i32, i32) void>($run) }) } }
 
 struct soundApplyData {
     run fn(String, values.Octets) void

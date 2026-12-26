@@ -9,10 +9,11 @@ import sinty.values
 import sit
 import slides as engine
 import std.format
+import std.shared
 import std.text as strings
 
 struct ribbonMenuBuilderData {
-    run fn(sinty.ContextMenu) void
+    run shared.Shared<fn(sinty.ContextMenu) void>
 }
 
 struct RibbonMenuBuilder implements cells.Handle<RibbonMenuBuilder> {
@@ -26,17 +27,18 @@ struct RibbonMenuBuilder implements cells.Handle<RibbonMenuBuilder> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, menu sinty.ContextMenu) void { self.cell.With(fn(data ribbonMenuBuilderData) void capture(menu) { runRibbonMenuBuilder(data.run, menu) }) }
+    fn Call(self, menu sinty.ContextMenu) void {
+        const held = cells.Read(self.cell, fn(data ribbonMenuBuilderData) shared.Shared<fn(sinty.ContextMenu) void> { data.run.Clone() })
+        held.With(fn(run fn(sinty.ContextMenu) void) void capture(menu) { run(menu) })
+    }
 }
 
 fn NoRibbonMenuBuilder() RibbonMenuBuilder { RibbonMenuBuilder { cell = cells.NullCell<ribbonMenuBuilderData>() } }
 
-fn NewRibbonMenuBuilder($run fn(sinty.ContextMenu) void) RibbonMenuBuilder { RibbonMenuBuilder { cell = cells.NewCell<ribbonMenuBuilderData>(ribbonMenuBuilderData { run = run }) } }
-
-fn runRibbonMenuBuilder(call fn(sinty.ContextMenu) void, menu sinty.ContextMenu) void { call(menu) }
+fn NewRibbonMenuBuilder($run fn(sinty.ContextMenu) void) RibbonMenuBuilder { RibbonMenuBuilder { cell = cells.NewCell<ribbonMenuBuilderData>(ribbonMenuBuilderData { run = shared.New<fn(sinty.ContextMenu) void>($run) }) } }
 
 struct actData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct Act implements cells.Handle<Act> {
@@ -50,14 +52,15 @@ struct Act implements cells.Handle<Act> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data actData) void { runAct(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data actData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoAct() Act { Act { cell = cells.NullCell<actData>() } }
 
-fn NewAct($run fn() void) Act { Act { cell = cells.NewCell<actData>(actData { run = run }) } }
-
-fn runAct(call fn() void) void { call() }
+fn NewAct($run fn() void) Act { Act { cell = cells.NewCell<actData>(actData { run = shared.New<fn() void>($run) }) } }
 
 struct slidesRibbonData {
     win weakSlidesWindow

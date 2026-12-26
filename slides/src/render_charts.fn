@@ -8,10 +8,11 @@ import sinty.typeset
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct toPxData {
-    run fn(f64) f64
+    run shared.Shared<fn(f64) f64>
 }
 
 struct ToPx implements cells.Handle<ToPx> {
@@ -25,14 +26,18 @@ struct ToPx implements cells.Handle<ToPx> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, v f64) f64 { cells.Read(self.cell, fn(data toPxData) f64 capture(v) { runToPx(data.run, v) }) }
+    fn Call(self, v f64) f64 {
+        const held = cells.Read(self.cell, fn(data toPxData) shared.Shared<fn(f64) f64> { data.run.Clone() })
+        var given Option<f64> = .None
+        held.With(fn(run fn(f64) f64) void capture(v, &given) { given = .Some(run(v)) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoToPx() ToPx { ToPx { cell = cells.NullCell<toPxData>() } }
 
-fn NewToPx($run fn(f64) f64) ToPx { ToPx { cell = cells.NewCell<toPxData>(toPxData { run = run }) } }
-
-fn runToPx(call fn(f64) f64, v f64) f64 { call(v) }
+fn NewToPx($run fn(f64) f64) ToPx { ToPx { cell = cells.NewCell<toPxData>(toPxData { run = shared.New<fn(f64) f64>($run) }) } }
 
 struct scaleData {
     lo f64

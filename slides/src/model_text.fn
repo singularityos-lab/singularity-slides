@@ -5,6 +5,7 @@ import sinty.numeric
 import sinty.platform
 import sinty.values
 import std.format
+import std.shared
 import std.text as strings
 
 enum TextAlign {
@@ -210,7 +211,7 @@ fn NumberStyleRoman(n i32) String {
 }
 
 struct runEditData {
-    run fn(TextRun) void
+    run shared.Shared<fn(TextRun) void>
 }
 
 struct RunEdit implements cells.Handle<RunEdit> {
@@ -224,17 +225,18 @@ struct RunEdit implements cells.Handle<RunEdit> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, run TextRun) void { self.cell.With(fn(data runEditData) void capture(run) { runRunEdit(data.run, run) }) }
+    fn Call(self, run TextRun) void {
+        const held = cells.Read(self.cell, fn(data runEditData) shared.Shared<fn(TextRun) void> { data.run.Clone() })
+        held.With(fn(call fn(TextRun) void) void capture(run) { call(run) })
+    }
 }
 
 fn NoRunEdit() RunEdit { RunEdit { cell = cells.NullCell<runEditData>() } }
 
-fn NewRunEdit($run fn(TextRun) void) RunEdit { RunEdit { cell = cells.NewCell<runEditData>(runEditData { run = run }) } }
-
-fn runRunEdit(call fn(TextRun) void, run TextRun) void { call(run) }
+fn NewRunEdit($run fn(TextRun) void) RunEdit { RunEdit { cell = cells.NewCell<runEditData>(runEditData { run = shared.New<fn(TextRun) void>($run) }) } }
 
 struct paragraphEditData {
-    run fn(Paragraph) void
+    run shared.Shared<fn(Paragraph) void>
 }
 
 struct ParagraphEdit implements cells.Handle<ParagraphEdit> {
@@ -248,14 +250,15 @@ struct ParagraphEdit implements cells.Handle<ParagraphEdit> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, p Paragraph) void { self.cell.With(fn(data paragraphEditData) void capture(p) { runParagraphEdit(data.run, p) }) }
+    fn Call(self, p Paragraph) void {
+        const held = cells.Read(self.cell, fn(data paragraphEditData) shared.Shared<fn(Paragraph) void> { data.run.Clone() })
+        held.With(fn(run fn(Paragraph) void) void capture(p) { run(p) })
+    }
 }
 
 fn NoParagraphEdit() ParagraphEdit { ParagraphEdit { cell = cells.NullCell<paragraphEditData>() } }
 
-fn NewParagraphEdit($run fn(Paragraph) void) ParagraphEdit { ParagraphEdit { cell = cells.NewCell<paragraphEditData>(paragraphEditData { run = run }) } }
-
-fn runParagraphEdit(call fn(Paragraph) void, p Paragraph) void { call(p) }
+fn NewParagraphEdit($run fn(Paragraph) void) ParagraphEdit { ParagraphEdit { cell = cells.NewCell<paragraphEditData>(paragraphEditData { run = shared.New<fn(Paragraph) void>($run) }) } }
 
 struct textRunData {
     text String

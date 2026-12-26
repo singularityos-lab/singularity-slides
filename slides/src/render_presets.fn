@@ -4,10 +4,11 @@ import sinty.cells
 import sinty.numeric
 import sinty.values
 import sit
+import std.shared as sharing
 import std.text as strings
 
 struct pathCallbackData {
-    run fn(PresetPath) void
+    run sharing.Shared<fn(PresetPath) void>
 }
 
 struct PathCallback implements cells.Handle<PathCallback> {
@@ -21,14 +22,15 @@ struct PathCallback implements cells.Handle<PathCallback> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, info PresetPath) void { self.cell.With(fn(data pathCallbackData) void capture(info) { runPathCallback(data.run, info) }) }
+    fn Call(self, info PresetPath) void {
+        const held = cells.Read(self.cell, fn(data pathCallbackData) sharing.Shared<fn(PresetPath) void> { data.run.Clone() })
+        held.With(fn(run fn(PresetPath) void) void capture(info) { run(info) })
+    }
 }
 
 fn NoPathCallback() PathCallback { PathCallback { cell = cells.NullCell<pathCallbackData>() } }
 
-fn NewPathCallback($run fn(PresetPath) void) PathCallback { PathCallback { cell = cells.NewCell<pathCallbackData>(pathCallbackData { run = run }) } }
-
-fn runPathCallback(call fn(PresetPath) void, info PresetPath) void { call(info) }
+fn NewPathCallback($run fn(PresetPath) void) PathCallback { PathCallback { cell = cells.NewCell<pathCallbackData>(pathCallbackData { run = sharing.New<fn(PresetPath) void>($run) }) } }
 
 struct cairoSinkData {
     cr Option<own sit.Canvas>

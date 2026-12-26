@@ -272,7 +272,8 @@ struct GifEncoder implements cells.Handle<GifEncoder> {
         items.Resize(rw * rh, 0)
         const region = items.Clone()
         for y in range(0, rh, 1) {
-            region.Set(y * rw, cur.At((ry + y) * self.Width() + rx))
+            const from = (ry + y) * self.Width() + rx
+            for x in range(0, rw, 1) { region.Set(y * rw + x, cur.At(from + x)) }
         }
         const indices = values.NewOctets(rw * rh)
         if !self.ExactPalette(region, indices) {
@@ -422,7 +423,7 @@ struct GifEncoder implements cells.Handle<GifEncoder> {
                 buckets.Set(held, buckets.At(held) + 1)
                 scratch.Set(s + before, bins.At(i))
             }
-            bins.Set(s, scratch.At(s))
+            for i in range(s, e, 1) { bins.Set(i, scratch.At(i)) }
             const half = boxCount.At(best) / 2
             var acc i64 = 0
             var split = s + 1

@@ -20,6 +20,7 @@ import sit.gio
 import slides as engine
 import std.collections
 import std.format
+import std.shared as sharing
 import std.text as strings
 import texts
 
@@ -73,7 +74,7 @@ fn RunFlagOf(value i32) RunFlag {
 }
 
 struct thenData {
-    run fn() void
+    run sharing.Shared<fn() void>
 }
 
 struct Then implements cells.Handle<Then> {
@@ -87,17 +88,18 @@ struct Then implements cells.Handle<Then> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data thenData) void { runThen(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data thenData) sharing.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoThen() Then { Then { cell = cells.NullCell<thenData>() } }
 
-fn NewThen($run fn() void) Then { Then { cell = cells.NewCell<thenData>(thenData { run = run }) } }
-
-fn runThen(call fn() void) void { call() }
+fn NewThen($run fn() void) Then { Then { cell = cells.NewCell<thenData>(thenData { run = sharing.New<fn() void>($run) }) } }
 
 struct slidesWindowActData {
-    run fn() void
+    run sharing.Shared<fn() void>
 }
 
 struct SlidesWindowAct implements cells.Handle<SlidesWindowAct> {
@@ -111,17 +113,18 @@ struct SlidesWindowAct implements cells.Handle<SlidesWindowAct> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data slidesWindowActData) void { runSlidesWindowAct(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data slidesWindowActData) sharing.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoSlidesWindowAct() SlidesWindowAct { SlidesWindowAct { cell = cells.NullCell<slidesWindowActData>() } }
 
-fn NewSlidesWindowAct($run fn() void) SlidesWindowAct { SlidesWindowAct { cell = cells.NewCell<slidesWindowActData>(slidesWindowActData { run = run }) } }
-
-fn runSlidesWindowAct(call fn() void) void { call() }
+fn NewSlidesWindowAct($run fn() void) SlidesWindowAct { SlidesWindowAct { cell = cells.NewCell<slidesWindowActData>(slidesWindowActData { run = sharing.New<fn() void>($run) }) } }
 
 struct boolActData {
-    run fn(bool) void
+    run sharing.Shared<fn(bool) void>
 }
 
 struct BoolAct implements cells.Handle<BoolAct> {
@@ -135,14 +138,15 @@ struct BoolAct implements cells.Handle<BoolAct> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, v bool) void { self.cell.With(fn(data boolActData) void capture(v) { runBoolAct(data.run, v) }) }
+    fn Call(self, v bool) void {
+        const held = cells.Read(self.cell, fn(data boolActData) sharing.Shared<fn(bool) void> { data.run.Clone() })
+        held.With(fn(run fn(bool) void) void capture(v) { run(v) })
+    }
 }
 
 fn NoBoolAct() BoolAct { BoolAct { cell = cells.NullCell<boolActData>() } }
 
-fn NewBoolAct($run fn(bool) void) BoolAct { BoolAct { cell = cells.NewCell<boolActData>(boolActData { run = run }) } }
-
-fn runBoolAct(call fn(bool) void, v bool) void { call(v) }
+fn NewBoolAct($run fn(bool) void) BoolAct { BoolAct { cell = cells.NewCell<boolActData>(boolActData { run = sharing.New<fn(bool) void>($run) }) } }
 
 struct weakSlidesWindow {
     native Option<sinty.AppWindow>

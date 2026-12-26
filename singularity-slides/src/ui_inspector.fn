@@ -375,7 +375,7 @@ fn NoActionApply() ActionApply { ActionApply { cell = cells.NullCell<actionApply
 fn NewActionApply($run fn(engine.ClickAction) void) ActionApply { ActionApply { cell = cells.NewCell<actionApplyData>(actionApplyData { run = shared.New<fn(engine.ClickAction) void>($run) }) } }
 
 struct inspectorData {
-    win SlidesWindow
+    win weakSlidesWindow
     content Option<sit.Box>
     syncing bool
     xRow Option<sinty.SpinRow>
@@ -390,6 +390,8 @@ struct Inspector implements cells.Handle<Inspector> {
     native Option<sit.Box>
     cell cells.Cell<inspectorData>
 
+    fn Weak(self) weakInspector { weakInspector { native = self.native cell = self.cell.Weak() } }
+
     fn Clone(self) Inspector { Inspector { native = self.native cell = self.cell.Clone() } }
 
     fn Same(self, other Inspector) bool { self.cell.Same(other.cell) }
@@ -400,9 +402,9 @@ struct Inspector implements cells.Handle<Inspector> {
 
     fn base(self) sit.Box { values.Must(self.native) }
 
-    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data inspectorData) SlidesWindow { data.win.Clone() }) }
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data inspectorData) SlidesWindow { data.win.Get() }) }
 
-    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.win = value.Clone() }) }
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.win = value.Weak() }) }
 
     fn Content(self) sit.Box { cells.Read(self.cell, fn(data inspectorData) sit.Box { values.Must(data.content) }) }
 
@@ -2584,12 +2586,21 @@ struct Inspector implements cells.Handle<Inspector> {
     }
 }
 
+struct weakInspector {
+    native Option<sit.Box>
+    cell cells.Weak<inspectorData>
+
+    fn Clone(self) weakInspector { weakInspector { native = self.native cell = self.cell.Clone() } }
+
+    fn Get(self) Inspector { Inspector { native = self.native cell = self.cell.Get() } }
+}
+
 fn NoInspector() Inspector { Inspector { native = .None cell = cells.NullCell<inspectorData>() } }
 
 fn inspectorFields() inspectorData {
 
     inspectorData {
-        win = NoSlidesWindow()
+        win = NoSlidesWindow().Weak()
         content = .None
         syncing = false
         xRow = .None
@@ -2633,8 +2644,8 @@ fn InspectorFmtTime(secs f64) String {
 }
 
 struct fillEditorData {
-    owner Inspector
-    win SlidesWindow
+    owner weakInspector
+    win weakSlidesWindow
     f engine.Fill
     canInherit bool
     labels cells.List<String>
@@ -2661,13 +2672,13 @@ struct FillEditor implements cells.Handle<FillEditor> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Owner(self) Inspector { cells.Read(self.cell, fn(data fillEditorData) Inspector { data.owner.Clone() }) }
+    fn Owner(self) Inspector { cells.Read(self.cell, fn(data fillEditorData) Inspector { data.owner.Get() }) }
 
-    fn SetOwner(self, value Inspector) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.owner = value.Clone() }) }
+    fn SetOwner(self, value Inspector) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.owner = value.Weak() }) }
 
-    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data fillEditorData) SlidesWindow { data.win.Clone() }) }
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data fillEditorData) SlidesWindow { data.win.Get() }) }
 
-    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.win = value.Clone() }) }
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data fillEditorData) void capture(value) { data.win = value.Weak() }) }
 
     fn F(self) engine.Fill { cells.Read(self.cell, fn(data fillEditorData) engine.Fill { data.f.Clone() }) }
 
@@ -2782,8 +2793,8 @@ fn NoFillEditor() FillEditor { FillEditor { cell = cells.NullCell<fillEditorData
 fn fillEditorFields() fillEditorData {
 
     fillEditorData {
-        owner = NoInspector()
-        win = NoSlidesWindow()
+        owner = NoInspector().Weak()
+        win = NoSlidesWindow().Weak()
         f = engine.NoFill()
         canInherit = false
         labels = cells.NullList<String>()

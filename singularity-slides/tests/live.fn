@@ -73,7 +73,7 @@ fn liveTest() Result<bool, values.Fault> {
     const hostPeers = values.NewIntVar(0)
     const welcomed2 = welcomed.Clone()
     const guest2 = guest.Clone()
-    discard guest.OnRemoteDeck(fn(deck values.Octets, d cells.List<i32>, o cells.List<i32>, design bool, who String) void capture($welcomed2, $guest2) {
+    const editing = guest.OnRemoteDeck(fn(deck values.Octets, d cells.List<i32>, o cells.List<i32>, design bool, who String) void capture($welcomed2, $guest2) {
         if design && o.Size() == 3 {
             welcomed2.Set(true)
         }
@@ -100,7 +100,7 @@ fn liveTest() Result<bool, values.Fault> {
     })
     const hostPeers2 = hostPeers.Clone()
     const host2 = host.Clone()
-    discard host.OnPeersChanged(fn() void capture($hostPeers2, $host2) {
+    const watching = host.OnPeersChanged(fn() void capture($hostPeers2, $host2) {
         hostPeers2.Set(host2.Peers().Size())
     })
     const a2 = a.Clone()
@@ -133,6 +133,8 @@ fn liveTest() Result<bool, values.Fault> {
     loop.Run()
     liveCheck(welcomed.Get() && hostPeers.Get() == 1, "guest joins the live session and gets the deck")
     liveCheck(hostGot.Get() && a.Slides().At(0).Title() == "Edited by Grace", "host receives the guest's edit over the network")
+    guest.DisconnectHandler(editing)
+    host.DisconnectHandler(watching)
     guest.Leave()
     host.Leave()
     .Ok(true)

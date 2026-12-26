@@ -1029,7 +1029,7 @@ struct SlidesRibbon implements cells.Handle<SlidesRibbon> {
         const table = self.Panels()
         for key in table.Keys().Items() {
             const entry = table.At(key)
-            const name = cells.Split(key, "/", 0).At(0)
+            const name = cells.Substring(key, 0, cells.IndexOf(key, "/", 0))
             entry.SetActive(cells.IsText(shown, name))
         }
         self.NotesToggle().SetActive(self.Win().NotesShown())

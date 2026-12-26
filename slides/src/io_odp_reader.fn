@@ -884,7 +884,7 @@ struct OdpReader implements cells.Handle<OdpReader> {
         if s.Shape() == ShapeKind.RoundRect {
             const mods = OdpReaderA(geo, "draw:modifiers")
             if !mods.IsNone() {
-                const first = cells.Split(cells.Strip(cells.OrEmpty(mods)), " ", 0).At(0)
+                const first = cells.Split(cells.Strip(cells.OrEmpty(mods)) + " ", " ", 2).At(0)
                 const v = OdfToDouble(first, 3600.0)
                 s.SetCorner(numeric.Clamp(v / 21600.0, 0.0, 0.5))
             }
@@ -2006,7 +2006,7 @@ struct OdpReader implements cells.Handle<OdpReader> {
         }
         v = self.Prop(refs, tp, "style:text-position", false)
         if !v.IsNone() {
-            if strings.StartsWith(cells.OrEmpty(v), "super") || OdfToDouble(values.Replaced(cells.Split(cells.OrEmpty(v), " ", 0).At(0), "%", ""), 0.0) > 0.0 && !strings.StartsWith(cells.OrEmpty(v), "sub") {
+            if strings.StartsWith(cells.OrEmpty(v), "super") || OdfToDouble(values.Replaced(cells.Split(cells.OrEmpty(v) + " ", " ", 2).At(0), "%", ""), 0.0) > 0.0 && !strings.StartsWith(cells.OrEmpty(v), "sub") {
                 fmt.SetBaseline(1)
             } else {
                 if strings.StartsWith(cells.OrEmpty(v), "sub") || strings.StartsWith(cells.OrEmpty(v), "-") {

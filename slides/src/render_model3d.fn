@@ -374,7 +374,7 @@ fn MeshLoaderLoadObj(data values.Octets) Result<Mesh, values.Fault> {
                 const idx = cells.Ints()
                 for t in values.SplitSet(cells.Strip(cells.Substring(line, 2, -1)), " \t").Items() {
                     if t == "" continue
-                    var v = numeric.ParseInt(cells.Split(t, "/", 0).At(0))
+                    var v = numeric.ParseInt(cells.Substring(t, 0, cells.IndexOf(t, "/", 0)))
                     const n = verts.Size() / 3
                     if v < 0 {
                         v = n + v + 1

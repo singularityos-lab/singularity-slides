@@ -64,7 +64,7 @@ fn NewSoundApply($run fn(String, values.Octets) void) SoundApply { SoundApply { 
 fn runSoundApply(call fn(String, values.Octets) void, name String, data values.Octets) void { call(name, data) }
 
 struct animationPanelData {
-    win SlidesWindow
+    win weakSlidesWindow
     content Option<sit.Box>
     syncing bool
     timeline Option<sit.DrawingArea>
@@ -86,9 +86,9 @@ struct AnimationPanel implements cells.Handle<AnimationPanel> {
 
     fn base(self) sit.Box { values.Must(self.native) }
 
-    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data animationPanelData) SlidesWindow { data.win.Clone() }) }
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data animationPanelData) SlidesWindow { data.win.Get() }) }
 
-    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data animationPanelData) void capture(value) { data.win = value.Clone() }) }
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data animationPanelData) void capture(value) { data.win = value.Weak() }) }
 
     fn Content(self) sit.Box { cells.Read(self.cell, fn(data animationPanelData) sit.Box { values.Must(data.content) }) }
 
@@ -1368,7 +1368,7 @@ fn NoAnimationPanel() AnimationPanel { AnimationPanel { native = .None cell = ce
 fn animationPanelFields() animationPanelData {
 
     animationPanelData {
-        win = NoSlidesWindow()
+        win = NoSlidesWindow().Weak()
         content = .None
         syncing = false
         timeline = .None

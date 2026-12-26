@@ -355,6 +355,8 @@ fn renderTestGifKeepsRows() void {
     const added = encoder.AddFrame(frame, 10) else fault { panic(fault.Message) }
     const ended = encoder.Finish() else fault { panic(fault.Message) }
     values.Assert(added && ended)
+    const closed = out.Close(streams.NoCancellable()) else fault { panic(fault.Message) }
+    values.Assert(closed)
     const back = drawing.LoadPicture(path)
     values.Assert(back.Width() == width && back.Height() == height)
     for y in range(0, height, 5) {

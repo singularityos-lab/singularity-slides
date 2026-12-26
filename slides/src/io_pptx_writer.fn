@@ -2277,7 +2277,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
         }
         var usedSec = false
         for key in groups.Items() {
-            const kind = SeriesKindOf(numeric.ParseInt(cells.Split(key, "|", 0).At(0)))
+            const kind = SeriesKindOf(numeric.ParseInt(cells.Substring(key, 0, cells.IndexOf(key, "|", 0))))
             const sec = strings.EndsWith(key, "|s")
             if sec {
                 usedSec = true

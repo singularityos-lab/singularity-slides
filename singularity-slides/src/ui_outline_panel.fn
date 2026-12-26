@@ -9,7 +9,7 @@ import slides as engine
 import std.text as strings
 
 struct outlinePanelData {
-    win SlidesWindow
+    win weakSlidesWindow
     viewValue Option<sit.TextView>
     loading bool
     pending u32
@@ -30,9 +30,9 @@ struct OutlinePanel implements cells.Handle<OutlinePanel> {
 
     fn base(self) sit.Box { values.Must(self.native) }
 
-    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data outlinePanelData) SlidesWindow { data.win.Clone() }) }
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data outlinePanelData) SlidesWindow { data.win.Get() }) }
 
-    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data outlinePanelData) void capture(value) { data.win = value.Clone() }) }
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data outlinePanelData) void capture(value) { data.win = value.Weak() }) }
 
     fn View(self) sit.TextView { cells.Read(self.cell, fn(data outlinePanelData) sit.TextView { values.Must(data.viewValue) }) }
 
@@ -77,7 +77,7 @@ fn NoOutlinePanel() OutlinePanel { OutlinePanel { native = .None cell = cells.Nu
 fn outlinePanelFields() outlinePanelData {
 
     outlinePanelData {
-        win = NoSlidesWindow()
+        win = NoSlidesWindow().Weak()
         viewValue = .None
         loading = false
         pending = 0

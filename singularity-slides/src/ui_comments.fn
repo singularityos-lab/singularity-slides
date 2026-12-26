@@ -12,7 +12,7 @@ import std.format
 import std.text as strings
 
 struct commentsPanelData {
-    win SlidesWindow
+    win weakSlidesWindow
     content Option<sit.Box>
     pending engine.Comment
     showResolved bool
@@ -32,9 +32,9 @@ struct CommentsPanel implements cells.Handle<CommentsPanel> {
 
     fn base(self) sit.Box { values.Must(self.native) }
 
-    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data commentsPanelData) SlidesWindow { data.win.Clone() }) }
+    fn Win(self) SlidesWindow { cells.Read(self.cell, fn(data commentsPanelData) SlidesWindow { data.win.Get() }) }
 
-    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data commentsPanelData) void capture(value) { data.win = value.Clone() }) }
+    fn SetWin(self, value SlidesWindow) void { self.cell.Edit(fn(&data commentsPanelData) void capture(value) { data.win = value.Weak() }) }
 
     fn Content(self) sit.Box { cells.Read(self.cell, fn(data commentsPanelData) sit.Box { values.Must(data.content) }) }
 
@@ -342,7 +342,7 @@ fn NoCommentsPanel() CommentsPanel { CommentsPanel { native = .None cell = cells
 fn commentsPanelFields() commentsPanelData {
 
     commentsPanelData {
-        win = NoSlidesWindow()
+        win = NoSlidesWindow().Weak()
         content = .None
         pending = engine.NoComment()
         showResolved = true

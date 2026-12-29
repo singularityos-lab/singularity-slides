@@ -613,7 +613,7 @@ struct PptxWriter implements cells.Handle<PptxWriter> {
     fn AppXml(self) String {
         const x = NewXmlOut(true)
         discard x.Start("Properties").A("xmlns", "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties").A("xmlns:vt", "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes")
-        discard x.Element("Application", "Singularity Slides")
+        discard x.Element("Application", "Sinty Slides")
         discard x.Element("PresentationFormat", self.Pres().AspectLabel())
         discard x.Element("Slides", format.I32(self.Pres().Slides().Size()))
         var notes = 0

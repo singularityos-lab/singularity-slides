@@ -2588,7 +2588,7 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
         const x = NewXmlOut(true)
         discard x.Raw("<office:document-meta" + OdfNsDecls() + ">")
         discard x.Start("office:meta")
-        discard x.Element("meta:generator", "Singularity Slides")
+        discard x.Element("meta:generator", "Sinty Slides")
         if p.Title() != "" {
             discard x.Element("dc:title", p.Title())
         }
@@ -2627,7 +2627,7 @@ struct OdpWriter implements cells.Handle<OdpWriter> {
     }
 
     fn ChartMetaXml(self) String {
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-meta" + OdfNsDecls() + "><office:meta><meta:generator>Singularity Slides</meta:generator></office:meta></office:document-meta>"
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-meta" + OdfNsDecls() + "><office:meta><meta:generator>Sinty Slides</meta:generator></office:meta></office:document-meta>"
     }
 
     fn ManifestXml(self, parts cells.List<String>, types cells.List<String>) String {

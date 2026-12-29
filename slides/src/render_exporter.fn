@@ -150,7 +150,7 @@ struct Exporter implements cells.Handle<Exporter> {
         if self.Pres().Properties().Author() != "" {
             surf.Surface().SetMetadata(sit.PdfMetadata.Author, self.Pres().Properties().Author())
         }
-        surf.Surface().SetMetadata(sit.PdfMetadata.Creator, "Singularity Slides")
+        surf.Surface().SetMetadata(sit.PdfMetadata.Creator, "Sinty Slides")
     }
 
     fn Render(self, s Slide, width i32) drawing.Picture {

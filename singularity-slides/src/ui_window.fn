@@ -470,7 +470,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
     fn BuildWelcome(self) sit.WidgetRef {
         const wp = sinty.NewWelcomePage("", "", "")
         wp.SetIconName("dev.sinty.slides")
-        wp.SetTitle(i18n.TrIn("singularity-slides", "Slides"))
+        wp.SetTitle("Slides")
         wp.SetSubtitle(i18n.TrIn("singularity-slides", "Create and present slideshows"))
         const owner = self.Clone()
         wp.AddAction("x-office-presentation", i18n.TrIn("singularity-slides", "New Presentation"), i18n.TrIn("singularity-slides", "Start from a blank slide"), fn() void capture($owner) {
@@ -884,7 +884,7 @@ struct SlidesWindow implements cells.Handle<SlidesWindow> {
         }
         self.base().SetSidebarVisible(false)
         self.FillRecent()
-        self.base().SetTitle(i18n.TrIn("singularity-slides", "Slides"))
+        self.base().SetTitle("Slides")
         self.SyncActions()
     }
 
@@ -6533,7 +6533,7 @@ fn SlidesWindowTextAction(name String) Option<String> {
 fn SlidesWindowRemoveNarration(slide engine.Slide) void {
     for i in range(slide.Elements().Size() - 1, 0 - 1, -1) {
         const m = slide.Elements().At(i).AsMediaElement()
-        if !m.IsNull() && m.Base.Name() == i18n.TrIn("singularity-slides", "Narration") && (m.HideWhenStopped() || m.IsVideo()) {
+        if !m.IsNull() && (m.Base.Name() == "Narration" || m.Base.Name() == i18n.TrIn("singularity-slides", "Narration")) && (m.HideWhenStopped() || m.IsVideo()) {
             slide.RemoveAnimationsFor(m.Base.IdValue())
             discard slide.Elements().RemoveAt(i)
         }

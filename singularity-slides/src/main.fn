@@ -115,7 +115,7 @@ fn main(args [String]) i32 {
         Some(status): { return status }
         None: {}
     }
-    sinty.RunApp<slidesState>("dev.sinty.slides", "singularity-slides", i18n.TrIn("singularity-slides", "Slides"), true, args, fn(host sinty.AppHost) slidesState {
+    sinty.RunApp<slidesState>("dev.sinty.slides", "singularity-slides", "Slides", true, args, fn(host sinty.AppHost) slidesState {
         slidesState { app = NewSlidesApp(host) }
     })
 }

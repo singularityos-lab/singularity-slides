@@ -1338,7 +1338,7 @@ fn DeckDialogsLive(win SlidesWindow) void {
     DeckDialogsLivePeople(win, box, dlg, false)
     const hg = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-slides", "Share"), i18n.TrIn("singularity-slides", "Let people on this network edit this presentation with you in real time"))
     const start = sinty.NewActionRow(i18n.TrIn("singularity-slides", "Start a Live Session"), i18n.TrIn("singularity-slides", "You get a link to send to others"))
-    const sb = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Start"))
+    const sb = sit.NewButtonWithLabel(i18n.TrIn("singularity-slides", "Share"))
     sb.SetValign(sit.Align.Center)
     sb.AddCssClass("suggested-action")
     const win2 = win.Clone()

@@ -325,7 +325,7 @@ msgid "After Previous"
 msgstr "Dopo il precedente"
 
 msgid "Agenda"
-msgstr "Ordine del giorno"
+msgstr "Programma"
 
 msgid "Agenda, activities and takeaways"
 msgstr "Programma, attività e conclusioni"
@@ -373,7 +373,7 @@ msgid "Alignment"
 msgstr "Allineamento"
 
 msgid "All"
-msgstr "Tutti"
+msgstr "Tutte"
 
 msgid "All Shapes…"
 msgstr "Tutte le forme…"
@@ -550,7 +550,7 @@ msgid "Banner (8 × 1 in)"
 msgstr "Striscione (8 × 1 pollici)"
 
 msgid "Bar"
-msgstr "Bar"
+msgstr "Barre"
 
 msgid "Basic Bending Process"
 msgstr "Processo a serpentina"
@@ -717,7 +717,7 @@ msgid "Budget"
 msgstr "Budget"
 
 msgid "Build"
-msgstr "Corporatura"
+msgstr "Realizzazione"
 
 msgid "Bullets"
 msgstr "Elenco puntato"
@@ -1040,7 +1040,7 @@ msgid "Close Window"
 msgstr "Chiudi finestra"
 
 msgid "Cloud"
-msgstr "Cloud"
+msgstr "Nuvola"
 
 msgid "Clustered"
 msgstr "Raggruppato"
@@ -1070,7 +1070,7 @@ msgid "Colors, fonts and backgrounds for the whole presentation"
 msgstr "Colori, font e sfondi per tutta la presentazione"
 
 msgid "Column"
-msgstr "Colonne"
+msgstr "Colonna"
 
 msgid "Columns"
 msgstr "Colonne"
@@ -1435,7 +1435,7 @@ msgid "Description"
 msgstr "Descrizione"
 
 msgid "Design"
-msgstr "Progettazione"
+msgstr "Design"
 
 msgid "Design Idea"
 msgstr "Idea di design"
@@ -1862,7 +1862,7 @@ msgstr[1] "%d immagini esportate"
 
 #, c-format
 msgid "Exported \"%s\""
-msgstr "Esportata \"%s\""
+msgstr "“%s” esportata"
 
 msgid "Exporting Video"
 msgstr "Esportazione del video"
@@ -1871,7 +1871,7 @@ msgid "Facilitator"
 msgstr "Facilitatore"
 
 msgid "Fade"
-msgstr "Sbiadito"
+msgstr "Dissolvenza"
 
 msgid "Fade Down"
 msgstr "Dissolvenza in basso"
@@ -1970,7 +1970,7 @@ msgid "Fixed Minimum"
 msgstr "Minimo fisso"
 
 msgid "Flash"
-msgstr "Flash"
+msgstr "Lampo"
 
 msgid "Flash Once"
 msgstr "Lampo singolo"
@@ -2018,7 +2018,7 @@ msgid "Fly Through"
 msgstr "Volo attraverso"
 
 msgid "Fold"
-msgstr "Ripiegata"
+msgstr "Piega"
 
 msgid "Fold Up"
 msgstr "Ripiega"
@@ -2381,7 +2381,7 @@ msgid "Image…"
 msgstr "Immagine…"
 
 msgid "In"
-msgstr "Attacco"
+msgstr "Verso l'interno"
 
 msgid "In Click Sequence"
 msgstr "Nella sequenza di clic"
@@ -2625,7 +2625,7 @@ msgid "Launch"
 msgstr "Lancio"
 
 msgid "Layout"
-msgstr "Disposizione"
+msgstr "Layout"
 
 msgid "Leave"
 msgstr "Esci"
@@ -2685,7 +2685,7 @@ msgid "Lightning Bolt"
 msgstr "Fulmine"
 
 msgid "Line"
-msgstr "Riga"
+msgstr "Linea"
 
 msgid "Line Color"
 msgstr "Colore della linea"
@@ -2799,7 +2799,7 @@ msgid "Master: %s"
 msgstr "Schema: %s"
 
 msgid "Match"
-msgstr "Corrispondenza"
+msgstr "Abbina"
 
 #, c-format
 msgid "Match %d of %d"
@@ -3239,7 +3239,7 @@ msgid "Our Solution"
 msgstr "La nostra soluzione"
 
 msgid "Out"
-msgstr "Stacco"
+msgstr "Verso l'esterno"
 
 msgid "Outline"
 msgstr "Struttura"
@@ -3281,7 +3281,7 @@ msgid "Pair a computer in Settings, Connected Devices"
 msgstr "Associa un computer in Impostazioni, Dispositivi connessi"
 
 msgid "Pan"
-msgstr "Pan"
+msgstr "Panoramica"
 
 msgid "Paper"
 msgstr "Carta"
@@ -3500,7 +3500,7 @@ msgid "Poster Frame"
 msgstr "Fotogramma di copertina"
 
 msgid "Power"
-msgstr "Alimentazione"
+msgstr "Potenza"
 
 msgid "PowerPoint Presentation (.pptx)"
 msgstr "Presentazione PowerPoint (.pptx)"
@@ -3623,7 +3623,7 @@ msgid "Pulse"
 msgstr "Pulsazione"
 
 msgid "Push"
-msgstr "Push"
+msgstr "Spinta"
 
 msgid "Pyramid"
 msgstr "Piramide"
@@ -3948,7 +3948,7 @@ msgid "Right Up"
 msgstr "In alto a destra"
 
 msgid "Ripple"
-msgstr "Ripple"
+msgstr "Increspatura"
 
 msgid "Rise Up"
 msgstr "Sali"
@@ -4328,7 +4328,7 @@ msgid "Size (percent)"
 msgstr "Dimensione (percentuale)"
 
 msgid "Sketch"
-msgstr "Disegno"
+msgstr "Abbozza"
 
 msgid "Sketch alone, decide together"
 msgstr "Abbozzare da soli, decidere insieme"
@@ -4346,7 +4346,7 @@ msgid "Slate"
 msgstr "Ardesia"
 
 msgid "Slide"
-msgstr "Scorrimento"
+msgstr "Diapositiva"
 
 #, c-format
 msgid "Slide %d"
@@ -4497,13 +4497,13 @@ msgid "Soft Round"
 msgstr "Rotondo morbido"
 
 msgid "Solid"
-msgstr "Tinta unita"
+msgstr "Continua"
 
 msgid "Solid Color"
 msgstr "Tinta unita"
 
 msgid "Sound"
-msgstr "Audio"
+msgstr "Suono"
 
 msgid "Space After"
 msgstr "Spazio dopo"
@@ -4609,7 +4609,7 @@ msgid "Stars rise in the east and set in the west"
 msgstr "Le stelle sorgono a est e tramontano a ovest"
 
 msgid "Start"
-msgstr "Avvia"
+msgstr "Inizio"
 
 msgid "Start Time (seconds)"
 msgstr "Inizio (secondi)"
@@ -5044,7 +5044,7 @@ msgid "Time on this slide"
 msgstr "Tempo su questa diapositiva"
 
 msgid "Timeline"
-msgstr "Cronologia"
+msgstr "Tempi"
 
 msgid "Timeline, tasks and budget"
 msgstr "Tempi, attività e budget"
@@ -5159,7 +5159,7 @@ msgid "Triangle Up"
 msgstr "Triangolo in alto"
 
 msgid "Trigger"
-msgstr "Attivatore"
+msgstr "Attivazione"
 
 #, c-format
 msgid "Trigger: %s"
@@ -5372,7 +5372,7 @@ msgid "Waterfall"
 msgstr "A cascata"
 
 msgid "Wave"
-msgstr "Wave"
+msgstr "Onda"
 
 msgid "Wave 1"
 msgstr "Onda 1"

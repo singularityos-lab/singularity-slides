@@ -1,6 +1,8 @@
 [Desktop Entry]
 Name=Slides
 Comment=Create and present slideshows
+Comment[es]=Crea y muestra presentaciones
+Comment[it]=Crea e mostra presentazioni
 Exec=singularity-slides %U
 Icon=dev.sinty.slides
 Terminal=false
@@ -9,10 +11,14 @@ Categories=Office;Presentation;
 X-Sinty-FormFactors=desktop;tablet;phone
 MimeType=application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.openxmlformats-officedocument.presentationml.template;application/vnd.openxmlformats-officedocument.presentationml.slideshow;application/vnd.oasis.opendocument.presentation;application/vnd.oasis.opendocument.presentation-template;
 Keywords=presentation;slides;slideshow;powerpoint;keynote;impress;pptx;odp;deck;
+Keywords[es]=presentación;diapositivas;powerpoint;keynote;impress;pptx;odp;
+Keywords[it]=presentazione;diapositive;slide;powerpoint;keynote;impress;pptx;odp;
 StartupWMClass=dev.sinty.slides
 X-Singularity-Dock-Recent=true
 Actions=new-presentation;
 
 [Desktop Action new-presentation]
 Name=New Presentation
+Name[es]=Presentación nueva
+Name[it]=Nuova presentazione
 Exec=singularity-slides --new

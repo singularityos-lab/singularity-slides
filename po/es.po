@@ -1,0 +1,5545 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: singularity-slides\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, c-format
+msgid "%.0f words per minute"
+msgstr "%.0f palabras por minuto"
+
+#, c-format
+msgid "%.0f%% of your words repeat the slide text"
+msgstr "El %.0f%% de tus palabras repite el texto de las diapositivas"
+
+#, c-format
+msgid "%d filler word"
+msgid_plural "%d filler words"
+msgstr[0] "%d muletilla"
+msgstr[1] "%d muletillas"
+
+#, c-format
+msgid "%d linked chart updated"
+msgid_plural "%d linked charts updated"
+msgstr[0] "%d gráfico enlazado actualizado"
+msgstr[1] "%d gráficos enlazados actualizados"
+
+#, c-format
+msgid "%d match"
+msgid_plural "%d matches"
+msgstr[0] "%d coincidencia"
+msgstr[1] "%d coincidencias"
+
+#, c-format
+msgid "%d object is kept as it is but cannot be edited here."
+msgid_plural "%d objects are kept as they are but cannot be edited here."
+msgstr[0] "%d objeto se conserva como está, pero no se puede editar aquí."
+msgstr[1] "%d objetos se conservan como están, pero no se pueden editar aquí."
+
+#, c-format
+msgid "%d objects"
+msgstr "%d objetos"
+
+#, c-format
+msgid "%d slide"
+msgid_plural "%d slides"
+msgstr[0] "%d diapositiva"
+msgstr[1] "%d diapositivas"
+
+#, c-format
+msgid "%d slide copied"
+msgid_plural "%d slides copied"
+msgstr[0] "%d diapositiva copiada"
+msgstr[1] "%d diapositivas copiadas"
+
+#, c-format
+msgid "%d stroke"
+msgid_plural "%d strokes"
+msgstr[0] "%d trazo"
+msgstr[1] "%d trazos"
+
+#, c-format
+msgid "%d time"
+msgid_plural "%d times"
+msgstr[0] "%d vez"
+msgstr[1] "%d veces"
+
+#, c-format
+msgid "%d updated, %d failed: %s"
+msgstr "%d actualizados, %d fallidos: %s"
+
+#, c-format
+msgid "%d. %s"
+msgstr "%d. %s"
+
+#, c-format
+msgid "%d. Untitled Slide"
+msgstr "%d. Diapositiva sin título"
+
+#, c-format
+msgid "%s (Body)"
+msgstr "%s (cuerpo)"
+
+#, c-format
+msgid "%s (Headings)"
+msgstr "%s (títulos)"
+
+#, c-format
+msgid "%s Copy"
+msgstr "%s copia"
+
+#, c-format
+msgid "%s changed %s"
+msgstr "%s ha cambiado %s"
+
+#, c-format
+msgid "%s long"
+msgstr "Dura %s"
+
+#, c-format
+msgid "%s made changes"
+msgstr "%s ha hecho cambios"
+
+#, c-format
+msgid "%s s"
+msgstr "%s s"
+
+msgid "1 Spoke"
+msgstr "1 radio"
+
+msgid "100% Stacked"
+msgstr "Apilado al 100 %"
+
+msgid "2 Spokes"
+msgstr "2 radios"
+
+msgid "3 Spokes"
+msgstr "3 radios"
+
+msgid "3-D Rotation X"
+msgstr "Giro 3D X"
+
+msgid "3-D Rotation Y"
+msgstr "Giro 3D Y"
+
+msgid "35mm Slides (11.25 × 7.5 in)"
+msgstr "Diapositivas de 35 mm (11,25 × 7,5 pulgadas)"
+
+msgid "3D Model"
+msgstr "Modelo 3D"
+
+msgid "3D Models"
+msgstr "Modelos 3D"
+
+msgid "3D Model…"
+msgstr "Modelo 3D…"
+
+msgid "4 Spokes"
+msgstr "4 radios"
+
+msgid "4-Point Star"
+msgstr "Estrella de 4 puntas"
+
+msgid "5-Point Star"
+msgstr "Estrella de 5 puntas"
+
+msgid "6-Point Star"
+msgstr "Estrella de 6 puntas"
+
+msgid "8 Spokes"
+msgstr "8 radios"
+
+msgid "A calm identity for a meditation app"
+msgstr "Una identidad serena para una aplicación de meditación"
+
+msgid "A little slow: try to keep a livelier pace"
+msgstr "Un poco lento: intenta mantener un ritmo más vivo"
+
+msgid "A new summary slide links to each chosen slide; each starts a section"
+msgstr "Una diapositiva de resumen nueva enlaza con cada diapositiva elegida; cada una inicia una sección"
+
+msgid "A page with the comments after each commented slide"
+msgstr "Una página con los comentarios después de cada diapositiva comentada"
+
+msgid "A presentation needs at least one slide"
+msgstr "Una presentación necesita al menos una diapositiva"
+
+msgid "A web address or an email address"
+msgstr "Una dirección web o de correo"
+
+msgid "A4 Paper (10.83 × 7.5 in)"
+msgstr "Papel A4 (10,83 × 7,5 pulgadas)"
+
+msgid "Aa Bb Cc"
+msgstr "Aa Bb Cc"
+
+msgid "Above Front Left"
+msgstr "Desde arriba, delante a la izquierda"
+
+msgid "Above Front Right"
+msgstr "Desde arriba, delante a la derecha"
+
+msgid "Accent 1"
+msgstr "Énfasis 1"
+
+msgid "Accent 2"
+msgstr "Énfasis 2"
+
+msgid "Accent 3"
+msgstr "Énfasis 3"
+
+msgid "Accent 4"
+msgstr "Énfasis 4"
+
+msgid "Accent 5"
+msgstr "Énfasis 5"
+
+msgid "Accent 6"
+msgstr "Énfasis 6"
+
+msgid "Accent Process"
+msgstr "Proceso destacado"
+
+msgid "Accent Title Band"
+msgstr "Banda de título con énfasis"
+
+msgid "Accessibility"
+msgstr "Accesibilidad"
+
+msgid "Action"
+msgstr "Acción"
+
+msgid "Action Button: "
+msgstr "Botón de acción: "
+
+msgid "Action Buttons"
+msgstr "Botones de acción"
+
+msgid "Active users"
+msgstr "Usuarios activos"
+
+msgid "Actual Size"
+msgstr "Tamaño real"
+
+msgid "Add"
+msgstr "Añadir"
+
+msgid "Add Animation"
+msgstr "Añadir animación"
+
+msgid "Add Bookmark"
+msgstr "Añadir marcador"
+
+msgid "Add Category"
+msgstr "Añadir categoría"
+
+msgid "Add Horizontal Guide"
+msgstr "Añadir guía horizontal"
+
+msgid "Add Point"
+msgstr "Añadir punto"
+
+msgid "Add Section"
+msgstr "Añadir sección"
+
+msgid "Add Sections"
+msgstr "Añadir secciones"
+
+msgid "Add Series"
+msgstr "Añadir serie"
+
+msgid "Add Shape"
+msgstr "Añadir forma"
+
+msgid "Add Shape After"
+msgstr "Añadir forma después"
+
+msgid "Add Slides"
+msgstr "Añadir diapositivas"
+
+msgid "Add Vertical Guide"
+msgstr "Añadir guía vertical"
+
+msgid "Add a Description"
+msgstr "Añadir una descripción"
+
+msgid "Add at (seconds)"
+msgstr "Añadir en (segundos)"
+
+msgid "Add sections to the slides list first"
+msgstr "Añade antes secciones a la lista de diapositivas"
+
+msgid "Add to Dictionary"
+msgstr "Añadir al diccionario"
+
+msgid "Add to Show"
+msgstr "Añadir a la presentación"
+
+msgid "Address"
+msgstr "Dirección"
+
+msgid "Addressable market in our first three cities"
+msgstr "Mercado accesible en nuestras tres primeras ciudades"
+
+msgid "Adds a page with the comments after each slide that has them"
+msgstr "Añade una página con los comentarios después de cada diapositiva que los tenga"
+
+msgid "Adds pen and highlighter drawings to the slides as editable ink."
+msgstr "Añade a las diapositivas los dibujos de lápiz y rotulador como tinta editable."
+
+msgid "Adjust Shape"
+msgstr "Ajustar forma"
+
+msgid "Adjustment"
+msgstr "Ajuste"
+
+#, c-format
+msgid "Adjustment %d"
+msgstr "Ajuste %d"
+
+msgid "Advance"
+msgstr "Avance"
+
+msgid "Advance Automatically"
+msgstr "Avanzar automáticamente"
+
+msgid "Advance on Click"
+msgstr "Avanzar al hacer clic"
+
+msgid "Advance slides automatically when timings are saved"
+msgstr "Avanzar automáticamente cuando hay intervalos guardados"
+
+msgid "Advice"
+msgstr "Consejo"
+
+msgid "After (seconds)"
+msgstr "Después de (segundos)"
+
+msgid "After Animation"
+msgstr "Después de la animación"
+
+msgid "After Previous"
+msgstr "Después de la anterior"
+
+msgid "Agenda"
+msgstr "Orden del día"
+
+msgid "Agenda, activities and takeaways"
+msgstr "Programa, actividades y conclusiones"
+
+msgid "Agenda, sections and a summary"
+msgstr "Programa, secciones y un resumen"
+
+msgid "Airplane"
+msgstr "Avión"
+
+msgid "Align"
+msgstr "Alinear"
+
+msgid "Align Bottom"
+msgstr "Alinear abajo"
+
+msgid "Align Center"
+msgstr "Alinear al centro"
+
+msgid "Align Left"
+msgstr "Alinear a la izquierda"
+
+msgid "Align Left (Ctrl+L)"
+msgstr "Alinear a la izquierda (Ctrl+L)"
+
+msgid "Align Middle"
+msgstr "Alinear en el medio"
+
+msgid "Align Objects"
+msgstr "Alinear objetos"
+
+msgid "Align Right"
+msgstr "Alinear a la derecha"
+
+msgid "Align Right (Ctrl+R)"
+msgstr "Alinear a la derecha (Ctrl+R)"
+
+msgid "Align Top"
+msgstr "Alinear arriba"
+
+msgid "Align to Slide"
+msgstr "Alinear con la diapositiva"
+
+msgid "Alignment"
+msgstr "Alineación"
+
+msgid "All"
+msgstr "Todo"
+
+msgid "All Shapes…"
+msgstr "Todas las formas…"
+
+msgid "All Slides as Images…"
+msgstr "Todas las diapositivas como imágenes…"
+
+msgid "All at Once"
+msgstr "Todo a la vez"
+
+msgid "Also used by Rehearse Timings"
+msgstr "También lo usa Ensayar intervalos"
+
+msgid "Alt Text"
+msgstr "Texto alternativo"
+
+msgid "Alternative Text"
+msgstr "Texto alternativo"
+
+msgid "Alternative colors for the current theme"
+msgstr "Colores alternativos para el tema actual"
+
+msgid "Amount (degrees)"
+msgstr "Cantidad (grados)"
+
+msgid "An empty presentation"
+msgstr "Una presentación vacía"
+
+msgid "Analytics"
+msgstr "Analítica"
+
+msgid "Angle"
+msgstr "Ángulo"
+
+msgid "Animate Text"
+msgstr "Animar texto"
+
+msgid "Animate the Title"
+msgstr "Animar el título"
+
+msgid "Animated GIF"
+msgstr "GIF animado"
+
+msgid "Animation Painter"
+msgstr "Copiar animación"
+
+msgid "Animation Pane"
+msgstr "Panel de animación"
+
+msgid "Animations"
+msgstr "Animaciones"
+
+msgid "Animations belong to slides. Leave the master view to edit them."
+msgstr "Las animaciones pertenecen a las diapositivas. Sal de la vista de patrón para editarlas."
+
+msgid "Animations play in this order while presenting"
+msgstr "Las animaciones se reproducen en este orden al presentar"
+
+msgid "Appear"
+msgstr "Aparecer"
+
+msgid "Apply"
+msgstr "Aplicar"
+
+msgid "Apply Theme"
+msgstr "Aplicar tema"
+
+msgid "Apply Transition to All Slides"
+msgstr "Aplicar la transición a todas las diapositivas"
+
+msgid "Apply to All"
+msgstr "Aplicar a todo"
+
+msgid "Apply to All Slides"
+msgstr "Aplicar a todas las diapositivas"
+
+msgid "Apr"
+msgstr "Abr"
+
+msgid "Arc Down"
+msgstr "Arco hacia abajo"
+
+msgid "Arc Left"
+msgstr "Arco a la izquierda"
+
+msgid "Arc Right"
+msgstr "Arco a la derecha"
+
+msgid "Arc Up"
+msgstr "Arco hacia arriba"
+
+msgid "Arch Down"
+msgstr "Arco hacia abajo"
+
+msgid "Arch Up"
+msgstr "Arco hacia arriba"
+
+msgid "Area"
+msgstr "Área"
+
+msgid "Arrange"
+msgstr "Organizar"
+
+msgid "Arrangements for the content of this slide"
+msgstr "Disposiciones para el contenido de esta diapositiva"
+
+msgid "Arrow"
+msgstr "Flecha"
+
+msgid "Art Deco"
+msgstr "Art déco"
+
+msgid "As One Object"
+msgstr "Como un solo objeto"
+
+msgid "As Part of Click Sequence"
+msgstr "Como parte de la secuencia de clics"
+
+msgid "At your door in fifteen minutes."
+msgstr "En tu puerta en quince minutos."
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Audio…"
+msgstr "Audio…"
+
+msgid "Aug"
+msgstr "Ago"
+
+msgid "Aurora"
+msgstr "Aurora"
+
+msgid "Author"
+msgstr "Autor"
+
+msgid "Auto-Reverse"
+msgstr "Inversión automática"
+
+msgid "Autofit"
+msgstr "Autoajuste"
+
+msgid "Automatically"
+msgstr "Automáticamente"
+
+msgid "Available to embed"
+msgstr "Se puede incrustar"
+
+msgid "Axis Title"
+msgstr "Título del eje"
+
+msgid "Back"
+msgstr "Atrás"
+
+msgid "Background"
+msgstr "Fondo"
+
+msgid "Background 1"
+msgstr "Fondo 1"
+
+msgid "Background 2"
+msgstr "Fondo 2"
+
+msgid "Background…"
+msgstr "Fondo…"
+
+msgid "Banded Columns"
+msgstr "Columnas con bandas"
+
+msgid "Banded Rows"
+msgstr "Filas con bandas"
+
+msgid "Banner (8 × 1 in)"
+msgstr "Pancarta (8 × 1 pulgadas)"
+
+msgid "Bar"
+msgstr "Bar"
+
+msgid "Basic Bending Process"
+msgstr "Proceso curvo básico"
+
+msgid "Basic Block List"
+msgstr "Lista de bloques básica"
+
+msgid "Basic Chevron Process"
+msgstr "Proceso de cheurones básico"
+
+msgid "Basic Cycle"
+msgstr "Ciclo básico"
+
+msgid "Basic Matrix"
+msgstr "Matriz básica"
+
+msgid "Basic Process"
+msgstr "Proceso básico"
+
+msgid "Basic Pyramid"
+msgstr "Pirámide básica"
+
+msgid "Basic Radial"
+msgstr "Radial básico"
+
+msgid "Basic Shapes"
+msgstr "Formas básicas"
+
+msgid "Basic Target"
+msgstr "Diana básica"
+
+msgid "Basic Timeline"
+msgstr "Escala de tiempo básica"
+
+msgid "Basic Venn"
+msgstr "Venn básico"
+
+msgid "Basic Zoom"
+msgstr "Zoom básico"
+
+msgid "Bevel"
+msgstr "Bisel"
+
+msgid "Big Number"
+msgstr "Número grande"
+
+msgid "Bigger"
+msgstr "Más grande"
+
+msgid "Black"
+msgstr "Negro"
+
+msgid "Black Screen (B)"
+msgstr "Pantalla en negro (B)"
+
+msgid "Black and White"
+msgstr "Blanco y negro"
+
+msgid "Black and white with one accent"
+msgstr "Blanco y negro con un solo color"
+
+msgid "Blank"
+msgstr "En blanco"
+
+msgid "Blinds"
+msgstr "Persianas"
+
+msgid "Blink"
+msgstr "Parpadeo"
+
+msgid "Block Arrows"
+msgstr "Flechas de bloque"
+
+msgid "Blue"
+msgstr "Azul"
+
+msgid "Blur"
+msgstr "Desenfoque"
+
+msgid "Body"
+msgstr "Cuerpo"
+
+#, c-format
+msgid "Body Level %d Size"
+msgstr "Tamaño del nivel %d del cuerpo"
+
+msgid "Bold"
+msgstr "Negrita"
+
+msgid "Bold (Ctrl+B)"
+msgstr "Negrita (Ctrl+B)"
+
+msgid "Bold Flash"
+msgstr "Destello en negrita"
+
+msgid "Bold Reveal"
+msgstr "Revelar en negrita"
+
+#, c-format
+msgid "Bookmark %d"
+msgstr "Marcador %d"
+
+msgid "Bookmarks"
+msgstr "Marcadores"
+
+msgid "Boomerang"
+msgstr "Bumerán"
+
+msgid "Border"
+msgstr "Borde"
+
+msgid "Border Color"
+msgstr "Color del borde"
+
+msgid "Border Width"
+msgstr "Grosor del borde"
+
+msgid "Bottom"
+msgstr "Abajo"
+
+msgid "Bottom Margin"
+msgstr "Margen inferior"
+
+msgid "Bounce"
+msgstr "Rebote"
+
+msgid "Box"
+msgstr "Caja"
+
+msgid "Box and Whisker"
+msgstr "Cajas y bigotes"
+
+msgid "Brand and product design, 2020 to 2026"
+msgstr "Diseño de marca y producto, de 2020 a 2026"
+
+msgid "Brightness"
+msgstr "Brillo"
+
+msgid "Bring Forward"
+msgstr "Traer adelante"
+
+msgid "Bring to Front"
+msgstr "Traer al frente"
+
+msgid "Browse Templates"
+msgstr "Explorar plantillas"
+
+msgid "Browse for Themes"
+msgstr "Buscar temas"
+
+msgid "Browse for Themes…"
+msgstr "Buscar temas…"
+
+msgid "Browsed at a Kiosk (Full Screen)"
+msgstr "En un quiosco (pantalla completa)"
+
+msgid "Browsed by an Individual (Window)"
+msgstr "Vista por una persona (ventana)"
+
+msgid "Bubble"
+msgstr "Burbujas"
+
+msgid "Budget"
+msgstr "Presupuesto"
+
+msgid "Build"
+msgstr "Complexión"
+
+msgid "Bullets"
+msgstr "Viñetas"
+
+msgid "Button"
+msgstr "Botón"
+
+msgid "By Letter"
+msgstr "Por letra"
+
+msgid "By Paragraph"
+msgstr "Por párrafo"
+
+msgid "By Paragraph Level"
+msgstr "Por nivel de párrafo"
+
+msgid "By Word"
+msgstr "Por palabra"
+
+msgid "Callouts"
+msgstr "Llamadas"
+
+#, c-format
+msgid "Camera recording added to %d slide"
+msgid_plural "Camera recording added to %d slides"
+msgstr[0] "Grabación de cámara añadida a %d diapositiva"
+msgstr[1] "Grabación de cámara añadida a %d diapositivas"
+
+msgid "Can Down"
+msgstr "Cilindro hacia abajo"
+
+msgid "Can Up"
+msgstr "Cilindro hacia arriba"
+
+msgid "Can't Export"
+msgstr "No se puede exportar"
+
+msgid "Can't Insert"
+msgstr "No se puede insertar"
+
+msgid "Can't Join"
+msgstr "No es posible unirse"
+
+msgid "Can't Open"
+msgstr "No se puede abrir"
+
+msgid "Can't Open Image"
+msgstr "No se puede abrir la imagen"
+
+msgid "Can't Paste"
+msgstr "No se puede pegar"
+
+msgid "Can't Record"
+msgstr "No se puede grabar"
+
+msgid "Can't Restore"
+msgstr "No se puede restaurar"
+
+msgid "Can't Save"
+msgstr "No se puede guardar"
+
+msgid "Can't Save Template"
+msgstr "No se puede guardar la plantilla"
+
+msgid "Can't Share"
+msgstr "No se puede compartir"
+
+msgid "Can't Use Theme"
+msgstr "No se puede usar el tema"
+
+#, c-format
+msgid "Can't open \"%s\": %s"
+msgstr "No se puede abrir \"%s\": %s"
+
+msgid "Can't set up the audio decoder."
+msgstr "No se puede preparar el decodificador de audio."
+
+msgid "Can't set up the video encoder."
+msgstr "No se puede preparar el codificador de vídeo."
+
+msgid "Can't start the video encoder."
+msgstr "No se puede iniciar el codificador de vídeo."
+
+#, c-format
+msgid "Can't translate: %s"
+msgstr "No se puede traducir: %s"
+
+msgid "Can't write the PDF file."
+msgstr "No se puede escribir el archivo PDF."
+
+#, c-format
+msgid "Can't write the video: %s"
+msgstr "No se puede escribir el vídeo: %s"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Canopy"
+msgstr "Dosel"
+
+msgid "Carina"
+msgstr "Quilla"
+
+msgid "Cassiopeia"
+msgstr "Casiopea"
+
+msgid "Categories"
+msgstr "Categorías"
+
+msgid "Categories, series and values"
+msgstr "Categorías, series y valores"
+
+msgid "Category"
+msgstr "Categoría"
+
+#, c-format
+msgid "Category %d"
+msgstr "Categoría %d"
+
+msgid "Cell Fill"
+msgstr "Relleno de celda"
+
+msgid "Cells"
+msgstr "Celdas"
+
+msgid "Centaurus"
+msgstr "Centauro"
+
+msgid "Center"
+msgstr "Centro"
+
+msgid "Center (Ctrl+E)"
+msgstr "Centrar (Ctrl+E)"
+
+msgid "Center Revolve"
+msgstr "Giro central"
+
+msgid "Change"
+msgstr "Cambiar"
+
+msgid "Change Effect"
+msgstr "Cambiar efecto"
+
+msgid "Change Image…"
+msgstr "Cambiar imagen…"
+
+msgid "Change Layout"
+msgstr "Cambiar diseño"
+
+msgid "Change Shape"
+msgstr "Cambiar forma"
+
+msgid "Change Theme"
+msgstr "Cambiar tema"
+
+msgid "Change To"
+msgstr "Cambiar por"
+
+#, c-format
+msgid "Changes by %s"
+msgstr "Cambios de %s"
+
+msgid "Change…"
+msgstr "Cambiar…"
+
+msgid "Characters"
+msgstr "Caracteres"
+
+msgid "Chart"
+msgstr "Gráfico"
+
+msgid "Chart Data"
+msgstr "Datos del gráfico"
+
+msgid "Chart Placeholder"
+msgstr "Marcador de gráfico"
+
+msgid "Chart Title"
+msgstr "Título del gráfico"
+
+msgid "Chart Type"
+msgstr "Tipo de gráfico"
+
+msgid "Chart type, axis and trendline for each series"
+msgstr "Tipo de gráfico, eje y línea de tendencia de cada serie"
+
+msgid "Check Accessibility"
+msgstr "Comprobar accesibilidad"
+
+msgid "Check Accessibility…"
+msgstr "Comprobar accesibilidad…"
+
+msgid "Check Spelling"
+msgstr "Revisar ortografía"
+
+msgid "Check Spelling…"
+msgstr "Revisar ortografía…"
+
+msgid "Check Video Captions"
+msgstr "Comprobar los subtítulos del vídeo"
+
+msgid "Checkerboard"
+msgstr "Tablero de ajedrez"
+
+msgid "Checkout flow"
+msgstr "Proceso de pago"
+
+msgid "Chevron"
+msgstr "Cheurón"
+
+msgid "Chevron Down"
+msgstr "Cheurón hacia abajo"
+
+msgid "Chevron Up"
+msgstr "Cheurón hacia arriba"
+
+msgid "Choose Image…"
+msgstr "Elegir imagen…"
+
+msgid "Choose What to Record"
+msgstr "Elegir qué grabar"
+
+msgid "Choose a Color"
+msgstr "Elegir un color"
+
+msgid "Choose a Folder for the Images"
+msgstr "Elegir una carpeta para las imágenes"
+
+msgid "Choose a Font"
+msgstr "Elegir una fuente"
+
+msgid "Choose a SmartArt Graphic"
+msgstr "Elegir un gráfico SmartArt"
+
+msgid "Choose a Sound"
+msgstr "Elegir un sonido"
+
+msgid "Choose a Transition"
+msgstr "Elegir una transición"
+
+msgid "Choose a screen or window to record, then insert the recording on the slide"
+msgstr "Elige una pantalla o ventana para grabar e inserta la grabación en la diapositiva"
+
+msgid "Choose a word to replace the one in the text"
+msgstr "Elige una palabra para reemplazar la del texto"
+
+msgid "Choose…"
+msgstr "Elegir…"
+
+msgid "Circle"
+msgstr "Círculo"
+
+msgid "Clean"
+msgstr "Limpio"
+
+msgid "Clear Formatting"
+msgstr "Borrar formato"
+
+msgid "Clear Narration"
+msgstr "Borrar narración"
+
+msgid "Clear Narration on All Slides"
+msgstr "Borrar la narración de todas las diapositivas"
+
+msgid "Clear Narration on Current Slide"
+msgstr "Borrar la narración de la diapositiva actual"
+
+msgid "Click a cell to choose where; Tab in the last cell adds a row"
+msgstr "Haz clic en una celda para elegir dónde; Tab en la última celda añade una fila"
+
+msgid "Click it during the slideshow to jump there"
+msgstr "Haz clic durante la presentación para saltar allí"
+
+msgid "Click to add a SmartArt graphic"
+msgstr "Haz clic para añadir un gráfico SmartArt"
+
+msgid "Click to add a chart"
+msgstr "Haz clic para añadir un gráfico"
+
+msgid "Click to add a picture"
+msgstr "Haz clic para añadir una imagen"
+
+msgid "Click to add a table"
+msgstr "Haz clic para añadir una tabla"
+
+msgid "Click to add an online picture"
+msgstr "Haz clic para añadir una imagen en línea"
+
+msgid "Click to add media"
+msgstr "Haz clic para añadir multimedia"
+
+msgid "Click to add speaker notes"
+msgstr "Haz clic para añadir notas del orador"
+
+msgid "Click to add subtitle"
+msgstr "Haz clic para añadir un subtítulo"
+
+msgid "Click to add text"
+msgstr "Haz clic para añadir texto"
+
+msgid "Click to add title"
+msgstr "Haz clic para añadir un título"
+
+msgid "Clock"
+msgstr "Reloj"
+
+msgid "Clockwise"
+msgstr "En el sentido de las agujas del reloj"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "Close Master View"
+msgstr "Cerrar vista de patrón"
+
+msgid "Close Presentation"
+msgstr "Cerrar presentación"
+
+msgid "Close Window"
+msgstr "Cerrar ventana"
+
+msgid "Cloud"
+msgstr "Nube"
+
+msgid "Clustered"
+msgstr "Agrupado"
+
+msgid "Clustered Column"
+msgstr "Columnas agrupadas"
+
+msgid "Collapse"
+msgstr "Contraer"
+
+msgid "Collapse Section"
+msgstr "Contraer sección"
+
+msgid "Color"
+msgstr "Color"
+
+msgid "Color Pulse"
+msgstr "Impulso de color"
+
+msgid "Colorful"
+msgstr "Multicolor"
+
+msgid "Colors"
+msgstr "Colores"
+
+msgid "Colors, fonts and backgrounds for the whole presentation"
+msgstr "Colores, fuentes y fondos de toda la presentación"
+
+msgid "Column"
+msgstr "Columnas"
+
+msgid "Columns"
+msgstr "Columnas"
+
+msgid "Comb"
+msgstr "Peine"
+
+msgid "Combine"
+msgstr "Combinar"
+
+msgid "Come back here when the slide or section ends"
+msgstr "Vuelve aquí cuando termina la diapositiva o la sección"
+
+msgid "Comment"
+msgstr "Comentario"
+
+msgid "Comment on the slide or the selected object"
+msgstr "Comenta la diapositiva o el objeto seleccionado"
+
+msgid "Comments"
+msgstr "Comentarios"
+
+#, c-format
+msgid "Comments on Slide %d"
+msgstr "Comentarios de la diapositiva %d"
+
+msgid "Comparison"
+msgstr "Comparación"
+
+msgid "Complementary Color"
+msgstr "Color complementario"
+
+msgid "Compress"
+msgstr "Comprimir"
+
+msgid "Confirm Password"
+msgstr "Confirmar contraseña"
+
+msgid "Constellations"
+msgstr "Constelaciones"
+
+msgid "Constellations and how to find them"
+msgstr "Las constelaciones y cómo encontrarlas"
+
+msgid "Constellations help us navigate"
+msgstr "Las constelaciones ayudan a orientarse"
+
+msgid "Content"
+msgstr "Contenido"
+
+msgid "Content Placeholder"
+msgstr "Marcador de contenido"
+
+msgid "Content is scaled to fit the new size"
+msgstr "El contenido se escala para ajustarse al tamaño nuevo"
+
+msgid "Content with Caption"
+msgstr "Contenido con título"
+
+msgid "Continuous Arrow Process"
+msgstr "Proceso de flecha continua"
+
+msgid "Continuous Cycle"
+msgstr "Ciclo continuo"
+
+msgid "Contract"
+msgstr "Contraer"
+
+msgid "Contrast"
+msgstr "Contraste"
+
+msgid "Contrasting Color"
+msgstr "Color de contraste"
+
+msgid "Convert"
+msgstr "Convertir"
+
+msgid "Convert Ink to Shape"
+msgstr "Convertir tinta en forma"
+
+msgid "Convert to Freeform"
+msgstr "Convertir en forma libre"
+
+msgid "Convert to Shape"
+msgstr "Convertir en forma"
+
+msgid "Convert to Shapes"
+msgstr "Convertir en formas"
+
+msgid "Convex"
+msgstr "Convexo"
+
+msgid "Conveyor"
+msgstr "Cinta transportadora"
+
+msgid "Cool"
+msgstr "Frío"
+
+msgid "Cool Slant"
+msgstr "Inclinación fría"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Copy Animations"
+msgstr "Copiar animaciones"
+
+msgid "Copy Custom Show"
+msgstr "Copiar presentación personalizada"
+
+msgid "Copy Link"
+msgstr "Copiar enlace"
+
+msgid "Copy animations to other objects"
+msgstr "Copiar animaciones en otros objetos"
+
+#, c-format
+msgid "Copy of %s"
+msgstr "Copia de %s"
+
+msgid "Copy these animations to other objects"
+msgstr "Copia estas animaciones en otros objetos"
+
+msgid "Coral"
+msgstr "Coral"
+
+#, c-format
+msgid "Could not read \"%s\": %s"
+msgstr "No se ha podido leer «%s»: %s"
+
+#, c-format
+msgid "Could not write \"%s\"."
+msgstr "No se ha podido escribir «%s»."
+
+msgid "Couldn't open the camera"
+msgstr "No se ha podido abrir la cámara"
+
+msgid "Couldn't open the file."
+msgstr "No se pudo abrir el archivo."
+
+msgid "Couldn't open the microphone"
+msgstr "No se ha podido abrir el micrófono"
+
+msgid "Couldn't read the chart"
+msgstr "No se ha podido leer el gráfico"
+
+msgid "Counterclockwise"
+msgstr "En sentido contrario a las agujas del reloj"
+
+msgid "Cover"
+msgstr "Cubrir"
+
+msgid "Crawl In"
+msgstr "Entrar lentamente"
+
+msgid "Crawl Out"
+msgstr "Salir lentamente"
+
+msgid "Create and present slideshows"
+msgstr "Crea y muestra presentaciones"
+
+msgid "Credits"
+msgstr "Créditos"
+
+msgid "Crop"
+msgstr "Recortar"
+
+msgid "Crop on Slide"
+msgstr "Recortar en la diapositiva"
+
+msgid "Cross"
+msgstr "Cruz"
+
+msgid "Crush"
+msgstr "Arrugar"
+
+msgid "Crux"
+msgstr "Cruz del Sur"
+
+msgid "Cube"
+msgstr "Cubo"
+
+msgid "Current Slide"
+msgstr "Diapositiva actual"
+
+msgid "Current Slide as Image…"
+msgstr "Diapositiva actual como imagen…"
+
+msgid "Current Slide as SVG…"
+msgstr "Diapositiva actual como SVG…"
+
+msgid "Current time"
+msgstr "Hora actual"
+
+msgid "Curtains"
+msgstr "Cortinas"
+
+msgid "Curve Down"
+msgstr "Curva hacia abajo"
+
+msgid "Curve Up"
+msgstr "Curva hacia arriba"
+
+msgid "Curved Connector"
+msgstr "Conector curvo"
+
+msgid "Custom"
+msgstr "Personalizado"
+
+msgid "Custom Color"
+msgstr "Color personalizado"
+
+msgid "Custom Layout"
+msgstr "Diseño personalizado"
+
+msgid "Custom Motion Path"
+msgstr "Trayectoria personalizada"
+
+msgid "Custom Path"
+msgstr "Trayectoria personalizada"
+
+msgid "Custom Show"
+msgstr "Presentación personalizada"
+
+#, c-format
+msgid "Custom Show %d"
+msgstr "Presentación personalizada %d"
+
+msgid "Custom Shows"
+msgstr "Presentaciones personalizadas"
+
+msgid "Custom Shows…"
+msgstr "Presentaciones personalizadas…"
+
+msgid "Custom Slide Size"
+msgstr "Tamaño de diapositiva personalizado"
+
+msgid "Custom Slide Size…"
+msgstr "Tamaño de diapositiva personalizado…"
+
+msgid "Custom Sound"
+msgstr "Sonido personalizado"
+
+msgid "Customer satisfaction"
+msgstr "Satisfacción de los clientes"
+
+msgid "Custom…"
+msgstr "Personalizado…"
+
+msgid "Cut"
+msgstr "Cortar"
+
+msgid "Cycle"
+msgstr "Ciclo"
+
+msgid "Cygnus"
+msgstr "Cisne"
+
+msgid "Daily and yearly cycles"
+msgstr "Ciclos diarios y anuales"
+
+msgid "Dark"
+msgstr "Oscuro"
+
+msgid "Darken"
+msgstr "Oscurecer"
+
+msgid "Dash Dot"
+msgstr "Guion y punto"
+
+msgid "Dashed"
+msgstr "Discontinua"
+
+msgid "Data"
+msgstr "Datos"
+
+msgid "Data Labels"
+msgstr "Etiquetas de datos"
+
+msgid "Date"
+msgstr "Fecha"
+
+msgid "Date Placeholder"
+msgstr "Marcador de fecha"
+
+msgid "Date and Time"
+msgstr "Fecha y hora"
+
+msgid "Decide"
+msgstr "Decidir"
+
+msgid "Decider"
+msgstr "Quien decide"
+
+msgid "Decrease Font Size"
+msgstr "Reducir tamaño de fuente"
+
+msgid "Decrease Indent"
+msgstr "Reducir sangría"
+
+msgid "Decrease Indent (Alt+Shift+Left)"
+msgstr "Reducir sangría (Alt+Mayús+Izquierda)"
+
+msgid "Default Section"
+msgstr "Sección predeterminada"
+
+msgid "Default sizes for titles and body levels"
+msgstr "Tamaños predeterminados de títulos y niveles del cuerpo"
+
+msgid "Deflate"
+msgstr "Desinflar"
+
+msgid "Delay (seconds)"
+msgstr "Retraso (segundos)"
+
+msgid "Delay Between (percent)"
+msgstr "Retraso entre elementos (porcentaje)"
+
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "Delete Column"
+msgstr "Eliminar columna"
+
+msgid "Delete Comment"
+msgstr "Eliminar comentario"
+
+msgid "Delete Layout"
+msgstr "Eliminar diseño"
+
+msgid "Delete Point"
+msgstr "Eliminar punto"
+
+msgid "Delete Row"
+msgstr "Eliminar fila"
+
+msgid "Delete Slide"
+msgstr "Eliminar diapositiva"
+
+msgid "Delete Slides"
+msgstr "Eliminar diapositivas"
+
+msgid "Delete Thread"
+msgstr "Eliminar conversación"
+
+msgid "Deliver"
+msgstr "Entrega"
+
+msgid "Delivery windows are hours long"
+msgstr "Las franjas de entrega duran horas"
+
+msgid "Demote"
+msgstr "Bajar de nivel"
+
+msgid "Desaturate"
+msgstr "Desaturar"
+
+msgid "Describe the object for people who cannot see it"
+msgstr "Describe el objeto para quien no puede verlo"
+
+msgid "Description"
+msgstr "Descripción"
+
+msgid "Design"
+msgstr "Diseño"
+
+msgid "Design Idea"
+msgstr "Idea de diseño"
+
+msgid "Design Ideas"
+msgstr "Ideas de diseño"
+
+msgid "Design Ideas…"
+msgstr "Ideas de diseño…"
+
+msgid "Design Sprint Workshop"
+msgstr "Taller de design sprint"
+
+msgid "Design is not just what it looks like. Design is how it works."
+msgstr "El diseño no es solo la apariencia. El diseño es cómo funciona."
+
+msgid "Diagonal Down Right"
+msgstr "Diagonal abajo a la derecha"
+
+msgid "Diagonal Up Right"
+msgstr "Diagonal arriba a la derecha"
+
+msgid "Diamond"
+msgstr "Rombo"
+
+msgid "Dim Color"
+msgstr "Color de atenuación"
+
+msgid "Dim to Color"
+msgstr "Atenuar a un color"
+
+msgid "Direct"
+msgstr "Directo"
+
+msgid "Disappear"
+msgstr "Desaparecer"
+
+msgid "Discard"
+msgstr "Descartar"
+
+msgid "Display Drawing Guides"
+msgstr "Mostrar las guías de dibujo"
+
+msgid "Display Equation"
+msgstr "Mostrar ecuación"
+
+msgid "Display Grid on Screen"
+msgstr "Mostrar la cuadrícula en pantalla"
+
+msgid "Display R-squared Value"
+msgstr "Mostrar valor de R cuadrado"
+
+msgid "Display Ruler"
+msgstr "Mostrar la regla"
+
+msgid "Display Smart Guides When Shapes Are Aligned"
+msgstr "Mostrar guías inteligentes cuando las formas están alineadas"
+
+msgid "Dissolve"
+msgstr "Disolver"
+
+msgid "Dissolve In"
+msgstr "Disolver hacia dentro"
+
+msgid "Dissolve Out"
+msgstr "Disolver hacia fuera"
+
+msgid "Distance"
+msgstr "Distancia"
+
+msgid "Distribute"
+msgstr "Distribuir"
+
+msgid "Distribute Horizontally"
+msgstr "Distribuir en horizontal"
+
+msgid "Distribute Objects"
+msgstr "Distribuir objetos"
+
+msgid "Distribute Rows"
+msgstr "Distribuir filas"
+
+msgid "Distribute Vertically"
+msgstr "Distribuir en vertical"
+
+msgid "Division Sign"
+msgstr "Signo de división"
+
+msgid "Divot"
+msgstr "Hendidura"
+
+msgid "Do Not Fit"
+msgstr "No ajustar"
+
+msgid "Document"
+msgstr "Documento"
+
+msgid "Don't Dim"
+msgstr "No atenuar"
+
+msgid "Done"
+msgstr "Listo"
+
+msgid "Donut"
+msgstr "Anillo"
+
+msgid "Doors"
+msgstr "Puertas"
+
+msgid "Dotted"
+msgstr "Punteado"
+
+msgid "Double Left"
+msgstr "Doble a la izquierda"
+
+msgid "Double Right"
+msgstr "Doble a la derecha"
+
+msgid "Double Wave"
+msgstr "Onda doble"
+
+msgid "Double-click the picture to crop it on the slide"
+msgstr "Haz doble clic en la imagen para recortarla en la diapositiva"
+
+msgid "Doughnut"
+msgstr "Anillo"
+
+msgid "Down"
+msgstr "Abajo"
+
+msgid "Down Arrow"
+msgstr "Flecha abajo"
+
+msgid "Drag on the slide to draw the path"
+msgstr "Arrastra sobre la diapositiva para dibujar la trayectoria"
+
+msgid "Drag points; double-click a line to add one, right-click a point to remove it"
+msgstr "Arrastra los puntos; doble clic en una línea para añadir uno, clic derecho en un punto para quitarlo"
+
+msgid "Drape"
+msgstr "Tela"
+
+msgid "Draw"
+msgstr "Dibujar"
+
+msgid "Draw Custom Path"
+msgstr "Dibujar trayectoria personalizada"
+
+msgid "Draw Path"
+msgstr "Dibujar trayectoria"
+
+msgid "Draw a new path on the slide"
+msgstr "Dibujar una trayectoria nueva en la diapositiva"
+
+msgid "Drawing"
+msgstr "Dibujo"
+
+msgid "Drop Shadow"
+msgstr "Sombra paralela"
+
+msgid "Duplicate"
+msgstr "Duplicar"
+
+msgid "Duplicate Layout"
+msgstr "Duplicar diseño"
+
+msgid "Duplicate Slide"
+msgstr "Duplicar diapositiva"
+
+msgid "Duplicate Slide Title"
+msgstr "Título de diapositiva duplicado"
+
+msgid "Duration (seconds)"
+msgstr "Duración (segundos)"
+
+msgid "Dynamic Content"
+msgstr "Contenido dinámico"
+
+msgid "Each chosen slide gets a zoom on the current slide"
+msgstr "Cada diapositiva elegida recibe un zoom en la diapositiva actual"
+
+msgid "Each row is a category, each column is a series"
+msgstr "Cada fila es una categoría y cada columna una serie"
+
+msgid "Each row is a shape; indent to make a bullet under the one above"
+msgstr "Cada fila es una forma; aumenta la sangría para hacer una viñeta bajo la anterior"
+
+msgid "Each section gets a zoom that jumps to it and returns here"
+msgstr "Cada sección recibe un zoom que salta a ella y vuelve aquí"
+
+msgid "Each time the presentation is saved, the previous version is kept here"
+msgstr "Cada vez que se guarda la presentación, la versión anterior se conserva aquí"
+
+msgid "Ease In"
+msgstr "Aceleración"
+
+msgid "Ease Out"
+msgstr "Deceleración"
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Edit Custom Show"
+msgstr "Editar presentación personalizada"
+
+msgid "Edit Data"
+msgstr "Editar datos"
+
+msgid "Edit Data…"
+msgstr "Editar datos…"
+
+msgid "Edit Equation"
+msgstr "Editar ecuación"
+
+msgid "Edit Equation…"
+msgstr "Editar ecuación…"
+
+msgid "Edit Notes"
+msgstr "Editar notas"
+
+msgid "Edit Outline"
+msgstr "Editar esquema"
+
+msgid "Edit Path"
+msgstr "Editar trayectoria"
+
+msgid "Edit Points"
+msgstr "Editar puntos"
+
+msgid "Edit Slide"
+msgstr "Editar diapositiva"
+
+msgid "Edit Table"
+msgstr "Editar tabla"
+
+msgid "Edit Text"
+msgstr "Editar texto"
+
+msgid "Edit Together"
+msgstr "Editar juntos"
+
+msgid "Edit Together…"
+msgstr "Editar en grupo…"
+
+msgid "Editable Here"
+msgstr "Editable aquí"
+
+msgid "Effect"
+msgstr "Efecto"
+
+msgid "Effect Options"
+msgstr "Opciones del efecto"
+
+msgid "Effects"
+msgstr "Efectos"
+
+msgid "Elapsed time"
+msgstr "Tiempo transcurrido"
+
+msgid "Elbow Connector"
+msgstr "Conector angular"
+
+msgid "Email"
+msgstr "Correo electrónico"
+
+msgid "Email is steady"
+msgstr "El correo se mantiene estable"
+
+msgid "Embed Fonts"
+msgstr "Incrustar fuentes"
+
+msgid "Embed Fonts in the File"
+msgstr "Incrustar fuentes en el archivo"
+
+msgid "Embed Fonts…"
+msgstr "Incrustar fuentes…"
+
+msgid "Embedded"
+msgstr "Incrustada"
+
+msgid "Embedded Object"
+msgstr "Objeto incrustado"
+
+msgid "Embedded fonts travel with the file so it looks the same on other computers"
+msgstr "Las fuentes incrustadas viajan con el archivo para que se vea igual en otros ordenadores"
+
+msgid "Emphasis"
+msgstr "Énfasis"
+
+msgid "Encrypt with Password"
+msgstr "Cifrar con contraseña"
+
+msgid "Encrypt with Password…"
+msgstr "Cifrar con contraseña…"
+
+msgid "Encrypted on save"
+msgstr "Se cifrará al guardar"
+
+msgid "End"
+msgstr "Fin"
+
+msgid "End Show"
+msgstr "Terminar presentación"
+
+msgid "End Time (seconds)"
+msgstr "Final (segundos)"
+
+msgid "End of slideshow"
+msgstr "Fin de la presentación"
+
+msgid "End of slideshow. Click or press a key to exit."
+msgstr "Fin de la presentación. Haz clic o pulsa una tecla para salir."
+
+msgid "End the slide show before moving Slides"
+msgstr "Termina la presentación antes de mover Slides"
+
+msgid "Entrance"
+msgstr "Entrada"
+
+msgid "Entrance, emphasis, exit, motion path or media"
+msgstr "Entrada, énfasis, salida, trayectoria o multimedia"
+
+msgid "Equal"
+msgstr "Igual"
+
+msgid "Equation"
+msgstr "Ecuación"
+
+msgid "Equation Shapes"
+msgstr "Formas de ecuación"
+
+msgid "Equation…"
+msgstr "Ecuación…"
+
+msgid "Erase All Drawings (E)"
+msgstr "Borrar todos los dibujos (E)"
+
+msgid "Erase Ink"
+msgstr "Borrar tinta"
+
+msgid "Eraser"
+msgstr "Borrador"
+
+msgid "Eraser (Ctrl+E)"
+msgstr "Borrador (Ctrl+E)"
+
+msgid "Errors"
+msgstr "Errores"
+
+msgid "Every object that uses a theme color follows these"
+msgstr "Todos los objetos que usan un color del tema siguen estos"
+
+msgid "Every template can be restyled later with any theme"
+msgstr "Cualquier plantilla puede cambiar de tema después"
+
+msgid "Everyone with the link can edit at the same time"
+msgstr "Todos los que tengan el enlace pueden editar a la vez"
+
+msgid "Exciting"
+msgstr "Llamativas"
+
+msgid "Exit"
+msgstr "Salida"
+
+msgid "Expand"
+msgstr "Expandir"
+
+msgid "Expand Section"
+msgstr "Expandir sección"
+
+msgid "Explosion 1"
+msgstr "Explosión 1"
+
+msgid "Explosion 2"
+msgstr "Explosión 2"
+
+msgid "Exponential"
+msgstr "Exponencial"
+
+msgid "Export"
+msgstr "Exportar"
+
+msgid "Export Outline"
+msgstr "Exportar esquema"
+
+msgid "Export Slide as Image"
+msgstr "Exportar diapositiva como imagen"
+
+msgid "Export Slide as SVG"
+msgstr "Exportar diapositiva como SVG"
+
+msgid "Export Slides as Images"
+msgstr "Exportar diapositivas como imágenes"
+
+msgid "Export as OpenDocument"
+msgstr "Exportar como OpenDocument"
+
+msgid "Export as OpenDocument Template"
+msgstr "Exportar como plantilla OpenDocument"
+
+msgid "Export as PDF"
+msgstr "Exportar como PDF"
+
+msgid "Export as PowerPoint"
+msgstr "Exportar como PowerPoint"
+
+msgid "Export as PowerPoint Show"
+msgstr "Exportar como presentación con diapositivas de PowerPoint"
+
+msgid "Export as PowerPoint Template"
+msgstr "Exportar como plantilla de PowerPoint"
+
+msgid "Export as Video"
+msgstr "Exportar como vídeo"
+
+msgid "Export cancelled"
+msgstr "Exportación cancelada"
+
+#, c-format
+msgid "Exported %d image"
+msgid_plural "Exported %d images"
+msgstr[0] "%d imagen exportada"
+msgstr[1] "%d imágenes exportadas"
+
+#, c-format
+msgid "Exported \"%s\""
+msgstr "Se exportó \"%s\""
+
+msgid "Exporting Video"
+msgstr "Exportando vídeo"
+
+msgid "Facilitator"
+msgstr "Facilitador"
+
+msgid "Fade"
+msgstr "Desvaído"
+
+msgid "Fade Down"
+msgstr "Desvanecer hacia abajo"
+
+msgid "Fade In (seconds)"
+msgstr "Fundido de entrada (segundos)"
+
+msgid "Fade Left"
+msgstr "Desvanecer a la izquierda"
+
+msgid "Fade Out"
+msgstr "Fundido de salida"
+
+msgid "Fade Out (seconds)"
+msgstr "Fundido de salida (segundos)"
+
+msgid "Fade Right"
+msgstr "Desvanecer a la derecha"
+
+msgid "Fade Through Black"
+msgstr "Fundido a través del negro"
+
+msgid "Fade Up"
+msgstr "Desvanecer hacia arriba"
+
+msgid "Fade the title in on click"
+msgstr "Hacer aparecer el título con un fundido al hacer clic"
+
+msgid "Faded"
+msgstr "Atenuado"
+
+msgid "Faded Swivel"
+msgstr "Pivotar con fundido"
+
+msgid "Fall Over"
+msgstr "Caída"
+
+msgid "Fast: slow down so the audience can follow"
+msgstr "Rápido: ve más despacio para que el público pueda seguirte"
+
+msgid "Feb"
+msgstr "Feb"
+
+msgid "Ferris Wheel"
+msgstr "Noria"
+
+msgid "Figure 8"
+msgstr "Figura de 8"
+
+msgid "File"
+msgstr "Archivo"
+
+msgid "Fill"
+msgstr "Relleno"
+
+msgid "Fill Color"
+msgstr "Color de relleno"
+
+msgid "Filled"
+msgstr "Relleno"
+
+msgid "Filler Words"
+msgstr "Muletillas"
+
+msgid "Fills the area, keeping the proportions"
+msgstr "Rellena la zona manteniendo las proporciones"
+
+msgid "Find"
+msgstr "Buscar"
+
+msgid "Find and Replace"
+msgstr "Buscar y reemplazar"
+
+msgid "Find and Replace (Ctrl+F)"
+msgstr "Buscar y reemplazar (Ctrl+F)"
+
+msgid "Finish checkout by Friday"
+msgstr "Terminar el pago antes del viernes"
+
+msgid "First Column"
+msgstr "Primera columna"
+
+msgid "First Slide"
+msgstr "Primera diapositiva"
+
+msgid "Fit Slide"
+msgstr "Ajustar diapositiva"
+
+msgid "Five days from problem to tested prototype"
+msgstr "Cinco días del problema al prototipo probado"
+
+msgid "Fixed Maximum"
+msgstr "Máximo fijo"
+
+msgid "Fixed Minimum"
+msgstr "Mínimo fijo"
+
+msgid "Flash"
+msgstr "Flash"
+
+msgid "Flash Once"
+msgstr "Un destello"
+
+msgid "Flicker"
+msgstr "Titileo"
+
+msgid "Flip"
+msgstr "Voltear"
+
+msgid "Flip Horizontally"
+msgstr "Voltear horizontalmente"
+
+msgid "Flip Vertically"
+msgstr "Voltear verticalmente"
+
+msgid "Flip and Rotate"
+msgstr "Voltear y girar"
+
+msgid "Float In"
+msgstr "Flotar hacia dentro"
+
+msgid "Float Out"
+msgstr "Flotar hacia fuera"
+
+msgid "Flowchart"
+msgstr "Diagrama de flujo"
+
+msgid "Flowchart: "
+msgstr "Diagrama de flujo: "
+
+msgid "Flowchart: Connector"
+msgstr "Diagrama de flujo: conector"
+
+msgid "Flowchart: Off-page Connector"
+msgstr "Diagrama de flujo: conector fuera de página"
+
+msgid "Fly In"
+msgstr "Volar hacia dentro"
+
+msgid "Fly Out"
+msgstr "Volar hacia fuera"
+
+msgid "Fly Through"
+msgstr "Vuelo a través"
+
+msgid "Fold"
+msgstr "Plegada"
+
+msgid "Fold Up"
+msgstr "Plegar"
+
+msgid "Followed Hyperlink"
+msgstr "Hipervínculo visitado"
+
+msgid "Font"
+msgstr "Fuente"
+
+msgid "Font Color"
+msgstr "Color de fuente"
+
+msgid "Font Size"
+msgstr "Tamaño de fuente"
+
+msgid "Fonts"
+msgstr "Fuentes"
+
+msgid "Footer"
+msgstr "Pie de página"
+
+msgid "Footer Placeholder"
+msgstr "Marcador de pie de página"
+
+msgid "Forest"
+msgstr "Bosque"
+
+msgid "Format"
+msgstr "Formato"
+
+msgid "Format Background"
+msgstr "Formato del fondo"
+
+msgid "Format Painter"
+msgstr "Copiar formato"
+
+msgid "Format Panel"
+msgstr "Panel de formato"
+
+msgid "Fracture"
+msgstr "Fractura"
+
+msgid "Fragment"
+msgstr "Fragmentar"
+
+msgid "Frame Slides"
+msgstr "Enmarcar diapositivas"
+
+msgid "Freeform"
+msgstr "Forma libre"
+
+msgid "From"
+msgstr "Desde"
+
+msgid "From Beginning"
+msgstr "Desde el principio"
+
+msgid "From Bottom"
+msgstr "Desde abajo"
+
+msgid "From Bottom Left"
+msgstr "Desde abajo a la izquierda"
+
+msgid "From Bottom Right"
+msgstr "Desde abajo a la derecha"
+
+msgid "From Current Slide"
+msgstr "Desde la diapositiva actual"
+
+msgid "From Left"
+msgstr "Desde la izquierda"
+
+msgid "From Right"
+msgstr "Desde la derecha"
+
+msgid "From Top"
+msgstr "Desde arriba"
+
+msgid "From Top Left"
+msgstr "Desde arriba a la izquierda"
+
+msgid "From Top Right"
+msgstr "Desde arriba a la derecha"
+
+msgid "From and To"
+msgstr "Desde y hasta"
+
+msgid "Front"
+msgstr "Delantero"
+
+msgid "Full HD (1920 wide)"
+msgstr "Full HD (1920 de ancho)"
+
+msgid "Full Page Slides"
+msgstr "Diapositivas a página completa"
+
+msgid "Full-Bleed Picture"
+msgstr "Imagen a sangre"
+
+msgid "Funnel"
+msgstr "Embudo"
+
+msgid "Gallery"
+msgstr "Galería"
+
+msgid "Gear"
+msgstr "Engranaje"
+
+msgid "General"
+msgstr "General"
+
+msgid "Give every slide a unique title"
+msgstr "Da a cada diapositiva un título único"
+
+msgid "Glide"
+msgstr "Planear"
+
+msgid "Glitter"
+msgstr "Purpurina"
+
+msgid "Glow"
+msgstr "Resplandor"
+
+msgid "Glow Size"
+msgstr "Tamaño del resplandor"
+
+msgid "Go To"
+msgstr "Ir a"
+
+msgid "Go to Object"
+msgstr "Ir al objeto"
+
+msgid "Good design is honest"
+msgstr "El buen diseño es honesto"
+
+msgid "Good design is innovative"
+msgstr "El buen diseño es innovador"
+
+msgid "Good design is unobtrusive"
+msgstr "El buen diseño es discreto"
+
+msgid "Good design makes a product useful"
+msgstr "El buen diseño hace útil un producto"
+
+msgid "Good pace"
+msgstr "Buen ritmo"
+
+msgid "Gradient"
+msgstr "Degradado"
+
+msgid "Gradient Range"
+msgstr "Gama de degradado"
+
+msgid "Gradient Text"
+msgstr "Texto con degradado"
+
+msgid "Gray"
+msgstr "Gris"
+
+msgid "Grayscale"
+msgstr "Escala de grises"
+
+msgid "Green"
+msgstr "Verde"
+
+msgid "Grid"
+msgstr "Cuadrícula"
+
+msgid "Grid and Guides"
+msgstr "Cuadrícula y guías"
+
+msgid "Grid and Guides…"
+msgstr "Cuadrícula y guías…"
+
+msgid "Gridlines"
+msgstr "Líneas de cuadrícula"
+
+msgid "Groceries delivered in fifteen minutes"
+msgstr "La compra en casa en quince minutos"
+
+msgid "Group"
+msgstr "Grupo"
+
+msgid "Group Text"
+msgstr "Agrupar texto"
+
+msgid "Group slides for a shorter or different audience"
+msgstr "Agrupa diapositivas para otro público o una versión más corta"
+
+msgid "Grouping"
+msgstr "Agrupación"
+
+msgid "Grow and Shrink"
+msgstr "Aumentar y reducir"
+
+msgid "Grow and Turn"
+msgstr "Aumentar y girar"
+
+msgid "Grow with Color"
+msgstr "Aumentar con color"
+
+msgid "Growth"
+msgstr "Crecimiento"
+
+msgid "Guest"
+msgstr "Invitado"
+
+msgid "Guides"
+msgstr "Guías"
+
+msgid "HD (1280 wide)"
+msgstr "HD (1280 de ancho)"
+
+msgid "Handouts, 1 Slide per Page"
+msgstr "Folletos, 1 diapositiva por página"
+
+msgid "Handouts, 2 Slides per Page"
+msgstr "Folletos, 2 diapositivas por página"
+
+msgid "Handouts, 3 Slides with Lines"
+msgstr "Folletos, 3 diapositivas con líneas"
+
+msgid "Handouts, 4 Slides per Page"
+msgstr "Folletos, 4 diapositivas por página"
+
+msgid "Handouts, 6 Slides per Page"
+msgstr "Folletos, 6 diapositivas por página"
+
+msgid "Handouts, 9 Slides per Page"
+msgstr "Folletos, 9 diapositivas por página"
+
+msgid "Hard Edge"
+msgstr "Borde duro"
+
+msgid "Hard-to-Read Text Contrast"
+msgstr "Contraste de texto difícil de leer"
+
+msgid "Header Row"
+msgstr "Fila de encabezado"
+
+msgid "Header and Footer"
+msgstr "Encabezado y pie de página"
+
+msgid "Header and Footer…"
+msgstr "Encabezado y pie de página…"
+
+msgid "Headings"
+msgstr "Títulos"
+
+msgid "Heart"
+msgstr "Corazón"
+
+msgid "Height"
+msgstr "Altura"
+
+msgid "Height (inches)"
+msgstr "Altura (pulgadas)"
+
+msgid "Hexagon"
+msgstr "Hexágono"
+
+msgid "Hidden"
+msgstr "Oculto"
+
+msgid "Hidden during the slideshow"
+msgstr "Oculta durante la presentación"
+
+msgid "Hide After Animation"
+msgstr "Ocultar después de la animación"
+
+msgid "Hide Slide"
+msgstr "Ocultar diapositiva"
+
+msgid "Hide While Not Playing"
+msgstr "Ocultar cuando no se reproduce"
+
+msgid "Hide on Next Click"
+msgstr "Ocultar en el próximo clic"
+
+msgid "Hierarchy"
+msgstr "Jerarquía"
+
+msgid "Higher removes more colors similar to the edges"
+msgstr "Cuanto más alto, más colores parecidos a los bordes se quitan"
+
+msgid "Highlight"
+msgstr "Resaltar"
+
+msgid "Highlight When Clicked"
+msgstr "Resaltar al hacer clic"
+
+msgid "Highlighter"
+msgstr "Marcador"
+
+msgid "Highlighter (Ctrl+I)"
+msgstr "Rotulador (Ctrl+I)"
+
+msgid "Histogram"
+msgstr "Histograma"
+
+msgid "Home"
+msgstr "Inicio"
+
+msgid "Honeycomb"
+msgstr "Panal"
+
+msgid "Horizontal"
+msgstr "Horizontal"
+
+msgid "Horizontal Axis"
+msgstr "Eje horizontal"
+
+msgid "Horizontal Bullet List"
+msgstr "Lista horizontal con viñetas"
+
+msgid "Horizontal Hierarchy"
+msgstr "Jerarquía horizontal"
+
+msgid "Horizontal In"
+msgstr "Horizontal hacia dentro"
+
+msgid "Horizontal Out"
+msgstr "Horizontal hacia fuera"
+
+msgid "Horizontally"
+msgstr "Horizontalmente"
+
+msgid "How this slide appears"
+msgstr "Cómo aparece esta diapositiva"
+
+msgid "Hyperlink"
+msgstr "Hipervínculo"
+
+msgid "Hyperlink or Action"
+msgstr "Hipervínculo o acción"
+
+msgid "Hyperlink or Action…"
+msgstr "Hipervínculo o acción…"
+
+msgid "Icons"
+msgstr "Iconos"
+
+msgid "Icons…"
+msgstr "Iconos…"
+
+msgid "Ignore"
+msgstr "Ignorar"
+
+msgid "Ignore All"
+msgstr "Omitir todo"
+
+msgid "Image"
+msgstr "Imagen"
+
+msgid "Images"
+msgstr "Imágenes"
+
+msgid "Image…"
+msgstr "Imagen…"
+
+msgid "In"
+msgstr "Entrada"
+
+msgid "In Click Sequence"
+msgstr "En la secuencia de clics"
+
+msgid "In progress"
+msgstr "En curso"
+
+msgid "In review"
+msgstr "En revisión"
+
+msgid "Include Comments"
+msgstr "Incluir comentarios"
+
+msgid "Include Hidden Slides"
+msgstr "Incluir diapositivas ocultas"
+
+msgid "Increase Font Size"
+msgstr "Aumentar tamaño de fuente"
+
+msgid "Increase Indent"
+msgstr "Aumentar sangría"
+
+msgid "Increase Indent (Alt+Shift+Right)"
+msgstr "Aumentar sangría (Alt+Mayús+Derecha)"
+
+msgid "Indent"
+msgstr "Sangría"
+
+msgid "Inflate"
+msgstr "Inflar"
+
+msgid "Ink"
+msgstr "Tinta"
+
+msgid "Ink Annotation"
+msgstr "Anotación con tinta"
+
+msgid "Ink and Freeform"
+msgstr "Tinta y forma libre"
+
+msgid "Ink to Shape"
+msgstr "Tinta a forma"
+
+msgid "Insert"
+msgstr "Insertar"
+
+msgid "Insert 3D Model"
+msgstr "Insertar modelo 3D"
+
+msgid "Insert Audio"
+msgstr "Insertar audio"
+
+msgid "Insert Chart"
+msgstr "Insertar gráfico"
+
+msgid "Insert Column Left"
+msgstr "Insertar columna a la izquierda"
+
+msgid "Insert Column Right"
+msgstr "Insertar columna a la derecha"
+
+msgid "Insert Date"
+msgstr "Insertar fecha"
+
+msgid "Insert Equation"
+msgstr "Insertar ecuación"
+
+msgid "Insert Hyperlink"
+msgstr "Insertar hipervínculo"
+
+msgid "Insert Icon"
+msgstr "Insertar icono"
+
+msgid "Insert Icons"
+msgstr "Insertar iconos"
+
+msgid "Insert Image"
+msgstr "Insertar imagen"
+
+msgid "Insert Layout"
+msgstr "Insertar diseño"
+
+msgid "Insert Placeholder"
+msgstr "Insertar marcador de posición"
+
+msgid "Insert Row"
+msgstr "Insertar fila"
+
+msgid "Insert Row Above"
+msgstr "Insertar fila arriba"
+
+msgid "Insert Row Below"
+msgstr "Insertar fila abajo"
+
+msgid "Insert Shape"
+msgstr "Insertar forma"
+
+msgid "Insert Slide Master"
+msgstr "Insertar patrón de diapositivas"
+
+msgid "Insert Slide Number"
+msgstr "Insertar número de diapositiva"
+
+msgid "Insert SmartArt"
+msgstr "Insertar SmartArt"
+
+msgid "Insert Summary Zoom"
+msgstr "Insertar zoom de resumen"
+
+msgid "Insert Table"
+msgstr "Insertar tabla"
+
+msgid "Insert Text Box"
+msgstr "Insertar cuadro de texto"
+
+msgid "Insert Video"
+msgstr "Insertar vídeo"
+
+msgid "Insert Zoom"
+msgstr "Insertar zoom"
+
+msgid "Insert a 3D Model"
+msgstr "Insertar un modelo 3D"
+
+msgid "Insert a Zoom"
+msgstr "Insertar un zoom"
+
+msgid "Install Formula to edit equations"
+msgstr "Instala Formula para editar ecuaciones"
+
+msgid "Install Formula to insert equations"
+msgstr "Instala Formula para insertar ecuaciones"
+
+msgid "Install a wallpaper collection to use its images here"
+msgstr "Instala una colección de fondos para usar aquí sus imágenes"
+
+msgid "Intense Effect"
+msgstr "Efecto intenso"
+
+msgid "Intersect"
+msgstr "Intersecar"
+
+msgid "Introduction to Astronomy"
+msgstr "Introducción a la astronomía"
+
+msgid "Inverted Pyramid"
+msgstr "Pirámide invertida"
+
+#, c-format
+msgid "Invitation sent to %s"
+msgstr "Invitación enviada a %s"
+
+msgid "Invite More People"
+msgstr "Invitar a más personas"
+
+msgid "Isosceles Triangle"
+msgstr "Triángulo isósceles"
+
+msgid "Italic"
+msgstr "Cursiva"
+
+msgid "Italic (Ctrl+I)"
+msgstr "Cursiva (Ctrl+I)"
+
+msgid "Jan"
+msgstr "Ene"
+
+msgid "Join"
+msgstr "Unirse"
+
+msgid "Joined a Presentation"
+msgstr "Te has unido a una presentación"
+
+msgid "Joined the live presentation"
+msgstr "Te has unido a la presentación en vivo"
+
+msgid "Jul"
+msgstr "Jul"
+
+msgid "Jun"
+msgstr "Jun"
+
+msgid "Justify"
+msgstr "Justificar"
+
+msgid "Justify (Ctrl+J)"
+msgstr "Justificar (Ctrl+J)"
+
+msgid "Keep"
+msgstr "Conservar"
+
+msgid "Keep Ink Annotations"
+msgstr "Conservar anotaciones"
+
+msgid "Keep Timings"
+msgstr "Conservar intervalos"
+
+msgid "Keep Your Ink Annotations?"
+msgstr "¿Conservar las anotaciones con tinta?"
+
+msgid "Keep the New Slide Timings?"
+msgstr "¿Conservar los intervalos nuevos?"
+
+msgid "Keeps discussions short"
+msgstr "Mantiene breves las discusiones"
+
+msgid "Keeps the team focused"
+msgstr "Mantiene al equipo centrado"
+
+msgid "Kept exactly as it came until you edit it"
+msgstr "Se conserva tal como llegó hasta que lo edites"
+
+msgid "Key Figures"
+msgstr "Cifras clave"
+
+msgid "Key figures and charts"
+msgstr "Cifras clave y gráficos"
+
+msgid "Keywords"
+msgstr "Palabras clave"
+
+msgid "Landscape"
+msgstr "Horizontal"
+
+msgid "Larger Notes"
+msgstr "Notas más grandes"
+
+msgid "Laser Pointer (Ctrl+L)"
+msgstr "Puntero láser (Ctrl+L)"
+
+msgid "Last Slide"
+msgstr "Última diapositiva"
+
+msgid "Last Slide Viewed"
+msgstr "Última diapositiva vista"
+
+msgid "Last year"
+msgstr "El año pasado"
+
+msgid "Launch"
+msgstr "Lanzamiento"
+
+msgid "Layout"
+msgstr "Disposición"
+
+msgid "Leave"
+msgstr "Salir"
+
+msgid "Leave the shared session before moving Slides"
+msgstr "Sal de la sesión compartida antes de mover Slides"
+
+msgid "Lecture"
+msgstr "Clase"
+
+msgid "Lecture 1: The Night Sky"
+msgstr "Lección 1: el cielo nocturno"
+
+msgid "Left"
+msgstr "Izquierda"
+
+msgid "Left Arrow"
+msgstr "Flecha izquierda"
+
+msgid "Left Down"
+msgstr "Abajo a la izquierda"
+
+msgid "Left Margin"
+msgstr "Margen izquierdo"
+
+msgid "Left Up"
+msgstr "Arriba a la izquierda"
+
+msgid "Left-Right Arrow"
+msgstr "Flecha izquierda y derecha"
+
+msgid "Legend"
+msgstr "Leyenda"
+
+msgid "Less, but Better"
+msgstr "Menos, pero mejor"
+
+msgid "Let people on this network edit this presentation with you in real time"
+msgstr "Permite que las personas de esta red editen contigo la presentación en tiempo real"
+
+msgid "Lets you edit the points of this shape"
+msgstr "Permite editar los puntos de esta forma"
+
+msgid "Letter Paper (10 × 7.5 in)"
+msgstr "Papel Carta (10 × 7,5 pulgadas)"
+
+msgid "Light"
+msgstr "Claro"
+
+msgid "Light Speed"
+msgstr "Velocidad de la luz"
+
+msgid "Lighten"
+msgstr "Aclarar"
+
+msgid "Lightning Bolt"
+msgstr "Rayo"
+
+msgid "Line"
+msgstr "Línea"
+
+msgid "Line Color"
+msgstr "Color de línea"
+
+msgid "Line Spacing"
+msgstr "Interlineado"
+
+msgid "Linear"
+msgstr "Lineal"
+
+msgid "Linear Venn"
+msgstr "Venn lineal"
+
+msgid "Lines"
+msgstr "Líneas"
+
+msgid "Link"
+msgstr "Enlace"
+
+msgid "Link copied"
+msgstr "Enlace copiado"
+
+msgid "List"
+msgstr "Lista"
+
+msgid "Listening"
+msgstr "Escuchando"
+
+msgid "Lists"
+msgstr "Listas"
+
+msgid "Live Changes"
+msgstr "Cambios en vivo"
+
+msgid "Live Link"
+msgstr "Enlace en vivo"
+
+#, c-format
+msgid "Live captions could not start: %s"
+msgstr "No se han podido iniciar los subtítulos en vivo: %s"
+
+msgid "Live captions need speech recognition: turn on dictation in Settings"
+msgstr "Los subtítulos en vivo necesitan reconocimiento de voz: activa el dictado en Configuración"
+
+msgid "Lock"
+msgstr "Bloquear"
+
+msgid "Logarithmic"
+msgstr "Logarítmica"
+
+msgid "Logarithmic Scale"
+msgstr "Escala logarítmica"
+
+msgid "Long Dash"
+msgstr "Guion largo"
+
+msgid "Look Up"
+msgstr "Consultar"
+
+msgid "Look up at the stars and not down at your feet."
+msgstr "Mirad a las estrellas y no a vuestros pies."
+
+msgid "Loop"
+msgstr "Repetir"
+
+msgid "Loop Continuously Until Esc"
+msgstr "Repetir continuamente hasta Esc"
+
+msgid "Loop Until Next Sound"
+msgstr "Repetir hasta el próximo sonido"
+
+msgid "Loop Until Stopped"
+msgstr "Repetir hasta detener"
+
+msgid "Loop de Loop"
+msgstr "Rizo"
+
+msgid "MP4 Video"
+msgstr "Vídeo MP4"
+
+msgid "Major Unit (0 for Automatic)"
+msgstr "Unidad mayor (0 para automática)"
+
+msgid "Make sure the video includes captions"
+msgstr "Asegúrate de que el vídeo incluye subtítulos"
+
+msgid "Makes the area around the subject transparent"
+msgstr "Hace transparente la zona que rodea al sujeto"
+
+msgid "Makes the final call"
+msgstr "Toma la decisión final"
+
+msgid "Map"
+msgstr "Mapa"
+
+msgid "Mar"
+msgstr "Mar"
+
+msgid "Mark the first row of the table as a header"
+msgstr "Marca la primera fila de la tabla como encabezado"
+
+#, c-format
+msgid "Master %d"
+msgstr "Patrón %d"
+
+msgid "Master Slides"
+msgstr "Patrones de diapositivas"
+
+#, c-format
+msgid "Master: %s"
+msgstr "Patrón: %s"
+
+msgid "Match"
+msgstr "Coincidir"
+
+#, c-format
+msgid "Match %d of %d"
+msgstr "Resultado %d de %d"
+
+msgid "Match case"
+msgstr "Coincidir mayúsculas y minúsculas"
+
+msgid "Matrix"
+msgstr "Matriz"
+
+msgid "Maximum"
+msgstr "Máximo"
+
+msgid "May"
+msgstr "May"
+
+msgid "Media"
+msgstr "Multimedia"
+
+msgid "Media Placeholder"
+msgstr "Marcador de multimedia"
+
+msgid "Merge"
+msgstr "Combinar"
+
+msgid "Merge Cells"
+msgstr "Combinar celdas"
+
+msgid "Merge Shapes"
+msgstr "Combinar formas"
+
+msgid "Middle"
+msgstr "En medio"
+
+msgid "Midnight"
+msgstr "Medianoche"
+
+msgid "Minimal"
+msgstr "Minimalista"
+
+msgid "Minimum"
+msgstr "Mínimo"
+
+msgid "Minus Sign"
+msgstr "Signo menos"
+
+msgid "Missing Alternative Text"
+msgstr "Falta el texto alternativo"
+
+msgid "Missing Object"
+msgstr "Falta el objeto"
+
+msgid "Missing Slide Title"
+msgstr "Falta el título de la diapositiva"
+
+msgid "Monochrome"
+msgstr "Monocromo"
+
+msgid "Morph"
+msgstr "Transformación"
+
+msgid "Motion Path"
+msgstr "Trayectoria"
+
+msgid "Motion Paths"
+msgstr "Trayectorias"
+
+msgid "Move"
+msgstr "Mover"
+
+msgid "Move Comment"
+msgstr "Mover comentario"
+
+msgid "Move Down"
+msgstr "Bajar"
+
+msgid "Move Earlier"
+msgstr "Mover antes"
+
+msgid "Move Guide"
+msgstr "Mover guía"
+
+msgid "Move Later"
+msgstr "Mover después"
+
+msgid "Move Section"
+msgstr "Mover sección"
+
+msgid "Move Section Down"
+msgstr "Bajar sección"
+
+msgid "Move Section Up"
+msgstr "Subir sección"
+
+msgid "Move Slides"
+msgstr "Mover diapositivas"
+
+msgid "Move Up"
+msgstr "Subir"
+
+msgid "Move, resize, animate or delete it"
+msgstr "Moverlo, cambiar su tamaño, animarlo o eliminarlo"
+
+msgid "Moving Average"
+msgstr "Media móvil"
+
+msgid "Multiplication Sign"
+msgstr "Signo de multiplicación"
+
+msgid "Mute"
+msgstr "Silenciar"
+
+msgid "My Template"
+msgstr "Mi plantilla"
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "Narration"
+msgstr "Narración"
+
+#, c-format
+msgid "Narration recorded on %d slide"
+msgid_plural "Narration recorded on %d slides"
+msgstr[0] "Narración grabada en %d diapositiva"
+msgstr[1] "Narración grabada en %d diapositivas"
+
+msgid "New"
+msgstr "Nuevo"
+
+msgid "New Comment"
+msgstr "Comentario nuevo"
+
+msgid "New Custom Show"
+msgstr "Presentación personalizada nueva"
+
+msgid "New Presentation"
+msgstr "Presentación nueva"
+
+msgid "New Slide"
+msgstr "Diapositiva nueva"
+
+msgid "New Slide (Ctrl+M)"
+msgstr "Diapositiva nueva (Ctrl+M)"
+
+msgid "New Slide with Layout"
+msgstr "Diapositiva nueva con diseño"
+
+msgid "New from Template"
+msgstr "Nuevo desde plantilla"
+
+msgid "New from Template…"
+msgstr "Nuevo desde plantilla…"
+
+msgid "Newsflash"
+msgstr "Boletín"
+
+msgid "Next"
+msgstr "Siguiente"
+
+msgid "Next (Right)"
+msgstr "Siguiente (Derecha)"
+
+msgid "Next Comment"
+msgstr "Comentario siguiente"
+
+msgid "Next Slide"
+msgstr "Diapositiva siguiente"
+
+msgid "Next Steps"
+msgstr "Próximos pasos"
+
+msgid "No AAC audio encoder is installed, so the video has no sound."
+msgstr "No hay ningún codificador de audio AAC instalado, así que el vídeo no tiene sonido."
+
+msgid "No Accessibility Issues Found"
+msgstr "No se han encontrado problemas de accesibilidad"
+
+msgid "No Animations"
+msgstr "Sin animaciones"
+
+msgid "No Bullets"
+msgstr "Sin viñetas"
+
+msgid "No Color"
+msgstr "Sin color"
+
+msgid "No Comments"
+msgstr "No hay comentarios"
+
+msgid "No Custom Shows"
+msgstr "Sin presentaciones personalizadas"
+
+msgid "No Earlier Versions"
+msgstr "Sin versiones anteriores"
+
+msgid "No Header Row"
+msgstr "Sin fila de encabezado"
+
+msgid "No Options for This Transition"
+msgstr "Esta transición no tiene opciones"
+
+msgid "No Opus audio encoder is installed, so the video has no sound."
+msgstr "No hay ningún codificador de audio Opus instalado, así que el vídeo no tiene sonido."
+
+msgid "No Sections"
+msgstr "Sin secciones"
+
+msgid "No Slide Selected"
+msgstr "Ninguna diapositiva seleccionada"
+
+msgid "No Sound"
+msgstr "Sin sonido"
+
+msgid "No Stock Images Installed"
+msgstr "No hay imágenes de archivo instaladas"
+
+msgid "No Synonyms Found"
+msgstr "No se han encontrado sinónimos"
+
+msgid "No camera was found, recording narration only"
+msgstr "No se ha encontrado ninguna cámara, solo se graba la narración"
+
+msgid "No dictionary is installed for the current language."
+msgstr "No hay ningún diccionario instalado para el idioma actual."
+
+msgid "No matches"
+msgstr "Sin coincidencias"
+
+msgid "No notes for this slide."
+msgstr "No hay notas para esta diapositiva."
+
+msgid "No other misspelled words were found."
+msgstr "No se han encontrado más palabras mal escritas."
+
+msgid "No results"
+msgstr "Sin resultados"
+
+msgid "No screen was chosen"
+msgstr "No se ha elegido ninguna pantalla"
+
+msgid "No speech was recognised"
+msgstr "No se ha reconocido ninguna voz"
+
+msgid "No suitable video encoder is installed."
+msgstr "No hay ningún codificador de vídeo adecuado instalado."
+
+msgid "No thesaurus is installed for the current language"
+msgstr "No hay ningún diccionario de sinónimos instalado para el idioma actual"
+
+msgid "No video encoder for this format is installed."
+msgstr "No hay ningún codificador de vídeo instalado para este formato."
+
+msgid "Nobody Is Reachable"
+msgstr "No hay nadie disponible"
+
+msgid "None"
+msgstr "Ninguno"
+
+msgid "None of the audio files could be used, so the video has no sound."
+msgstr "No se ha podido usar ninguno de los archivos de audio, así que el vídeo no tiene sonido."
+
+msgid "None, well done"
+msgstr "Ninguna, bien hecho"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Northern and Southern Sky"
+msgstr "Cielo boreal y austral"
+
+msgid "Not Equal"
+msgstr "Distinto de"
+
+msgid "Not in Dictionary"
+msgstr "No está en el diccionario"
+
+msgid "Not installed"
+msgstr "No instalado"
+
+#, c-format
+msgid "Not saved to %s: %s"
+msgstr "No se guardó en %s: %s"
+
+msgid "Not started"
+msgstr "Sin iniciar"
+
+msgid "Notes"
+msgstr "Notas"
+
+msgid "Notes Pages"
+msgstr "Páginas de notas"
+
+msgid "Nothing Was Recorded"
+msgstr "No se ha grabado nada"
+
+msgid "Nothing to Translate"
+msgstr "Nada que traducir"
+
+msgid "Nothing was recognised on this slide"
+msgstr "No se ha reconocido nada en esta diapositiva"
+
+msgid "Nothing was recorded, so no rehearsal report is available"
+msgstr "No se ha grabado nada, así que no hay informe del ensayo"
+
+msgid "Number Format"
+msgstr "Formato de número"
+
+msgid "Numbering"
+msgstr "Numeración"
+
+msgid "OK"
+msgstr "Aceptar"
+
+msgid "Object"
+msgstr "Objeto"
+
+msgid "Object Animation"
+msgstr "Animación del objeto"
+
+msgid "Object Color"
+msgstr "Color del objeto"
+
+msgid "Objects"
+msgstr "Objetos"
+
+msgid "Octagon"
+msgstr "Octógono"
+
+#, c-format
+msgid "On Bookmark %s"
+msgstr "En el marcador %s"
+
+msgid "On Click"
+msgstr "Al hacer clic"
+
+#, c-format
+msgid "On Click of %s"
+msgstr "Al hacer clic en %s"
+
+msgid "On Mouse Over"
+msgstr "Al pasar el ratón"
+
+#, c-format
+msgid "On slide %d"
+msgstr "En la diapositiva %d"
+
+msgid "One file per slide in the folder you choose"
+msgstr "Un archivo por diapositiva en la carpeta que elijas"
+
+msgid "Online Account"
+msgstr "Cuenta en línea"
+
+msgid "Online Image Placeholder"
+msgstr "Marcador de imagen en línea"
+
+msgid "Only binary glTF (.glb) models are supported"
+msgstr "Solo se admiten modelos glTF binarios (.glb)"
+
+msgid "Opacity"
+msgstr "Opacidad"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Open Presentation"
+msgstr "Abrir presentación"
+
+msgid "Open a layout in the slide master to add placeholders"
+msgstr "Abre un diseño en el patrón de diapositivas para añadir marcadores de posición"
+
+msgid "Open a version to look at it, or restore it"
+msgstr "Abre una versión para verla o restáurala"
+
+msgid "Open from Online Account…"
+msgstr "Abrir desde una cuenta en línea…"
+
+msgid "OpenDocument Presentation (.odp)"
+msgstr "Presentación OpenDocument (.odp)"
+
+msgid "OpenDocument Template (.otp)"
+msgstr "Plantilla OpenDocument (.otp)"
+
+msgid "OpenDocument Template…"
+msgstr "Plantilla OpenDocument…"
+
+msgid "OpenDocument…"
+msgstr "OpenDocument…"
+
+msgid "Opens Formula"
+msgstr "Abre Formula"
+
+msgid "Open…"
+msgstr "Abrir…"
+
+msgid "Orange"
+msgstr "Naranja"
+
+msgid "Orbit"
+msgstr "Órbita"
+
+msgid "Order"
+msgstr "Orden"
+
+msgid "Orders (thousands)"
+msgstr "Pedidos (miles)"
+
+msgid "Organization Chart"
+msgstr "Organigrama"
+
+msgid "Orient Shape to Path"
+msgstr "Orientar la forma a la trayectoria"
+
+msgid "Orientation"
+msgstr "Orientación"
+
+msgid "Origami"
+msgstr "Origami"
+
+msgid "Original"
+msgstr "Original"
+
+msgid "Original PowerPoint Graphic"
+msgstr "Gráfico original de PowerPoint"
+
+msgid "Orion"
+msgstr "Orión"
+
+msgid "Other File"
+msgstr "Otro archivo"
+
+msgid "Other Font…"
+msgstr "Otra fuente…"
+
+msgid "Our Solution"
+msgstr "Nuestra solución"
+
+msgid "Out"
+msgstr "Salida"
+
+msgid "Outline"
+msgstr "Esquema"
+
+msgid "Outline Width"
+msgstr "Grosor del contorno"
+
+msgid "Outline as Rich Text…"
+msgstr "Esquema como texto enriquecido…"
+
+msgid "Outlined"
+msgstr "Con contorno"
+
+msgid "Oval"
+msgstr "Óvalo"
+
+msgid "Owner"
+msgstr "Propietario"
+
+msgid "PDF Document"
+msgstr "Documento PDF"
+
+msgid "PDF…"
+msgstr "PDF…"
+
+msgid "Pace"
+msgstr "Ritmo"
+
+msgid "Page Curl"
+msgstr "Página enrollada"
+
+msgid "Page Numbers"
+msgstr "Números de página"
+
+msgid "Pages"
+msgstr "Páginas"
+
+msgid "Pair a computer in Settings, Connected Devices"
+msgstr "Vincula un ordenador en Configuración, Dispositivos conectados"
+
+msgid "Pan"
+msgstr "Panorama"
+
+msgid "Paper"
+msgstr "Papel"
+
+msgid "Parallelogram"
+msgstr "Paralelogramo"
+
+msgid "Pareto"
+msgstr "Pareto"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "Password Required"
+msgstr "Se necesita contraseña"
+
+msgid "Password removed on save"
+msgstr "La contraseña se quitará al guardar"
+
+msgid "Paste"
+msgstr "Pegar"
+
+msgid "Paste Slides"
+msgstr "Pegar diapositivas"
+
+msgid "Paste a link someone sent you"
+msgstr "Pega un enlace que te hayan enviado"
+
+msgid "Paste and Match Style"
+msgstr "Pegar y ajustar estilo"
+
+msgid "Paste from Spreadsheet"
+msgstr "Pegar desde una hoja de cálculo"
+
+msgid "Pasted Image"
+msgstr "Imagen pegada"
+
+msgid "Path"
+msgstr "Ruta"
+
+msgid "Patterns we draw between the stars"
+msgstr "Figuras que trazamos entre las estrellas"
+
+msgid "Pause"
+msgstr "Pausar"
+
+msgid "Pause Timer"
+msgstr "Pausar el temporizador"
+
+msgid "Peek In"
+msgstr "Asomarse"
+
+msgid "Peek Out"
+msgstr "Ocultarse"
+
+msgid "Peel Off"
+msgstr "Despegar"
+
+msgid "Pen"
+msgstr "Lápiz"
+
+msgid "Pen (Ctrl+P)"
+msgstr "Lápiz (Ctrl+P)"
+
+msgid "Pen Color"
+msgstr "Color del lápiz"
+
+msgid "Pentagon"
+msgstr "Pentágono"
+
+msgid "Pentagon Arrow"
+msgstr "Flecha pentagonal"
+
+msgid "People"
+msgstr "Personas"
+
+msgid "People Nearby"
+msgstr "Personas cercanas"
+
+msgid "People with disabilities should not have difficulty reading this presentation"
+msgstr "Las personas con discapacidad no deberían tener dificultades para leer esta presentación"
+
+msgid "Period"
+msgstr "Periodo"
+
+msgid "Personal"
+msgstr "Personal"
+
+msgid "Photographs and artwork installed on this computer, free to use in presentations"
+msgstr "Fotografías e ilustraciones instaladas en este ordenador, de uso libre en presentaciones"
+
+msgid "Phrases you used three or more times"
+msgstr "Frases que has usado tres veces o más"
+
+msgid "Pick a design and a slide size"
+msgstr "Elegir un diseño y un tamaño de diapositiva"
+
+msgid "Pick from local shops in one app."
+msgstr "Elige en tiendas cercanas con una sola aplicación."
+
+msgid "Pick slides and their order"
+msgstr "Elige las diapositivas y su orden"
+
+msgid "Picture"
+msgstr "Imagen"
+
+msgid "Picture Caption List"
+msgstr "Lista de imágenes con título"
+
+msgid "Picture Gallery"
+msgstr "Galería de imágenes"
+
+msgid "Picture Placeholder"
+msgstr "Marcador de imagen"
+
+msgid "Picture on the Left"
+msgstr "Imagen a la izquierda"
+
+msgid "Picture on the Right"
+msgstr "Imagen a la derecha"
+
+msgid "Picture with Caption"
+msgstr "Imagen con título"
+
+msgid "Pictures"
+msgstr "Imágenes"
+
+msgid "Pie"
+msgstr "Circular"
+
+msgid "Pinwheel"
+msgstr "Molinete"
+
+msgid "Pitch Deck"
+msgstr "Presentación para inversores"
+
+msgid "Placeholder"
+msgstr "Marcador de posición"
+
+msgid "Placeholders and their positions"
+msgstr "Marcadores de posición y su ubicación"
+
+msgid "Plan the launch campaign"
+msgstr "Planificar la campaña de lanzamiento"
+
+msgid "Planets and the ecliptic"
+msgstr "Los planetas y la eclíptica"
+
+msgid "Planets wander along the ecliptic"
+msgstr "Los planetas se desplazan por la eclíptica"
+
+msgid "Planned"
+msgstr "Previsto"
+
+msgid "Play"
+msgstr "Reproducir"
+
+msgid "Play Across Slides"
+msgstr "Reproducir en todas las diapositivas"
+
+msgid "Play All"
+msgstr "Reproducir todo"
+
+msgid "Play Animations"
+msgstr "Reproducir animaciones"
+
+msgid "Play From Here"
+msgstr "Reproducir desde aquí"
+
+msgid "Play Full Screen"
+msgstr "Reproducir a pantalla completa"
+
+msgid "Play Media"
+msgstr "Reproducir multimedia"
+
+msgid "Play Narrations"
+msgstr "Reproducir narraciones"
+
+msgid "Play from Current Slide"
+msgstr "Presentar desde la diapositiva actual"
+
+msgid "Play from Current Slide (Shift+F5)"
+msgstr "Presentar desde la diapositiva actual (Mayús+F5)"
+
+msgid "Play from Here"
+msgstr "Presentar desde aquí"
+
+msgid "Play from Start"
+msgstr "Presentar desde el principio"
+
+msgid "Played in this order"
+msgstr "Se muestran en este orden"
+
+msgid "Plus"
+msgstr "Más"
+
+msgid "Plus Sign"
+msgstr "Signo más"
+
+msgid "Points you can trigger animations from"
+msgstr "Puntos desde los que puedes iniciar animaciones"
+
+msgid "Polynomial"
+msgstr "Polinómica"
+
+msgid "Portfolio"
+msgstr "Portafolio"
+
+msgid "Portrait"
+msgstr "Vertical"
+
+msgid "Post"
+msgstr "Publicar"
+
+msgid "Poster Frame"
+msgstr "Fotograma de póster"
+
+msgid "Power"
+msgstr "Energía"
+
+msgid "PowerPoint Presentation (.pptx)"
+msgstr "Presentación de PowerPoint (.pptx)"
+
+msgid "PowerPoint Show (.ppsx)"
+msgstr "Presentación con diapositivas de PowerPoint (.ppsx)"
+
+msgid "PowerPoint Show…"
+msgstr "Presentación con diapositivas de PowerPoint…"
+
+msgid "PowerPoint Template (.potx)"
+msgstr "Plantilla de PowerPoint (.potx)"
+
+msgid "PowerPoint Template…"
+msgstr "Plantilla de PowerPoint…"
+
+msgid "PowerPoint and OpenDocument presentations"
+msgstr "Presentaciones de PowerPoint y OpenDocument"
+
+msgid "PowerPoint…"
+msgstr "PowerPoint…"
+
+msgid "Preparing the rehearsal report"
+msgstr "Preparando el informe del ensayo"
+
+msgid "Present a chosen set of slides in any order"
+msgstr "Presenta un conjunto elegido de diapositivas en cualquier orden"
+
+msgid "Presentation"
+msgstr "Presentación"
+
+msgid "Presentations"
+msgstr "Presentaciones"
+
+msgid "Presented by a Speaker (Full Screen)"
+msgstr "Presentada por un orador (pantalla completa)"
+
+msgid "Presenter View"
+msgstr "Vista del orador"
+
+msgid "Preset"
+msgstr "Preajuste"
+
+msgid "Prestige"
+msgstr "Prestigio"
+
+msgid "Prevent moving and resizing"
+msgstr "Impedir mover y cambiar de tamaño"
+
+msgid "Preview"
+msgstr "Vista previa"
+
+msgid "Preview Animations"
+msgstr "Vista previa de animaciones"
+
+msgid "Preview Transition"
+msgstr "Vista previa de la transición"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Previous (Left)"
+msgstr "Anterior (Izquierda)"
+
+msgid "Previous Comment"
+msgstr "Comentario anterior"
+
+msgid "Previous Slide"
+msgstr "Diapositiva anterior"
+
+msgid "Primary Theme Color"
+msgstr "Color principal del tema"
+
+msgid "Principles"
+msgstr "Principios"
+
+msgid "Print"
+msgstr "Imprimir"
+
+msgid "Print Comments"
+msgstr "Imprimir comentarios"
+
+msgid "Print Hidden Slides"
+msgstr "Imprimir diapositivas ocultas"
+
+msgid "Print…"
+msgstr "Imprimir…"
+
+msgid "Problem, solution, market and team"
+msgstr "Problema, solución, mercado y equipo"
+
+msgid "Process"
+msgstr "Proceso"
+
+msgid "Product pages"
+msgstr "Páginas de productos"
+
+msgid "Project Status"
+msgstr "Estado del proyecto"
+
+msgid "Promote"
+msgstr "Subir de nivel"
+
+msgid "Properties"
+msgstr "Propiedades"
+
+msgid "Properties…"
+msgstr "Propiedades…"
+
+msgid "Protect"
+msgstr "Proteger"
+
+msgid "Protected with a different password"
+msgstr "Protegida con otra contraseña"
+
+msgid "Prototype"
+msgstr "Prototipo"
+
+msgid "Pulse"
+msgstr "Impulso"
+
+msgid "Push"
+msgstr "Push"
+
+msgid "Pyramid"
+msgstr "Pirámide"
+
+msgid "Pyramid List"
+msgstr "Lista piramidal"
+
+msgid "Q1"
+msgstr "T1"
+
+msgid "Q2"
+msgstr "T2"
+
+msgid "Q3"
+msgstr "T3"
+
+msgid "Q4"
+msgstr "T4"
+
+msgid "Quality"
+msgstr "Calidad"
+
+msgid "Quarterly Review"
+msgstr "Revisión trimestral"
+
+msgid "Questions"
+msgstr "Preguntas"
+
+msgid "Quiet Accent"
+msgstr "Énfasis discreto"
+
+msgid "Quit"
+msgstr "Salir"
+
+msgid "Quote"
+msgstr "Cita"
+
+msgid "Radar"
+msgstr "Radial"
+
+msgid "Radial"
+msgstr "Radial"
+
+msgid "Radial Cycle"
+msgstr "Ciclo radial"
+
+msgid "Random"
+msgstr "Aleatorio"
+
+msgid "Random Bars"
+msgstr "Barras aleatorias"
+
+msgid "Reading from the Slides"
+msgstr "Lectura de las diapositivas"
+
+msgid "Reading the file took too long."
+msgstr "La lectura del archivo ha tardado demasiado."
+
+msgid "Ready"
+msgstr "Listo"
+
+msgid "Recent"
+msgstr "Recientes"
+
+msgid "Record"
+msgstr "Grabar"
+
+msgid "Record Again"
+msgstr "Grabar otra vez"
+
+msgid "Record Audio"
+msgstr "Grabar audio"
+
+msgid "Record Audio…"
+msgstr "Grabar audio…"
+
+msgid "Record Narration"
+msgstr "Grabar narración"
+
+msgid "Record Slide Show"
+msgstr "Grabar presentación"
+
+msgid "Record a sound clip from the microphone and insert it on the slide"
+msgstr "Graba un sonido con el micrófono e insértalo en la diapositiva"
+
+msgid "Recorded"
+msgstr "Grabado"
+
+msgid "Recorded Sound"
+msgstr "Sonido grabado"
+
+msgid "Recording"
+msgstr "Grabando"
+
+msgid "Recording needs the GStreamer audio source and Opus or WAV encoder plugins."
+msgstr "Para grabar se necesitan la fuente de audio de GStreamer y los complementos de codificación Opus o WAV."
+
+#, c-format
+msgid "Recording timings only: %s"
+msgstr "Solo se graban los intervalos: %s"
+
+msgid "Recording timings only: no microphone support is installed"
+msgstr "Solo se graban los intervalos: no está instalada la compatibilidad con micrófonos"
+
+#, c-format
+msgid "Recording without camera: %s"
+msgstr "Grabando sin cámara: %s"
+
+msgid "Rectangle"
+msgstr "Rectángulo"
+
+msgid "Rectangles"
+msgstr "Rectángulos"
+
+msgid "Red"
+msgstr "Rojo"
+
+msgid "Redo"
+msgstr "Rehacer"
+
+#, c-format
+msgid "Redo %s"
+msgstr "Rehacer %s"
+
+msgid "Reflection"
+msgstr "Reflejo"
+
+msgid "Reflection Size"
+msgstr "Tamaño del reflejo"
+
+msgid "Rehearsal Report"
+msgstr "Informe del ensayo"
+
+msgid "Rehearse Timings"
+msgstr "Ensayar intervalos"
+
+msgid "Rehearse with Coach"
+msgstr "Ensayar con asistente"
+
+msgid "Relationship"
+msgstr "Relación"
+
+msgid "Relaxed Inset"
+msgstr "Bisel relajado"
+
+msgid "Remind the class about the observation night on Friday."
+msgstr "Recordar a la clase la noche de observación del viernes."
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Remove Animation"
+msgstr "Quitar animación"
+
+msgid "Remove Background"
+msgstr "Quitar fondo"
+
+msgid "Remove Background…"
+msgstr "Quitar fondo…"
+
+msgid "Remove Bookmark"
+msgstr "Quitar marcador"
+
+msgid "Remove Custom Show"
+msgstr "Quitar presentación personalizada"
+
+msgid "Remove Last Category"
+msgstr "Quitar última categoría"
+
+msgid "Remove Last Series"
+msgstr "Quitar última serie"
+
+msgid "Remove Section"
+msgstr "Quitar sección"
+
+msgid "Remove Section and Slides"
+msgstr "Quitar sección y diapositivas"
+
+msgid "Remove Sound"
+msgstr "Quitar sonido"
+
+msgid "Remove crop and adjustments"
+msgstr "Quitar recorte y ajustes"
+
+msgid "Remove from Show"
+msgstr "Quitar de la presentación"
+
+msgid "Rename"
+msgstr "Cambiar nombre"
+
+msgid "Rename Layout"
+msgstr "Cambiar nombre del diseño"
+
+msgid "Rename Section"
+msgstr "Cambiar nombre de la sección"
+
+#, c-format
+msgid "Rendering \"%s\""
+msgstr "Creando «%s»"
+
+msgid "Reopen Thread"
+msgstr "Reabrir conversación"
+
+msgid "Reorder"
+msgstr "Reordenar"
+
+msgid "Reorder Animation"
+msgstr "Reordenar animación"
+
+msgid "Repeat"
+msgstr "Repetir"
+
+msgid "Repetitive Language"
+msgstr "Lenguaje repetitivo"
+
+msgid "Replace"
+msgstr "Reemplazar"
+
+msgid "Replace All"
+msgstr "Reemplazar todo"
+
+msgid "Replace Picture"
+msgstr "Reemplazar imagen"
+
+msgid "Replace Picture…"
+msgstr "Reemplazar imagen…"
+
+msgid "Replace with"
+msgstr "Reemplazar por"
+
+#, c-format
+msgid "Replaced %d match"
+msgid_plural "Replaced %d matches"
+msgstr[0] "%d coincidencia reemplazada"
+msgstr[1] "%d coincidencias reemplazadas"
+
+msgid "Reply"
+msgstr "Responder"
+
+msgid "Required to open the presentation. It cannot be recovered."
+msgstr "Hace falta para abrir la presentación. No se puede recuperar."
+
+msgid "Research"
+msgstr "Investigación"
+
+msgid "Reset"
+msgstr "Restablecer"
+
+msgid "Reset 3D Model"
+msgstr "Restablecer modelo 3D"
+
+msgid "Reset Layout"
+msgstr "Restablecer diseño"
+
+msgid "Reset Picture"
+msgstr "Restablecer imagen"
+
+msgid "Reset Slide Layout"
+msgstr "Restablecer diseño de diapositiva"
+
+msgid "Reset Timer"
+msgstr "Poner a cero el temporizador"
+
+msgid "Resize"
+msgstr "Cambiar tamaño"
+
+msgid "Resize Shape to Fit Text"
+msgstr "Ajustar la forma al texto"
+
+msgid "Resolve Thread"
+msgstr "Resolver conversación"
+
+msgid "Restore"
+msgstr "Restaurar"
+
+msgid "Return to Zoom"
+msgstr "Volver al zoom"
+
+msgid "Reveal"
+msgstr "Revelar"
+
+msgid "Revenue by Month"
+msgstr "Ingresos por mes"
+
+msgid "Revenue growth"
+msgstr "Crecimiento de ingresos"
+
+msgid "Reverse Path Direction"
+msgstr "Invertir dirección del trazado"
+
+msgid "Review"
+msgstr "Revisión"
+
+msgid "Rewind After Playing"
+msgstr "Rebobinar después de reproducir"
+
+msgid "Rewind When Done Playing"
+msgstr "Rebobinar al terminar"
+
+msgid "Riblet"
+msgstr "Estriado"
+
+msgid "Rich Text (.rtf)"
+msgstr "Texto enriquecido (.rtf)"
+
+msgid "Right"
+msgstr "Derecha"
+
+msgid "Right Arrow"
+msgstr "Flecha derecha"
+
+msgid "Right Down"
+msgstr "Abajo a la derecha"
+
+msgid "Right Margin"
+msgstr "Margen derecho"
+
+msgid "Right Triangle"
+msgstr "Triángulo rectángulo"
+
+msgid "Right Up"
+msgstr "Arriba a la derecha"
+
+msgid "Ripple"
+msgstr "Ripple"
+
+msgid "Rise Up"
+msgstr "Ascender"
+
+msgid "Roles"
+msgstr "Roles"
+
+msgid "Rotate"
+msgstr "Girar"
+
+msgid "Rotate Left"
+msgstr "Girar a la izquierda"
+
+msgid "Rotate Left 90°"
+msgstr "Girar 90° a la izquierda"
+
+msgid "Rotate Right"
+msgstr "Girar a la derecha"
+
+msgid "Rotate Right 90°"
+msgstr "Girar 90° a la derecha"
+
+msgid "Rotation"
+msgstr "Rotación"
+
+msgid "Rotation X"
+msgstr "Giro X"
+
+msgid "Rotation Y"
+msgstr "Giro Y"
+
+msgid "Rotation Z"
+msgstr "Giro Z"
+
+msgid "Round Diagonal Corner Rectangle"
+msgstr "Rectángulo con esquinas opuestas redondeadas"
+
+msgid "Round Same Side Corner Rectangle"
+msgstr "Rectángulo con esquinas del mismo lado redondeadas"
+
+msgid "Round Single Corner Rectangle"
+msgstr "Rectángulo con una esquina redondeada"
+
+msgid "Rounded Corners"
+msgstr "Esquinas redondeadas"
+
+msgid "Rounded Rectangle"
+msgstr "Rectángulo redondeado"
+
+msgid "Rows"
+msgstr "Filas"
+
+msgid "Rows and Columns"
+msgstr "Filas y columnas"
+
+msgid "Rows and Series"
+msgstr "Filas y series"
+
+msgid "Ruler"
+msgstr "Regla"
+
+msgid "Run Program"
+msgstr "Ejecutar programa"
+
+msgid "Runs the schedule"
+msgstr "Lleva el horario"
+
+msgid "S Curve"
+msgstr "Curva en S"
+
+msgid "SVG Image"
+msgstr "Imagen SVG"
+
+msgid "Same as Chart"
+msgstr "Igual que el gráfico"
+
+msgid "Same as Layout"
+msgstr "Igual que el diseño"
+
+#, c-format
+msgid "Same title as slide %d"
+msgstr "Mismo título que la diapositiva %d"
+
+msgid "Saturation"
+msgstr "Saturación"
+
+msgid "Save"
+msgstr "Guardar"
+
+msgid "Save As…"
+msgstr "Guardar como…"
+
+msgid "Save Changes?"
+msgstr "¿Guardar los cambios?"
+
+msgid "Save Presentation"
+msgstr "Guardar presentación"
+
+msgid "Save as Template"
+msgstr "Guardar como plantilla"
+
+msgid "Save as Template…"
+msgstr "Guardar como plantilla…"
+
+msgid "Save the presentation to start keeping versions"
+msgstr "Guarda la presentación para empezar a conservar versiones"
+
+msgid "Save to Online Account…"
+msgstr "Guardar en una cuenta en línea…"
+
+#, c-format
+msgid "Saved \"%s\""
+msgstr "«%s» guardada"
+
+#, c-format
+msgid "Saved to %s"
+msgstr "Guardado en %s"
+
+msgid "Saved to your templates"
+msgstr "Guardada en tus plantillas"
+
+msgid "Scalable pictures you can recolour after inserting"
+msgstr "Imágenes escalables que puedes recolorear después de insertarlas"
+
+msgid "Scatter"
+msgstr "Dispersión"
+
+msgid "Scorpius"
+msgstr "Escorpio"
+
+msgid "Screen Recording"
+msgstr "Grabación de pantalla"
+
+msgid "Screen Recording…"
+msgstr "Grabación de pantalla…"
+
+msgid "Screen recording is not allowed"
+msgstr "No se permite grabar la pantalla"
+
+msgid "Screen recording was cancelled"
+msgstr "Se ha cancelado la grabación de pantalla"
+
+msgid "Scribble"
+msgstr "Garabato"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Search icons"
+msgstr "Buscar iconos"
+
+msgid "Search images"
+msgstr "Buscar imágenes"
+
+msgid "Search keeps growing"
+msgstr "La búsqueda sigue creciendo"
+
+msgid "Second Color"
+msgstr "Segundo color"
+
+msgid "Secondary Axis"
+msgstr "Eje secundario"
+
+msgid "Secondary Vertical Axis"
+msgstr "Eje vertical secundario"
+
+msgid "Seconds on Each Slide"
+msgstr "Segundos en cada diapositiva"
+
+msgid "Section"
+msgstr "Sección"
+
+#, c-format
+msgid "Section %d"
+msgstr "Sección %d"
+
+msgid "Section Header"
+msgstr "Encabezado de sección"
+
+msgid "Section Name"
+msgstr "Nombre de la sección"
+
+msgid "Section Zoom"
+msgstr "Zoom de sección"
+
+msgid "Section Zoom…"
+msgstr "Zoom de sección…"
+
+msgid "Sections"
+msgstr "Secciones"
+
+msgid "See All Slides"
+msgstr "Ver todas las diapositivas"
+
+msgid "Segmented Cycle"
+msgstr "Ciclo segmentado"
+
+msgid "Select"
+msgstr "Seleccionar"
+
+msgid "Select All"
+msgstr "Seleccionar todo"
+
+msgid "Select a word in a text box to replace it"
+msgstr "Selecciona una palabra en un cuadro de texto para reemplazarla"
+
+msgid "Select an object and add an entrance, emphasis, exit or motion path effect"
+msgstr "Selecciona un objeto y añade un efecto de entrada, énfasis, salida o trayectoria"
+
+msgid "Select an object on the slide to animate it"
+msgstr "Selecciona un objeto de la diapositiva para animarlo"
+
+msgid "Select an object to copy its animations"
+msgstr "Selecciona un objeto para copiar sus animaciones"
+
+msgid "Select an object to copy its format"
+msgstr "Selecciona un objeto para copiar su formato"
+
+msgid "Select objects, then choose Paste Animations"
+msgstr "Selecciona objetos y elige Pegar animaciones"
+
+msgid "Select text, or objects with text, to translate them."
+msgstr "Selecciona texto, u objetos con texto, para traducirlos."
+
+msgid "Select two or more shapes to merge"
+msgstr "Selecciona dos o más formas para combinar"
+
+msgid "Selected Cells"
+msgstr "Celdas seleccionadas"
+
+msgid "Selected Work"
+msgstr "Trabajos seleccionados"
+
+msgid "Selection"
+msgstr "Selección"
+
+msgid "Send Backward"
+msgstr "Enviar atrás"
+
+msgid "Send to Back"
+msgstr "Enviar al fondo"
+
+msgid "Sep"
+msgstr "Sep"
+
+msgid "Sepia"
+msgstr "Sepia"
+
+msgid "Series"
+msgstr "Serie"
+
+#, c-format
+msgid "Series %d"
+msgstr "Serie %d"
+
+msgid "Series 1"
+msgstr "Serie 1"
+
+msgid "Series 2"
+msgstr "Serie 2"
+
+msgid "Series 3"
+msgstr "Serie 3"
+
+msgid "Series Color"
+msgstr "Color de la serie"
+
+msgid "Set Up Slide Show"
+msgstr "Configurar presentación"
+
+msgid "Set Up Slide Show…"
+msgstr "Configurar presentación…"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Shadow"
+msgstr "Sombra"
+
+msgid "Shape"
+msgstr "Forma"
+
+msgid "Shapes"
+msgstr "Formas"
+
+msgid "Share"
+msgstr "Compartir"
+
+msgid "Shared with people nearby"
+msgstr "Compartida con personas cercanas"
+
+msgid "Share…"
+msgstr "Compartir…"
+
+msgid "Sharing This Presentation"
+msgstr "Estás compartiendo esta presentación"
+
+msgid "Shimmer"
+msgstr "Brillo"
+
+msgid "Show"
+msgstr "Mostrar"
+
+msgid "Show Axis"
+msgstr "Mostrar eje"
+
+msgid "Show Comments"
+msgstr "Mostrar comentarios"
+
+msgid "Show Master Decorations"
+msgstr "Mostrar decoraciones del patrón"
+
+msgid "Show Options"
+msgstr "Opciones de presentación"
+
+msgid "Show Resolved Comments"
+msgstr "Mostrar comentarios resueltos"
+
+msgid "Show Slide"
+msgstr "Mostrar diapositiva"
+
+msgid "Show Slides"
+msgstr "Mostrar diapositivas"
+
+msgid "Show Theme Decorations"
+msgstr "Mostrar decoraciones del tema"
+
+msgid "Show Type"
+msgstr "Tipo de presentación"
+
+msgid "Show and Return"
+msgstr "Mostrar y volver"
+
+msgid "Showcase work with large visuals"
+msgstr "Muestra trabajos con imágenes grandes"
+
+msgid "Shown before the video plays"
+msgstr "Se muestra antes de reproducir el vídeo"
+
+msgid "Shown on every slide"
+msgstr "Se muestra en todas las diapositivas"
+
+msgid "Shows a picture instead of the live slide"
+msgstr "Muestra una imagen en lugar de la diapositiva"
+
+msgid "Shred"
+msgstr "Triturar"
+
+msgid "Shrink Text on Overflow"
+msgstr "Reducir el texto al desbordarse"
+
+msgid "Shrink and Turn"
+msgstr "Reducir y girar"
+
+msgid "Side Panel"
+msgstr "Panel lateral"
+
+msgid "Simple Fill"
+msgstr "Relleno simple"
+
+msgid "Sine Wave"
+msgstr "Onda sinusoidal"
+
+msgid "Single Left"
+msgstr "Simple a la izquierda"
+
+msgid "Single Right"
+msgstr "Simple a la derecha"
+
+msgid "Sink Down"
+msgstr "Hundir"
+
+msgid "Size"
+msgstr "Tamaño"
+
+msgid "Size (percent)"
+msgstr "Tamaño (porcentaje)"
+
+msgid "Sketch"
+msgstr "Dibujo"
+
+msgid "Sketch alone, decide together"
+msgstr "Esbozar a solas, decidir en grupo"
+
+msgid "Skip this slide while presenting"
+msgstr "Omitir esta diapositiva al presentar"
+
+msgid "Slant Down"
+msgstr "Inclinado hacia abajo"
+
+msgid "Slant Up"
+msgstr "Inclinado hacia arriba"
+
+msgid "Slate"
+msgstr "Pizarra"
+
+msgid "Slide"
+msgstr "Deslizamiento"
+
+#, c-format
+msgid "Slide %d"
+msgstr "Diapositiva %d"
+
+#, c-format
+msgid "Slide %d of %d"
+msgstr "Diapositiva %d de %d"
+
+#, c-format
+msgid "Slide %d: %s"
+msgstr "Diapositiva %d: %s"
+
+msgid "Slide Layout"
+msgstr "Diseño de diapositiva"
+
+msgid "Slide Master"
+msgstr "Patrón de diapositivas"
+
+msgid "Slide Number"
+msgstr "Número de diapositiva"
+
+msgid "Slide Number Placeholder"
+msgstr "Marcador de número de diapositiva"
+
+msgid "Slide Show"
+msgstr "Presentación con diapositivas"
+
+msgid "Slide Size"
+msgstr "Tamaño de diapositiva"
+
+msgid "Slide Sorter"
+msgstr "Clasificador de diapositivas"
+
+msgid "Slide Zoom"
+msgstr "Zoom de diapositiva"
+
+msgid "Slide Zoom…"
+msgstr "Zoom de diapositiva…"
+
+msgid "Slide deleted"
+msgstr "Diapositiva eliminada"
+
+msgid "Slide titles at the left edge, bullet points indented with Tab"
+msgstr "Títulos de las diapositivas a la izquierda, viñetas con sangría mediante Tab"
+
+msgid "Slides"
+msgstr "Diapositivas"
+
+msgid "Slides (F9)"
+msgstr "Diapositivas (F9)"
+
+msgid "Slides Sidebar"
+msgstr "Barra de diapositivas"
+
+msgid "Slides deleted"
+msgstr "Diapositivas eliminadas"
+
+msgid "Slides in the Show"
+msgstr "Diapositivas de la presentación"
+
+msgid "Slideshow"
+msgstr "Presentación"
+
+msgid "Sling"
+msgstr "Honda"
+
+msgid "Slope"
+msgstr "Pendiente"
+
+msgid "Small (640 wide)"
+msgstr "Pequeño (640 de ancho)"
+
+msgid "Small shops cannot reach online customers"
+msgstr "Las tiendas pequeñas no llegan a los clientes en línea"
+
+msgid "Smaller"
+msgstr "Más pequeño"
+
+msgid "Smaller Notes"
+msgstr "Notas más pequeñas"
+
+msgid "Smart Guides"
+msgstr "Guías inteligentes"
+
+msgid "SmartArt"
+msgstr "SmartArt"
+
+msgid "SmartArt Layout"
+msgstr "Diseño de SmartArt"
+
+msgid "SmartArt Placeholder"
+msgstr "Marcador de SmartArt"
+
+msgid "SmartArt Text"
+msgstr "Texto de SmartArt"
+
+#, c-format
+msgid "SmartArt: %s"
+msgstr "SmartArt: %s"
+
+msgid "SmartArt…"
+msgstr "SmartArt…"
+
+msgid "Smiley Face"
+msgstr "Cara sonriente"
+
+msgid "Smooth End"
+msgstr "Final suave"
+
+msgid "Smooth Lines"
+msgstr "Líneas suavizadas"
+
+msgid "Smooth Start"
+msgstr "Inicio suave"
+
+msgid "Smoothly"
+msgstr "Suavemente"
+
+msgid "Snap Objects to Grid"
+msgstr "Ajustar objetos a la cuadrícula"
+
+msgid "Snap to Grid"
+msgstr "Ajustar a la cuadrícula"
+
+msgid "Snip Diagonal Corner Rectangle"
+msgstr "Rectángulo con esquinas opuestas recortadas"
+
+msgid "Snip Same Side Corner Rectangle"
+msgstr "Rectángulo con esquinas del mismo lado recortadas"
+
+msgid "Snip Single Corner Rectangle"
+msgstr "Rectángulo con una esquina recortada"
+
+msgid "Snip and Round Single Corner Rectangle"
+msgstr "Rectángulo con una esquina recortada y otra redondeada"
+
+msgid "Social"
+msgstr "Redes sociales"
+
+msgid "Social doubled since spring"
+msgstr "Las redes sociales se han duplicado desde primavera"
+
+msgid "Soft Edges"
+msgstr "Bordes suaves"
+
+msgid "Soft Round"
+msgstr "Redondo suave"
+
+msgid "Solid"
+msgstr "Sólido"
+
+msgid "Solid Color"
+msgstr "Color liso"
+
+msgid "Sound"
+msgstr "Sonido"
+
+msgid "Space After"
+msgstr "Espacio después"
+
+msgid "Space Before"
+msgstr "Espacio antes"
+
+msgid "Spacing"
+msgstr "Espaciado"
+
+msgid "Spacing (points)"
+msgstr "Espaciado (puntos)"
+
+msgid "Speaker Notes"
+msgstr "Notas del orador"
+
+msgid "Speaker notes, visible only to you while presenting"
+msgstr "Notas del orador, visibles solo para ti al presentar"
+
+msgid "Speech Bubble: Oval"
+msgstr "Bocadillo: óvalo"
+
+msgid "Speech Bubble: Rectangle"
+msgstr "Bocadillo: rectángulo"
+
+msgid "Speech Bubble: Rectangle with Corners Rounded"
+msgstr "Bocadillo: rectángulo con esquinas redondeadas"
+
+msgid "Speech Callout"
+msgstr "Bocadillo"
+
+msgid "Speech Recognition Unavailable"
+msgstr "Reconocimiento de voz no disponible"
+
+msgid "Spelling"
+msgstr "Ortografía"
+
+msgid "Spelling Check Complete"
+msgstr "Revisión ortográfica terminada"
+
+msgid "Spelling Unavailable"
+msgstr "Ortografía no disponible"
+
+msgid "Spent"
+msgstr "Gastado"
+
+msgid "Spin"
+msgstr "Giro"
+
+msgid "Spinner"
+msgstr "Peonza"
+
+msgid "Spiral"
+msgstr "Espiral"
+
+msgid "Spiral In"
+msgstr "Espiral hacia dentro"
+
+msgid "Spiral Out"
+msgstr "Espiral hacia fuera"
+
+msgid "Split"
+msgstr "Dividir"
+
+msgid "Split Cell"
+msgstr "Dividir celda"
+
+msgid "Spreadsheet is not available"
+msgstr "Hoja de cálculo no está disponible"
+
+msgid "Square"
+msgstr "Cuadrado"
+
+msgid "Stacked"
+msgstr "Apilado"
+
+msgid "Stacked Venn"
+msgstr "Venn apilado"
+
+msgid "Stairs Down"
+msgstr "Escaleras hacia abajo"
+
+msgid "Standard (10 × 7.5 in)"
+msgstr "Estándar (10 × 7,5 pulgadas)"
+
+msgid "Standard (4:3)"
+msgstr "Estándar (4:3)"
+
+msgid "Standard (854 wide)"
+msgstr "Estándar (854 de ancho)"
+
+msgid "Standard Colors"
+msgstr "Colores estándar"
+
+#, c-format
+msgid "Star: %s Points"
+msgstr "Estrella: %s puntas"
+
+msgid "Stars and Banners"
+msgstr "Estrellas y cintas"
+
+msgid "Stars rise in the east and set in the west"
+msgstr "Las estrellas salen por el este y se ponen por el oeste"
+
+msgid "Start"
+msgstr "Iniciar"
+
+msgid "Start Time (seconds)"
+msgstr "Inicio (segundos)"
+
+msgid "Start a Live Session"
+msgstr "Iniciar una sesión en vivo"
+
+msgid "Start a conversation about this slide"
+msgstr "Empieza una conversación sobre esta diapositiva"
+
+msgid "Start a new presentation"
+msgstr "Empezar una presentación nueva"
+
+msgid "Start from a blank slide"
+msgstr "Empezar con una diapositiva en blanco"
+
+msgid "Start with the long-term goal"
+msgstr "Empezar por el objetivo a largo plazo"
+
+#, c-format
+msgid "Starts at slide %d"
+msgstr "Empieza en la diapositiva %d"
+
+msgid "Statistics"
+msgstr "Estadísticas"
+
+msgid "Status"
+msgstr "Estado"
+
+msgid "Step Up Process"
+msgstr "Proceso ascendente"
+
+msgid "Stephen Hawking"
+msgstr "Stephen Hawking"
+
+msgid "Steve Jobs"
+msgstr "Steve Jobs"
+
+msgid "Stock"
+msgstr "Cotizaciones"
+
+msgid "Stock Images"
+msgstr "Imágenes de archivo"
+
+msgid "Stock Images…"
+msgstr "Imágenes de archivo…"
+
+msgid "Stop"
+msgstr "Detener"
+
+msgid "Stop Sharing"
+msgstr "Dejar de compartir"
+
+msgid "Stored in the file and shown by other apps"
+msgstr "Se guarda en el archivo y lo muestran otras aplicaciones"
+
+msgid "Straight Arrow Connector"
+msgstr "Conector recto de flecha"
+
+msgid "Stretch"
+msgstr "Estirar"
+
+msgid "Stretchy"
+msgstr "Elástico"
+
+msgid "Strikethrough"
+msgstr "Tachado"
+
+msgid "Strips"
+msgstr "Bandas"
+
+msgid "Style"
+msgstr "Estilo"
+
+msgid "Style Color"
+msgstr "Color del estilo"
+
+msgid "Subject"
+msgstr "Asunto"
+
+msgid "Subscript"
+msgstr "Subíndice"
+
+msgid "Subtitle"
+msgstr "Subtítulo"
+
+msgid "Subtitles (J)"
+msgstr "Subtítulos (J)"
+
+msgid "Subtle"
+msgstr "Sutiles"
+
+msgid "Subtle Effect"
+msgstr "Efecto sutil"
+
+msgid "Subtract"
+msgstr "Restar"
+
+msgid "Suggestions"
+msgstr "Sugerencias"
+
+msgid "Summary"
+msgstr "Resumen"
+
+msgid "Summary Zoom"
+msgstr "Zoom de resumen"
+
+msgid "Summary Zoom…"
+msgstr "Zoom de resumen…"
+
+msgid "Sunburst"
+msgstr "Proyección solar"
+
+msgid "Superscript"
+msgstr "Superíndice"
+
+msgid "Swish"
+msgstr "Barrido rápido"
+
+msgid "Switch"
+msgstr "Intercambio"
+
+msgid "Swivel"
+msgstr "Pivotar"
+
+msgid "Synonyms"
+msgstr "Sinónimos"
+
+msgid "Tab-separated text with a header row"
+msgstr "Texto separado por tabuladores con una fila de encabezado"
+
+msgid "Table"
+msgstr "Tabla"
+
+msgid "Table Placeholder"
+msgstr "Marcador de tabla"
+
+msgid "Table Style"
+msgstr "Estilo de tabla"
+
+msgid "Table…"
+msgstr "Tabla…"
+
+msgid "Takeaways"
+msgstr "Conclusiones"
+
+msgid "Task"
+msgstr "Tarea"
+
+msgid "Tasks"
+msgstr "Tareas"
+
+msgid "Teardrop"
+msgstr "Lágrima"
+
+msgid "Teeter"
+msgstr "Balanceo"
+
+msgid "Template"
+msgstr "Plantilla"
+
+msgid "Template Name"
+msgstr "Nombre de la plantilla"
+
+msgid "Templates"
+msgstr "Plantillas"
+
+msgid "Templates you saved from your own presentations"
+msgstr "Plantillas que has guardado de tus presentaciones"
+
+msgid "Ten principles for good design"
+msgstr "Diez principios del buen diseño"
+
+msgid "Test"
+msgstr "Probar"
+
+msgid "Test with five real users"
+msgstr "Probar con cinco usuarios reales"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Text 1"
+msgstr "Texto 1"
+
+msgid "Text 2"
+msgstr "Texto 2"
+
+msgid "Text Box"
+msgstr "Cuadro de texto"
+
+msgid "Text Color"
+msgstr "Color del texto"
+
+msgid "Text Cycle"
+msgstr "Ciclo de texto"
+
+msgid "Text Effects"
+msgstr "Efectos de texto"
+
+msgid "Text Glow"
+msgstr "Resplandor del texto"
+
+msgid "Text Outline"
+msgstr "Contorno del texto"
+
+msgid "Text Pane"
+msgstr "Panel de texto"
+
+msgid "Text Placeholder"
+msgstr "Marcador de texto"
+
+msgid "Text Reflection"
+msgstr "Reflejo del texto"
+
+msgid "Text Shadow"
+msgstr "Sombra del texto"
+
+msgid "Text Styles"
+msgstr "Estilos de texto"
+
+msgid "Thank You"
+msgstr "Gracias"
+
+msgid "The 3D model could not be read. Binary glTF (.glb) and OBJ files are supported."
+msgstr "No se ha podido leer el modelo 3D. Se admiten archivos glTF binarios (.glb) y OBJ."
+
+msgid "The 3D model is damaged"
+msgstr "El modelo 3D está dañado"
+
+msgid "The Problem"
+msgstr "El problema"
+
+msgid "The Week"
+msgstr "La semana"
+
+#, c-format
+msgid "The \"%s\" media component is missing."
+msgstr "Falta el componente multimedia «%s»."
+
+msgid "The animation has already been finished."
+msgstr "La animación ya se ha terminado."
+
+msgid "The audio could not be added to this video format."
+msgstr "No se ha podido añadir el audio a este formato de vídeo."
+
+msgid "The checkered area becomes transparent"
+msgstr "La zona a cuadros se vuelve transparente"
+
+msgid "The document contains malformed XML."
+msgstr "El documento contiene XML con formato incorrecto."
+
+msgid "The file does not contain a theme."
+msgstr "El archivo no contiene ningún tema."
+
+msgid "The file has no sound."
+msgstr "El archivo no tiene sonido."
+
+msgid "The file is not a PowerPoint or OpenDocument presentation."
+msgstr "El archivo no es una presentación de PowerPoint ni OpenDocument."
+
+msgid "The file is not a PowerPoint presentation."
+msgstr "El archivo no es una presentación de PowerPoint."
+
+msgid "The file is not a supported image."
+msgstr "El archivo no es una imagen compatible."
+
+msgid "The file is not an OpenDocument presentation."
+msgstr "El archivo no es una presentación OpenDocument."
+
+msgid "The file list of the presentation is damaged."
+msgstr "La lista de archivos de la presentación está dañada."
+
+msgid "The first selected shape gives the style"
+msgstr "La primera forma seleccionada da el estilo"
+
+msgid "The first series gives the slice sizes; each row is a slice"
+msgstr "La primera serie da el tamaño de los sectores; cada fila es un sector"
+
+msgid "The live presentation ended"
+msgstr "La presentación en vivo ha terminado"
+
+msgid "The model file is missing; the saved picture is shown"
+msgstr "Falta el archivo del modelo; se muestra la imagen guardada"
+
+msgid "The motion of the stars"
+msgstr "El movimiento de las estrellas"
+
+msgid "The moved presentation is missing."
+msgstr "Falta la presentación movida."
+
+msgid "The nearest rider takes the order."
+msgstr "El repartidor más cercano recoge el pedido."
+
+msgid "The object has no animations"
+msgstr "El objeto no tiene animaciones"
+
+msgid "The passwords do not match."
+msgstr "Las contraseñas no coinciden."
+
+#, c-format
+msgid "The presentation contains a damaged part: %s"
+msgstr "La presentación contiene una parte dañada: %s"
+
+msgid "The presentation contains malformed XML."
+msgstr "La presentación contiene XML con formato incorrecto."
+
+#, c-format
+msgid "The presentation could not be prepared for the move: %s"
+msgstr "No se ha podido preparar la presentación para moverla: %s"
+
+msgid "The presentation is encrypted. Leave both fields empty to remove the password."
+msgstr "La presentación está cifrada. Deja ambos campos vacíos para quitar la contraseña."
+
+#, c-format
+msgid "The presentation is missing \"%s\"."
+msgstr "Falta «%s» en la presentación."
+
+msgid "The recording could not start"
+msgstr "No se pudo iniciar la grabación"
+
+msgid "The screen sharing service did not start a session"
+msgstr "El servicio para compartir pantalla no ha iniciado ninguna sesión"
+
+#, c-format
+msgid "The slideshow took %d:%02d. Use these timings to advance the slides automatically?"
+msgstr "La presentación ha durado %d:%02d. ¿Usar estos intervalos para avanzar automáticamente?"
+
+msgid "The slideshow with its transitions, animations and narration"
+msgstr "La presentación con sus transiciones, animaciones y narración"
+
+msgid "The translation service is not running. Open Translate once to set up a translation provider."
+msgstr "El servicio de traducción no está en marcha. Abre Traductor una vez para configurar un proveedor."
+
+msgid "The video encoder did not finish in time."
+msgstr "El codificador de vídeo no ha terminado a tiempo."
+
+msgid "The video encoder stopped unexpectedly."
+msgstr "El codificador de vídeo se ha detenido de forma inesperada."
+
+msgid "The video has already been finished."
+msgstr "El vídeo ya se ha terminado."
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "Theme Color"
+msgstr "Color del tema"
+
+msgid "Theme Colors"
+msgstr "Colores del tema"
+
+msgid "Theme Font"
+msgstr "Fuente del tema"
+
+msgid "Theme Fonts"
+msgstr "Fuentes del tema"
+
+msgid "Theme Variant"
+msgstr "Variante del tema"
+
+msgid "Theme Variants"
+msgstr "Variantes del tema"
+
+msgid "Themes"
+msgstr "Temas"
+
+msgid "Themes and Presentations"
+msgstr "Temas y presentaciones"
+
+msgid "There are no frames to export."
+msgstr "No hay fotogramas para exportar."
+
+msgid "There are no slides to export."
+msgstr "No hay diapositivas para exportar."
+
+msgid "There are no slides to print."
+msgstr "No hay diapositivas para imprimir."
+
+msgid "Thesaurus"
+msgstr "Sinónimos"
+
+msgid "Thesaurus…"
+msgstr "Sinónimos…"
+
+msgid "They are asked to accept, then they edit with you in real time"
+msgstr "Se les pide que acepten y después editan contigo en tiempo real"
+
+msgid "Thickness"
+msgstr "Grosor"
+
+msgid "Thin Line"
+msgstr "Línea fina"
+
+msgid "Third quarter results"
+msgstr "Resultados del tercer trimestre"
+
+msgid "This encryption method is not supported."
+msgstr "Este método de cifrado no es compatible."
+
+msgid "This is not a live presentation link"
+msgstr "Esto no es un enlace a una presentación en vivo"
+
+msgid "This layout is used by slides and cannot be deleted"
+msgstr "Hay diapositivas que usan este diseño y no se puede eliminar"
+
+msgid "This object is kept exactly as it came so other apps can still edit it"
+msgstr "Este objeto se conserva tal como llegó para que otras aplicaciones puedan editarlo"
+
+msgid "This presentation has no linked charts"
+msgstr "Esta presentación no tiene gráficos enlazados"
+
+msgid "This presentation is protected with a password."
+msgstr "Esta presentación está protegida con contraseña."
+
+msgid "This year"
+msgstr "Este año"
+
+msgid "Thought Bubble: Cloud"
+msgstr "Bocadillo de pensamiento: nube"
+
+msgid "Through Black"
+msgstr "A través del negro"
+
+msgid "Tidal"
+msgstr "Marea"
+
+msgid "Time Spent"
+msgstr "Tiempo empleado"
+
+msgid "Time on this slide"
+msgstr "Tiempo en esta diapositiva"
+
+msgid "Timeline"
+msgstr "Cronología"
+
+msgid "Timeline, tasks and budget"
+msgstr "Calendario, tareas y presupuesto"
+
+msgid "Timeline: each bar shows when an effect starts and how long it lasts"
+msgstr "Línea de tiempo: cada barra muestra cuándo empieza un efecto y cuánto dura"
+
+msgid "Timing"
+msgstr "Intervalos"
+
+msgid "Tips"
+msgstr "Consejos"
+
+msgid "Title"
+msgstr "Título"
+
+msgid "Title Only"
+msgstr "Solo título"
+
+msgid "Title Size"
+msgstr "Tamaño del título"
+
+msgid "Title Slide"
+msgstr "Diapositiva de título"
+
+msgid "Title and Content"
+msgstr "Título y contenido"
+
+msgid "Titled Matrix"
+msgstr "Matriz con título"
+
+msgid "To"
+msgstr "Hasta"
+
+msgid "Tolerance"
+msgstr "Tolerancia"
+
+msgid "Top"
+msgstr "Arriba"
+
+msgid "Top Margin"
+msgstr "Margen superior"
+
+msgid "Total Row"
+msgstr "Fila de totales"
+
+msgid "Transform"
+msgstr "Transformar"
+
+msgid "Transition"
+msgstr "Transición"
+
+msgid "Transition applied to all slides"
+msgstr "Transición aplicada a todas las diapositivas"
+
+msgid "Transition to This Slide"
+msgstr "Transición a esta diapositiva"
+
+msgid "Transitions"
+msgstr "Transiciones"
+
+msgid "Translate"
+msgstr "Traducir"
+
+msgid "Translate To"
+msgstr "Traducir a"
+
+msgid "Translate…"
+msgstr "Traducir…"
+
+msgid "Translating"
+msgstr "Traduciendo"
+
+msgid "Translation"
+msgstr "Traducción"
+
+msgid "Translation Unavailable"
+msgstr "Traducción no disponible"
+
+msgid "Translator"
+msgstr "Traductor"
+
+msgid "Transparency"
+msgstr "Transparencia"
+
+msgid "Transparency (percent)"
+msgstr "Transparencia (porcentaje)"
+
+msgid "Transparent Outline"
+msgstr "Contorno transparente"
+
+msgid "Trapezoid"
+msgstr "Trapecio"
+
+msgid "Treemap"
+msgstr "Rectángulos"
+
+msgid "Trendline"
+msgstr "Línea de tendencia"
+
+#, c-format
+msgid "Trendline: %s"
+msgstr "Línea de tendencia: %s"
+
+msgid "Triangle"
+msgstr "Triángulo"
+
+msgid "Triangle Down"
+msgstr "Triángulo hacia abajo"
+
+msgid "Triangle Up"
+msgstr "Triángulo hacia arriba"
+
+msgid "Trigger"
+msgstr "Activador"
+
+#, c-format
+msgid "Trigger: %s"
+msgstr "Desencadenador: %s"
+
+#, c-format
+msgid "Trigger: Bookmark %s of %s"
+msgstr "Desencadenador: marcador %s de %s"
+
+msgid "Trim and Fade"
+msgstr "Recorte y fundido"
+
+msgid "Turn Down"
+msgstr "Giro hacia abajo"
+
+msgid "Turn Down Right"
+msgstr "Giro abajo a la derecha"
+
+msgid "Turn Up"
+msgstr "Giro hacia arriba"
+
+msgid "Turn Up Right"
+msgstr "Giro arriba a la derecha"
+
+msgid "Turn on dictation in Settings to get a rehearsal report."
+msgstr "Activa el dictado en Configuración para obtener un informe del ensayo."
+
+msgid "Turns the graphic into a group you can edit freely"
+msgstr "Convierte el gráfico en un grupo que puedes editar libremente"
+
+msgid "Turns the strokes into a freeform line"
+msgstr "Convierte los trazos en una línea libre"
+
+msgid "Two Content"
+msgstr "Dos contenidos"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Typing"
+msgstr "Escritura"
+
+msgid "Unclear Hyperlink Text"
+msgstr "Texto de hipervínculo poco claro"
+
+msgid "Uncover"
+msgstr "Descubrir"
+
+msgid "Underline"
+msgstr "Subrayado"
+
+msgid "Underline (Ctrl+U)"
+msgstr "Subrayado (Ctrl+U)"
+
+msgid "Undo"
+msgstr "Deshacer"
+
+#, c-format
+msgid "Undo %s"
+msgstr "Deshacer %s"
+
+msgid "Unfold"
+msgstr "Desplegar"
+
+msgid "Ungroup"
+msgstr "Desagrupar"
+
+msgid "Union"
+msgstr "Unión"
+
+msgid "Unknown Author"
+msgstr "Autor desconocido"
+
+msgid "Unlock"
+msgstr "Desbloquear"
+
+msgid "Unsaved changes will be lost."
+msgstr "Se perderán los cambios sin guardar."
+
+msgid "Until End of Slide"
+msgstr "Hasta el final de la diapositiva"
+
+msgid "Until Next Click"
+msgstr "Hasta el próximo clic"
+
+msgid "Untitled"
+msgstr "Sin título"
+
+msgid "Untitled Presentation"
+msgstr "Presentación sin título"
+
+msgid "Untitled Section"
+msgstr "Sección sin título"
+
+msgid "Untitled Slide"
+msgstr "Diapositiva sin título"
+
+msgid "Up"
+msgstr "Arriba"
+
+msgid "Up Arrow"
+msgstr "Flecha arriba"
+
+msgid "Update Linked Charts"
+msgstr "Actualizar gráficos enlazados"
+
+msgid "Ursa Major"
+msgstr "Osa Mayor"
+
+msgid "Usability test with ten customers"
+msgstr "Prueba de usabilidad con diez clientes"
+
+msgid "Use Recorded Timings and Narration"
+msgstr "Usar intervalos y narración grabados"
+
+msgid "Use Slide Timings"
+msgstr "Usar los intervalos de las diapositivas"
+
+msgid "Use Timings"
+msgstr "Usar intervalos"
+
+msgid "Use link text that describes the destination"
+msgstr "Usa un texto de enlace que describa el destino"
+
+msgid "Use the Slide Again"
+msgstr "Volver a usar la diapositiva"
+
+msgid "Used in This Presentation"
+msgstr "Usadas en esta presentación"
+
+msgid "Used when a slide has no recorded timing"
+msgstr "Se usa cuando una diapositiva no tiene intervalo grabado"
+
+msgid "Values in Reverse Order"
+msgstr "Valores en orden inverso"
+
+msgid "Variants"
+msgstr "Variantes"
+
+msgid "Variants…"
+msgstr "Variantes…"
+
+msgid "Version History"
+msgstr "Historial de versiones"
+
+msgid "Version History…"
+msgstr "Historial de versiones…"
+
+msgid "Version restored"
+msgstr "Versión restaurada"
+
+msgid "Vertical"
+msgstr "Vertical"
+
+msgid "Vertical Alignment"
+msgstr "Alineación vertical"
+
+msgid "Vertical Axis"
+msgstr "Eje vertical"
+
+msgid "Vertical Box List"
+msgstr "Lista vertical de cuadros"
+
+msgid "Vertical Bullet List"
+msgstr "Lista vertical con viñetas"
+
+msgid "Vertical In"
+msgstr "Vertical hacia dentro"
+
+msgid "Vertical Out"
+msgstr "Vertical hacia fuera"
+
+msgid "Vertical Process"
+msgstr "Proceso vertical"
+
+msgid "Vertically"
+msgstr "Verticalmente"
+
+msgid "Video"
+msgstr "Vídeo"
+
+msgid "Video or Animated GIF…"
+msgstr "Vídeo o GIF animado…"
+
+msgid "Videos"
+msgstr "Vídeos"
+
+msgid "Video…"
+msgstr "Vídeo…"
+
+msgid "View"
+msgstr "Ver"
+
+msgid "Vivid"
+msgstr "Vívido"
+
+msgid "Volume"
+msgstr "Volumen"
+
+msgid "Vortex"
+msgstr "Vórtice"
+
+msgid "Warm"
+msgstr "Cálido"
+
+msgid "Warnings"
+msgstr "Advertencias"
+
+msgid "Waterfall"
+msgstr "Cascada"
+
+msgid "Wave"
+msgstr "Wave"
+
+msgid "Wave 1"
+msgstr "Onda 1"
+
+msgid "Wave 2"
+msgstr "Onda 2"
+
+msgid "We are here: building the new checkout."
+msgstr "Estamos aquí: construyendo el nuevo proceso de pago."
+
+msgid "Web Address"
+msgstr "Dirección web"
+
+msgid "WebM Video"
+msgstr "Vídeo WebM"
+
+msgid "Website redesign, week 12"
+msgstr "Rediseño del sitio web, semana 12"
+
+msgid "Wedge"
+msgstr "Cuña"
+
+msgid "Weekly shopping takes more than two hours"
+msgstr "La compra semanal lleva más de dos horas"
+
+msgid "What each page of the PDF contains"
+msgstr "Qué contiene cada página del PDF"
+
+msgid "What happens during the slideshow"
+msgstr "Qué ocurre durante la presentación"
+
+msgid "What to print and how slides are laid out on the paper"
+msgstr "Qué imprimir y cómo se colocan las diapositivas en el papel"
+
+msgid "Wheel"
+msgstr "Rueda"
+
+msgid "When Clicked On"
+msgstr "Al hacer clic encima"
+
+msgid "Where Users Come From"
+msgstr "De dónde vienen los usuarios"
+
+msgid "Whip"
+msgstr "Látigo"
+
+msgid "White"
+msgstr "Blanco"
+
+msgid "Whole words"
+msgstr "Palabras completas"
+
+msgid "Widescreen (13.33 × 7.5 in)"
+msgstr "Panorámica (13,33 × 7,5 pulgadas)"
+
+msgid "Widescreen (16:9)"
+msgstr "Panorámica (16:9)"
+
+msgid "Width"
+msgstr "Ancho"
+
+msgid "Width (inches)"
+msgstr "Anchura (pulgadas)"
+
+msgid "Width in Pixels"
+msgstr "Anchura en píxeles"
+
+msgid "Wind"
+msgstr "Viento"
+
+msgid "Window"
+msgstr "Ventana"
+
+msgid "Wipe"
+msgstr "Cortinilla"
+
+msgid "With Camera"
+msgstr "Con cámara"
+
+msgid "With Previous"
+msgstr "Con la anterior"
+
+msgid "Word"
+msgstr "Palabra"
+
+msgid "Words"
+msgstr "Palabras"
+
+msgid "Workshop"
+msgstr "Taller"
+
+msgid "Wrap Text"
+msgstr "Ajustar texto"
+
+msgid "Wrong password."
+msgstr "Contraseña incorrecta."
+
+msgid "X"
+msgstr "X"
+
+msgid "Y"
+msgstr "Y"
+
+msgid "Yellow"
+msgstr "Amarillo"
+
+msgid "You"
+msgstr "Tú"
+
+msgid "You are editing the master slides. Changes apply to every slide that uses them."
+msgstr "Estás editando los patrones. Los cambios se aplican a todas las diapositivas que los usan."
+
+#, c-format
+msgid "You are editing with %s"
+msgstr "Estás editando con %s"
+
+msgid "You can add rows and columns later"
+msgstr "Podrás añadir filas y columnas después"
+
+msgid "You get a link to send to others"
+msgstr "Recibes un enlace para enviar a otras personas"
+
+#, c-format
+msgid "You read %.0f%% of what you said from the slides; try to talk around them"
+msgstr "Has leído de las diapositivas el %.0f%% de lo que has dicho; intenta explicarlas con tus palabras"
+
+msgid "Zigzag"
+msgstr "Zigzag"
+
+msgid "Zip"
+msgstr "Cremallera"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Zoom Image"
+msgstr "Imagen del zoom"
+
+msgid "Zoom In"
+msgstr "Acercar"
+
+msgid "Zoom Out"
+msgstr "Alejar"
+
+msgid "Zoom Transition"
+msgstr "Transición de zoom"
+
+#, c-format
+msgid "\"%s\" is protected with a password"
+msgstr "«%s» está protegido con contraseña"
+
+#, c-format
+msgid "\"%s\" was added after the video started and was left out."
+msgstr "«%s» se añadió después de empezar el vídeo y se ha quedado fuera."
+
+msgid "\"Not Allowed\" Symbol"
+msgstr "Símbolo «prohibido»"
+
+msgid "hello@orbit.example"
+msgstr "hello@orbit.example"
+
+msgid "no speech"
+msgstr "sin voz"
+
+msgid "principles, one idea"
+msgstr "principios, una idea"
+
+#, c-format
+msgid "slide %d"
+msgstr "diapositiva %d"
